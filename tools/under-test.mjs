@@ -1,0 +1,525 @@
+// Checks of Still Humming, the cave under the oasis (src/extras/under.js; its rules, rooms and wire in
+// src/world/zones/games/under/). Without a browser (§16.1 of its spec): the 28 rooms hold together — each 32 × 18,
+// every exit open on both sides at the same rows or columns, a hundred things (20 tins, 20 bulbs, 20 cogs, 30
+// pages, the opener, the eight, the switch), seven of them buried, no room with more than ten objects; the rules —
+// a full jump rises 27.8 px, 43.8 with the spring legs, a step of four tiles cannot be climbed without them and one
+// of five can with them, the coyote time and the jump kept a moment; climbing; a hazard sends one back to the last
+// safe spot and what one touched goes back to its place; the save is read back as it was written, and one that
+// cannot be read starts the cave anew; the cave's own player goes down to the spring legs and back out of the cave.
+// Then in the running game (a headless browser): with its switch off nothing of it is in the world; switched on,
+// the headframe stands by the valley path, its cage says "Take the lift down", a run starts, the bot plays the
+// first stretch, what it found is kept when it comes back up and down again, and the world is left as it was.
+// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--skew=4000] [--shots=<folder>]
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check, done } from './lib/check.mjs';
+import { stubOutside } from './lib/outside.mjs';
+import * as R from '../src/world/zones/games/under/rules.js';
+import * as W from '../src/world/zones/games/under/wire.js';
+import { PAGES, SIGNS, ABILITIES, REGIONS, SCREEN, lineWidth, LINE_PX } from '../src/world/zones/games/under/rooms.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
+const { UNDER: U, ROOMS, ROOM, OBJECTS, THINGS, RW, RH } = R;
+const TS = U.tile;
+
+// ------------------------------------------------------------------------------------------------- the rooms
+{
+  check('28 rooms, each 32 × 18 tiles, each in its own cell of the 6 × 6 grid', ROOMS.length === 28 && ROOMS.every((r) => r.rows.length === RH && r.rows.every((row) => row.length === RW)) && new Set(ROOMS.map((r) => `${r.cell.c},${r.cell.r}`)).size === 28);
+  // every exit open on both sides: a side opening meets the same rows of the neighbour; a floor opening the same
+  // columns of the ceiling below — ladder to ladder, water to water; an edge with rock beyond it is shut
+  const shut = (k) => '#=I*vsSL'.includes(k), wrong = []; // (what is solid for good: a hatch, rubble, a photocell door open)
+  for (const A of ROOMS) {
+    const east = R.roomAtCell(A.cell.c + 1, A.cell.r), south = R.roomAtCell(A.cell.c, A.cell.r + 1);
+    for (let r = 0; r < RH; r++) {
+      const a = A.rows[r][RW - 1], b = east >= 0 ? ROOMS[east].rows[r][0] : '#';
+      if (shut(a) !== shut(b)) wrong.push(`${A.id}|${east >= 0 ? ROOMS[east].id : 'rock'} r${r}`);
+      const w = A.rows[r][0], west = R.roomAtCell(A.cell.c - 1, A.cell.r);
+      if (west < 0 && !shut(w)) wrong.push(`${A.id} west r${r} into rock`);
+    }
+    for (let c = 0; c < RW; c++) {
+      const a = A.rows[RH - 1][c], b = south >= 0 ? ROOMS[south].rows[0][c] : '#';
+      if (shut(a) !== shut(b) || (a === 'H') !== (b === 'H') || ('~TBGP'.includes(a) && !'~TBGP'.includes(b))) wrong.push(`${A.id}/${south >= 0 ? ROOMS[south].id : 'rock'} c${c}`);
+      const n = A.rows[0][c], north = R.roomAtCell(A.cell.c, A.cell.r - 1);
+      if (north < 0 && !shut(n) && !(A.id === 'A1' && c === 15)) wrong.push(`${A.id} north c${c} into rock`);
+    }
+  }
+  check('every exit is open on both sides at the same rows or columns (ladder to ladder, water to water); no edge opens into rock but the ladder out of A1', wrong.length === 0, wrong.slice(0, 8).join(', '));
+  const count = {};
+  for (const t of THINGS) count[t.kind] = (count[t.kind] || 0) + 1;
+  const abilities = THINGS.filter((t) => t.kind >= '1' && t.kind <= '8').map((t) => t.kind).sort().join('');
+  check('a hundred things: 20 tins, 20 bulbs, 20 cogs, 30 pages, the tin opener, the eight, the switch — seven of them buried', THINGS.length === 100 && count.t === 20 && count.b === 20 && count.g === 20 && count.p === 30 && count.o === 1 && abilities === '12345678' && count.E === 1 && THINGS.filter((t) => t.buried).length === 7, JSON.stringify(count));
+  const most = Math.max(...OBJECTS.map((o) => o.length));
+  check('no room has more than ten objects (the wire carries ten bits a room); the most are B3 and G1, with seven', most <= 10 && OBJECTS[ROOM.B3.n].length === 7 && OBJECTS[ROOM.G1.n].length === 7, `${most} at the most`);
+  check('every room has at least one thing to find', ROOMS.every((r) => THINGS.some((t) => t.room === r.n)));
+  const pagesAt = THINGS.filter((t) => t.kind === 'p').map((t) => `${ROOMS[t.room].id},${t.c},${t.r}`);
+  check('each of the thirty pages has its line, where the maps put it; each sign its words; each of the eight its card', PAGES.length === 30 && PAGES.every((p) => pagesAt.includes(`${p.at},${p.c},${p.r}`)) && ROOMS.filter((r) => r.rows.some((row) => row.includes('!'))).every((r) => SIGNS[r.id]) && ABILITIES.slice(1).every((a) => a.name && a.card && a.how));
+}
+
+// ------------------------------------------------------------------------------------------------- the rules
+const withGear = (...kinds) => { const p = R.freshProgress(); for (const k of kinds) { const t = THINGS.find((q) => q.kind === k); R.setObject(p, t.room, t.k); } return p; };
+/** A body put at room px (x, y) of a room, and stepped with `drive(i, b) → input` for at most `n` steps, or until `stop`. */
+const play = (room, x, y, p, drive, n = 600, stop = null) => {
+  const o = R.originOf(ROOM[room].n), env = R.envOf(p), b = R.bodyAt(o.x + x, o.y + y);
+  let top = b.y, hurt = 0;
+  for (let i = 0; i < n; i++) { const h = R.step(b, { dir: 0, jump: false, up: false, down: false, ...drive(i, b) }, env); top = Math.min(top, b.y); if (h) { hurt = h; break; } if (stop?.(b, i)) break; }
+  return { b, rise: o.y + y - top, x: b.x - o.x, y: b.y - o.y, hurt };
+};
+{
+  const plain = play('A1', 8 * 8 + 4, 120, R.freshProgress(), () => ({ jump: true }), 300, (b, i) => i > 3 && b.ground);
+  const spring = play('A1', 8 * 8 + 4, 120, withGear('1'), () => ({ jump: true }), 300, (b, i) => i > 3 && b.ground);
+  check('a full jump rises 27.8 px (3.47 tiles); with the spring legs, 43.8 (5.48 tiles)', Math.abs(plain.rise - 27.8) <= 0.2 && Math.abs(spring.rise - 43.8) <= 0.2, `${plain.rise.toFixed(2)} px, ${spring.rise.toFixed(2)} px`);
+  const tap = play('A1', 8 * 8 + 4, 120, withGear('1'), (i) => ({ jump: i === 0 }), 300, (b, i) => i > 3 && b.ground);
+  check('a tap, with the springs: a hop of about a tile and a half', tap.rise > 10 && tap.rise < 14, `${tap.rise.toFixed(2)} px`);
+  // a step of four tiles: A1's west wall (c0–5, its top on r11) from the floor of r15, with a running start
+  const up = (p) => { let best = 999; for (let x = 52; x <= 76; x += 1.5) for (const hold of [60, 200]) { const r = play('A1', x, 120, p, (i) => ({ dir: -1, jump: i >= 6 && i < 6 + hold }), 260, (b, i) => i > 12 && b.ground); best = Math.min(best, r.y); } return best; };
+  const plainBest = up(R.freshProgress()), springBest = up(withGear('1'));
+  check('a step of four tiles cannot be climbed without the springs, and can with them (A1\'s west doorway)', plainBest === 120 && springBest === 88, `the highest floor reached: ${plainBest} without, ${springBest} with (the step's top: 88)`);
+  // a step of five tiles with the springs: B2's top shelf, from the bunks? — A1's shelf over its west wall (r6) from the wall's top (r11)
+  const five = (() => { let best = 999; for (let x = 28; x <= 46; x += 1) { const r = play('A1', x, 88, withGear('1'), (i) => ({ dir: -1, jump: i < 200 }), 260, (b, i) => i > 12 && b.ground); best = Math.min(best, r.y); } return best; })();
+  check('a step of five tiles can be climbed with the springs (A1\'s shelf, 3.8 px to spare)', five === 48, `the highest floor reached: ${five} (the shelf: 48)`);
+  // the coyote time: a jump pressed 11 steps after walking off an edge still jumps; 13 steps after, it does not
+  const coyote = (late) => { let off = -1; const r = play('A1', 232, 88, R.freshProgress(), (i, b) => { if (off < 0 && !b.ground) off = i; return { dir: -1, jump: off >= 0 && i - off >= late }; }, 120, (b, i) => off >= 0 && i - off > late + 2); return r.b.vy < -100; };
+  check('the coyote time: for 12 steps after walking off an edge one can still jump (the 12th: yes; the 13th: no)', coyote(11) && !coyote(12), `${coyote(11)} / ${coyote(12)}`);
+  // the buffer: a jump pressed 14 steps before landing jumps on landing; 17 before, it does not
+  const buffer = (early) => { let landed = -1, jumped = false; const o = R.originOf(ROOM.A1.n), env = R.envOf(R.freshProgress()), b = R.bodyAt(o.x + 68, o.y + 100, 'free'); b.ground = false; let land = -1; { const c = { ...b }; for (let i = 0; i < 200; i++) { R.step(c, { dir: 0, jump: false, up: false, down: false }, env); if (c.ground) { land = i; break; } } } for (let i = 0; i < 200; i++) { const press = i === land - early; R.step(b, { dir: 0, jump: press, up: false, down: false }, env); if (b.ground && landed < 0) landed = i; if (landed >= 0 && b.vy < -50) { jumped = true; break; } if (landed >= 0 && i > landed + 4) break; } return jumped; };
+  check('a press of jump is kept 15 steps: pressed 13 steps before the step that lands, it jumps as the feet touch (a hop: it was let go); 14 before, not', buffer(13) && !buffer(14), `${buffer(13)} / ${buffer(14)}`);
+  // climbing: 48 px/s
+  const climb = (() => { const o = R.originOf(ROOM.A2.n), env = R.envOf(R.freshProgress()), b = R.bodyAt(o.x + 164, o.y + 80, 'ladder'); for (let i = 0; i < 120; i++) R.step(b, { dir: 0, jump: false, up: true, down: false }, env); return o.y + 80 - b.y; })();
+  check('a ladder is climbed at 48 px/s', Math.abs(climb - 48) < 0.1, `${climb.toFixed(2)} px in a second`);
+}
+{
+  // a hazard: A4's acid sends one back to the last safe spot, in 0.7 s, and what was touched goes back to its place
+  const save = R.freshSave(), a4 = R.originOf(ROOM.A4.n);
+  save.at = { room: 'A4', x: 15 * 8 + 4, y: 120 };
+  const page = THINGS.find((t) => t.kind === 'p' && ROOMS[t.room].id === 'A4'); save.rooms[page.room] |= 1 << page.k; // (the page by the wreck already read)
+  const run = R.newRun(save, 100);
+  let t = 100, hurt = null, back = null;
+  const evs = [];
+  for (let i = 0; i < 400 && !back; i++) { t += 1 / 120; for (const e of R.advance(run, t, () => ({ dir: -1, jump: false, up: false, down: false }))) { evs.push(e.type); if (e.type === 'hurt') hurt = t; if (e.type === 'back') back = t; } }
+  const fresh = R.newRun(save, 100);
+  check('acid sends the robot back to its last safe spot, frozen 0.35 s, faded out, put back at 0.5 s; a slip is counted', hurt && back && Math.abs(back - hurt - 0.5) < 0.02 && run.slips === 1 && Math.abs(run.b.x - (a4.x + fresh.safe.x - R.originOf(ROOM.A4.n).x)) < 30 && run.b.ground, { hurt: hurt && (hurt - 100).toFixed(2), back: back && (back - 100).toFixed(2), at: [(run.b.x - a4.x).toFixed(1), (run.b.y - a4.y).toFixed(1)] });
+  const safeOk = run.safe.x - a4.x >= 13 * 8 + 3 + 8;
+  check('the safe spot is never within a tile of the acid', safeOk, `${(run.safe.x - a4.x).toFixed(1)} px (the acid ends at ${13 * 8})`);
+}
+{
+  // the save: written and read back identical; an unreadable one starts anew
+  const run = R.newRun(null, 50), bot = R.routeBot();
+  let t = 50;
+  for (let i = 0; i < 120 * 16; i++) { t += 1 / 120; R.advance(run, t, (r) => bot.input(r)); }
+  const s = R.saveOf(run), back = R.readSave(JSON.stringify(s));
+  check('the save is read back as it was written (what was found, the rooms seen, where one was, the time)', back.ok && JSON.stringify(back.save) === JSON.stringify({ ...s, rooms: s.rooms.map((v) => v >>> 0) }) && R.foundOf({ rooms: back.save.rooms, seen: 0 }) === R.foundOf(run.p) && R.foundOf(run.p) >= 2, `${R.foundOf(run.p)} found, in ${s.at.room}`);
+  const bad = ['{', '{"v":2}', JSON.stringify({ ...s, rooms: [1, 2] }), JSON.stringify({ ...s, at: { room: 'Z9', x: 1, y: 1 } })].map((text) => R.readSave(text));
+  check('a save that cannot be read starts the cave anew (and says so); none at all starts it too', bad.every((r) => !r.ok && R.foundOf({ rooms: r.save.rooms }) === 0 && r.save.at === null) && R.readSave(null).ok);
+  const again = R.newRun(back.save, 900);
+  check('coming back, one starts at one\'s last safe spot', Math.abs(again.b.x - run.safe.x) < 0.01 && Math.abs(again.b.y - run.safe.y) < 0.01 && !again.first);
+}
+{
+  // the cave's own player: the first stretch — down to the spring legs and back out by the ladder of A1
+  const run = R.newRun(null, 1000), bot = R.routeBot(), found = [];
+  let t = 1000;
+  for (let i = 0; i < 120 * 90 && !run.up; i++) { t += 1 / 120; for (const e of R.advance(run, t, (r) => bot.input(r))) if (e.type === 'take') found.push(e.kind); }
+  const rooms = ROOMS.filter((r) => (run.p.seen >> r.n) & 1).map((r) => r.id).join(' ');
+  check('the bot goes down A1 to A4, takes the spring legs, climbs the Sinkhole\'s three steps and its hole, and leaves by the ladder of A1 — without a slip', run.up && found.includes('1') && run.slips === 0 && rooms === 'A1 A2 A3 A4', { seconds: (t - 1000).toFixed(1), found: found.join(''), rooms, slips: run.slips });
+}
+
+// ------------------------------------------------------------------------------------------------- the wire
+{
+  // 10,000 random states, edges included, packed, rounded as sendThing and the relay round them, through JSON and back
+  let seed = 11, bad = 0, out = 0;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648), pick = (a) => a[Math.floor(rand() * a.length)];
+  for (let i = 0; i < 10000; i++) {
+    const edge = i < 64;
+    const samples = Array.from({ length: 4 }, (_, j) => ({ x: edge ? pick([0, 255.5]) : Math.floor(rand() * 512) / 2, y: edge ? pick([0, 149.5]) : Math.floor(rand() * 300) / 2, pose: (i + j) % 16, face: rand() < 0.5 ? -1 : 1 }));
+    const room = edge ? 27 : Math.floor(rand() * 28), bits = edge ? 1023 : Math.floor(rand() * 1024), gear = edge ? 255 : Math.floor(rand() * 256), found = edge ? 100 : Math.floor(rand() * 101), tick = edge ? 4095 : Math.floor(rand() * 4096), split = Math.floor(rand() * 4), done = rand() < 0.5;
+    const d = W.tellOf({ samples: samples.map((s) => ({ ...s, tick })), room, split }, bits, gear, found, done);
+    if (!d.every((v) => Number.isInteger(v) && v >= 0 && v <= 8388607)) out++;
+    const relayed = JSON.parse(JSON.stringify([19, ...d].map((v) => Math.round(v * 100) / 100))).slice(1), m = W.readTold(relayed);
+    if (!m || m.room !== room || m.bits !== bits || m.gear !== gear || m.found !== found || m.tick !== tick || m.split !== split || m.done !== (done ? 1 : 0) || m.samples.some((s, j) => s.x !== samples[j].x || s.y !== samples[j].y || s.pose !== samples[j].pose || s.face !== samples[j].face)) bad++;
+  }
+  check('the wire: 10,000 states (x 0 / 255.5, y 0 / 149.5, every pose, both faces, room 27, ten bits, eight bits, 100 found, tick 4095…), rounded as the relay rounds them, through JSON and back: identical; every number whole, in [0, 8 388 607]', bad === 0 && out === 0, { wrong: bad, outside: out });
+  check('a watcher\'s beacon is read as a beacon, never as a player', W.readBeacon([37]) === 37 && W.readTold([37]) === null && W.readBeacon([0]) === null);
+}
+
+// ------------------------------------------------------------------------------------------------- the film
+/** The bot's run from shared time t0 (ms), recorded at 120 Hz, told every 320–400 ms (+ 0–200 ms on the way, a stall of 1.5 s at `stall`): { rec, deliveries }. */
+const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
+  let s = seed;
+  const rand = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const run = R.newRun(null, t0 / 1000), bot = R.routeBot(), rec = [{ ms: t0, x: run.b.x, y: run.b.y, room: run.room, pose: run.pose }], deliveries = [];
+  let next = t0 + 300 + rand() * 80;
+  for (let i = 0; i < 120 * secs; i++) {
+    R.advance(run, (run.k + 1) * U.step, (r) => (until && r.k * U.step * 1000 >= until ? R.noInput() : bot.input(r)));
+    const ms = Math.round(run.k * U.step * 1000 * 1000) / 1000;
+    rec.push({ ms, x: run.b.x, y: run.b.y, room: run.room, pose: run.pose });
+    if (ms >= next) {
+      const strip = R.stripOf(run), d = W.tellOf(strip, R.bitsOf(run.p, strip.room), R.gearOf(run.p), R.foundOf(run.p), false);
+      let at = ms + rand() * 200;
+      if (stall && ms >= stall[0] && ms < stall[1]) at = stall[1] + rand() * 200;
+      deliveries.push({ at, d: JSON.parse(JSON.stringify(d)), sent: ms });
+      next = ms + 320 + rand() * 80;
+    }
+    if (run.up) break;
+  }
+  return { rec, deliveries: deliveries.sort((a, b) => a.at - b.at), run };
+};
+{
+  const T0 = (4096 * 100 + 4090) * 100, STALL = [T0 + 15000, T0 + 16500]; // (its tick starts at 4090: it wraps in its first second)
+  const { rec, deliveries } = record(T0, 60, { stall: STALL });
+  const byTick = new Map();
+  for (const r of rec) if (Math.abs(r.ms / 100 - Math.round(r.ms / 100)) < 1e-6) byTick.set(Math.round(r.ms / 100), r);
+  const film = new W.Film(), at = (ms) => { const i = Math.max(0, Math.min(rec.length - 2, Math.floor((ms - rec[0].ms) * 0.12))); const a = rec[i], b = rec[i + 1], f = Math.max(0, Math.min(1, (ms - a.ms) / (b.ms - a.ms))); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; };
+  let di = 0, lastT = -Infinity, back = 0, worst = 0, path = 0, frames = 0, wrongRoom = 0, wrongTick = 0, twoRooms = 0;
+  const last = deliveries[deliveries.length - 1].at;
+  for (let ms = T0 + 200; ms < last; ms += 1000 / 60) {
+    while (di < deliveries.length && deliveries[di].at <= ms) {
+      const m = W.readTold(deliveries[di].d);
+      if (m.split > 0) twoRooms++;
+      film.push(m, ms); di++;
+    }
+    const s = film.at(ms, 1 / 60);
+    if (!s) continue;
+    if (s.t < lastT - 1e-9) back++;
+    lastT = s.t;
+    const k = Math.floor(s.t / 100), a = film.samples.get(k), b = film.samples.get(k + 1);
+    if (!a || !b || a.room !== b.room || Math.hypot(b.x - a.x, b.y - a.y) > 40 || (a.pose === W.POSE.HURT && b.pose === W.POSE.BACK)) continue; // (a room changed, or a hole: no glide)
+    if (s.t > STALL[0] - 1000 && s.t < STALL[1] + 3000) continue; // (the stall)
+    const ra = byTick.get(k), rb = byTick.get(k + 1);
+    if (!ra || !rb) continue;
+    const f = s.t / 100 - k, o = R.originOf(s.room), wx = o.x + s.x, wy = o.y + s.y;
+    worst = Math.max(worst, Math.hypot(wx - (ra.x + (rb.x - ra.x) * f), wy - (ra.y + (rb.y - ra.y) * f)));
+    const tp = at(s.t);
+    path = Math.max(path, Math.hypot(wx - tp.x, wy - tp.y));
+    frames++;
+  }
+  for (const [k, q] of film.samples) { const r = byTick.get(k); if (!r) { wrongTick++; continue; } const o = R.originOf(q.room); if (q.room !== r.room) wrongRoom++; else if (Math.hypot(o.x + q.x - r.x, o.y + q.y - r.y) > 0.5) wrongTick++; }
+  const all = new W.Film();
+  for (const d of deliveries) all.push(W.readTold(d.d), d.at);
+  for (const [k, q] of all.samples) { const r = byTick.get(k); if (!r || q.room !== r.room) wrongRoom++; }
+  // (against the path itself, recorded at 120 Hz, the straight line between two samples strays where the robot lands or
+  // stops between them: at most a fall at full speed, 200 px/s, stopped half-way through a tenth of a second — 5 px)
+  const bound = (U.maxFall * W.TICK) / 1000 / 4;
+  check('the film: the bot\'s run told every 320–400 ms with 0–200 ms on the way and a stall of 1.5 s — outside the stall the drawn robot is within 1 px of the recorded one at the same shared time as it was sampled (straight between two samples, §15.4), and within 5 px of its path recorded at 120 Hz (a fall at 200 px/s stopped half-way between two samples)', frames > 1000 && worst <= 1 && path <= bound, { frames, 'from the samples': +worst.toFixed(3), 'from the 120 Hz path': +path.toFixed(2), bound });
+  check('…its playback clock never goes back; each sample is in its room, at its tick — a tick that wraps (from 4090) rebuilt right, a message carrying two rooms put in both', back === 0 && wrongRoom === 0 && wrongTick === 0 && twoRooms > 0 && film.newest > (4096 * 100 + 4090), { back, wrongRoom, wrongTick, twoRooms, delay: Math.round(film.delay) });
+  // the same messages played back at 5 frames a second and at 60: the playback clock keeps to the shared clock less
+  // its delay, within 150 ms, outside the stall — it runs on real time, and never leaps
+  const keeps = (fps) => {
+    const f = new W.Film();
+    let di = 0, off = 0, leaps = 0, lastT = null;
+    for (let ms = T0 + 200; ms < last; ms += 1000 / fps) {
+      while (di < deliveries.length && deliveries[di].at <= ms) f.push(W.readTold(deliveries[di++].d), ms);
+      const s = f.at(ms, 1 / fps);
+      if (!s) continue;
+      if (lastT !== null && (s.t - lastT > 1500 / fps || s.t < lastT)) leaps++;
+      lastT = s.t;
+      if (ms > T0 + 3000 && !(ms > STALL[0] - 1000 && ms < STALL[1] + 3000)) off = Math.max(off, Math.abs(s.t - (ms - f.delay)));
+    }
+    return { off: Math.round(off), leaps };
+  };
+  const slow = keeps(5), fast = keeps(60);
+  check('…played back at 5 frames a second as at 60, its clock keeps within 150 ms of the shared clock less its delay, and never leaps', slow.off <= 150 && fast.off <= 150 && slow.leaps === 0 && fast.leaps === 0, { '5 fps': slow, '60 fps': fast });
+}
+
+// ------------------------------------------------------------------------------------------------- the director
+{
+  // three players down there at once (5, 9, 12), heard by two browsers in two orders, every second of two minutes
+  const T0 = 5_000_000_000 + 37;
+  const streams = [[5, record(T0, 75, { seed: 3 })], [9, record(T0 + 10000, 75, { seed: 4, until: T0 + 10000 + 24000 })], [12, record(T0 + 30000, 75, { seed: 5 })]];
+  const msgs = [];
+  for (const [id, s] of streams) for (const d of s.deliveries) msgs.push({ id, at: d.at, d: d.d });
+  msgs.sort((a, b) => a.at - b.at);
+  const ears = [new W.Ear({ darkAt: R.darkAtRoom }), new W.Ear({ darkAt: R.darkAtRoom })];
+  const picks = [[], []];
+  let mi = 0, same = 0, seconds = 0, who = new Set();
+  const heard = [];
+  for (let ms = T0; ms < T0 + 120000; ms += 100) {
+    const batch = [];
+    while (mi < msgs.length && msgs[mi].at <= ms) batch.push(msgs[mi++]);
+    for (const m of batch) ears[0].hear(m.id, m.d, ms);
+    for (const m of batch.reverse()) ears[1].hear(m.id, m.d, ms);
+    if ((ms - T0) % 1000 === 0) {
+      const f = ears.map((e) => W.featured(e.players(ms), ms, e.events()));
+      picks[0].push([ms, f[0]]); picks[1].push([ms, f[1]]);
+      for (const e of ears[0].events()) if (!heard.some((q) => q.id === e.id && q.what === e.what)) heard.push(e);
+      seconds++; if (f[0] === f[1]) same++;
+      if (f[0] !== null) who.add(f[0]);
+    }
+  }
+  check('the director: the same messages heard in two orders give the same featured player every second of two minutes (and each player has a turn)', same === seconds && who.size === 3, { seconds, same, featured: [...who] });
+  const found = heard.find((e) => e.what === 1 && e.id === 12), during = picks[0].filter(([ms]) => found && ms >= found.at + 1000 && ms < found.at + 15000);
+  check('…and who has just found one of the eight (12, the spring legs) is featured for 15 s, while still down there', !!found && during.length >= 12 && during.every(([, id]) => id === found.id), { found, seconds: during.length, featured: [...new Set(during.map(([, id]) => id))] });
+}
+
+// ------------------------------------------------------------------------------------------------- the words
+{
+  // every line the pictures write (256 px wide, 5 × 7 letters) fits — a name of 16 letters (the game's own limit)
+  // wherever a name goes in, the most of every number; and in the band under a live picture nothing passes over anything
+  const N = 'ABCDEFGHIJKLMNOP', S = SCREEN, wide = [];
+  const fits = (s, k = 1) => { if (lineWidth(s, k) > LINE_PX) wide.push(s); };
+  for (const touch of [false, true]) for (const you of [null, { found: 100, of8: 8 }]) S.idle(you, touch).forEach((s) => fits(s));
+  S.demo.forEach((s) => fits(s));
+  fits(S.board.title, 2); fits(S.board.none); fits(S.board.foot);
+  { const [who, found] = S.board.row(3, N, 100); if (40 + lineWidth(who) > 256 - 40 - lineWidth(found) - 4) wide.push(`${who} | ${found}`); }
+  for (const A of ABILITIES.slice(1)) S.found(N, A.name).forEach((s) => fits(s));
+  [...S.leftOn(N), ...S.wentUp(N), S.reading(N), S.away(N), S.cheer(N), S.said(N, 'LEFT! '.repeat(30)), S.mapFoot(100)].forEach((s) => fits(s));
+  for (const R of ROOMS) fits(R.name.toUpperCase());
+  for (const G of Object.values(REGIONS)) { fits(G.name); fits(G.sub.toUpperCase()); }
+  for (const R of ROOMS) for (const watchers of [0, 12]) for (const near of ['', 'E: WATCH', 'TAP: WATCH']) for (const also of [[], [N], [N, N, N]]) {
+    const b = S.band({ name: N, room: R.name, found: 100, also, watchers, near });
+    if (10 + lineWidth(b.live) > 254 - lineWidth(b.count) - 4 || (b.more && 54 + lineWidth(b.more) > 254 - (b.right ? lineWidth(b.right) + 4 : 0)) || 54 + lineWidth(b.right) > 254) wide.push(JSON.stringify(b));
+  }
+  check('every line the pictures write fits their 256 px — the screen\'s invitation, its band, the banners, "went back up", the board, the rooms\' and regions\' names — with a name of 16 letters wherever one goes in; in the band nothing passes over anything', wide.length === 0, wide.slice(0, 4));
+}
+
+// ------------------------------------------------------------------------------------------------- in the game
+if (!opt['no-browser'] && !opt['duo-only']) {
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const { createServer } = await import('vite');
+  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5252, strictPort: false, host: '127.0.0.1', hmr: false, watch: null } });
+  await server.listen();
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+  const context = await browser.newContext({ viewport: { width: 1000, height: 640 } });
+  await stubOutside(context);
+  const page = await context.newPage(), errors = [], asked = [];
+  page.on('request', (r) => asked.push(r.url())); // (what the page fetches: nothing of the extra while its switch is off)
+  const ours = () => asked.filter((u) => /\/extras\/under\.js|\/games\/under\//.test(u));
+  page.on('console', (m) => { if (m.type() === 'error' && !/api\/|404|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?q=low`);
+    await page.waitForSelector('.card.ready', { timeout: 240000 });
+    await page.mouse.click(5, 5);
+    await page.fill('#mmf-name', 'Player', { timeout: 180000 });
+    await page.click('.go', { timeout: 180000 });
+    await page.waitForFunction(() => window.__mmf && window.__mmf.input.enabled, null, { timeout: 60000 });
+    const frames = (n) => page.evaluate((n) => new Promise((res) => { const app = window.__mmf, t = app.frames + n; const tick = () => (app.frames >= t ? res() : requestAnimationFrame(tick)); tick(); }), n);
+    const sent = () => page.evaluate(() => (window.__sentUnder || []).length);
+    await page.evaluate(() => { const p = window.__mmf.presence; if (p && !p.__spied) { p.__spied = true; const send = p.sendThing.bind(p); p.sendThing = (k, n, d) => { if (k === 15 || k === 11) (window.__sentUnder ||= []).push([k, n, d]); return send(k, n, d); }; } });
+
+    const off = await page.evaluate(() => ({ group: !!window.__mmf.world.scene.getObjectByName('under'), overlay: !!document.querySelector('.under-cave'), run: !!window.__mmf.underRun }));
+    await frames(30);
+    const fetchedOff = ours();
+    check('with its switch off — as the game is delivered — nothing of it is fetched, nothing is in the world, and nothing is sent', fetchedOff.length === 0 && !off.group && !off.overlay && !off.run && (await sent()) === 0, { ...off, fetched: fetchedOff.slice(0, 3) });
+
+    await page.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { under: true })).then(() => window.__mmf.extrasBuilt()));
+    await frames(6);
+    const on = await page.evaluate(() => { const a = window.__mmf, g = a.world.scene.getObjectByName('under'); let tris = 0, meshes = 0; g?.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return { group: !!g, meshes, tris: Math.round(tris), gate: a.under?.gate, pad: a.under?.padY }; });
+    check('switched on, the headframe and its cage stand by the valley path, the screen, the marquee and the winch house by them: one group, its still parts merged (about twenty meshes), a few thousand triangles', ours().length > 0 && on.group && on.meshes <= 24 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, { ...on, fetched: ours().length });
+    // ---- the cage: walked to by the game's own controller, up the steps from the path
+    const walk = (from, points) => page.evaluate(([from, points]) => {
+      const a = window.__mmf, { player, input } = a, dt = 1 / 60;
+      if (from) player.teleport(from[0], from[1], from[2]);
+      for (const [tx, tz] of points) for (let f = 0; f < 900; f++) { const dx = tx - player.pos.x, dz = tz - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.3) break; input.move.x = dx / d; input.move.y = -dz / d; input.run = false; input.jump = false; player.update(dt, 0, true); }
+      input.move.x = 0; input.move.y = 0;
+      return { x: player.pos.x, y: player.pos.y, z: player.pos.z };
+    }, [from, points]);
+    let p = await walk([-47, -24, Math.PI], [[-47, -21], [on.gate.x, on.gate.z]]);
+    await frames(4);
+    const asked = await page.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
+    check('from the path one walks up the steps onto the collar, before the cage: "Take the lift down"', Math.abs(p.y - on.pad) < 0.12 && asked === 'Take the lift down', { at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), collar: +on.pad.toFixed(2), asked });
+    // ---- down: the cave opens, the robot is held in the shaft; the bot plays the first stretch
+    await page.evaluate(() => { localStorage.removeItem('mmf.under.save'); window.__mmf.labGames.under.start(); window.__mmf.labGames.under.run().auto = true; });
+    await frames(10);
+    const down = await page.evaluate(() => { const a = window.__mmf, r = a.underRun(), q = a.player.pos; return { run: !!r, overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), stick: getComputedStyle(document.querySelector('.stick-zone')).display, covered: a.covered, at: [q.x, q.y, q.z], line: r?.line, room: r?.state.room }; });
+    check('down the lift: the cave\'s screen is open, the robot held in the shaft under the cage, the run\'s line said', down.run && down.overlay && down.body && down.covered && Math.abs(down.at[0] + 47) < 0.01 && down.at[1] < on.pad - 2 && /^Still Humming · The Lift Foot · 0 of 100/.test(down.line), down);
+    // (the keys: not laid over the picture — the line under it says them —, in full with H; a note of the game
+    // meanwhile stays under the cave's screen)
+    const helpBox = () => page.evaluate(() => { const box = [...document.body.children].find((e) => e.style.top === '84px' && e.style.zIndex === '30'), pill = document.querySelector('button[title="Show the keys of this game again"]'); return { box: box && box.style.display === 'block' ? box.textContent : '', pill: pill ? pill.style.display : '' }; });
+    const keysAt = await helpBox();
+    await page.keyboard.press('KeyH');
+    await frames(2);
+    const keysH = await helpBox();
+    const noteZ = await page.evaluate(() => { window.__mmf.hud.note('A note of the game, said meanwhile', 2000); return getComputedStyle(document.querySelector('#ui .note')).zIndex; });
+    check('down the lift, the keys are not laid over the picture (the line under it says them), H shows them in full; a note of the game stays under the cave\'s screen', !keysAt.box && keysAt.pill === 'block' && /A D or ← →: run/.test(keysH.box) && (noteZ === 'auto' || +noteZ < 15), { first: keysAt, withH: keysH.box.slice(0, 32), noteZ });
+    const tell = await page.evaluate(() => window.__mmf.underRun().tell());
+    check('what the others are told: six whole numbers under 2²³ (four samples, the room, the tick)', tell.length === 6 && tell.every((v) => Number.isInteger(v) && v >= 0 && v < 1 << 23), tell);
+    const deadline = Date.now() + 120000;
+    let state = null;
+    while (Date.now() < deadline) { state = await page.evaluate(() => { const a = window.__mmf, r = a.underRun(); return r ? { room: r.state.room, found: r.state.p.rooms.reduce((n, v) => n + v.toString(2).split('1').length - 1, 0), up: r.state.up } : { left: true }; }); if (state.left) break; await page.waitForTimeout(1000); }
+    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('mmf.under.save') || 'null'));
+    const kept = save ? R.foundOf({ rooms: save.rooms }) : 0, gear = save ? R.gearOf({ rooms: save.rooms }) : 0;
+    const out = await page.evaluate(() => { const a = window.__mmf, q = a.player.pos, c = a.engine.camera.position; return { run: !!a.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), covered: !!a.covered, driver: !!a.player.driver, at: [q.x, q.y, q.z], visible: a.me.root.visible, camera: [c.x, c.z].map((v) => +v.toFixed(2)) }; });
+    check('the bot plays down to the spring legs in A4 and back up, and leaves by the ladder of A1: everything it found is kept in the browser', state?.left && kept >= 4 && gear === 1 && save.at?.room === 'A1', { found: kept, gear, at: save?.at, time: save?.time });
+    check('…and the robot steps out of the cage onto the collar: the screen gone, the game\'s buttons back, the robot seen — from the path side, the camera out of the cage', !out.run && !out.overlay && !out.body && !out.covered && !out.driver && out.visible && Math.abs(out.at[1] - on.pad) < 0.2 && Math.hypot(out.at[0] + 47, out.at[2] - on.gate.z) < 1.5 && out.camera[1] < out.at[2] - 2, out);
+    const msgs = await page.evaluate(() => (window.__sentUnder || []).map(([k, n, d]) => [k, n, d.length, d[0]]));
+    const idx = await page.evaluate(() => import('/src/extras/mates.js').then((m) => m.GAMES.indexOf('under')));
+    const last = await page.evaluate(() => { const l = window.__sentUnder || []; return l.length ? l[l.length - 1] : null; });
+    const lastPose = last ? (last[2][4] >> 18) & 15 : -1;
+    check('while it played, the others were told a few times a second (kind 15, its own number, six numbers); the last word is the robot pulled up', msgs.length > 40 && msgs.every((m) => m[0] === 15 && m[1] === 0 && m[2] === 7 && m[3] === idx) && lastPose === 14, { messages: msgs.length, index: idx, lastPose });
+    // ---- back down: everything kept, the robot where it was safe; then up again by E
+    await page.evaluate(() => window.__mmf.player.teleport(window.__mmf.under.gate.x, window.__mmf.under.gate.z, 0, window.__mmf.under.padY));
+    await frames(4);
+    const asked2 = await page.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
+    await page.evaluate(() => window.__mmf.labGames.under.start());
+    await frames(10);
+    const again = await page.evaluate(() => { const r = window.__mmf.underRun(), b = r.state.b, o = { x: 3 * 256, y: 0 }; return { room: r.state.room, x: b.x - o.x, y: b.y - o.y, found: r.line }; });
+    check('coming back ("Back down the lift"), the cave is as it was left: what was found, and the robot at its last safe spot', asked2 === 'Back down the lift' && again.room === 0 && Math.abs(again.x - save.at.x) < 0.01 && Math.abs(again.y - save.at.y) < 0.01 && again.found.includes(`${kept} of 100`), { asked2, again });
+    await page.keyboard.press('KeyE');
+    await frames(10);
+    const left = await page.evaluate(() => ({ run: !!window.__mmf.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), note: document.querySelector('.note')?.textContent || '' }));
+    check('E: back up the lift, "Back in the oasis. The cave keeps your place." — the world left as it was', !left.run && !left.overlay && !left.body && /keeps your place/.test(left.note), left);
+    await frames(4);
+    check('nothing complained', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+// ---------------------------------------------------------------------------------- two browsers, on the game's server
+// (as lab/tools/duo-games.mjs: the site built, the game's own server — rooms, relay —, the switch thrown as the owner
+// does it; Alice plays — the bot —, Bob stands at the screen. Bob's computer clock is four seconds ahead: --skew)
+if (!opt['no-browser'] && !opt['no-duo']) {
+  const { spawn } = await import('node:child_process');
+  const fs = await import('node:fs');
+  const { build } = await import('vite');
+  const SKEW = +(opt.skew ?? 4000), SHOTS = path.resolve(opt.shots || path.join(ROOT, 'tools/preview/under-duo')), PORT = 8840 + Math.floor(Math.random() * 40), KEY = 'under-duo-key';
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await build({ root: ROOT, logLevel: 'error', define: { __TEST__: 'true' } });
+  const store = path.join(SHOTS, 'store.json');
+  fs.rmSync(store, { force: true });
+  const server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY: KEY, SCORES_FILE: store, FREE_ROOMS: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 300; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/healthz`)).ok) break; } catch { /* not up yet */ } await sleep(100); }
+  const set = await fetch(`http://127.0.0.1:${PORT}/api/release`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` }, body: JSON.stringify({ set: { under: true } }) });
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+  const logs = [];
+  const visitor = async (name, swatch, skew = 0) => {
+    const context = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+    await stubOutside(context);
+    if (skew) await context.addInitScript((ms) => { const o = performance.timeOrigin; Object.defineProperty(performance, 'timeOrigin', { get: () => o + ms }); const D = Date.now.bind(Date); Date.now = () => D() + ms; }, skew);
+    const page = await context.newPage();
+    page.on('console', (m) => { if (m.type() === 'error' && !/api\/|404|Failed to load resource/.test(m.text())) logs.push(`[${name}] ${m.text().slice(0, 300)}`); });
+    page.on('pageerror', (e) => logs.push(`[${name}] ${e.message}`));
+    await page.goto(`http://127.0.0.1:${PORT}/?q=low`);
+    await page.waitForSelector('.card.ready', { timeout: 300000 });
+    await page.mouse.click(5, 5);
+    await page.fill('#mmf-name', name, { timeout: 180000 });
+    await page.click(`.swatches button:nth-child(${swatch})`);
+    await page.click('.go');
+    await page.waitForFunction(() => window.__mmf && window.__mmf.input.enabled && window.__mmf.under && window.__mmf.presence?.mode === 'online', null, { timeout: 180000 });
+    return page;
+  };
+  const until = async (fn, ms) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) return null; await sleep(200); } };
+  try {
+    check('two browsers on the game\'s own server, the switch thrown as the owner does it', set.ok);
+    const [A, B] = await Promise.all([visitor('Alice', 2), visitor('Bob', 3, SKEW)]);
+    const ids = await Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.presence.id)));
+    // Bob stands at the screen, looking at it; Alice at the cage
+    await B.evaluate(() => { const a = window.__mmf, s = a.under.screen.watch; a.player.teleport(s.x, s.z - 1, 0); a.rig.snap(a.player.pos, Math.PI); });
+    await A.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.5, 0, a.under.padY); });
+    await until(() => Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.presence.peers.size))).then(([a, b]) => a >= 1 && b >= 1), 30000);
+    // ---- Alice goes down with the bot; within 3 s Bob's screen features her, in her room, where her rules had her
+    await A.evaluate(() => { localStorage.removeItem('mmf.under.save'); const g = window.__mmf.labGames.under; g.start(); g.run().auto = true; });
+    const t0 = Date.now();
+    const on = await until(() => B.evaluate((id) => window.__mmf.under.watching.screen.featured === id, ids[0]), 8000);
+    const took = (Date.now() - t0) / 1000;
+    await sleep(1500);
+    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock: at(t + delay)
+    // asks the film where it draws the robot at its own clock without moving it; and how far that clock is from where it
+    // should be — the shared time it last ran to (watching.clock), less the delay. Five readings, 300 ms apart, each held
+    // against Alice's own samples at the same tick — straight between two of one room, and from half-way the second of
+    // two rooms, as the film draws it)
+    const offs = [], lags = [];
+    let seen = null;
+    for (let i = 0; i < 5; i++) {
+      seen = await B.evaluate((id) => { const a = window.__mmf, w = a.under.watching, p = w.players().find((q) => q.id === id); if (!p) return null; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, lag: w.clock - p.film.delay - p.film.t, drawnAt: a.under.screen.drawnAt > 0 }; }, ids[0]);
+      const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
+      if (!seen) { offs.push(null); lags.push(null); continue; }
+      lags.push(Math.round(seen.lag));
+      const k = Math.floor(seen.t / 100), f = seen.t / 100 - k, a0 = log.find((q) => q[0] === k), a1 = log.find((q) => q[0] === k + 1);
+      const want = !a0 || !a1 ? null : a0[1] === a1[1] ? [a0[1], a0[2] + (a1[2] - a0[2]) * f, a0[3] + (a1[3] - a0[3]) * f] : f < 0.5 ? a0.slice(1) : a1.slice(1);
+      offs.push(want && want[0] === seen.room ? Math.hypot(want[1] - seen.x, want[2] - seen.y) : null);
+      await sleep(300);
+    }
+    const worst = offs.some((o) => o === null) ? null : Math.max(...offs), late = lags.some((o) => o === null) ? null : Math.max(...lags.map(Math.abs));
+    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick, its playback within 150 ms of the shared clock less its delay (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && worst !== null && worst <= 3 && late !== null && late <= 150 && seen?.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen?.room]?.id, offPx: offs.map((o) => (o === null ? null : +o.toFixed(2))), lateMs: lags });
+    await B.screenshot({ path: path.join(SHOTS, 'b-screen.png') });
+    // ---- by the lift while Alice is below, the cage is for going down: E "Take the lift down", and no "Watch" there —
+    // with one below, and with two (a second one heard by Bob's ear only: a copy of Alice named Kim, as the ear would
+    // list a real one); before the screen, both are offered
+    const prompts = (want) => until(() => B.evaluate(() => [0, 1].map((i) => document.querySelector(`.prompt.on[data-prompt="${i}"] span`)?.textContent || '')).then((p) => (want(p) ? p : null)), 4000).then((p) => p || B.evaluate(() => [0, 1].map((i) => document.querySelector(`.prompt.on[data-prompt="${i}"] span`)?.textContent || '')));
+    const toDoor = () => B.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.3, 0, a.under.padY); });
+    const toScreen = () => B.evaluate(() => { const a = window.__mmf, s = a.under.screen.watch; a.player.teleport(s.x, s.z - 1, 0); a.rig.snap(a.player.pos, Math.PI); });
+    await toDoor();
+    const door1 = await prompts((p) => p[0] === 'Take the lift down');
+    await B.evaluate(() => { const w = window.__mmf.under.watching, orig = w.players.bind(w); w.__players = orig; w.players = () => { const l = orig(); if (l[0]) { const f = l[0].film; l.push({ ...l[0], id: 999999, film: { at: (now) => f.at(now, 0) }, peer: { ...l[0].peer, name: 'Kim' }, name: 'KIM' }); } return l; }; }); // (Kim's film only reads Alice's: her clock runs once a frame, as before)
+    await sleep(600);
+    const door2 = await prompts((p) => p[0] === 'Take the lift down');
+    await toScreen();
+    const screen2 = await prompts((p) => p.filter(Boolean).length === 2);
+    await B.evaluate(() => { const w = window.__mmf.under.watching; w.players = w.__players; delete w.__players; });
+    check('by the lift while one is below, and while two are: E "Take the lift down" and no "Watch" — the cage is for going down; before the screen, "Watch Alice" and "Watch Kim"', door1[0] === 'Take the lift down' && !door1[1] && door2[0] === 'Take the lift down' && !door2[1] && [...screen2].sort().join() === 'Watch Alice,Watch Kim', { door1, door2, screen2 });
+    await toScreen();
+    await prompts((p) => p[0] === 'Watch Alice');
+    // ---- Bob: E "Watch Alice" — full screen; Alice's frame says Bob watches; Bob cheers, Alice sees it
+    const label = await B.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
+    await B.keyboard.press('KeyE');
+    const watching = await until(() => B.evaluate((id) => { const w = window.__mmf.under.watching; return w.watching?.id === id && document.querySelector('.under-cave.watch.on') ? true : null; }, ids[0]), 3000);
+    const told = await until(() => A.evaluate(() => document.querySelector('.under-cave .uc-watch')?.textContent || null), 4000);
+    check('Bob: E "Watch Alice" — her room, full screen; Alice\'s frame says Bob is watching', label === 'Watch Alice' && !!watching && /BOB IS WATCHING/.test(told || ''), { label, told });
+    await sleep(1200);
+    await B.screenshot({ path: path.join(SHOTS, 'b-watch.png') });
+    await A.screenshot({ path: path.join(SHOTS, 'a-watched.png') });
+    // (watching on a computer: its keys under the band, in full with H; the small map in a column of its own, clear of
+    // the picture and of the band)
+    const look = await B.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect(), apart = (a, b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+      const stage = r('.under-cave .uc-stage'), mini = r('.under-cave .uc-mini'), keys = document.querySelector('.under-cave .uc-keys');
+      const buttons = [...document.querySelectorAll('.under-cave .uc-band button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      return { keys: getComputedStyle(keys).display !== 'none' ? keys.textContent : '', mapClear: apart(mini, stage) && buttons.every((b) => apart(mini, b)) && apart(r('.under-cave .uc-keys'), mini), pill: document.querySelector('button[title="Show the keys of this game again"]')?.style.display };
+    });
+    await B.keyboard.press('KeyH');
+    await sleep(500);
+    const watchH = await B.evaluate(() => { const box = [...document.body.children].find((e) => e.style.top === '84px' && e.style.zIndex === '30'); return box && box.style.display === 'block' ? box.textContent : ''; });
+    check('watching on a computer, its keys are said under the band and in full with H; the small map has a column of its own, clear of the picture and the band', /Space cheer/.test(look.keys) && look.pill === 'block' && /the previous \/ next player/.test(watchH) && look.mapClear, { ...look, withH: watchH.slice(0, 40) });
+    await B.keyboard.press('Space');
+    const cheered = await until(() => A.evaluate(() => window.__mmf.under.watching.cheers.map((c) => c.name).join() || null), 4000);
+    check('Bob cheers: his robot cheers by the screen, and "BOB 👏" rises in Alice\'s picture', /BOB/.test(cheered || ''), { cheered });
+    const stood = await B.evaluate(() => { const p = window.__mmf.player.pos; return [p.x, p.z]; });
+    await B.keyboard.press('KeyE');
+    await sleep(600);
+    const after = await B.evaluate(() => { const a = window.__mmf, p = a.player.pos; return { at: [p.x, p.z], watching: !!a.under.watching.watching, overlay: !!document.querySelector('.under-cave.on'), driver: !!a.player.driver }; });
+    check('Bob: E again — he stops watching, and stands where he stood', !after.watching && !after.overlay && !after.driver && Math.hypot(after.at[0] - stood[0], after.at[1] - stood[1]) < 0.05, after);
+    // ---- Alice leaves (the bot ends its stretch up the ladder of A1): Bob, watching her again, sees her go back up
+    await B.keyboard.press('KeyE');
+    await until(() => B.evaluate(() => !!window.__mmf.under.watching.watching), 3000);
+    // (the moments, each read in its own page at its frames, on the one clock of this machine: when Alice's run ends;
+    // when Bob's view has her pulled up; when his screen shows the map — his own clock runs SKEW ahead)
+    await A.evaluate(() => { window.__leftAt = null; const tick = () => { if (!window.__mmf.underRun()) window.__leftAt = Date.now(); else requestAnimationFrame(tick); }; tick(); });
+    await B.evaluate((skew) => { window.__upAt = null; window.__mapAt = null; const tick = () => { const w = window.__mmf.under.watching; if (window.__upAt === null && w.watching && w.watching.upAt !== null) window.__upAt = Date.now() - skew; if (!w.watching && w.screen.featured === null && /^map:/.test(w.screen.panel || '')) window.__mapAt = Date.now() - skew; else requestAnimationFrame(tick); }; tick(); }, SKEW);
+    const left = await until(() => A.evaluate(() => window.__leftAt), 90000);
+    const upAt = await until(() => B.evaluate(() => window.__upAt), 3000);
+    const upIn = left && upAt ? (upAt - left) / 1000 : null;
+    check('Alice leaves by the ladder of A1: within a second Bob sees her pulled up, "ALICE WENT BACK UP TO THE OASIS."', upIn !== null && upIn <= 1, { seconds: upIn === null ? null : +upIn.toFixed(2) });
+    await B.screenshot({ path: path.join(SHOTS, 'b-wentup.png') });
+    const closed = await until(() => B.evaluate(() => !window.__mmf.under.watching.watching && !document.querySelector('.under-cave.on')), 6000);
+    const mapAt = await until(() => B.evaluate(() => window.__mapAt), 8000);
+    const mapIn = left && mapAt ? (mapAt - left) / 1000 : null;
+    check('…a few seconds later Bob\'s view closes (nobody else down there), and within 5 s of her leaving his screen shows the map', !!closed && mapIn !== null && mapIn <= 5, { seconds: mapIn === null ? null : +mapIn.toFixed(2) });
+    // ---- both below: in one room each draws the other, and plug's line says "with"; in two rooms, neither
+    await B.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.5, 0, a.under.padY); localStorage.removeItem('mmf.under.save'); });
+    await A.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x + 0.8, g.z - 0.5, 0, a.under.padY); });
+    await sleep(1500);
+    await Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.labGames.under.start())));
+    const both = await until(async () => { const r = await Promise.all([A, B].map((p) => p.evaluate(() => { const u = window.__mmf.under, run = window.__mmf.underRun(); if (!run) return null; const o = u.watching.othersIn(run.state.room).robots; return { room: run.state.room, others: o.map((q) => q.name), line: document.querySelector('.under-cave .uc-also')?.textContent || '' }; }))); return r[0] && r[1] && r[0].others.includes('BOB') && r[1].others.includes('ALICE') ? r : null; }, 12000);
+    check('both below in the Lift Foot: each draws the other (see-through, named), and the frame says "with"', !!both && both[0].room === 0 && both[1].room === 0 && /with Bob/.test(both[0].line) && /with Alice/.test(both[1].line), both);
+    await sleep(800);
+    await Promise.all([A.screenshot({ path: path.join(SHOTS, 'a-together.png') }), B.screenshot({ path: path.join(SHOTS, 'b-together.png') })]);
+    await A.evaluate(() => { window.__mmf.underRun().auto = true; }); // (Alice's bot takes her down the ladder to the Wishing Well)
+    const apart = await until(async () => { const r = await Promise.all([A, B].map((p) => p.evaluate(() => { const run = window.__mmf.underRun(), u = window.__mmf.under; return { room: run.state.room, others: u.watching.othersIn(run.state.room).robots.length }; }))); return r[0].room === 1 && r[1].room === 0 && r[0].others === 0 && r[1].others === 0 ? r : null; }, 15000);
+    check('…in two rooms, neither draws the other', !!apart, apart);
+    // ---- the robots held in the shaft are hidden from the world: the robot and its name
+    const hid = await A.evaluate((id) => { const p = window.__mmf.presence.peers.get(id); return p ? { hidden: !!p.hidden, y: p.y } : null; }, ids[1]);
+    check('a robot held in the shaft under the cage is hidden in the others\' world (robot and name)', hid && hid.hidden, hid);
+    await Promise.all([A, B].map((p) => p.keyboard.press('KeyE')));
+    await sleep(800);
+    check('nothing complained in either browser', logs.length === 0, logs.slice(0, 4).join(' | '));
+  } finally {
+    await browser.close();
+    try { server.kill(); } catch { /* gone */ }
+  }
+}
+console.log("      for the board of scores (step 8 of the spec): under: { order: 'desc', min: 1_000_000, max: 100_999_999, unit: 'found', release: 'under' }");
+done();

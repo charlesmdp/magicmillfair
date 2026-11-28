@@ -47,6 +47,8 @@ import { mates } from './mates.js';
  *   o.more    true: the higher score is the better one (a time one held); else the lower (a time one took)
  *   o.leave, o.left   what the action says while one plays, and the note when one has left
  *   o.rules   its rules (the module): its music reads from them how far a run has come (tunes.js)
+ *   o.quietKeys  true: its keys are not laid over the game when a run starts (it says them on a screen of its own);
+ *             its small button and the H key still show them
  */
 export function plug(app, game, o) {
   const { world, player, hud } = app, KEY = `mmf.${o.id}.best`;
@@ -94,10 +96,10 @@ export function plug(app, game, o) {
     player.driver = run;
     app.audio?.play('teleport');
     tune?.play(o.id, run, o.rules);
-    keysHelp(app).set(o.keys(!!app.input.isTouch, run));
+    keysHelp(app).set(o.keys(!!app.input.isTouch, run), { quiet: !!o.quietKeys });
     // (the keys are said in full the first time one plays; after that they would only hide what comes, try after
     // try: the panel is shut again at once — its small button and the H key still show them)
-    if (told) document.querySelector('button[title="Show the keys of this game again"]')?.click();
+    if (told && !o.quietKeys) document.querySelector('button[title="Show the keys of this game again"]')?.click();
     told = true;
     return run;
   };
