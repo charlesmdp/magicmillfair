@@ -197,8 +197,28 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
   const all = new W.Film();
   for (const d of deliveries) all.push(W.readTold(d.d), d.at);
   for (const [k, q] of all.samples) { const r = byTick.get(k); if (!r || q.room !== r.room) wrongRoom++; }
-  check('the film: the bot\'s run told every 320–400 ms with 0–200 ms on the way and a stall of 1.5 s — outside the stall the drawn robot is within 1 px of the recorded one at the same shared time (as it was sampled: straight between two samples, §15.4)', frames > 1000 && worst <= 1, { frames, worst: +worst.toFixed(3), 'from the 120 Hz path, at most (falls, landings)': +path.toFixed(2) });
+  // (against the path itself, recorded at 120 Hz, the straight line between two samples strays where the robot lands or
+  // stops between them: at most a fall at full speed, 200 px/s, stopped half-way through a tenth of a second — 5 px)
+  const bound = (U.maxFall * W.TICK) / 1000 / 4;
+  check('the film: the bot\'s run told every 320–400 ms with 0–200 ms on the way and a stall of 1.5 s — outside the stall the drawn robot is within 1 px of the recorded one at the same shared time as it was sampled (straight between two samples, §15.4), and within 5 px of its path recorded at 120 Hz (a fall at 200 px/s stopped half-way between two samples)', frames > 1000 && worst <= 1 && path <= bound, { frames, 'from the samples': +worst.toFixed(3), 'from the 120 Hz path': +path.toFixed(2), bound });
   check('…its playback clock never goes back; each sample is in its room, at its tick — a tick that wraps (from 4090) rebuilt right, a message carrying two rooms put in both', back === 0 && wrongRoom === 0 && wrongTick === 0 && twoRooms > 0 && film.newest > (4096 * 100 + 4090), { back, wrongRoom, wrongTick, twoRooms, delay: Math.round(film.delay) });
+  // the same messages played back at 5 frames a second and at 60: the playback clock keeps to the shared clock less
+  // its delay, within 150 ms, outside the stall — it runs on real time, and never leaps
+  const keeps = (fps) => {
+    const f = new W.Film();
+    let di = 0, off = 0, leaps = 0, lastT = null;
+    for (let ms = T0 + 200; ms < last; ms += 1000 / fps) {
+      while (di < deliveries.length && deliveries[di].at <= ms) f.push(W.readTold(deliveries[di++].d), ms);
+      const s = f.at(ms, 1 / fps);
+      if (!s) continue;
+      if (lastT !== null && (s.t - lastT > 1500 / fps || s.t < lastT)) leaps++;
+      lastT = s.t;
+      if (ms > T0 + 3000 && !(ms > STALL[0] - 1000 && ms < STALL[1] + 3000)) off = Math.max(off, Math.abs(s.t - (ms - f.delay)));
+    }
+    return { off: Math.round(off), leaps };
+  };
+  const slow = keeps(5), fast = keeps(60);
+  check('…played back at 5 frames a second as at 60, its clock keeps within 150 ms of the shared clock less its delay, and never leaps', slow.off <= 150 && fast.off <= 150 && slow.leaps === 0 && fast.leaps === 0, { '5 fps': slow, '60 fps': fast });
 }
 
 // ------------------------------------------------------------------------------------------------- the director
@@ -384,23 +404,25 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const on = await until(() => B.evaluate((id) => window.__mmf.under.watching.screen.featured === id, ids[0]), 8000);
     const took = (Date.now() - t0) / 1000;
     await sleep(1500);
-    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock)
-    // (at(t + delay) asks the film where it draws the robot now, without moving its clock; five readings, 300 ms apart,
-    // each held against Alice's own samples at the same tick — straight between two of one room, and from half-way the
-    // second of two rooms, as the film draws it)
-    const offs = [];
+    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock — read in one of
+    // Bob's frames, just after his films have run: at(t + delay) asks the film where it draws the robot at its own clock
+    // without moving it; and how far that clock is from the shared clock less the delay, where it should be. Five
+    // readings, 300 ms apart, each held against Alice's own samples at the same tick — straight between two of one room,
+    // and from half-way the second of two rooms, as the film draws it)
+    const offs = [], lags = [];
     let seen = null;
     for (let i = 0; i < 5; i++) {
-      seen = await B.evaluate((id) => { const w = window.__mmf.under.watching, p = w.players().find((q) => q.id === id); if (!p) return null; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, drawnAt: window.__mmf.under.screen.drawnAt > 0 }; }, ids[0]);
+      seen = await B.evaluate((id) => new Promise((res) => requestAnimationFrame(() => { const a = window.__mmf, w = a.under.watching, p = w.players().find((q) => q.id === id); if (!p) { res(null); return; } const r = p.film.at(p.film.t + p.film.delay, 0); res({ room: r.room, x: r.x, y: r.y, t: r.t, lag: a.worldClock() - p.film.delay - p.film.t, drawnAt: a.under.screen.drawnAt > 0 }); })), ids[0]);
       const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
-      if (!seen) { offs.push(null); continue; }
+      if (!seen) { offs.push(null); lags.push(null); continue; }
+      lags.push(Math.round(seen.lag));
       const k = Math.floor(seen.t / 100), f = seen.t / 100 - k, a0 = log.find((q) => q[0] === k), a1 = log.find((q) => q[0] === k + 1);
       const want = !a0 || !a1 ? null : a0[1] === a1[1] ? [a0[1], a0[2] + (a1[2] - a0[2]) * f, a0[3] + (a1[3] - a0[3]) * f] : f < 0.5 ? a0.slice(1) : a1.slice(1);
       offs.push(want && want[0] === seen.room ? Math.hypot(want[1] - seen.x, want[2] - seen.y) : null);
       await sleep(300);
     }
-    const worst = offs.some((o) => o === null) ? null : Math.max(...offs);
-    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && worst !== null && worst <= 3 && seen?.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen?.room]?.id, offPx: offs.map((o) => (o === null ? null : +o.toFixed(2))) });
+    const worst = offs.some((o) => o === null) ? null : Math.max(...offs), late = lags.some((o) => o === null) ? null : Math.max(...lags.map(Math.abs));
+    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick, its playback within 150 ms of the shared clock less its delay (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && worst !== null && worst <= 3 && late !== null && late <= 150 && seen?.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen?.room]?.id, offPx: offs.map((o) => (o === null ? null : +o.toFixed(2))), lateMs: lags });
     await B.screenshot({ path: path.join(SHOTS, 'b-screen.png') });
     // ---- by the lift while Alice is below, the cage is for going down: E "Take the lift down", and no "Watch" there —
     // with one below, and with two (a second one heard by Bob's ear only: a copy of Alice named Kim, as the ear would

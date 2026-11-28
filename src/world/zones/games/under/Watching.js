@@ -107,7 +107,11 @@ export class Watching {
     // whose tab sleeps stays hidden)
     if (peers) for (const peer of peers.values()) if (Number.isFinite(peer.y) && (peer.x - U.gate.x) ** 2 + (peer.z - (U.gate.z + 1.7)) ** 2 < 1.6 * 1.6 && peer.y < U.padY - 1) peer.ghostAt = performance.now();
     const players = this.players(), live = players.filter((p) => p.state === 'live'), now = worldClock();
-    for (const p of players) p.film.at(now, dt); // (each film's playback clock runs once a frame, on real time)
+    // (each film's playback clock runs once a frame, on the real time since the last frame — not on the frame's dt,
+    // which the engine holds to 0.1 s: on a slow device the playback fell behind and leapt to catch up)
+    const at = performance.now(), real = this._frameAt === undefined ? dt : Math.min(10, Math.max(0, (at - this._frameAt) / 1000));
+    this._frameAt = at;
+    for (const p of players) p.film.at(now, real);
     U.below = live.length;
     if (live.length) this.liveAt = now;
     if (this.watching) this._watchFrame(players);
