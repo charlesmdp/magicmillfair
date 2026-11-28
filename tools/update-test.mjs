@@ -17,6 +17,13 @@ import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { sign, randomId } from '../server/token.js';
 import { Client } from './lib/net.mjs';
+import { RELEASE } from '../src/app/config.js';
+import { EXTRAS } from '../src/extras/index.js';
+
+// (the extras on as the game is delivered — the caves, the figures, Barnaby, the plane…: read from the switches, not written here)
+const BY_DEFAULT = Object.keys(EXTRAS).filter((k) => RELEASE[k] === true);
+const onBy = (...more) => [...new Set([...BY_DEFAULT, ...more])].sort().join();
+const offBy = (...less) => BY_DEFAULT.filter((k) => !less.includes(k)).sort().join();
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -85,7 +92,7 @@ try {
   await frames(20);
   const first = await state();
   check('version one, a visitor in the world: nothing asks for a refresh; what is released by default is there (the caves, the figures) and nothing else',
-    first.build.includes(ONE) && first.live === ONE && !first.bar && first.online && first.room === 'fair' && first.extras === 'caves,stats' && first.figures && first.release.slide === false, JSON.stringify(first));
+    first.build.includes(ONE) && first.live === ONE && !first.bar && first.online && first.room === 'fair' && first.extras === onBy() && first.figures && first.release.slide === false, JSON.stringify(first));
 
   // ---- the back office: a page of its own, opened with the owner's key
   const office = await context.newPage();
@@ -109,7 +116,7 @@ try {
     foreign: [...document.querySelectorAll('script[src], link[href], img[src]')].map((n) => n.src || n.href).filter((u) => !u.startsWith(location.origin)),
   }));
   check('the back office: /admin opens with the owner\'s key and no other; the page is fenced in (nothing from elsewhere, never framed); it says which version is online, how many are connected, and shows every switch as it stands',
-    desk.url === '/admin/' && /script-src 'self'/.test(fence) && /frame-ancestors 'none'/.test(fence) && /not recognised/.test(refusedKey.text) && refusedKey.shut && /owner/.test(desk.who) && desk.tabs === 'Releases,Rooms,High scores,Chat,Sponsors & plaques,Kept out,Figures,Administrators'
+    desk.url === '/admin/' && /script-src 'self'/.test(fence) && /frame-ancestors 'none'/.test(fence) && /not recognised/.test(refusedKey.text) && refusedKey.shut && /owner/.test(desk.who) && desk.tabs === 'Releases,Rooms,High scores,Chat,Sponsors & plaques,Sales,Kept out,People,E-mails,Figures,Administrators'
     && desk.build === ONE && desk.here === '1' && desk.old === '0' && desk.switches.includes('The game in figures=true') && desk.switches.includes('Stars on the map=true') && desk.switches.includes('The boards of what is new=true') && desk.switches.includes('The wall of the companions=false') && desk.switches.includes('Mostly Down — the water slide=false') && desk.switches.includes('The sky villages=Hidden') && !desk.foreign.length, JSON.stringify({ fence, refusedKey, desk }));
   const throwSwitch = (title) => office.evaluate((title) => [...document.querySelectorAll('#switches .switch')].find((s) => s.querySelector('b').textContent === title).querySelector('.toggle').click(), title);
 
@@ -232,14 +239,14 @@ try {
   await frames(10);
   const back = await state();
   check('a switch goes off: the bar says the fair has changed and counts down, the page loads itself again — and the visitor is back at the same spot, in the same room, without the welcome card',
-    /The fair has changed/.test(off.bar) && /refreshing in \d+ s/.test(off.bar) && Math.hypot(back.x - first.x, back.z - first.z) < 1.5 && back.room === 'fair' && !back.splash && back.extras === 'caves' && !back.figures && !back.bar && !back.news, JSON.stringify({ off: off.bar, back }));
+    /The fair has changed/.test(off.bar) && /refreshing in \d+ s/.test(off.bar) && Math.hypot(back.x - first.x, back.z - first.z) < 1.5 && back.room === 'fair' && !back.splash && back.extras === offBy('stats') && !back.figures && !back.bar && !back.news, JSON.stringify({ off: off.bar, back }));
 
   // ---- …and on again: applied as the game runs, nobody is sent anywhere
   await office.waitForFunction(() => [...document.querySelectorAll('#switches .switch')].some((s) => s.querySelector('b').textContent === 'The game in figures' && s.querySelector('.toggle').getAttribute('aria-pressed') === 'false'), null, { timeout: 20000 });
   await throwSwitch('The game in figures');
   await page.waitForFunction(() => document.querySelector('.open-figures'), null, { timeout: 30000 });
   const on = await state();
-  check('a switch goes on: what it releases is there at once, as the game runs — no refresh', on.extras === 'caves,stats' && on.figures && !on.bar && on.release.stats === true, JSON.stringify(on));
+  check('a switch goes on: what it releases is there at once, as the game runs — no refresh', on.extras === onBy() && on.figures && !on.bar && on.release.stats === true, JSON.stringify(on));
 
   // ---- the boards of what is new, taken away from the back office and put back: at once, in the running game
   const newsNow = () => page.evaluate(() => { const m = window.__mmf, n = m.world.games.notices; return { up: n.newsUp, shown: !!m.world.games.group.getObjectByName('notice-news-boards')?.visible, held: n.newsPosts.filter((q) => q.handle && q.handle[3] < 0).length, bar: !!document.querySelector('.update-bar.on'), release: m.updates?.release?.newsBoards }; });
@@ -279,7 +286,7 @@ try {
   const climbed = await playLab('hill', 'climbHill', 'hillClimb');
   const others = { pond: (await api('/api/scores?board=pond')).status, run: (await api('/api/run', { board: 'pond' })).status };
   check('two games of the lab are thrown on from the back office: built as the game runs, no refresh; each is played by its own bot — the page would not refresh meanwhile, the keys are offered — and its time is on its board under the name of the visitor; a game that is still off has no board',
-    labOn.extras === 'caves,hill,hollow,stats' && !labOn.bar && labOn.release.hill === true && labOn.release.hollow === true && labOn.release.pond === false
+    labOn.extras === onBy('hill', 'hollow') && !labOn.bar && labOn.release.hill === true && labOn.release.hollow === true && labOn.release.pond === false
     && flown.during.on && flown.during.busy && flown.during.keys && flown.free && flown.day.length === 1 && flown.day[0].name === 'Traveller' && flown.day[0].score === lap
     && climbed.during.on && climbed.during.busy && climbed.free && climbed.day.length === 1 && climbed.day[0].name === 'Traveller' && climbed.day[0].score > 9000 && climbed.day[0].score < 90000
     && others.pond === 404 && others.run === 400,

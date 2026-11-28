@@ -193,7 +193,9 @@ export class Bar {
     const o = out.toMeshes(materials, { name: 'bar', layers: staticCaster(tier) });
     while (o.children.length) this.outside.add(o.children[0]);
     const i = inn.toMeshes(materials, { name: 'bar', layers: [] }); // (under the ground: no shadow to cast, nothing to mirror)
-    while (i.children.length) this.inside.add(i.children[0]);
+    // (the rock of the gallery stays drawn from afar, with what is outside: without it, the hole cut in the cliff for its
+    // mouth would show the sky through the mountain — the rest of the house is drawn within 48 m only)
+    while (i.children.length) { const m = i.children[0]; (m.name === 'bar:cave' ? this.outside : this.inside).add(m); }
     this.inside.add(plates);
     this._moving(fl(DZ));
     this._robots();

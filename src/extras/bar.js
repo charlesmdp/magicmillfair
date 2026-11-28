@@ -30,6 +30,12 @@ export function attach(app) {
   if (!ZONES.some((z) => z.id === BAR.id)) ZONES.push({ ...BAR.zone });
   const R = place.robots, D = BAR.door, C = BAR.counter, S = BAR.stage, v = new app.THREE.Vector3();
   const state = { paid: false, drinks: 0, thrown: 0, sway: 0, roll: 0, flourish: 0, hic: 0 };
+  // (a page that comes back — a new version, the payment page — keeps what was paid tonight: the cover is not paid twice,
+  // and the barman still counts the glasses; kept in this tab for half an hour)
+  const KEPT = 'mmf.bar';
+  try { const k = JSON.parse(sessionStorage.getItem(KEPT) || 'null'); if (k && Date.now() - k.at < 30 * 60_000) { state.paid = !!k.paid; state.drinks = Math.min(BAR.most, Math.max(0, k.drinks | 0)); if (state.paid) place.door.open = true; } } catch { /* a private window: it starts again */ }
+  const keep = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ paid: state.paid, drinks: state.drinks, at: Date.now() })); } catch { /* no matter */ } };
+  const hushed = new Set(); // (whose name is not shown: on the other side of the rock from who looks)
   const heard = { inside: 0, heat: 0.3 };
   const tune = tunePlayer(app);
   let playing = false, swayT = 0, wasIn = false, greeted = -1e9, peeked = -1e9, clock = 0, source = null;
@@ -67,6 +73,7 @@ export function attach(app) {
     if (!spend(look, BAR.cover)) return knock();
     state.paid = true;
     place.door.open = true;
+    keep();
     app.audio?.play('pick');
     app.audio?.play('click');
     say('doorman', LINES.welcome);
@@ -79,6 +86,7 @@ export function attach(app) {
     if (state.drinks >= BAR.most) { say('barman', LINES.enough); R.barman?.emote(emoteIndex('no')); return false; }
     if (!spend(look, 1)) { say('barman', LINES.dry); return false; }
     state.drinks++;
+    keep();
     const [name] = CARD.drinks[Math.floor(Math.random() * CARD.drinks.length)];
     say('barman', LINES.drink(name));
     R.barman?.emote(emoteIndex('thumbsup'));
@@ -132,6 +140,13 @@ export function attach(app) {
     clock += dt;
     if (place.dig()) console.warn('[bar] the hole of its mouth was put back in the terrain');
     const p = player.pos, L = BAR.lantern, inCave = player.cave === place.corridor;
+    // (the names of the others do not go through the rock: who is in the cabaret is not named to who is outside — on the
+    // hillside over it, before its slab — nor who is outside to who sits in it)
+    const cam = camera?.position, eye = inCave || (!!cam && world.collision.caveAt(cam.x, cam.z, cam.y) === place.corridor), peers = app.presence?.peers;
+    if (peers) for (const o of peers.values()) {
+      const hide = !!o.visible && Number.isFinite(o.y) && Math.hypot(o.x - AX, o.z - BAR.mouth.z) < 100 && (world.collision.caveAt(o.x, o.z, o.y) === place.corridor) !== eye;
+      if (hide) { if (!o.tagOff) { o.tagOff = true; hushed.add(o.id); } } else if (hushed.delete(o.id)) o.tagOff = false;
+    }
     const inRoom = inCave && p.z > D.z, show = api.show();
     const drawn = inCave || Math.hypot(p.x - AX, p.z - BAR.mouth.z) < 48;
     const atDoor = inCave && !state.paid && p.z < D.z && p.z > D.z - 4.6 && free();

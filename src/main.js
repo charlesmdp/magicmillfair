@@ -1343,6 +1343,9 @@ async function boot() {
   // (resumedAt: where a page that came back — from the payment page, a new version — had its visitor standing, which
   // way they looked, and when)
   let plateWall = null, walling = null, wallWanted = false, resumedAt = null;
+  // (…and the same spot, for the places an extra digs under the ground — the hidden bar, The Sanctuary in its cliff —:
+  // on the way in, the page knows only the ground over them; see extrasBuilt)
+  let resumedUnder = null;
   const toFoot = () => { const f = plateWall.foot; player.teleport(f.x, f.z, f.yaw); rig.snap(player.pos, f.yaw + Math.PI); };
   // (a visitor who came back where they stood on the wall had nothing to stand on until it was there: they slid down the
   // rock — put back up there, on the floor they were on, looking the way they looked, if that was a moment ago and they
@@ -1658,6 +1661,18 @@ async function boot() {
   const labSigns = { group: null, key: null, planted: new Set() };
   /** What follows the building of the extras that were switched on. */
   const extrasBuilt = () => {
+    // A page that came back (a new version, the payment page, a change of quality) to a place an extra digs under
+    // the ground — the hidden bar, The Sanctuary in its cliff — put its visitor on the ground over it, the place not
+    // being there yet: now that it is, they are put back on its floor, where they stood.
+    const back = resumedUnder;
+    if (back && performance.now() - back.at < 90_000) {
+      const p = player.pos, floor = world.collision.groundAt(back.x, back.z, back.y + 0.3);
+      if (Math.abs(floor - back.y) < 0.6 && Math.abs(p.y - back.y) > 1.5 && Math.hypot(p.x - back.x, p.z - back.z) < 30 && !player.dead && !player.seat && !player.riding && !player.driver && !fair.session) {
+        resumedUnder = null;
+        player.teleport(back.x, back.z, back.yaw + Math.PI, floor);
+        rig.snap(player.pos, back.yaw);
+      }
+    } else resumedUnder = null;
     let added = false;
     for (const id of Object.keys(LAB_GAMES)) {
       const game = app.extras?.[id], gate = game && (game.gate || game.stand);
@@ -2701,7 +2716,7 @@ async function boot() {
   if (resume && Number.isFinite(resume.x) && Number.isFinite(resume.z) && !params.has('welcome')) { // (?welcome: the card, whatever)
     // back from a quality change, or from a new version: straight into the world, where we were (and in the same room)
     if (typeof resume.room === 'string') backTo = resume.room;
-    if (Number.isFinite(resume.y)) resumedAt = { x: resume.x, y: resume.y, z: resume.z, yaw: resume.yaw || 0, at: performance.now() }; // (on the wall of the companions, once it is there)
+    if (Number.isFinite(resume.y)) resumedAt = resumedUnder = { x: resume.x, y: resume.y, z: resume.z, yaw: resume.yaw || 0, at: performance.now() }; // (on the wall of the companions, once it is there — or under the ground, in a place an extra digs)
     player.teleport(resume.x, resume.z, (resume.yaw || 0) + Math.PI);
     rig.snap(player.pos, resume.yaw || 0);
     hud.splash.classList.add('done');

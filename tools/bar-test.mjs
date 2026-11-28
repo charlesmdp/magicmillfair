@@ -171,6 +171,22 @@ try {
   r = await page.evaluate(() => { const a = window.__mmf; return { playing: a.bar.playing, chat: a.hud.chatChannel, roll: a.bar.state.roll, action: a.bar.action(), labels: [...document.querySelectorAll('.tag')].filter((e) => /Hinge|Sump|Peony/.test(e.textContent) && e.style.display !== 'none').length, inside: a.world.scene.getObjectByName('bar-inside').visible }; });
   check('out of the cave and on the grass again: the tune has stopped, the chat is for everyone again, nothing sways, nothing is offered, no name is shown', !p.cave && !r.playing && r.chat === 'all' && r.roll === 0 && !r.action && r.labels === 0, { at: p, ...r });
   check('no error in the page', !errors.length, errors.slice(0, 5).join(' | '));
+
+  // ---- a page that comes back while its visitor sat in the room (a new version, the payment page, a change of
+  // quality): on the way in the cave is not dug yet and the page knows only the hillside over it; once the bar is
+  // built, the visitor is put back on its floor — and the cover paid tonight is not asked for again
+  const again = await context.newPage(), errs2 = [];
+  again.on('pageerror', (e) => errs2.push(e.message));
+  const seat = { x: AX - 3.7, y: FLOOR, z: 201, yaw: 0 };
+  await again.addInitScript((spot) => { if (!sessionStorage.getItem('test.once')) { sessionStorage.setItem('test.once', '1'); sessionStorage.setItem('mmf.resume', JSON.stringify(spot)); sessionStorage.setItem('mmf.bar', JSON.stringify({ paid: true, drinks: 2, at: Date.now() })); } }, seat);
+  await again.goto(`http://127.0.0.1:${server.httpServer.address().port}/?q=low`);
+  await again.waitForFunction(() => window.__mmf && window.__mmf.input && window.__mmf.input.enabled, null, { timeout: 240000 });
+  const over = await again.evaluate(() => +window.__mmf.player.pos.y.toFixed(2));
+  await again.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { bar: true })).then(() => window.__mmf.extrasBuilt()));
+  await again.evaluate((n) => new Promise((res) => { const app = window.__mmf, t = app.frames + n; const tick = () => (app.frames >= t ? res() : requestAnimationFrame(tick)); tick(); }), 6);
+  const back = await again.evaluate(() => { const a = window.__mmf, p = a.player.pos; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cave: a.player.cave?.name || '', paid: a.bar.state.paid, drinks: a.bar.state.drinks }; });
+  check('a page that comes back while its visitor sat in the room: first put on the hillside over it, then — the bar built — back on its floor, where they sat; the cover still paid, the glasses still counted', over > FLOOR + 3 && Math.abs(back.y - FLOOR) < 0.3 && Math.hypot(back.x - seat.x, back.z - seat.z) < 0.5 && back.cave === 'bar' && back.paid && back.drinks === 2 && !errs2.length, { over, back, errors: errs2.slice(0, 2) });
+  await again.close();
 } finally {
   await browser.close();
   await server.close();
