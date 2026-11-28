@@ -372,9 +372,10 @@ export class Under {
     if (run.hurt && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; }
     // (the others down there in this room, about half a second behind: see-through, their names; their lamps light it too)
     const others = this.watching ? this.watching.othersIn(view.room) : { robots: [], lamps: [] };
-    const ids = new Set(others.robots.map((r) => r.id)); // (somebody comes into one's room: a soft chime)
-    for (const id of ids) if (!view.met?.has(id)) { this.app.audio?.play('tick', { volume: 0.3 }); }
-    view.met = ids;
+    // (somebody comes into one's room: a soft chime, and its name blinks once)
+    const met = new Map();
+    for (const r of others.robots) { const was = view.met?.get(r.id); met.set(r.id, was ?? t); if (was === undefined) this.app.audio?.play('tick', { volume: 0.3 }); const since = t - met.get(r.id); if (since < 900 && Math.floor(since / 150) % 2) r.name = null; }
+    view.met = met;
     const lamps = [...(gear & GEAR.lamp ? [{ x: me.x, y: me.y - 9 }] : []), ...others.lamps];
     if (k < 1 && view.from >= 0) {
       drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H });
