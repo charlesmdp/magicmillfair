@@ -381,6 +381,23 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const worst = offs.some((o) => o === null) ? null : Math.max(...offs);
     check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && worst !== null && worst <= 3 && seen?.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen?.room]?.id, offPx: offs.map((o) => (o === null ? null : +o.toFixed(2))) });
     await B.screenshot({ path: path.join(SHOTS, 'b-screen.png') });
+    // ---- by the lift while Alice is below, the cage is for going down: E "Take the lift down", and no "Watch" there —
+    // with one below, and with two (a second one heard by Bob's ear only: a copy of Alice named Kim, as the ear would
+    // list a real one); before the screen, both are offered
+    const prompts = (want) => until(() => B.evaluate(() => [0, 1].map((i) => document.querySelector(`.prompt.on[data-prompt="${i}"] span`)?.textContent || '')).then((p) => (want(p) ? p : null)), 4000).then((p) => p || B.evaluate(() => [0, 1].map((i) => document.querySelector(`.prompt.on[data-prompt="${i}"] span`)?.textContent || '')));
+    const toDoor = () => B.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.3, 0, a.under.padY); });
+    const toScreen = () => B.evaluate(() => { const a = window.__mmf, s = a.under.screen.watch; a.player.teleport(s.x, s.z - 1, 0); a.rig.snap(a.player.pos, Math.PI); });
+    await toDoor();
+    const door1 = await prompts((p) => p[0] === 'Take the lift down');
+    await B.evaluate(() => { const w = window.__mmf.under.watching, orig = w.players.bind(w); w.__players = orig; w.players = () => { const l = orig(); if (l[0]) { const f = l[0].film; l.push({ ...l[0], id: 999999, film: { at: (now) => f.at(now, 0) }, peer: { ...l[0].peer, name: 'Kim' }, name: 'KIM' }); } return l; }; }); // (Kim's film only reads Alice's: her clock runs once a frame, as before)
+    await sleep(600);
+    const door2 = await prompts((p) => p[0] === 'Take the lift down');
+    await toScreen();
+    const screen2 = await prompts((p) => p.filter(Boolean).length === 2);
+    await B.evaluate(() => { const w = window.__mmf.under.watching; w.players = w.__players; delete w.__players; });
+    check('by the lift while one is below, and while two are: E "Take the lift down" and no "Watch" — the cage is for going down; before the screen, "Watch Alice" and "Watch Kim"', door1[0] === 'Take the lift down' && !door1[1] && door2[0] === 'Take the lift down' && !door2[1] && [...screen2].sort().join() === 'Watch Alice,Watch Kim', { door1, door2, screen2 });
+    await toScreen();
+    await prompts((p) => p[0] === 'Watch Alice');
     // ---- Bob: E "Watch Alice" — full screen; Alice's frame says Bob watches; Bob cheers, Alice sees it
     const label = await B.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
     await B.keyboard.press('KeyE');

@@ -284,9 +284,13 @@ export class Watching {
   }
 
   // ---------------------------------------------------------------------------------------------- "Watch"
-  /** The two actions at the screen: E — the one on the screen; L — the next. While watching: E stops. */
+  /**
+   * The two actions at the screen: E — the one on the screen; L — the next. While watching: E stops. (Asked before
+   * the lift's own action: never by the lift — on its collar, its steps, within 4 m of its door —, where the cage is
+   * for going down, whoever is below.)
+   */
   sources() {
-    const near = (p) => { const A = this.under.screen.watch; return (p.pos.x - A.x) ** 2 + (p.pos.z - A.z) ** 2 < A.r * A.r; };
+    const near = (p) => { const A = this.under.screen.watch; return (p.pos.x - A.x) ** 2 + (p.pos.z - A.z) ** 2 < A.r * A.r && !this.under.byLift(p.pos.x, p.pos.z); };
     const order = () => { const live = this.players().filter((p) => p.state === 'live'); const f = live.findIndex((p) => p.id === this.screen.featured); return f > 0 ? [...live.slice(f), ...live.slice(0, f)] : live; };
     const first = (pl) => {
       if (this.watching) return { label: 'Stop watching', run: () => this.stop() };

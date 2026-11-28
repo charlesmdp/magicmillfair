@@ -228,6 +228,11 @@ export class Under {
   /** The cave's screen over the game (one for the page). */
   overlayOf() { return (this.overlay ||= new Overlay(this.app)); }
   near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 2.5 * 2.5; }
+  /** Is (x, z) by the lift — on its collar, up its steps, within 4 m of its door? There the cage is for going down, and nothing else is offered. */
+  byLift(x, z) {
+    const half = LIFT.pad / 2 + 0.3;
+    return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 4 * 4 || (Math.abs(x - LIFT.x) <= half && Math.abs(z - LIFT.z) <= half);
+  }
 
   /** Every frame: what is watched (the screen, the marquee, the others); the wheel turns while anybody is down there; the lamp on the cage is red then. */
   update(dt = 0, time = 0, camera = null) {
