@@ -205,8 +205,9 @@ export class Under {
     this.screen = { canvas, ctx: canvas.getContext('2d'), tex, mesh: pic, centre: at(0, cy, 0), sphere: new THREE.Sphere(at(0, cy, 0), 6.2), watch: S.watch, drawnAt: 0 };
     // the bulbs along its top: two sets, lit in turn when they chase (something was found, somebody left it on)
     const bulbs = [new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 1.0), toneMapped: false }), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 1.0), toneMapped: false })];
-    const ball = new THREE.SphereGeometry(0.09, 8, 6);
-    for (let i = 0; i <= 24; i++) { const b = new THREE.Mesh(ball, bulbs[i % 2]); b.name = 'under-screen-bulb'; b.position.copy(at(-w / 2 - 0.2 + (i * (w + 0.4)) / 24, foot + h + 0.24, 0.08)); this.group.add(b); }
+    const sets = [new MeshBuilder(), new MeshBuilder()];
+    for (let i = 0; i <= 24; i++) { const c = at(-w / 2 - 0.2 + (i * (w + 0.4)) / 24, foot + h + 0.24, 0.08); sets[i % 2].place(c.x, c.y, c.z, S.yaw).box(-0.08, -0.08, -0.08, 0.08, 0.08, 0.08).pop(); }
+    sets.forEach((b, i) => { const m = new THREE.Mesh(b.build(), bulbs[i]); m.name = 'under-screen-bulbs'; this.group.add(m); });
     this.screen.bulbs = bulbs;
     // its back: "SERVICE LIFT No. 3 ↓" painted large
     const back = canvasBoard(512, 160, (ctx, cw, ch) => { ctx.clearRect(0, 0, cw, ch); ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, cw, ch); ctx.fillStyle = '#efe2c0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "900 58px Georgia, 'Times New Roman', serif"; ctx.fillText('SERVICE LIFT No. 3 ↓', cw / 2, ch / 2 + 4, cw - 30); }, 8, 2.5);

@@ -55,10 +55,19 @@ const CSS = `
 .under-cave .uc-pad.held { background: rgba(242, 193, 78, 0.75); color: #2a1d05; }
 .under-cave .uc-pad.jump { width: 80px; height: 80px; border-radius: 50%; font-size: 15px; letter-spacing: 0.05em; }
 @media (max-width: 560px) { .under-cave .uc-gear { display: none; } .under-cave .uc-room { font-size: 13px; letter-spacing: 0.06em; } }
+.under-cave.watch .uc-map { display: none; }
+.under-cave.watch .uc-top { flex-wrap: wrap; row-gap: 2px; height: auto; min-height: 46px; padding-top: calc(6px + var(--safe-t, 0px)); }
+@media (max-width: 560px) {
+  .under-cave.watch .uc-room { font-size: 12px; }
+  .under-cave.watch .uc-also { flex-basis: 100%; padding-left: 48px; white-space: normal; }
+  .under-cave.watch .uc-mini { right: auto; left: 50%; transform: translateX(-50%); bottom: 72px; }
+}
+@media (max-height: 500px) { .under-cave .uc-mini { width: 118px; height: 68px; } }
 body.under-open #ui .stick-zone, body.under-open #ui .pads { display: none !important; }
 body.under-open #ui .prompts, body.under-open #ui .note, body.under-open #ui .chat, body.under-open #ui .emotes { z-index: 16; }
 body.under-open #ui.touch .prompts { top: calc(54px + var(--safe-t, 0px)); bottom: auto; right: calc(10px + var(--safe-r, 0px)); left: auto; }
 body.under-open #ui:not(.touch) .prompts { bottom: calc(26px + var(--safe-b, 0px)); }
+body.under-watch #ui .prompts { display: none !important; } /* (watching: the band has the same buttons) */
 `;
 
 const PAD_KEYS = { left: '◀', right: '▶', up: '▲', down: '▼', jump: 'JUMP' };
@@ -127,6 +136,7 @@ export class Overlay {
     this.mode = mode;
     this.el.classList.add('on');
     this.el.classList.toggle('watch', mode === 'watch');
+    document.body.classList.toggle('under-watch', mode === 'watch');
     this.el.classList.toggle('touch', this.touch || this.el.classList.contains('touch'));
     this.q('.uc-keys').textContent = keys;
     for (const k in this.held) this.held[k] = false;
@@ -152,7 +162,7 @@ export class Overlay {
     window.removeEventListener('keyup', this._up, { capture: true });
     window.removeEventListener('blur', this._blur);
     window.removeEventListener('resize', this._resize);
-    document.body.classList.remove('under-open');
+    document.body.classList.remove('under-open', 'under-watch');
     this.app.covered = false;
     for (const k in this.held) this.held[k] = false;
     this.el.querySelectorAll('.uc-pad.held').forEach((b) => b.classList.remove('held'));

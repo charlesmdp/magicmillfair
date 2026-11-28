@@ -261,7 +261,7 @@ if (!opt['no-browser']) {
     await page.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { under: true })).then(() => window.__mmf.extrasBuilt()));
     await frames(6);
     const on = await page.evaluate(() => { const a = window.__mmf, g = a.world.scene.getObjectByName('under'); let tris = 0, meshes = 0; g?.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return { group: !!g, meshes, tris: Math.round(tris), gate: a.under?.gate, pad: a.under?.padY }; });
-    check('switched on, the headframe and its cage stand by the valley path: one group, few meshes, a few thousand triangles', on.group && on.meshes <= 12 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, on);
+    check('switched on, the headframe and its cage stand by the valley path, the screen, the marquee and the winch house by them: one group, its still parts merged (about twenty meshes), a few thousand triangles', on.group && on.meshes <= 24 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, on);
     // ---- the cage: walked to by the game's own controller, up the steps from the path
     const walk = (from, points) => page.evaluate(([from, points]) => {
       const a = window.__mmf, { player, input } = a, dt = 1 / 60;
