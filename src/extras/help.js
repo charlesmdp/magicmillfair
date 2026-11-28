@@ -21,7 +21,8 @@ export function keysHelp(app) {
   };
   const pill = document.createElement('button');
   pill.type = 'button';
-  pill.textContent = app.input?.isTouch ? '? keys' : 'H · keys';
+  // (a phone by the game's own judgement — its interface wears the class `touch` before any finger has touched the view)
+  pill.textContent = app.input?.isTouch || document.getElementById('ui')?.classList.contains('touch') ? '? keys' : 'H · keys';
   pill.title = 'Show the keys of this game again';
   pill.style.cssText = 'position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:30;display:none;font:600 12px/1 system-ui,sans-serif;letter-spacing:.04em;color:#f6e7c8;background:rgba(20,26,30,.62);border:1px solid rgba(246,231,200,.35);border-radius:999px;padding:5px 11px;cursor:pointer;touch-action:manipulation';
   pill.addEventListener('click', (e) => { e.preventDefault(); if (box.style.display === 'block') shut(); else say(); pill.blur(); });
