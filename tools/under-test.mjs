@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { check, done } from './lib/check.mjs';
 import { stubOutside } from './lib/outside.mjs';
 import * as R from '../src/world/zones/games/under/rules.js';
+import * as W from '../src/world/zones/games/under/wire.js';
 import { PAGES, SIGNS, ABILITIES } from '../src/world/zones/games/under/rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -121,6 +122,113 @@ const play = (room, x, y, p, drive, n = 600, stop = null) => {
   for (let i = 0; i < 120 * 90 && !run.up; i++) { t += 1 / 120; for (const e of R.advance(run, t, (r) => bot.input(r))) if (e.type === 'take') found.push(e.kind); }
   const rooms = ROOMS.filter((r) => (run.p.seen >> r.n) & 1).map((r) => r.id).join(' ');
   check('the bot goes down A1 to A4, takes the spring legs, climbs the Sinkhole\'s three steps and its hole, and leaves by the ladder of A1 — without a slip', run.up && found.includes('1') && run.slips === 0 && rooms === 'A1 A2 A3 A4', { seconds: (t - 1000).toFixed(1), found: found.join(''), rooms, slips: run.slips });
+}
+
+// ------------------------------------------------------------------------------------------------- the wire
+{
+  // 10,000 random states, edges included, packed, rounded as sendThing and the relay round them, through JSON and back
+  let seed = 11, bad = 0, out = 0;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648), pick = (a) => a[Math.floor(rand() * a.length)];
+  for (let i = 0; i < 10000; i++) {
+    const edge = i < 64;
+    const samples = Array.from({ length: 4 }, (_, j) => ({ x: edge ? pick([0, 255.5]) : Math.floor(rand() * 512) / 2, y: edge ? pick([0, 149.5]) : Math.floor(rand() * 300) / 2, pose: (i + j) % 16, face: rand() < 0.5 ? -1 : 1 }));
+    const room = edge ? 27 : Math.floor(rand() * 28), bits = edge ? 1023 : Math.floor(rand() * 1024), gear = edge ? 255 : Math.floor(rand() * 256), found = edge ? 100 : Math.floor(rand() * 101), tick = edge ? 4095 : Math.floor(rand() * 4096), split = Math.floor(rand() * 4), done = rand() < 0.5;
+    const d = W.tellOf({ samples: samples.map((s) => ({ ...s, tick })), room, split }, bits, gear, found, done);
+    if (!d.every((v) => Number.isInteger(v) && v >= 0 && v <= 8388607)) out++;
+    const relayed = JSON.parse(JSON.stringify([19, ...d].map((v) => Math.round(v * 100) / 100))).slice(1), m = W.readTold(relayed);
+    if (!m || m.room !== room || m.bits !== bits || m.gear !== gear || m.found !== found || m.tick !== tick || m.split !== split || m.done !== (done ? 1 : 0) || m.samples.some((s, j) => s.x !== samples[j].x || s.y !== samples[j].y || s.pose !== samples[j].pose || s.face !== samples[j].face)) bad++;
+  }
+  check('the wire: 10,000 states (x 0 / 255.5, y 0 / 149.5, every pose, both faces, room 27, ten bits, eight bits, 100 found, tick 4095…), rounded as the relay rounds them, through JSON and back: identical; every number whole, in [0, 8 388 607]', bad === 0 && out === 0, { wrong: bad, outside: out });
+  check('a watcher\'s beacon is read as a beacon, never as a player', W.readBeacon([37]) === 37 && W.readTold([37]) === null && W.readBeacon([0]) === null);
+}
+
+// ------------------------------------------------------------------------------------------------- the film
+/** The bot's run from shared time t0 (ms), recorded at 120 Hz, told every 320–400 ms (+ 0–200 ms on the way, a stall of 1.5 s at `stall`): { rec, deliveries }. */
+const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
+  let s = seed;
+  const rand = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const run = R.newRun(null, t0 / 1000), bot = R.routeBot(), rec = [{ ms: t0, x: run.b.x, y: run.b.y, room: run.room, pose: run.pose }], deliveries = [];
+  let next = t0 + 300 + rand() * 80;
+  for (let i = 0; i < 120 * secs; i++) {
+    R.advance(run, (run.k + 1) * U.step, (r) => (until && r.k * U.step * 1000 >= until ? R.noInput() : bot.input(r)));
+    const ms = Math.round(run.k * U.step * 1000 * 1000) / 1000;
+    rec.push({ ms, x: run.b.x, y: run.b.y, room: run.room, pose: run.pose });
+    if (ms >= next) {
+      const strip = R.stripOf(run), d = W.tellOf(strip, R.bitsOf(run.p, strip.room), R.gearOf(run.p), R.foundOf(run.p), false);
+      let at = ms + rand() * 200;
+      if (stall && ms >= stall[0] && ms < stall[1]) at = stall[1] + rand() * 200;
+      deliveries.push({ at, d: JSON.parse(JSON.stringify(d)), sent: ms });
+      next = ms + 320 + rand() * 80;
+    }
+    if (run.up) break;
+  }
+  return { rec, deliveries: deliveries.sort((a, b) => a.at - b.at), run };
+};
+{
+  const T0 = (4096 * 100 + 4090) * 100, STALL = [T0 + 15000, T0 + 16500]; // (its tick starts at 4090: it wraps in its first second)
+  const { rec, deliveries } = record(T0, 60, { stall: STALL });
+  const byTick = new Map();
+  for (const r of rec) if (Math.abs(r.ms / 100 - Math.round(r.ms / 100)) < 1e-6) byTick.set(Math.round(r.ms / 100), r);
+  const film = new W.Film(), at = (ms) => { const i = Math.max(0, Math.min(rec.length - 2, Math.floor((ms - rec[0].ms) * 0.12))); const a = rec[i], b = rec[i + 1], f = Math.max(0, Math.min(1, (ms - a.ms) / (b.ms - a.ms))); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; };
+  let di = 0, lastT = -Infinity, back = 0, worst = 0, path = 0, frames = 0, wrongRoom = 0, wrongTick = 0, twoRooms = 0;
+  const last = deliveries[deliveries.length - 1].at;
+  for (let ms = T0 + 200; ms < last; ms += 1000 / 60) {
+    while (di < deliveries.length && deliveries[di].at <= ms) {
+      const m = W.readTold(deliveries[di].d);
+      if (m.split > 0) twoRooms++;
+      film.push(m, ms); di++;
+    }
+    const s = film.at(ms, 1 / 60);
+    if (!s) continue;
+    if (s.t < lastT - 1e-9) back++;
+    lastT = s.t;
+    const k = Math.floor(s.t / 100), a = film.samples.get(k), b = film.samples.get(k + 1);
+    if (!a || !b || a.room !== b.room || Math.hypot(b.x - a.x, b.y - a.y) > 40 || (a.pose === W.POSE.HURT && b.pose === W.POSE.BACK)) continue; // (a room changed, or a hole: no glide)
+    if (s.t > STALL[0] - 1000 && s.t < STALL[1] + 3000) continue; // (the stall)
+    const ra = byTick.get(k), rb = byTick.get(k + 1);
+    if (!ra || !rb) continue;
+    const f = s.t / 100 - k, o = R.originOf(s.room), wx = o.x + s.x, wy = o.y + s.y;
+    worst = Math.max(worst, Math.hypot(wx - (ra.x + (rb.x - ra.x) * f), wy - (ra.y + (rb.y - ra.y) * f)));
+    const tp = at(s.t);
+    path = Math.max(path, Math.hypot(wx - tp.x, wy - tp.y));
+    frames++;
+  }
+  for (const [k, q] of film.samples) { const r = byTick.get(k); if (!r) { wrongTick++; continue; } const o = R.originOf(q.room); if (q.room !== r.room) wrongRoom++; else if (Math.hypot(o.x + q.x - r.x, o.y + q.y - r.y) > 0.5) wrongTick++; }
+  const all = new W.Film();
+  for (const d of deliveries) all.push(W.readTold(d.d), d.at);
+  for (const [k, q] of all.samples) { const r = byTick.get(k); if (!r || q.room !== r.room) wrongRoom++; }
+  check('the film: the bot\'s run told every 320–400 ms with 0–200 ms on the way and a stall of 1.5 s — outside the stall the drawn robot is within 1 px of the recorded one at the same shared time (as it was sampled: straight between two samples, §15.4)', frames > 1000 && worst <= 1, { frames, worst: +worst.toFixed(3), 'from the 120 Hz path, at most (falls, landings)': +path.toFixed(2) });
+  check('…its playback clock never goes back; each sample is in its room, at its tick — a tick that wraps (from 4090) rebuilt right, a message carrying two rooms put in both', back === 0 && wrongRoom === 0 && wrongTick === 0 && twoRooms > 0 && film.newest > (4096 * 100 + 4090), { back, wrongRoom, wrongTick, twoRooms, delay: Math.round(film.delay) });
+}
+
+// ------------------------------------------------------------------------------------------------- the director
+{
+  // three players down there at once (5, 9, 12), heard by two browsers in two orders, every second of two minutes
+  const T0 = 5_000_000_000 + 37;
+  const streams = [[5, record(T0, 75, { seed: 3 })], [9, record(T0 + 10000, 75, { seed: 4, until: T0 + 10000 + 24000 })], [12, record(T0 + 30000, 75, { seed: 5 })]];
+  const msgs = [];
+  for (const [id, s] of streams) for (const d of s.deliveries) msgs.push({ id, at: d.at, d: d.d });
+  msgs.sort((a, b) => a.at - b.at);
+  const ears = [new W.Ear({ darkAt: R.darkAtRoom }), new W.Ear({ darkAt: R.darkAtRoom })];
+  const picks = [[], []];
+  let mi = 0, same = 0, seconds = 0, who = new Set();
+  const heard = [];
+  for (let ms = T0; ms < T0 + 120000; ms += 100) {
+    const batch = [];
+    while (mi < msgs.length && msgs[mi].at <= ms) batch.push(msgs[mi++]);
+    for (const m of batch) ears[0].hear(m.id, m.d, ms);
+    for (const m of batch.reverse()) ears[1].hear(m.id, m.d, ms);
+    if ((ms - T0) % 1000 === 0) {
+      const f = ears.map((e) => W.featured(e.players(ms), ms, e.events()));
+      picks[0].push([ms, f[0]]); picks[1].push([ms, f[1]]);
+      for (const e of ears[0].events()) if (!heard.some((q) => q.id === e.id && q.what === e.what)) heard.push(e);
+      seconds++; if (f[0] === f[1]) same++;
+      if (f[0] !== null) who.add(f[0]);
+    }
+  }
+  check('the director: the same messages heard in two orders give the same featured player every second of two minutes (and each player has a turn)', same === seconds && who.size === 3, { seconds, same, featured: [...who] });
+  const found = heard.find((e) => e.what === 1 && e.id === 12), during = picks[0].filter(([ms]) => found && ms >= found.at + 1000 && ms < found.at + 15000);
+  check('…and who has just found one of the eight (12, the spring legs) is featured for 15 s, while still down there', !!found && during.length >= 12 && during.every(([, id]) => id === found.id), { found, seconds: during.length, featured: [...new Set(during.map(([, id]) => id))] });
 }
 
 // ------------------------------------------------------------------------------------------------- in the game

@@ -72,6 +72,8 @@ export const EXIT = { tx: ROOM.A1.cell.c * RW + 15, room: 'A1', c: 15 };
 export const ch = (tx, ty) => (tx < 0 || ty < 0 || tx >= WX || ty >= WY ? (ty < 0 && tx === EXIT.tx ? 'H' : '#') : String.fromCharCode(GRID[ty * WX + tx]));
 /** Is the world tile in a dark zone? */
 export const darkAt = (tx, ty) => tx >= 0 && ty >= 0 && tx < WX && ty < WY && DARK[ty * WX + tx] === 1;
+/** Is a robot whose feet are at room px (x, y) of a room in its dark zone (its middle, that is)? */
+export const darkAtRoom = (room, x, y) => { const R = ROOMS[room]; if (!R) return false; const c = Math.floor(x / TS), r = Math.floor((y - BH / 2) / TS); return R.dark.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1); };
 
 const SOLID = '#=I*vsSxhDL', WATER = '~TBGP', TAKEN = 'tbgpTBGP12345678';
 /** What one takes by touching it (the buried `?` is dug, the switch `E` is reached: step 3). */
