@@ -28,7 +28,7 @@ const results = [], T0 = Date.now();
 const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail !== '' ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}  (${Math.round((Date.now() - T0) / 1000)} s)`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 20000, every = 150) => { for (const end = Date.now() + ms; ;) { const v = await fn(); if (v) return v; if (Date.now() > end) return null; await sleep(every); } };
-const KEY = 'weapons-test-key', THING = 9, FIRE = 7702; // (the kind and the "run" of a shot on the wire: see src/extras/weapons.js)
+const KEY = 'weapons-test-key', THING = 9, FIRE = 7702, FELL = 7703, NOPE = 7704; // (the kind and the "run" of a shot — and of its answers — on the wire: see src/extras/weapons.js)
 
 await build({ root: ROOT, logLevel: 'error', define: { __TEST__: 'true' } }); // (__TEST__: the game leaves window.__mmf on the page)
 const PORT = await freePort(), store = path.join(ROOT, 'tools/preview/weapons-test-store.json');
@@ -275,6 +275,20 @@ try {
   await forge(alice, 0, B, b.at);
   no = await refused(bob, 'far');
   check('a message forged by Alice\'s browser — "I hit Bob" from there: Bob\'s browser measures the distance itself, and says no', !!no && !no.dead && count(no, 'fell') === 1, no ? no.log.slice(-1)[0] : 'not heard');
+
+  // ---------------------------------------------------------------- answers nobody asked for
+  // (Bob's browser lies the other way: "Alice, you felled me" — and "no, I am in a cave" — when Alice fired at nobody
+  // for seconds: her browser believes an answer only from whom it fired at, lately; nothing is written on her notes)
+  await sleep(4500);
+  const prior = await state(alice), noteBefore = await alice.page.evaluate(() => window.__mmf.hud.noteEl.textContent);
+  for (let i = 0; i < 3; i++) {
+    await bob.page.evaluate(([kind, fell, nope, A]) => { const p = window.__mmf.presence; p.sendThing(kind, fell, [A, 0]); p.sendThing(kind, nope, [A, 4]); }, [THING, FELL, NOPE, A]);
+    await sleep(400);
+  }
+  await sleep(800);
+  a = await state(alice);
+  const noteAfter = await alice.page.evaluate(() => window.__mmf.hud.noteEl.textContent);
+  check('answers nobody asked for — "Alice, you felled me", "no, I am in a cave", forged by Bob\'s browser — are not believed: nothing on her notes, no sound of a hit', count(a, 'got') === count(prior, 'got') && count(a, 'nope') === count(prior, 'nope') && !/is down!|a safe place/.test(noteAfter === noteBefore ? '' : noteAfter), { got: count(a, 'got') - count(prior, 'got'), nope: count(a, 'nope') - count(prior, 'nope'), note: noteAfter });
 
   // ---------------------------------------------------------------- hit in the air: the body comes down, and stands on the ground
   await stand(6);

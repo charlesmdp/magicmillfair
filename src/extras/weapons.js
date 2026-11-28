@@ -47,6 +47,7 @@ export const RULES = {
   slack: 4, // m forgiven on the range: two browsers never quite agree on where each robot is
   haste: 0.5, // a toy heard again sooner than this share of its reload is not believed (nor drawn)
   sight: 0.3, // where the sight is on the screen, above the middle (one's own robot stands in the middle)
+  answer: 4, // s: how long after a shot its answer ('down!', or why not) is believed — the longest flight is about a second
 };
 
 const KIND = 9; // (the relay's "kind" of these messages: the boats have 1, who plays what 15)
@@ -137,7 +138,7 @@ const css = `
 .toys .toy-line { padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(242, 193, 78, 0.5); font: 500 12.5px/1.3 system-ui, sans-serif; color: #f6e7c8; white-space: nowrap; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .toys .toy-line:empty { display: none; }
 .toys .toy-line b { color: var(--accent); font-weight: 700; }
-.free .toys, .dead .toys { display: none; }
+.free .toys, .dead .toys, .toys.off { display: none; }
 .touch .toys { right: calc(158px + var(--safe-r)); bottom: calc(22px + var(--safe-b)); flex-direction: column-reverse; align-items: flex-end; gap: 46px; }
 /* (the gap: the game's notes — "Corked: Bob is down!" — are written at the foot of the page, just above the fire button: they are read between the two) */
 .touch .toys .toy-draw { width: 52px; height: 52px; border: 1.5px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.12); }
@@ -206,8 +207,9 @@ export function attach(app) {
     if (app.fair?.session || player.driver || world.games?.run?.state === 'running') return 'game';
     if (player.seat || player.riding || player.cross) return 'seat';
     if (player.swimming || player.diving) return 'swim';
-    if (player.cave) return 'cave';
+    // (The Sanctuary first: dug into its cliff, its hall is a cave too — but it is The Sanctuary that is said)
     if (app.sanctuary?.inside?.(p.x, p.y, p.z) > 0) return 'sanctuary';
+    if (player.cave) return 'cave';
     if ((p.x - SPAWN.x) ** 2 + (p.z - SPAWN.z) ** 2 < RULES.safe * RULES.safe) return 'mill';
     if (S.shield > 0) return 'shield';
     if (menus() || app.busyNow?.()) return 'menu';
@@ -408,6 +410,7 @@ export function attach(app) {
     const from = muzzle(p.x, p.y, p.z, player.yaw, S.toy, V(0, 0, 0), sizeOf(0));
     shoot(S.toy, from, a.end, !!a.peer && shieldOf(a.peer.id) > 0);
     app.presence?.sendThing?.(KIND, OP.fire, [S.toy, a.peer ? a.peer.id : 0, a.end.x, a.end.y, a.end.z]);
+    if (a.peer) aimed.set(a.peer.id, clock);
     note('fire', { toy: S.toy, at: a.peer ? a.peer.id : 0 });
     if (a.butler) { const g = app.extras.guide, text = DRY[dry++ % DRY.length]; setTimeout(() => { g.character?.emote?.(4); hud.say(g.tag, text); hud.addChat('Barnaby', 15, text, false, 'private'); }, 350); } // (he shakes his head, and says a dry word to who fired — nobody else)
     return a;
@@ -477,6 +480,10 @@ export function attach(app) {
     send(OP.hold, [toy, Math.round(S.shield * 10) / 10]);
   };
   const nopes = new Map();
+  // (whom one fired at, and when: a 'down!' or a 'no' is believed only from them, and only for a few seconds — a
+  // browser that lies cannot write on another's notes, nor play them the sound of a hit, at will)
+  const aimed = new Map();
+  let saidNo = -99; // (when this browser last said 'no' to anybody: once in two seconds at the most, whoever fires)
   const heardShot = (e, st) => {
     const d = e.d, i = d[0], toy = TOYS[i], peer = e.peer, p = player.pos;
     if (!toy || !peer || ![d[2], d[3], d[4]].every(Number.isFinite)) return;
@@ -495,7 +502,8 @@ export function attach(app) {
     note('shot', { by: e.id, toy: i, why, dist: Math.round(dist * 10) / 10 });
     if (why) {
       // (said back to who fired, once in a while: why nothing came of it)
-      if (SAID[why] && clock - (nopes.get(e.id) || -99) > 1) { nopes.set(e.id, clock); send(OP.nope, [e.id, WHY.indexOf(why)]); }
+      // (…and never more than once in two seconds in all: the budget of what one may send is shared with the games)
+      if (SAID[why] && clock - (nopes.get(e.id) || -99) > 1 && clock - saidNo > 2) { nopes.set(e.id, clock); saidNo = clock; send(OP.nope, [e.id, WHY.indexOf(why)]); }
       return;
     }
     pending = { by: e.id, name: peer.name, toy: i, at: clock + (toy.speed ? Math.max(0, dist / toy.speed - 0.12) : 0) };
@@ -516,14 +524,19 @@ export function attach(app) {
     seen.set(e.id, st);
     if (e.run === OP.hold) { st.toy = TOYS[d[0] - 1] ? d[0] - 1 : -1; st.shield = Math.min(RULES.shield, Math.max(0, +d[1] || 0)); st.at = clock; }
     else if (e.run === OP.fire) heardShot(e, st);
-    else if (e.run === OP.fell && d[0] === myId() && myId()) { hud.note(`${TOYS[d[1]]?.verb || 'Felled'}: ${e.peer.name} is down!`, 3200); app.audio?.play('hit'); note('got', { who: e.id }); }
-    else if (e.run === OP.nope && d[0] === myId() && myId()) { const why = WHY[d[1]], text = SAID[why]?.(e.peer.name); note('nope', { who: e.id, why }); if (text) hud.note(text, 3000); }
+    else if ((e.run === OP.fell || e.run === OP.nope) && myId() && d[0] === myId()) {
+      // (an answer to a shot of one's own — or nothing: see `aimed`)
+      const at = aimed.get(e.id);
+      if (at === undefined || clock - at > RULES.answer) return;
+      if (e.run === OP.fell) { aimed.delete(e.id); hud.note(`${TOYS[d[1]]?.verb || 'Felled'}: ${e.peer.name} is down!`, 3200); app.audio?.play('hit'); note('got', { who: e.id }); }
+      else { const why = WHY[d[1]], text = SAID[why]?.(e.peer.name); note('nope', { who: e.id, why }); if (text) hud.note(text, 3000); }
+    }
   };
   const forget = (st) => { st.model?.removeFromParent(); st.bubble?.removeFromParent(); };
   let wired = null, patched = null;
   const wire = () => {
     const p = app.presence, av = app.avatars;
-    if (p && wired !== p) { wired = p; p.on('thing', onThing); p.on('leave', (peer) => { const st = seen.get(peer.id); if (st) { forget(st); seen.delete(peer.id); } }); }
+    if (p && wired !== p) { wired = p; p.on('thing', onThing); p.on('leave', (peer) => { aimed.delete(peer.id); const st = seen.get(peer.id); if (st) { forget(st); seen.delete(peer.id); } }); }
     // (the others' arms: bent after their robots have been animated, which is done after the world's turn)
     if (av && patched !== av) { patched = av; const update = av.update.bind(av); av.update = (dt, ...rest) => { update(dt, ...rest); others(dt); }; }
   };
@@ -549,6 +562,7 @@ export function attach(app) {
       const p = player.pos, dead = !!player.dead;
       // a fall of one's own: the body comes down to the ground; standing again is where it fell, and out of reach for a while
       if (pending && clock >= pending.at) { const h = pending; pending = null; if (!quiet()) fall(h); }
+      if (mine && player.dead === mine.death && Math.hypot(p.x - mine.x, p.z - mine.z) > 3) mine = null; // (carried away while lying there — R, back to the mill: one stands where one was carried)
       if (mine && player.dead === mine.death) {
         const floor = Math.max(col.groundAt(p.x, p.z, p.y + 0.3), data.waterAt(p.x, p.z) - 0.9);
         if (p.y > floor) { mine.vy -= 15 * dt; p.y = Math.max(floor, p.y + mine.vy * dt); }
@@ -561,7 +575,9 @@ export function attach(app) {
       wasDead = dead;
       if (S.shield > 0) S.shield = Math.max(0, S.shield - dt);
       // (a game, a seat, the water: the toy is put away — it would be in the way)
-      if (S.toy >= 0 && (player.driver || app.fair?.session || player.seat || player.riding || player.swimming)) { S.toy = -1; refresh(); }
+      const busy = !!(player.driver || app.fair?.session || player.seat || player.riding || player.swimming);
+      if (S.toy >= 0 && busy) { S.toy = -1; refresh(); }
+      ui.classList.toggle('off', busy && S.toy < 0); // (in a game, a seat, the water: no toy, and no button of it in the way)
       S.kick = Math.max(0, S.kick - dt * 4);
       carry(S, me, holding() && me.root.visible ? S.toy : -1, S.kick, clock >= S.ready);
       shimmer(S, S.shield > 0 && !dead ? p : null, dt, sizeOf(0));
@@ -569,7 +585,7 @@ export function attach(app) {
       // the sight: while a toy is drawn and may fire here; dimmed until the toy is ready again
       const on = S.toy >= 0 && holding() && !quiet();
       if (on) { hud.setSight(app.engine.width / 2, app.engine.height * (0.5 - RULES.sight / 2)); hud.sightEl.style.opacity = clock < S.ready ? '0.35' : ''; }
-      else if (sightOn) { if (!app.fair?.session) hud.setSight(null); hud.sightEl.style.opacity = ''; } // (a game of the pier has the sight for itself)
+      else if (sightOn) { if (!app.fair?.session?.crosshair) hud.setSight(null); hud.sightEl.style.opacity = ''; } // (a booth that aims has the sight for itself — a race, the arcade, the climb have none)
       sightOn = on;
       fireBtn.classList.toggle('wait', !on || clock < S.ready);
       tell();
