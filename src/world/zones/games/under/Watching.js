@@ -140,15 +140,14 @@ export class Watching {
     frustum.setFromProjectionMatrix(m);
     if (!frustum.intersectsSphere(S.sphere)) return;
     S.drawnAt = t;
-    this._drawScreen(S.ctx, players, d);
-    S.tex.needsUpdate = true;
+    if (this._drawScreen(S.ctx, players, d)) S.tex.needsUpdate = true; // (sent to the card only when its picture changed)
     // the bulbs chase a moment when something was found
     const chase = this.screen.banner && t - this.screen.banner.at < 3000;
     S.bulbs[0].color.setRGB(...(chase && Math.floor(t / 150) % 2 ? [0.4, 0.3, 0.2] : [2.2, 1.8, 1.0]));
     S.bulbs[1].color.setRGB(...(chase && Math.floor(t / 150) % 2 === 0 ? [0.4, 0.3, 0.2] : [2.2, 1.8, 1.0]));
   }
 
-  /** The picture of the big screen (256 × 160): whom the director features, live; or, nobody down there, the loop. */
+  /** The picture of the big screen (256 × 160): whom the director features, live; or, nobody down there, the loop. → whether it was drawn anew. */
   _drawScreen(ctx, players, distance) {
     const now = worldClock(), t = performance.now(), D = this.screen, live = players.filter((p) => p.state === 'live');
     // the director: who found one of the eight lately, else each in turn — kept to the end of its slot
@@ -164,7 +163,7 @@ export class Watching {
     if (p) {
       D.panel = null; // (the canvas holds a live picture: an idle panel is drawn anew when it comes back)
       const r = this.robotOf(p, now, { mark: `▼ ${p.name}`, name: false });
-      if (!r) { this._snow(ctx); return; }
+      if (!r) { this._snow(ctx); return true; }
       const others = [], lamps = r.lamp ? [r.lamp] : [];
       for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.7 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
       drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps });
@@ -175,15 +174,22 @@ export class Watching {
       // (a cut to another player, or a signal that stalls: a quarter of a second of snow)
       if (r.s.dry > 900 && !D.stalled) { D.stalled = true; D.cut = t; } else if (r.s.dry === 0) D.stalled = false;
       if (t - D.cut < 250) this._snow(ctx);
-      return;
+      return true;
     }
     // nobody down there: a loop of 40 s — the map (20 s), the demo (14 s), the board (6 s) —, from the moment the last
     // one stopped being live (their last word, pose UP, or 2.5 s of silence: heard alike by everybody), so that the
     // screen is back on the map at once; if nobody was heard since this page opened, on the shared clock alone
     const from = this.liveAt ?? 0, k = ((((now - from) % 40000) + 40000) % 40000) / 1000, loop = now - k * 1000;
-    if (k < 20) this._idleMap(ctx, now);
-    else if (k < 34) this._demo(ctx, now, loop + 20000);
-    else this._board(ctx, distance);
+    if (k < 20) return this._idleMap(ctx, now);
+    if (k < 34) return this._demo(ctx, now, loop + 20000);
+    return this._board(ctx, distance);
+  }
+
+  /** This browser's own save of the cave ({ rooms, seen, … } or null), read and parsed at most every 2 s. */
+  _save() {
+    const t = performance.now();
+    if (!this._saved || t - this._saved.at > 2000) { let save = null; try { save = readSave(localStorage.getItem(SAVE_KEY)).save; } catch { save = null; } this._saved = { at: t, save }; }
+    return this._saved.save;
   }
 
   /** The band under the room: ● LIVE, who, where, how much found, the eight, who watches; the line towards the next cut. */
@@ -219,13 +225,11 @@ export class Watching {
    * on a map; a newcomer's panel stands still.
    */
   _idleMap(ctx, now) {
-    let save = null;
-    try { save = readSave(localStorage.getItem(SAVE_KEY)).save; } catch { save = null; }
-    const touch = !!document.getElementById('ui')?.classList.contains('touch'), known = !!(save && save.seen);
-    const you = known ? { found: foundOf({ rooms: save.rooms }), of8: bitsCount(gearOf({ rooms: save.rooms })) } : null;
+    const save = this._save(), touch = !!document.getElementById('ui')?.classList.contains('touch'), known = !!(save && save.seen);
     const key = `map:${known ? Math.floor(now / 333) : 0}:${known ? save.rooms.join() + save.seen : ''}:${touch}`;
-    if (this.screen.panel === key) return;
+    if (this.screen.panel === key) return false;
     this.screen.panel = key;
+    const you = known ? { found: foundOf({ rooms: save.rooms }), of8: bitsCount(gearOf({ rooms: save.rooms })) } : null;
     const lines = SCREEN.idle(you, touch), ink = [INK.text, '#cbbfa8', ...(you ? [INK.stripe] : []), '#ffe45c'], my = 15;
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, W, 160);
     drawSkyline(ctx, 30, my - 18, 197, now / 1000); // (its three top rows, plain sky, above the picture)
@@ -239,6 +243,7 @@ export class Watching {
     }
     // (the lines under the cave, the last against the bottom: 129 … 159 with a map's four)
     lines.forEach((s, i) => text(ctx, s, W / 2, 160 - 7 - 8 * (lines.length - 1 - i), ink[i], { align: 'center' }));
+    return true;
   }
 
   /** The demo: the cave's own player plays A1 → A4, in the looker's own colour and hat — "THAT COULD BE YOU". */
@@ -257,6 +262,7 @@ export class Watching {
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, H, W, 16);
     text(ctx, SCREEN.demo[0], W / 2, H + 1, INK.stripe, { align: 'center' });
     text(ctx, SCREEN.demo[1], W / 2, H + 9, '#cbbfa8', { align: 'center' });
+    return true;
   }
 
   /** The board: "MOST FOUND THIS WEEK", the first three (asked of the server at most once a minute, from close by). */
@@ -267,7 +273,7 @@ export class Watching {
       B.tops?.().then((tops) => { this.screen.board = (tops?.week || []).slice(0, 3); this.screen.panel = null; }).catch(() => {});
     }
     const key = `board:${JSON.stringify(this.screen.board)}`;
-    if (this.screen.panel === key) return;
+    if (this.screen.panel === key) return false;
     this.screen.panel = key;
     ctx.fillStyle = '#120e1c'; ctx.fillRect(0, 0, W, 160);
     const B2 = SCREEN.board;
@@ -276,6 +282,7 @@ export class Watching {
     if (!list.length) text(ctx, B2.none, W / 2, 70, INK.text, { align: 'center' });
     list.forEach((e, i) => { const [who, found] = B2.row(i + 1, e.name, Math.floor(e.score / 1e6)); text(ctx, who, 40, 56 + i * 22, i ? INK.text : '#ffe45c'); text(ctx, found, W - 40, 56 + i * 22, INK.text, { align: 'right' }); });
     text(ctx, B2.foot, W / 2, 146, '#cbbfa8', { align: 'center' });
+    return true;
   }
 
   /** The marquee: NOW SHOWING / ALICE / PIER ROAD · 23 FOUND — or nobody, and the invitation. Redrawn when its words change. */
@@ -403,9 +410,7 @@ export class Watching {
     if (nxt) nextB.textContent = `${nxt.name} ▶`;
     if (!this._mini || t - this._mini > 333) {
       this._mini = t;
-      const m = ov.mini.getContext('2d');
-      let save = null;
-      try { save = readSave(localStorage.getItem(SAVE_KEY)).save; } catch { save = null; }
+      const m = ov.mini.getContext('2d'), save = this._save();
       m.fillStyle = '#0b0910'; m.fillRect(0, 0, 197, 113);
       drawMap(m, 0, 0, save ? { rooms: save.rooms, seen: save.seen | (1 << r.s.room) } : { rooms: new Array(28).fill(0), seen: 1 << r.s.room }, [{ room: r.s.room, x: r.s.x, y: r.s.y, color: p.peer.color | 0, steady: true }], now / 1000, { lit: r.s.room });
     }
