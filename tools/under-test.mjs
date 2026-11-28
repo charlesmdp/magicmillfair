@@ -313,5 +313,114 @@ if (!opt['no-browser']) {
     await server.close();
   }
 }
+// ---------------------------------------------------------------------------------- two browsers, on the game's server
+// (as lab/tools/duo-games.mjs: the site built, the game's own server — rooms, relay —, the switch thrown as the owner
+// does it; Alice plays — the bot —, Bob stands at the screen. Bob's computer clock is four seconds ahead: --skew)
+if (!opt['no-browser'] && !opt['no-duo']) {
+  const { spawn } = await import('node:child_process');
+  const fs = await import('node:fs');
+  const { build } = await import('vite');
+  const SKEW = +(opt.skew ?? 4000), SHOTS = path.resolve(opt.shots || path.join(ROOT, 'tools/preview/under-duo')), PORT = 8840 + Math.floor(Math.random() * 40), KEY = 'under-duo-key';
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await build({ root: ROOT, logLevel: 'error', define: { __TEST__: 'true' } });
+  const store = path.join(SHOTS, 'store.json');
+  fs.rmSync(store, { force: true });
+  const server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY: KEY, SCORES_FILE: store, FREE_ROOMS: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 300; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/healthz`)).ok) break; } catch { /* not up yet */ } await sleep(100); }
+  const set = await fetch(`http://127.0.0.1:${PORT}/api/release`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` }, body: JSON.stringify({ set: { under: true } }) });
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+  const logs = [];
+  const visitor = async (name, swatch, skew = 0) => {
+    const context = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+    await stubOutside(context);
+    if (skew) await context.addInitScript((ms) => { const o = performance.timeOrigin; Object.defineProperty(performance, 'timeOrigin', { get: () => o + ms }); const D = Date.now.bind(Date); Date.now = () => D() + ms; }, skew);
+    const page = await context.newPage();
+    page.on('console', (m) => { if (m.type() === 'error' && !/api\/|404|Failed to load resource/.test(m.text())) logs.push(`[${name}] ${m.text().slice(0, 300)}`); });
+    page.on('pageerror', (e) => logs.push(`[${name}] ${e.message}`));
+    await page.goto(`http://127.0.0.1:${PORT}/?q=low`);
+    await page.waitForSelector('.card.ready', { timeout: 300000 });
+    await page.mouse.click(5, 5);
+    await page.fill('#mmf-name', name, { timeout: 180000 });
+    await page.click(`.swatches button:nth-child(${swatch})`);
+    await page.click('.go');
+    await page.waitForFunction(() => window.__mmf && window.__mmf.input.enabled && window.__mmf.under && window.__mmf.presence?.mode === 'online', null, { timeout: 180000 });
+    return page;
+  };
+  const until = async (fn, ms) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) return null; await sleep(200); } };
+  try {
+    check('two browsers on the game\'s own server, the switch thrown as the owner does it', set.ok);
+    const [A, B] = await Promise.all([visitor('Alice', 2), visitor('Bob', 3, SKEW)]);
+    const ids = await Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.presence.id)));
+    // Bob stands at the screen, looking at it; Alice at the cage
+    await B.evaluate(() => { const a = window.__mmf, s = a.under.screen.watch; a.player.teleport(s.x, s.z - 1, 0); a.rig.snap(a.player.pos, Math.PI); });
+    await A.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.5, 0, a.under.padY); });
+    await until(() => Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.presence.peers.size))).then(([a, b]) => a >= 1 && b >= 1), 30000);
+    // ---- Alice goes down with the bot; within 3 s Bob's screen features her, in her room, where her rules had her
+    await A.evaluate(() => { localStorage.removeItem('mmf.under.save'); const g = window.__mmf.labGames.under; g.start(); g.run().auto = true; });
+    const t0 = Date.now();
+    const on = await until(() => B.evaluate((id) => window.__mmf.under.watching.screen.featured === id, ids[0]), 8000);
+    const took = (Date.now() - t0) / 1000;
+    await sleep(1500);
+    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock)
+    // (at(t + delay) asks the film where it draws the robot now, without moving its clock)
+    const seen = await B.evaluate((id) => { const w = window.__mmf.under.watching, p = w.players().find((q) => q.id === id); if (!p) return { room: -1, t: 0 }; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, featured: w.screen.featured, drawnAt: window.__mmf.under.screen.drawnAt > 0 }; }, ids[0]);
+    const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
+    const k = Math.floor(seen.t / 100), f = seen.t / 100 - k, a0 = log.find((q) => q[0] === k), a1 = log.find((q) => q[0] === k + 1);
+    const off = a0 && a1 && a0[1] === seen.room ? Math.hypot(a0[2] + (a1[2] - a0[2]) * f - seen.x, a0[3] + (a1[3] - a0[3]) * f - seen.y) : null;
+    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && off !== null && off <= 3 && seen.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen.room]?.id, offPx: off === null ? null : +off.toFixed(2) });
+    await B.screenshot({ path: path.join(SHOTS, 'b-screen.png') });
+    // ---- Bob: E "Watch Alice" — full screen; Alice's frame says Bob watches; Bob cheers, Alice sees it
+    const label = await B.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
+    await B.keyboard.press('KeyE');
+    const watching = await until(() => B.evaluate((id) => { const w = window.__mmf.under.watching; return w.watching?.id === id && document.querySelector('.under-cave.watch.on') ? true : null; }, ids[0]), 3000);
+    const told = await until(() => A.evaluate(() => document.querySelector('.under-cave .uc-watch')?.textContent || null), 4000);
+    check('Bob: E "Watch Alice" — her room, full screen; Alice\'s frame says Bob is watching', label === 'Watch Alice' && !!watching && /BOB IS WATCHING/.test(told || ''), { label, told });
+    await sleep(1200);
+    await B.screenshot({ path: path.join(SHOTS, 'b-watch.png') });
+    await A.screenshot({ path: path.join(SHOTS, 'a-watched.png') });
+    await B.keyboard.press('Space');
+    const cheered = await until(() => A.evaluate(() => window.__mmf.under.watching.cheers.map((c) => c.name).join() || null), 4000);
+    check('Bob cheers: his robot cheers by the screen, and "BOB 👏" rises in Alice\'s picture', /BOB/.test(cheered || ''), { cheered });
+    const stood = await B.evaluate(() => { const p = window.__mmf.player.pos; return [p.x, p.z]; });
+    await B.keyboard.press('KeyE');
+    await sleep(600);
+    const after = await B.evaluate(() => { const a = window.__mmf, p = a.player.pos; return { at: [p.x, p.z], watching: !!a.under.watching.watching, overlay: !!document.querySelector('.under-cave.on'), driver: !!a.player.driver }; });
+    check('Bob: E again — he stops watching, and stands where he stood', !after.watching && !after.overlay && !after.driver && Math.hypot(after.at[0] - stood[0], after.at[1] - stood[1]) < 0.05, after);
+    // ---- Alice leaves (the bot ends its stretch up the ladder of A1): Bob, watching her again, sees her go back up
+    await B.keyboard.press('KeyE');
+    await until(() => B.evaluate(() => !!window.__mmf.under.watching.watching), 3000);
+    const left = await until(() => A.evaluate(() => (window.__mmf.underRun() ? null : Date.now())), 90000);
+    const sawUp = await until(() => B.evaluate(() => { const w = window.__mmf.under.watching.watching; return w && w.upAt !== null ? true : null; }), 3000);
+    const upIn = left ? (Date.now() - left) / 1000 : null;
+    check('Alice leaves by the ladder of A1: within a second Bob sees her pulled up, "ALICE WENT BACK UP TO THE OASIS."', !!left && !!sawUp, { after: upIn?.toFixed(1) });
+    await B.screenshot({ path: path.join(SHOTS, 'b-wentup.png') });
+    const closed = await until(() => B.evaluate(() => !window.__mmf.under.watching.watching && !document.querySelector('.under-cave.on')), 6000);
+    const map = await until(() => B.evaluate(() => (window.__mmf.under.watching.screen.featured === null && /^map:/.test(window.__mmf.under.watching.screen.panel || '') ? true : null)), 25000);
+    check('…a few seconds later Bob\'s view closes (nobody else down there), and the screen shows the map', !!closed && !!map);
+    // ---- both below: in one room each draws the other, and plug's line says "with"; in two rooms, neither
+    await B.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.5, 0, a.under.padY); localStorage.removeItem('mmf.under.save'); });
+    await A.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x + 0.8, g.z - 0.5, 0, a.under.padY); });
+    await sleep(1500);
+    await Promise.all([A, B].map((p) => p.evaluate(() => window.__mmf.labGames.under.start())));
+    const both = await until(async () => { const r = await Promise.all([A, B].map((p) => p.evaluate(() => { const u = window.__mmf.under, run = window.__mmf.underRun(); if (!run) return null; const o = u.watching.othersIn(run.state.room).robots; return { room: run.state.room, others: o.map((q) => q.name), line: document.querySelector('.under-cave .uc-also')?.textContent || '' }; }))); return r[0] && r[1] && r[0].others.includes('BOB') && r[1].others.includes('ALICE') ? r : null; }, 12000);
+    check('both below in the Lift Foot: each draws the other (see-through, named), and the frame says "with"', !!both && both[0].room === 0 && both[1].room === 0 && /with Bob/.test(both[0].line) && /with Alice/.test(both[1].line), both);
+    await sleep(800);
+    await Promise.all([A.screenshot({ path: path.join(SHOTS, 'a-together.png') }), B.screenshot({ path: path.join(SHOTS, 'b-together.png') })]);
+    await A.evaluate(() => { window.__mmf.underRun().auto = true; }); // (Alice's bot takes her down the ladder to the Wishing Well)
+    const apart = await until(async () => { const r = await Promise.all([A, B].map((p) => p.evaluate(() => { const run = window.__mmf.underRun(), u = window.__mmf.under; return { room: run.state.room, others: u.watching.othersIn(run.state.room).robots.length }; }))); return r[0].room === 1 && r[1].room === 0 && r[0].others === 0 && r[1].others === 0 ? r : null; }, 15000);
+    check('…in two rooms, neither draws the other', !!apart, apart);
+    // ---- the robots held in the shaft are hidden from the world: the robot and its name
+    const hid = await A.evaluate((id) => { const p = window.__mmf.presence.peers.get(id); return p ? { hidden: !!p.hidden, y: p.y } : null; }, ids[1]);
+    check('a robot held in the shaft under the cage is hidden in the others\' world (robot and name)', hid && hid.hidden, hid);
+    await Promise.all([A, B].map((p) => p.keyboard.press('KeyE')));
+    await sleep(800);
+    check('nothing complained in either browser', logs.length === 0, logs.slice(0, 4).join(' | '));
+  } finally {
+    await browser.close();
+    try { server.kill(); } catch { /* gone */ }
+  }
+}
 console.log("      for the board of scores (step 8 of the spec): under: { order: 'desc', min: 1_000_000, max: 100_999_999, unit: 'found', release: 'under' }");
 done();

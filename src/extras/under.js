@@ -7,7 +7,8 @@
 // headframe on the bank by the valley path (−47, −17). Its rules, its rooms and its drawing:
 // src/world/zones/games/under/ (rules.js, rooms.js, draw.js, wire.js, overlay.js, Under.js); its checks:
 // tools/under-test.mjs. Built from the spec "Still Humming", step by step (its §17): the engine and the first
-// rooms (A1 to A4, the spring legs) are here.
+// rooms (A1 to A4, the spring legs), and the watching — a drive-in screen by the lift that shows, live, whoever
+// is down there; E at it: "Watch Alice", full screen; those down there at once see each other — are here.
 import { plug } from './plug.js';
 import { Under } from '../world/zones/games/under/Under.js';
 import * as rules from '../world/zones/games/under/rules.js';
@@ -24,6 +25,8 @@ export function attach(app) {
     left: WORDS.left,
     keys: (touch) => (touch ? KEYS.phone : KEYS.computer),
   });
+  // (at the screen — before the world's own actions, as plug's are: E "Watch Alice", L "Watch Bob"; while watching, E stops)
+  app.world.actionSources.unshift(...under.watching.sources());
   app.under = under;
   return game;
 }
