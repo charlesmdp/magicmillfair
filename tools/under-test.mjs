@@ -17,7 +17,7 @@ import { check, done } from './lib/check.mjs';
 import { stubOutside } from './lib/outside.mjs';
 import * as R from '../src/world/zones/games/under/rules.js';
 import * as W from '../src/world/zones/games/under/wire.js';
-import { PAGES, SIGNS, ABILITIES } from '../src/world/zones/games/under/rooms.js';
+import { PAGES, SIGNS, ABILITIES, REGIONS, SCREEN, lineWidth, LINE_PX } from '../src/world/zones/games/under/rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
@@ -229,6 +229,27 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
   check('the director: the same messages heard in two orders give the same featured player every second of two minutes (and each player has a turn)', same === seconds && who.size === 3, { seconds, same, featured: [...who] });
   const found = heard.find((e) => e.what === 1 && e.id === 12), during = picks[0].filter(([ms]) => found && ms >= found.at + 1000 && ms < found.at + 15000);
   check('…and who has just found one of the eight (12, the spring legs) is featured for 15 s, while still down there', !!found && during.length >= 12 && during.every(([, id]) => id === found.id), { found, seconds: during.length, featured: [...new Set(during.map(([, id]) => id))] });
+}
+
+// ------------------------------------------------------------------------------------------------- the words
+{
+  // every line the pictures write (256 px wide, 5 × 7 letters) fits — a name of 16 letters (the game's own limit)
+  // wherever a name goes in, the most of every number; and in the band under a live picture nothing passes over anything
+  const N = 'ABCDEFGHIJKLMNOP', S = SCREEN, wide = [];
+  const fits = (s, k = 1) => { if (lineWidth(s, k) > LINE_PX) wide.push(s); };
+  for (const touch of [false, true]) for (const you of [null, { found: 100, of8: 8 }]) S.idle(you, touch).forEach((s) => fits(s));
+  S.demo.forEach((s) => fits(s));
+  fits(S.board.title, 2); fits(S.board.none); fits(S.board.foot);
+  { const [who, found] = S.board.row(3, N, 100); if (40 + lineWidth(who) > 256 - 40 - lineWidth(found) - 4) wide.push(`${who} | ${found}`); }
+  for (const A of ABILITIES.slice(1)) S.found(N, A.name).forEach((s) => fits(s));
+  [...S.leftOn(N), ...S.wentUp(N), S.reading(N), S.away(N), S.cheer(N), S.said(N, 'LEFT! '.repeat(30)), S.mapFoot(100)].forEach((s) => fits(s));
+  for (const R of ROOMS) fits(R.name.toUpperCase());
+  for (const G of Object.values(REGIONS)) { fits(G.name); fits(G.sub.toUpperCase()); }
+  for (const R of ROOMS) for (const watchers of [0, 12]) for (const near of ['', 'E: WATCH', 'TAP: WATCH']) for (const also of [[], [N], [N, N, N]]) {
+    const b = S.band({ name: N, room: R.name, found: 100, also, watchers, near });
+    if (10 + lineWidth(b.live) > 254 - lineWidth(b.count) - 4 || (b.more && 54 + lineWidth(b.more) > 254 - (b.right ? lineWidth(b.right) + 4 : 0)) || 54 + lineWidth(b.right) > 254) wide.push(JSON.stringify(b));
+  }
+  check('every line the pictures write fits their 256 px — the screen\'s invitation, its band, the banners, "went back up", the board, the rooms\' and regions\' names — with a name of 16 letters wherever one goes in; in the band nothing passes over anything', wide.length === 0, wide.slice(0, 4));
 }
 
 // ------------------------------------------------------------------------------------------------- in the game

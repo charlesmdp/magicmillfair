@@ -9,6 +9,7 @@
 // wears of the eight —; the others, see-through, with their names; dark zones; the map of the cave.
 import { AVATAR_COLORS } from '../../../../player/Character.js';
 import { ROOMS, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR } from './rules.js';
+import { lineWidth, wrap } from './rooms.js';
 
 const TS = 8, W = ROOM_PX.w, H = ROOM_PX.h;
 /** A number in [0, 1) from whole numbers: the seed of what decorates a tile (the same in every browser). */
@@ -60,8 +61,9 @@ const G = {
   '♪': [6, 5, 5, 4, 12, 28, 8], '★': [4, 4, 31, 14, 14, 27, 17],
 };
 const glyph = (c) => G[c] || G[c.toUpperCase?.()] || (c === ' ' ? null : G['?']);
-/** How wide a text is in 5 × 7 letters (px), at a scale. */
-export const textWidth = (s, k = 1) => Math.max(0, [...String(s)].length * 6 - 1) * k;
+/** How wide a text is in 5 × 7 letters (px), at a scale (rooms.js: the screens' words are laid out with it). */
+export const textWidth = lineWidth;
+export { wrap };
 /** Writes `s` in 5 × 7 letters, upper case, its top-left at (x, y); `align` 'left' | 'center' | 'right'; `k` its scale; `shadow` a colour drawn 1 px under. */
 export function text(ctx, s, x, y, color = INK.text, { align = 'left', k = 1, shadow = null } = {}) {
   const chars = [...String(s)];
@@ -79,19 +81,6 @@ export function text(ctx, s, x, y, color = INK.text, { align = 'left', k = 1, sh
   }
   return textWidth(s, k);
 }
-/** Cuts a text into lines of at most `n` letters, at spaces. */
-export function wrap(s, n) {
-  const out = [];
-  let line = '';
-  for (const word of String(s).split(/\s+/)) {
-    if (!word) continue;
-    if (line && line.length + 1 + word.length > n) { out.push(line); line = word; } else line = line ? `${line} ${word}` : word;
-    while (line.length > n) { out.push(line.slice(0, n)); line = line.slice(n); }
-  }
-  if (line) out.push(line);
-  return out;
-}
-
 // ------------------------------------------------------------------------------------------------- the tiles
 const solidAt = (rows, c, r) => { if (c < 0 || r < 0 || c >= RW || r >= RH) return true; return '#=I*vsSxhDL'.includes(rows[r][c]); };
 /** Draws the still part of a room — its walls, its tiles, its things not taken — into `ctx` at (0, 0). */
@@ -356,8 +345,11 @@ export function drawRobot(ctx, r) {
   if (r.pose === POSE.MAP) { ctx.fillStyle = '#efe2c0'; ctx.fillRect(x + 5, y - 6, 6, 4); ctx.fillStyle = '#2b8a8c'; ctx.fillRect(x + 6, y - 5, 2, 2); }
   if (r.rope) { ctx.fillStyle = '#c49a6a'; ctx.fillRect(x + 8, 0, 1, Math.max(0, y + 6)); }
   ctx.restore();
-  if (r.name) text(ctx, r.name.toUpperCase().slice(0, 14), Math.round(r.x), y - 9, r.nameColor || INK.text, { align: 'center', shadow: '#000000' });
-  if (r.mark) text(ctx, r.mark, Math.round(r.x), y - (r.name ? 18 : 9), '#ffe45c', { align: 'center', shadow: '#000000' });
+  // (a name or a mark over a robot by an edge of the room stays whole in the picture)
+  const over = (s) => Math.max(1 + Math.ceil(textWidth(s) / 2), Math.min(W - 1 - Math.ceil(textWidth(s) / 2), Math.round(r.x)));
+  const name = r.name ? r.name.toUpperCase().slice(0, 14) : '';
+  if (name) text(ctx, name, over(name), y - 9, r.nameColor || INK.text, { align: 'center', shadow: '#000000' });
+  if (r.mark) text(ctx, r.mark, over(r.mark), y - (r.name ? 18 : 9), '#ffe45c', { align: 'center', shadow: '#000000' });
   if (r.dots) text(ctx, '…', Math.round(r.x), y - 8, INK.text, { align: 'center' });
 }
 

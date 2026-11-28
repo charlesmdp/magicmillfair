@@ -16,7 +16,7 @@ import { GAMES } from '../../../../extras/mates.js';
 import { ROOMS, ROOM_PX, POSE, GEAR, newRun, advance, routeBot, darkAtRoom, readSave, SAVE_KEY, foundOf, gearOf, TOTALS, UNDER } from './rules.js';
 import { Ear, BEACON, featured, SLOT, TICK } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, textWidth, INK } from './draw.js';
-import { REGIONS, ABILITIES, WORDS, KEYS } from './rooms.js';
+import { REGIONS, ABILITIES, WORDS, KEYS, SCREEN } from './rooms.js';
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
@@ -60,7 +60,7 @@ export class Watching {
     });
     p.on('chat', (e) => {
       this.said.set(e.id, { text: e.text, at: performance.now() });
-      if (this.watchesMe(e.id)) this.lines.push({ text: `${nameOf(e.peer, e.id)} (WATCHING): ${e.text}`, at: performance.now() });
+      if (this.watchesMe(e.id)) this.lines.push({ text: SCREEN.said(nameOf(e.peer, e.id), e.text), at: performance.now() });
     });
   }
 
@@ -154,7 +154,7 @@ export class Watching {
     if (slot !== D.slot || !live.some((p) => p.id === pick) || (recent && fresh !== pick)) { pick = fresh; D.slot = slot; }
     if (pick !== D.featured) { D.featured = pick; D.cut = t; }
     // (one of the eight found by whom is featured: a banner for 3 s; the switch: "BOB LEFT IT ON!")
-    for (const e of events) if (now - e.at < 3000 && (!D.banner || D.banner.key !== `${e.id}:${e.what}`)) { const p = players.find((q) => q.id === e.id); if (p) D.banner = { key: `${e.id}:${e.what}`, at: t, text: e.what === 'switch' ? `${p.name} LEFT IT ON!` : `${p.name} FOUND THE ${ABILITIES[e.what].name}!` }; }
+    for (const e of events) if (now - e.at < 3000 && (!D.banner || D.banner.key !== `${e.id}:${e.what}`)) { const p = players.find((q) => q.id === e.id); if (p) D.banner = { key: `${e.id}:${e.what}`, at: t, lines: e.what === 'switch' ? SCREEN.leftOn(p.name) : SCREEN.found(p.name, ABILITIES[e.what].name) }; }
     const p = live.find((q) => q.id === D.featured);
     if (p) {
       D.panel = null; // (the canvas holds a live picture: an idle panel is drawn anew when it comes back)
@@ -164,8 +164,8 @@ export class Watching {
       for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.7 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
       drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps });
       for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
-      if (r.s.pose === POSE.READ) text(ctx, `${p.name} IS READING`, W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
-      if (D.banner && t - D.banner.at < 3000) this._banner(ctx, D.banner.text);
+      if (r.s.pose === POSE.READ) text(ctx, SCREEN.reading(p.name), W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
+      if (D.banner && t - D.banner.at < 3000) this._banner(ctx, D.banner.lines);
       this._band(ctx, p, live, r.s, distance);
       // (a cut to another player, or a signal that stalls: a quarter of a second of snow)
       if (r.s.dry > 900 && !D.stalled) { D.stalled = true; D.cut = t; } else if (r.s.dry === 0) D.stalled = false;
@@ -185,21 +185,22 @@ export class Watching {
   _band(ctx, p, live, s, distance) {
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, H, W, 16);
     const room = ROOMS[s.room], blink = Math.floor(performance.now() / 600) % 2;
-    text(ctx, '●', 2, H + 1, blink ? '#ff4a3c' : '#7a2a24');
-    text(ctx, `LIVE ${p.name.slice(0, 12)} · ${room ? room.name.toUpperCase() : ''}`.slice(0, 34), 10, H + 1, INK.text);
-    text(ctx, `${s.found} OF ${TOTALS.all}`, W - 2, H + 1, INK.stripe, { align: 'right' });
-    for (let i = 0; i < 8; i++) { ctx.fillStyle = (s.gear >> i) & 1 ? INK.stripe : '#3a3328'; ctx.fillRect(2 + i * 6, H + 10, 5, 5); }
-    const watchers = this.ear.watchers(p.id, worldClock()).length, also = live.filter((q) => q.id !== p.id).map((q) => q.name.slice(0, 8));
     const near = distance < 14 ? (document.getElementById('ui')?.classList.contains('touch') ? 'TAP: WATCH' : 'E: WATCH') : '';
-    const right = [watchers ? `${watchers} WATCHING` : '', near].filter(Boolean).join(' · ');
-    if (also.length) text(ctx, `ALSO: ${also.join(' · ')}`.slice(0, right ? 20 : 34), 54, H + 9, '#cbbfa8');
-    if (right) text(ctx, right, W - 2, H + 9, '#ffd76a', { align: 'right' });
+    const b = SCREEN.band({ name: p.name, room: room ? room.name : '', found: s.found, also: live.filter((q) => q.id !== p.id).map((q) => q.name), watchers: this.ear.watchers(p.id, worldClock()).length, near });
+    text(ctx, '●', 2, H + 1, blink ? '#ff4a3c' : '#7a2a24');
+    text(ctx, b.live, 10, H + 1, INK.text);
+    text(ctx, b.count, W - 2, H + 1, INK.stripe, { align: 'right' });
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = (s.gear >> i) & 1 ? INK.stripe : '#3a3328'; ctx.fillRect(2 + i * 6, H + 10, 5, 5); }
+    if (b.more) text(ctx, b.more, 54, H + 9, '#cbbfa8');
+    if (b.right) text(ctx, b.right, W - 2, H + 9, '#ffd76a', { align: 'right' });
     const f = (worldClock() % SLOT) / SLOT;
     ctx.fillStyle = '#f2c14e'; ctx.fillRect(0, H, Math.round(W * f), 1);
   }
-  _banner(ctx, s) {
-    ctx.fillStyle = 'rgba(10, 8, 14, 0.85)'; ctx.fillRect(0, 52, W, 26); ctx.fillStyle = INK.stripe; ctx.fillRect(0, 52, W, 1); ctx.fillRect(0, 77, W, 1);
-    text(ctx, s, W / 2, 61, '#ffe45c', { align: 'center', shadow: '#000' });
+  /** A banner across the picture: a line or two (`lines`). */
+  _banner(ctx, lines) {
+    const h = 16 + lines.length * 9, y = Math.round(65 - h / 2);
+    ctx.fillStyle = 'rgba(10, 8, 14, 0.85)'; ctx.fillRect(0, y, W, h); ctx.fillStyle = INK.stripe; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + h - 1, W, 1);
+    lines.forEach((s, i) => text(ctx, s, W / 2, y + 9 + i * 9, '#ffe45c', { align: 'center', shadow: '#000' }));
   }
   _snow(ctx, a = 1) {
     const img = ctx.getImageData(0, 0, W, H), d = img.data;
@@ -207,27 +208,32 @@ export class Watching {
     ctx.putImageData(img, 0, 0);
   }
 
-  /** Nobody down there — the map of the cave as the one who looks knows it, and an invitation. */
+  /**
+   * Nobody down there — the map of the cave as the one who looks knows it, under the valley's skyline, and under the
+   * map the invitation, a line each (SCREEN.idle: they fit). Drawn only when it changes: what is to be found blinks
+   * on a map; a newcomer's panel stands still.
+   */
   _idleMap(ctx, now) {
     let save = null;
     try { save = readSave(localStorage.getItem(SAVE_KEY)).save; } catch { save = null; }
-    const touch = !!document.getElementById('ui')?.classList.contains('touch'), blink = Math.floor(now / 333);
-    const key = `map:${blink}:${save ? save.rooms.join() + save.seen : ''}:${touch}`;
+    const touch = !!document.getElementById('ui')?.classList.contains('touch'), known = !!(save && save.seen);
+    const you = known ? { found: foundOf({ rooms: save.rooms }), of8: bitsCount(gearOf({ rooms: save.rooms })) } : null;
+    const key = `map:${known ? Math.floor(now / 333) : 0}:${known ? save.rooms.join() + save.seen : ''}:${touch}`;
     if (this.screen.panel === key) return;
     this.screen.panel = key;
+    const lines = SCREEN.idle(you, touch), ink = [INK.text, '#cbbfa8', ...(you ? [INK.stripe] : []), '#ffe45c'], my = 15;
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, W, 160);
-    drawSkyline(ctx, 30, 2, 197, now / 1000);
-    if (save && save.seen) drawMap(ctx, 30, 22, { rooms: save.rooms, seen: save.seen }, [], now / 1000);
+    drawSkyline(ctx, 30, my - 18, 197, now / 1000); // (its three top rows, plain sky, above the picture)
+    if (known) drawMap(ctx, 30, my, { rooms: save.rooms, seen: save.seen }, [], now / 1000);
     else {
       // (a newcomer sees only the shaft going down into the dark, and a question mark)
-      ctx.fillStyle = '#2a2420'; ctx.fillRect(30 + 3 * 33 + 14, 20, 4, 60);
-      ctx.fillStyle = '#c8322b'; ctx.fillRect(30 + 3 * 33 + 11, 18, 10, 2);
-      text(ctx, '?', 30 + 3 * 33 + 14, 88, '#f6e7b8', { k: 2 });
+      const x = 30 + 3 * 33 + 14;
+      ctx.fillStyle = '#2a2420'; ctx.fillRect(x, my + 2, 4, 60);
+      ctx.fillStyle = '#c8322b'; ctx.fillRect(x - 3, my, 10, 2);
+      text(ctx, '?', x, my + 68, '#f6e7b8', { k: 2 });
     }
-    ctx.fillStyle = 'rgba(11, 9, 16, 0.85)'; ctx.fillRect(0, 134, W, 26);
-    text(ctx, 'NOBODY IS DOWN THERE RIGHT NOW · SOMETHING STILL HUMS', W / 2, 136, INK.text, { align: 'center' });
-    const you = save && save.seen ? (() => { const p = { rooms: save.rooms }; return `YOU: ${foundOf(p)} FOUND · ${bitsCount(gearOf(p))} OF 8 · `; })() : '';
-    text(ctx, `${you}${touch ? 'TAP GO DOWN AT THE CAGE' : 'STEP INTO THE CAGE: E'}`, W / 2, 146, INK.stripe, { align: 'center' });
+    // (the lines under the cave, the last against the bottom: 129 … 159 with a map's four)
+    lines.forEach((s, i) => text(ctx, s, W / 2, 160 - 7 - 8 * (lines.length - 1 - i), ink[i], { align: 'center' }));
   }
 
   /** The demo: the cave's own player plays A1 → A4, in the looker's own colour and hat — "THAT COULD BE YOU". */
@@ -244,8 +250,8 @@ export class Watching {
     drawScene(ctx, { room, bits: run.p.rooms[room] & 1023, t: now / 1000, robots: [robot] });
     this.screen.panel = null;
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, H, W, 16);
-    text(ctx, 'THAT COULD BE YOU', W / 2, H + 1, INK.stripe, { align: 'center' });
-    text(ctx, 'THE CAVE UNDER THE OASIS · TAKE THE LIFT', W / 2, H + 9, '#cbbfa8', { align: 'center' });
+    text(ctx, SCREEN.demo[0], W / 2, H + 1, INK.stripe, { align: 'center' });
+    text(ctx, SCREEN.demo[1], W / 2, H + 9, '#cbbfa8', { align: 'center' });
   }
 
   /** The board: "MOST FOUND THIS WEEK", the first three (asked of the server at most once a minute, from close by). */
@@ -259,11 +265,12 @@ export class Watching {
     if (this.screen.panel === key) return;
     this.screen.panel = key;
     ctx.fillStyle = '#120e1c'; ctx.fillRect(0, 0, W, 160);
-    text(ctx, 'MOST FOUND THIS WEEK', W / 2, 18, INK.stripe, { align: 'center', k: 2 });
+    const B2 = SCREEN.board;
+    text(ctx, B2.title, W / 2, 18, INK.stripe, { align: 'center', k: 2 });
     const list = this.screen.board || [];
-    if (!list.length) text(ctx, 'NOBODY YET · BE THE FIRST', W / 2, 70, INK.text, { align: 'center' });
-    list.forEach((e, i) => { const found = Math.floor(e.score / 1e6); text(ctx, `${i + 1}. ${String(e.name).toUpperCase().slice(0, 14)}`, 40, 56 + i * 22, i ? INK.text : '#ffe45c'); text(ctx, `${found} OF 100`, W - 40, 56 + i * 22, INK.text, { align: 'right' }); });
-    text(ctx, 'STILL HUMMING · THE CAVE UNDER THE OASIS', W / 2, 146, '#cbbfa8', { align: 'center' });
+    if (!list.length) text(ctx, B2.none, W / 2, 70, INK.text, { align: 'center' });
+    list.forEach((e, i) => { const [who, found] = B2.row(i + 1, e.name, Math.floor(e.score / 1e6)); text(ctx, who, 40, 56 + i * 22, i ? INK.text : '#ffe45c'); text(ctx, found, W - 40, 56 + i * 22, INK.text, { align: 'right' }); });
+    text(ctx, B2.foot, W / 2, 146, '#cbbfa8', { align: 'center' });
   }
 
   /** The marquee: NOW SHOWING / ALICE / PIER ROAD · 23 FOUND — or nobody, and the invitation. Redrawn when its words change. */
@@ -372,13 +379,14 @@ export class Watching {
     drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps });
     for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
     if (w.upAt !== null) {
-      text(ctx, `${p.name} WENT BACK UP TO THE OASIS.`, W / 2, H / 2, INK.text, { align: 'center', shadow: '#000' });
+      const up = SCREEN.wentUp(p.name);
+      up.forEach((s, i) => text(ctx, s, W / 2, H / 2 - 4 * up.length + 9 * i, INK.text, { align: 'center', shadow: '#000' }));
       if (t - w.upAt > 3800) { const live = players.filter((q) => q.state === 'live' && q.id !== p.id); if (live.length) { w.id = live[0].id; w.upAt = null; } else this.stop(); }
     } else if (p.state === 'away') {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; ctx.fillRect(0, 0, W, H);
-      text(ctx, `${p.name} HAS STEPPED AWAY…`, W / 2, H / 2 - 4, INK.text, { align: 'center', shadow: '#000' });
+      text(ctx, SCREEN.away(p.name), W / 2, H / 2 - 4, INK.text, { align: 'center', shadow: '#000' });
     }
-    if (r.s.pose === POSE.READ) text(ctx, `${p.name} IS READING`, W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
+    if (r.s.pose === POSE.READ) text(ctx, SCREEN.reading(p.name), W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
     // the band; who else is down there; one's own map, the watched one's room lit
     const live = players.filter((q) => q.state === 'live'), i = live.findIndex((q) => q.id === p.id), prev = live.length > 1 ? live[(i - 1 + live.length) % live.length] : null, nxt = live.length > 1 ? live[(i + 1) % live.length] : null;
     const room = ROOMS[r.s.room], gear = Array.from({ length: 8 }, (_, k) => ((r.s.gear >> k) & 1 ? '▣' : '□')).join('');
@@ -404,8 +412,8 @@ export class Watching {
     const me = this.app.presence?.id, t = performance.now();
     if (!me) return '';
     const names = this.watchersOf(me);
-    this.cheers.forEach((c, i) => { const k = (t - c.at) / 2200; text(ctx, `${c.name} 👏`, W / 2 + (i % 3 - 1) * 60, Math.round(28 - k * 20), '#ffe45c', { align: 'center', shadow: '#000' }); });
-    this.lines.slice(-2).forEach((l, i) => { const s = l.text.toUpperCase().slice(0, 42); ctx.fillStyle = 'rgba(10, 8, 14, 0.75)'; ctx.fillRect(Math.round(W / 2 - textWidth(s) / 2) - 3, 2 + i * 10, textWidth(s) + 6, 10); text(ctx, s, W / 2, 4 + i * 10, '#ffd76a', { align: 'center' }); });
+    this.cheers.forEach((c, i) => { const k = (t - c.at) / 2200; text(ctx, SCREEN.cheer(c.name), W / 2 + (i % 3 - 1) * 60, Math.round(28 - k * 20), '#ffe45c', { align: 'center', shadow: '#000' }); });
+    this.lines.slice(-2).forEach((l, i) => { const s = l.text; ctx.fillStyle = 'rgba(10, 8, 14, 0.75)'; ctx.fillRect(Math.round(W / 2 - textWidth(s) / 2) - 3, 2 + i * 10, textWidth(s) + 6, 10); text(ctx, s, W / 2, 4 + i * 10, '#ffd76a', { align: 'center' }); });
     return names.length === 0 ? '' : names.length === 1 ? `${names[0]} IS WATCHING` : `${names.length} WATCHING`;
   }
 }

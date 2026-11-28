@@ -751,6 +751,55 @@ export const WORDS = {
   ask: 'Switch the fair off?',
 };
 
+// ------------------------------------------------------------------------- what the screens write, laid out to fit
+// The pictures of the cave are 256 px wide (one's own, the watching view, the big screen by the lift), written in
+// 5 × 7 letters, 6 px a letter (draw.js writes them). A name is 16 letters at the most (the game's own limit): every
+// line below fits with such a name — tools/under-test.mjs holds them to it.
+/** How wide a line is, in px, at a scale. */
+export const lineWidth = (s, k = 1) => Math.max(0, [...String(s)].length * 6 - 1) * k;
+/** The line, cut with "…" where it would pass `px`. */
+export const fitLine = (s, px) => { const c = [...String(s)]; if (lineWidth(s) <= px) return String(s); return `${c.slice(0, Math.max(0, Math.floor((px + 1) / 6) - 1)).join('').trimEnd()}…`; };
+/** Cuts a text into lines of at most `n` letters, at spaces. */
+export function wrap(s, n) {
+  const out = [];
+  let line = '';
+  for (const word of String(s).split(/\s+/)) {
+    if (!word) continue;
+    if (line && line.length + 1 + word.length > n) { out.push(line); line = word; } else line = line ? `${line} ${word}` : word;
+    while (line.length > n) { out.push(line.slice(0, n)); line = line.slice(n); }
+  }
+  if (line) out.push(line);
+  return out;
+}
+/** The widest line a picture takes (2 px left free on either side), in letters. */
+export const LINE_PX = 252, LINE_N = Math.floor((LINE_PX + 1) / 6);
+/** The words of the big screen and of the watching (§15.5, §15.6): each a line, or lines, that fit. */
+export const SCREEN = {
+  /** Nobody down there: under the map, the invitation; `you` ({ found, of8 }) for who has been down before. */
+  idle: (you, touch) => ['NOBODY IS DOWN THERE RIGHT NOW', 'SOMETHING STILL HUMS', ...(you ? [`YOU: ${you.found} FOUND · ${you.of8} OF 8`] : []), touch ? 'TAP GO DOWN AT THE CAGE' : 'STEP INTO THE CAGE: E'],
+  demo: ['THAT COULD BE YOU', 'THE CAVE UNDER THE OASIS · TAKE THE LIFT'],
+  board: { title: 'MOST FOUND THIS WEEK', none: 'NOBODY YET · BE THE FIRST', foot: 'STILL HUMMING · THE CAVE UNDER THE OASIS', row: (i, name, found) => [`${i}. ${String(name).toUpperCase().slice(0, 14)}`, `${found} OF 100`] },
+  /**
+   * The band under a live picture, in two rows: `live` from x 10 (after the ●) and `count` against the right edge;
+   * the eight from x 2 to 49, `more` from x 54 and `right` against the right edge. Each left part is cut to leave
+   * its right part 6 px.
+   */
+  band: ({ name, room, found, also = [], watchers = 0, near = '' }) => {
+    const count = `${found} OF 100`, right = [watchers ? `${watchers} WATCHING` : '', near].filter(Boolean).join(' · ');
+    const live = fitLine(`LIVE ${name} · ${room}`.toUpperCase(), 254 - lineWidth(count) - 6 - 10);
+    const more = also.length ? fitLine(`ALSO: ${also.join(' · ')}`.toUpperCase(), 254 - (right ? lineWidth(right) + 6 : 0) - 54) : '';
+    return { live, count, more, right };
+  },
+  found: (name, what) => wrap(`${name} FOUND THE ${what}!`, LINE_N),
+  leftOn: (name) => wrap(`${name} LEFT IT ON!`, LINE_N),
+  reading: (name) => `${name} IS READING`,
+  wentUp: (name) => wrap(`${name} WENT BACK UP TO THE OASIS.`, LINE_N),
+  away: (name) => `${name} HAS STEPPED AWAY…`,
+  cheer: (name) => `${name} 👏`,
+  said: (name, text) => fitLine(`${name} (WATCHING): ${text}`.toUpperCase(), LINE_PX),
+  mapFoot: (found) => `FOUND ${found} OF 100 · M: BACK`,
+};
+
 /** The keys, for plug (help.js): a keyboard, then a phone. */
 export const KEYS = {
   computer: 'A D or ← →: run · Space: jump — hold it to go higher; held while falling: the umbrella · W or ↑: climb, use, dig, plant, read · S or ↓: climb down, let go · M: the map · E: back up the lift — everything you found is kept · H: these keys again',

@@ -19,7 +19,7 @@ import { tellOf } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { Watching } from './Watching.js';
-import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS } from './rooms.js';
+import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
 /** Where it stands (§14): the cage's middle on the bank south of the valley path; one goes in heading south. */
@@ -442,6 +442,6 @@ export class Under {
     // (the others down there now: blinking pixels in their colours)
     if (this.watching) for (const p of this.watching.players()) { const s = p.film.at(now * 1000, 0); if (s && p.state !== 'up') robots.push({ room: s.room, x: s.x, y: s.y, color: p.peer.color | 0 }); }
     drawMap(ctx, 30, 25, run.p, robots, now);
-    text(ctx, `FOUND ${foundOf(run.p)} OF ${TOTALS.all} · M: BACK`, W / 2, H - 7, INK.text, { align: 'center' });
+    text(ctx, SCREEN_WORDS.mapFoot(foundOf(run.p)), W / 2, H - 7, INK.text, { align: 'center' });
   }
 }
