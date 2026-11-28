@@ -5,7 +5,7 @@
 // A side-view game of exploration in a great cave, one screen at a time, where the things one finds are the keys:
 // spring legs, an umbrella, a head lamp… each opens ways that were shut. Its gate: Service Lift No. 3, an old red
 // headframe on the bank by the valley path (−47, −17). Its rules, its rooms and its drawing:
-// src/world/zones/games/under/ (rules.js, rooms.js, draw.js, wire.js, overlay.js, Under.js); its checks:
+// src/world/zones/games/under/ (rules.js, rooms.js, draw.js, wire.js, overlay.js, Under.js, Watching.js); its checks:
 // tools/under-test.mjs. Built from the spec "Still Humming", step by step (its §17): the engine and the first
 // rooms (A1 to A4, the spring legs), and the watching — a drive-in screen by the lift that shows, live, whoever
 // is down there; E at it: "Watch Alice", full screen; those down there at once see each other — are here.

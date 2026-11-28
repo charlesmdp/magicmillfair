@@ -347,7 +347,9 @@ export function drawRobot(ctx, r) {
   const a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0);
   ctx.save();
   ctx.globalAlpha = a * (r.pose === POSE.BACK ? 0.45 + 0.55 * (Math.floor(t * 16) & 1) : 1);
-  ctx.drawImage(cv, x, y);
+  // (the juice, drawn only: a squash for the frame it lands, a stretch for the frame it leaves the ground — about its feet)
+  if (r.squash) { const sx = r.squash > 0 ? 1.25 : 0.8, sy = r.squash > 0 ? 0.78 : 1.2, fx = Math.round(r.x), fy = Math.round(r.y); ctx.drawImage(cv, Math.round(fx - 8 * sx), Math.round(fy - 19 * sy), Math.round(16 * sx), Math.round(24 * sy)); }
+  else ctx.drawImage(cv, x, y);
   if (r.pose === POSE.HURT) { ctx.fillStyle = INK.spark; for (let i = 0; i < 4; i++) ctx.fillRect(x + 8 + Math.round(Math.cos(t * 9 + i * 1.6) * 7), y + 12 + Math.round(Math.sin(t * 9 + i * 1.6) * 6), 1, 1); }
   if (r.pose === POSE.READ) { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + (r.face < 0 ? 2 : 9), y + 3, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + (r.face < 0 ? 3 : 10), y + 5, 3, 1); }
   if (r.pose === POSE.TAKE && r.held) thing(ctx, r.held, x + 4, y - 6);

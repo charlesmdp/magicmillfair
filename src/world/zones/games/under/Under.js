@@ -2,7 +2,9 @@
 // from the relic shelter door, stands the old red headframe of Service Lift No. 3 on a concrete collar; its cage
 // takes one's robot down (§14 of the spec). The cave itself is played on a screen laid over the game (overlay.js),
 // drawn by draw.js from the rules (rules.js); the robot is held meanwhile in the shaft, three metres under the
-// cage, unseen. What the others are told of it, a few times a second, is the strip of samples (wire.js).
+// cage, unseen. What the others are told of it, a few times a second, is the strip of samples (wire.js); what this
+// browser hears of those down there — the big screen beside the lift, "Watch", the others in one's own room — is
+// Watching.js.
 //
 // game.build() · game.gate · game.near(x, z) · game.update(dt, time, cam) · game.open(player, io) → the session
 // (the shape of src/extras/plug.js).
@@ -369,6 +371,20 @@ export class Under {
     const k = view.at < 0 ? 1 : Math.min(1, (t - view.at) / (UNDER.slide * 1000)), e = easeInOut(k);
     const o = originOf(view.room), b = run.b, gear = gearOf(run.p);
     const me = { x: b.x - o.x, y: b.y - o.y, pose: run.pose, face: b.face, color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear, me: true, t: now, held: run.hold.take > 0 ? said.took : null };
+    // the juice (§4, drawn only): a squash on landing, a stretch on taking off, three grains of dust as it lands, two
+    // as it skids into a turn, a shake of a pixel when it lands hard
+    const J = (view.juice ||= { ground: true, vy: 0, dust: [], shake: 0, squash: 0 }), dt = Math.min(0.1, (t - (J.at ?? t)) / 1000);
+    J.at = t;
+    if (b.ground && !J.ground && b.mode === 'free') { J.squash = 1; if (J.vy > 60) for (let i = 0; i < 3; i++) J.dust.push({ x: me.x + (i - 1) * 3, y: me.y - 1, vx: (i - 1) * 14, life: 0.3 }); if (J.vy > 180) J.shake = 0.12; }
+    else if (!b.ground && J.ground && b.vy < -60) J.squash = -1;
+    else if (b.ground && Math.abs(b.vx) > 30 && Math.sign(b.vx) !== b.face && !J.skid) { J.skid = true; for (let i = 0; i < 2; i++) J.dust.push({ x: me.x - b.face * 2, y: me.y - 1, vx: Math.sign(b.vx) * (8 + i * 6), life: 0.25 }); }
+    if (Math.sign(b.vx) === b.face || Math.abs(b.vx) < 5) J.skid = false;
+    me.squash = J.squash; if (J.squash) J.squash = 0;
+    J.ground = b.ground; J.vy = b.vy;
+    for (const d of J.dust) { d.life -= dt; d.x += d.vx * dt; d.y -= 10 * dt; }
+    J.dust = J.dust.filter((d) => d.life > 0);
+    const shook = J.shake > 0;
+    if (shook) { J.shake -= dt; ctx.save(); ctx.translate(Math.floor(t / 40) % 2 ? 1 : -1, 0); }
     if (run.hurt && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; }
     // (the others down there in this room, about half a second behind: see-through, their names; their lamps light it too)
     const others = this.watching ? this.watching.othersIn(view.room) : { robots: [], lamps: [] };
@@ -381,6 +397,8 @@ export class Under {
       drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H });
       drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H });
     } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps });
+    for (const d of J.dust) { ctx.fillStyle = `rgba(196, 160, 120, ${Math.min(1, d.life * 4)})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1); }
+    if (shook) ctx.restore();
     for (const o of others.robots) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
     // one of the eight, held up over the head
     if (run.hold.pause > 0 && said.took >= '1' && said.took <= '8') ability(ctx, +said.took, Math.round(me.x) - 4, Math.round(me.y) - 26);
