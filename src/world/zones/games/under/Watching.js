@@ -115,7 +115,7 @@ export class Watching {
     this.clock = now; // (the shared time the films last ran to)
     for (const p of players) p.film.at(now, real);
     U.below = live.length;
-    if (live.length) this.liveAt = now;
+    if (live.length || U.session) this.liveAt = now; // (one's own run too: back up, one's own screen starts on the map)
     if (this.watching) this._watchFrame(players);
     else if (camera) this._screenFrame(camera, players);
     this._marquee(players);
@@ -242,8 +242,9 @@ export class Watching {
       ctx.fillStyle = '#c8322b'; ctx.fillRect(x - 3, my, 10, 2);
       text(ctx, '?', x, my + 68, '#f6e7b8', { k: 2 });
     }
-    // (the lines under the cave, the last against the bottom: 129 … 159 with a map's four)
-    lines.forEach((s, i) => text(ctx, s, W / 2, 160 - 7 - 8 * (lines.length - 1 - i), ink[i], { align: 'center' }));
+    // (the lines under the cave, the last against the bottom: 129 … 159 with a map's four; a newcomer's three, wider apart)
+    const step = lines.length > 3 ? 8 : 9;
+    lines.forEach((s, i) => text(ctx, s, W / 2, 160 - 7 - step * (lines.length - 1 - i), ink[i], { align: 'center' }));
     return true;
   }
 
