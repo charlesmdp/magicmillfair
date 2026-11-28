@@ -353,7 +353,9 @@ export class Under {
         write();
         removeEventListener('pagehide', onHide);
         pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0;
-        pl.teleport(this.gate.x, this.gate.z - 0.4, Math.PI, this.padY);
+        // (out of the cage's door, turned to the cage: the camera, put behind the robot, is then on the path side and
+        // sees it before the lift — turned to the path, the camera fell inside the cage's bars)
+        pl.teleport(this.gate.x, this.gate.z - 0.4, 0, this.padY);
         if (done) io.note(WORDS.left, 2600);
         session.close();
       },
