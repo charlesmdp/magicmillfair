@@ -23,7 +23,10 @@ export function attach(app) {
     label: () => (hasSave() ? WORDS.back : WORDS.down),
     leave: WORDS.leave,
     left: WORDS.left,
-    keys: (touch) => (touch ? KEYS.phone : KEYS.computer),
+    // (a phone by the game's judgement or the cave's own — its interface wears the class `touch` before any finger
+    // has touched the view; the cave says its keys on its own screen: the line under the picture, the pads)
+    keys: (touch) => (touch || under.overlay?.touch ? KEYS.phone : KEYS.computer),
+    quietKeys: true,
   });
   // (at the screen — before the world's own actions, as plug's are: E "Watch Alice", L "Watch Bob"; while watching, E stops)
   app.world.actionSources.unshift(...under.watching.sources());

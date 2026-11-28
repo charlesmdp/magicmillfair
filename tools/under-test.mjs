@@ -320,6 +320,15 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     await frames(10);
     const down = await page.evaluate(() => { const a = window.__mmf, r = a.underRun(), q = a.player.pos; return { run: !!r, overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), stick: getComputedStyle(document.querySelector('.stick-zone')).display, covered: a.covered, at: [q.x, q.y, q.z], line: r?.line, room: r?.state.room }; });
     check('down the lift: the cave\'s screen is open, the robot held in the shaft under the cage, the run\'s line said', down.run && down.overlay && down.body && down.covered && Math.abs(down.at[0] + 47) < 0.01 && down.at[1] < on.pad - 2 && /^Still Humming · The Lift Foot · 0 of 100/.test(down.line), down);
+    // (the keys: not laid over the picture — the line under it says them —, in full with H; a note of the game
+    // meanwhile stays under the cave's screen)
+    const helpBox = () => page.evaluate(() => { const box = [...document.body.children].find((e) => e.style.top === '84px' && e.style.zIndex === '30'), pill = document.querySelector('button[title="Show the keys of this game again"]'); return { box: box && box.style.display === 'block' ? box.textContent : '', pill: pill ? pill.style.display : '' }; });
+    const keysAt = await helpBox();
+    await page.keyboard.press('KeyH');
+    await frames(2);
+    const keysH = await helpBox();
+    const noteZ = await page.evaluate(() => { window.__mmf.hud.note('A note of the game, said meanwhile', 2000); return getComputedStyle(document.querySelector('#ui .note')).zIndex; });
+    check('down the lift, the keys are not laid over the picture (the line under it says them), H shows them in full; a note of the game stays under the cave\'s screen', !keysAt.box && keysAt.pill === 'block' && /A D or ← →: run/.test(keysH.box) && (noteZ === 'auto' || +noteZ < 15), { first: keysAt, withH: keysH.box.slice(0, 32), noteZ });
     const tell = await page.evaluate(() => window.__mmf.underRun().tell());
     check('what the others are told: six whole numbers under 2²³ (four samples, the room, the tick)', tell.length === 6 && tell.every((v) => Number.isInteger(v) && v >= 0 && v < 1 << 23), tell);
     const deadline = Date.now() + 120000;
@@ -327,9 +336,9 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     while (Date.now() < deadline) { state = await page.evaluate(() => { const a = window.__mmf, r = a.underRun(); return r ? { room: r.state.room, found: r.state.p.rooms.reduce((n, v) => n + v.toString(2).split('1').length - 1, 0), up: r.state.up } : { left: true }; }); if (state.left) break; await page.waitForTimeout(1000); }
     const save = await page.evaluate(() => JSON.parse(localStorage.getItem('mmf.under.save') || 'null'));
     const kept = save ? R.foundOf({ rooms: save.rooms }) : 0, gear = save ? R.gearOf({ rooms: save.rooms }) : 0;
-    const out = await page.evaluate(() => { const a = window.__mmf, q = a.player.pos; return { run: !!a.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), covered: !!a.covered, driver: !!a.player.driver, at: [q.x, q.y, q.z], visible: a.me.root.visible }; });
+    const out = await page.evaluate(() => { const a = window.__mmf, q = a.player.pos, c = a.engine.camera.position; return { run: !!a.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), covered: !!a.covered, driver: !!a.player.driver, at: [q.x, q.y, q.z], visible: a.me.root.visible, camera: [c.x, c.z].map((v) => +v.toFixed(2)) }; });
     check('the bot plays down to the spring legs in A4 and back up, and leaves by the ladder of A1: everything it found is kept in the browser', state?.left && kept >= 4 && gear === 1 && save.at?.room === 'A1', { found: kept, gear, at: save?.at, time: save?.time });
-    check('…and the robot steps out of the cage onto the collar: the screen gone, the game\'s buttons back, the robot seen', !out.run && !out.overlay && !out.body && !out.covered && !out.driver && out.visible && Math.abs(out.at[1] - on.pad) < 0.2 && Math.hypot(out.at[0] + 47, out.at[2] - on.gate.z) < 1.5, out);
+    check('…and the robot steps out of the cage onto the collar: the screen gone, the game\'s buttons back, the robot seen — from the path side, the camera out of the cage', !out.run && !out.overlay && !out.body && !out.covered && !out.driver && out.visible && Math.abs(out.at[1] - on.pad) < 0.2 && Math.hypot(out.at[0] + 47, out.at[2] - on.gate.z) < 1.5 && out.camera[1] < out.at[2] - 2, out);
     const msgs = await page.evaluate(() => (window.__sentUnder || []).map(([k, n, d]) => [k, n, d.length, d[0]]));
     const idx = await page.evaluate(() => import('/src/extras/mates.js').then((m) => m.GAMES.indexOf('under')));
     const last = await page.evaluate(() => { const l = window.__sentUnder || []; return l.length ? l[l.length - 1] : null; });
@@ -450,6 +459,18 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     await sleep(1200);
     await B.screenshot({ path: path.join(SHOTS, 'b-watch.png') });
     await A.screenshot({ path: path.join(SHOTS, 'a-watched.png') });
+    // (watching on a computer: its keys under the band, in full with H; the small map in a column of its own, clear of
+    // the picture and of the band)
+    const look = await B.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect(), apart = (a, b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+      const stage = r('.under-cave .uc-stage'), mini = r('.under-cave .uc-mini'), keys = document.querySelector('.under-cave .uc-keys');
+      const buttons = [...document.querySelectorAll('.under-cave .uc-band button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      return { keys: getComputedStyle(keys).display !== 'none' ? keys.textContent : '', mapClear: apart(mini, stage) && buttons.every((b) => apart(mini, b)) && apart(r('.under-cave .uc-keys'), mini), pill: document.querySelector('button[title="Show the keys of this game again"]')?.style.display };
+    });
+    await B.keyboard.press('KeyH');
+    await sleep(500);
+    const watchH = await B.evaluate(() => { const box = [...document.body.children].find((e) => e.style.top === '84px' && e.style.zIndex === '30'); return box && box.style.display === 'block' ? box.textContent : ''; });
+    check('watching on a computer, its keys are said under the band and in full with H; the small map has a column of its own, clear of the picture and the band', /Space cheer/.test(look.keys) && look.pill === 'block' && /the previous \/ next player/.test(watchH) && look.mapClear, { ...look, withH: watchH.slice(0, 40) });
     await B.keyboard.press('Space');
     const cheered = await until(() => A.evaluate(() => window.__mmf.under.watching.cheers.map((c) => c.name).join() || null), 4000);
     check('Bob cheers: his robot cheers by the screen, and "BOB 👏" rises in Alice\'s picture', /BOB/.test(cheered || ''), { cheered });

@@ -259,10 +259,11 @@ export class Under {
     const onHide = () => write();
     addEventListener('pagehide', onHide);
     ov.open('play', touch ? '' : KEYS.hint);
-    if (!ok) io.note(WORDS.lost, 5000);
+    // (what the cave says on opening is said on its own picture: the game's notes stay under the cave's screen)
+    if (!ok) ov.line(WORDS.lost, 5000);
     if (run.first) { ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500); said.room = performance.now() + 1000; }
     else said.room = performance.now();
-    try { if (touch && innerHeight > innerWidth && !localStorage.getItem('mmf.under.sideways')) { localStorage.setItem('mmf.under.sideways', '1'); io.note(WORDS.sideways, 4500); } } catch { /* no storage */ }
+    try { if (touch && innerHeight > innerWidth && !localStorage.getItem('mmf.under.sideways')) { localStorage.setItem('mmf.under.sideways', '1'); ov.line(WORDS.sideways, 4500); } } catch { /* no storage */ }
     const lineOf = (e) => {
       if (e.kind === 't') return TINS[e.nth % TINS.length];
       if (e.kind === 'b') return BULBS[e.nth % BULBS.length];

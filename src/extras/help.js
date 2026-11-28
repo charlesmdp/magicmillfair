@@ -34,7 +34,8 @@ export function keysHelp(app) {
     say();
   });
   made = {
-    set: (keys) => { text = keys || ''; pill.style.display = text ? 'block' : 'none'; say(); },
+    // (`quiet`: kept for the asking — the button, H — but not shown now: a game that says its keys on its own screen)
+    set: (keys, { quiet = false } = {}) => { text = keys || ''; pill.style.display = text ? 'block' : 'none'; if (quiet) shut(); else say(); },
     clear: () => { text = ''; pill.style.display = 'none'; shut(); },
   };
   return made;

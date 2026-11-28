@@ -13,6 +13,7 @@ import { ANIM, EMOTE_LIST, AVATAR_COLORS } from '../../../../player/Character.js
 import { hatOf } from '../../../../../server/items.js';
 import { worldClock } from '../gates.js';
 import { GAMES } from '../../../../extras/mates.js';
+import { keysHelp } from '../../../../extras/help.js';
 import { ROOMS, ROOM_PX, POSE, GEAR, newRun, advance, routeBot, darkAtRoom, readSave, SAVE_KEY, foundOf, gearOf, TOTALS, UNDER } from './rules.js';
 import { Ear, BEACON, featured, SLOT, TICK } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, textWidth, INK } from './draw.js';
@@ -341,6 +342,8 @@ export class Watching {
     const ov = U.overlayOf();
     ov.open('watch', KEYS.watchHint);
     ov.on = { stop: () => this.stop(), prev: () => this.next(-1), next: () => this.next(1), cheer: () => this.cheer(), map: () => {}, leave: () => this.stop() };
+    // (the keys of watching: the line under the band on a computer; in full with H or the small button, as a game's)
+    keysHelp(app).set(ov.touch ? KEYS.watchPhone : KEYS.watch, { quiet: true });
     this.beaconAt = 0;
     app.audio?.play('click');
   }
@@ -349,6 +352,7 @@ export class Watching {
     if (!w) return;
     this.watching = null;
     if (app.player.driver === w.driver) app.player.driver = null;
+    keysHelp(app).clear(); // (no game can be on meanwhile: watching holds the robot, as a game would)
     this.under.overlay?.close();
     app.rig?.snap(app.player.pos, app.player.yaw + Math.PI);
   }

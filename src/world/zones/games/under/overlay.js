@@ -40,7 +40,9 @@ const CSS = `
 .under-cave .uc-keys { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 12px/1.3 system-ui, sans-serif; color: #b7ab94; padding: 0 12px; }
 .under-cave .uc-band { display: none; }
 .under-cave.watch .uc-band { display: flex; position: absolute; left: 0; right: 0; bottom: 8px; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
-.under-cave.watch .uc-keys, .under-cave.watch .uc-gear { display: none; }
+.under-cave.watch .uc-gear { display: none; }
+.under-cave.watch:not(.touch) .uc-band { bottom: 30px; } /* (on a computer the keys of watching are said under the band) */
+.under-cave.watch.side .uc-band, .under-cave.watch.side .uc-keys { right: var(--side, 16px); } /* (beside the small map's column) */
 .under-cave .uc-band button { padding: 8px 14px; border-radius: 999px; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.8); font: 700 13px/1 system-ui, sans-serif; white-space: nowrap; }
 .under-cave .uc-band button:hover { background: #f2c14e; color: #2a1d05; }
 .under-cave .uc-band button[hidden] { display: none; }
@@ -64,7 +66,7 @@ const CSS = `
 }
 @media (max-height: 500px) { .under-cave .uc-mini { width: 118px; height: 68px; } }
 body.under-open #ui .stick-zone, body.under-open #ui .pads { display: none !important; }
-body.under-open #ui .prompts, body.under-open #ui .note, body.under-open #ui .chat, body.under-open #ui .emotes { z-index: 16; }
+body.under-open #ui .prompts, body.under-open #ui .chat, body.under-open #ui .emotes { z-index: 16; } /* (the game's notes stay under the cave: it says its own on its picture) */
 body.under-open #ui.touch .prompts { top: calc(54px + var(--safe-t, 0px)); bottom: auto; right: calc(10px + var(--safe-r, 0px)); left: auto; }
 body.under-open #ui:not(.touch) .prompts { bottom: calc(26px + var(--safe-b, 0px)); }
 body.under-watch #ui .prompts { display: none !important; } /* (watching: the band has the same buttons) */
@@ -171,11 +173,17 @@ export class Overlay {
 
   /** Lays the picture out: as large as fits, in whole pixels where it can; on a phone held upright, the pads under it. */
   layout() {
-    const w = window.innerWidth, h = window.innerHeight, touch = this.el.classList.contains('touch') && this.mode === 'play', tall = h > w;
+    const w = window.innerWidth, h = window.innerHeight, phone = this.el.classList.contains('touch'), touch = phone && this.mode === 'play', tall = h > w;
+    // (watching on anything wider than a phone held upright, the small map has a column of its own on the right: the
+    // picture, the band and the keys keep clear of it — upright, it sits above the band, under the picture)
+    const watch = this.mode === 'watch', side = watch && w > 560, mapW = h <= 500 ? 118 : 197;
+    this.el.classList.toggle('side', side);
+    this.el.style.setProperty('--side', `${mapW + 26}px`);
     // (the room the picture has: under the top bar — and the game's action buttons, on a phone held upright —, above
-    // the keys, the band of who watches, or the pads; held sideways, between the cross and JUMP)
-    const top = touch && tall ? 104 : 50, bottom = this.mode === 'watch' ? 60 : touch ? (tall ? 236 : 8) : 66;
-    const left = touch && !tall ? 12 + 3 * 64 + 8 + 6 : 16, right = touch && !tall ? 12 + 80 + 8 + 6 : 16;
+    // the keys, the band of who watches (and on a computer its keys under it), or the pads; held sideways, between
+    // the cross and JUMP)
+    const top = touch && tall ? 104 : 50, bottom = watch ? (phone ? 60 : 74) : touch ? (tall ? 236 : 8) : 66;
+    const left = touch && !tall ? 12 + 3 * 64 + 8 + 6 : 16, right = touch && !tall ? 12 + 80 + 8 + 6 : side ? mapW + 26 : 16;
     let k = Math.min((w - left - right) / 256, (h - top - bottom) / 144);
     if (k >= 3) k = Math.floor(k); else if (k >= 1.5) k = Math.floor(k * 4) / 4;
     const cw = Math.round(256 * k), chh = Math.round(144 * k);
