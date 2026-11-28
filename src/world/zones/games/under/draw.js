@@ -1,0 +1,466 @@
+// Still Humming: how the cave is drawn — one way for everything (§15.1 of the spec): a scene { room, bits, t,
+// robots, … } is drawn on a 256 × 144 canvas the same way for one's own picture, for who watches it full screen
+// and for the big screen by the lift, in every browser alike. Pixel art without a single image file: tiles and
+// sprites made of rectangles and a small palette; the decoration seeded by (room, tile), never by chance, so that
+// every browser draws the same room; text in 5 × 7 letters.
+//
+// What is here: the tiles of every room, plainly, each region in its colours (its full dress comes with its
+// region: steps 4 to 7 of the spec); the things; the robot — its body in its owner's colour, its hat, what it
+// wears of the eight —; the others, see-through, with their names; dark zones; the map of the cave.
+import { AVATAR_COLORS } from '../../../../player/Character.js';
+import { ROOMS, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR } from './rules.js';
+
+const TS = 8, W = ROOM_PX.w, H = ROOM_PX.h;
+/** A number in [0, 1) from whole numbers: the seed of what decorates a tile (the same in every browser). */
+export const rnd = (a, b = 0, c = 0) => { let h = (Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x85EBCA6B) ^ Math.imul((c | 0) + 0x165667B1, 0xC2B2AE35)) | 0; h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const mix = (a, b, t) => { const p = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)], x = p(a), y = p(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
+
+// ------------------------------------------------------------------------------------------------- the palettes
+// Each region: its solid (rock, wall) with a light edge on top and a shadow; the far wall behind, darker and duller.
+const PAL = {
+  A: { solid: '#3d2a1c', hi: '#5e4129', lo: '#24180f', speck: '#5e4129', back: '#1c140e', back2: '#241a12', root: '#9c7650', rootHi: '#c49a6a', moss: '#5b8a3c', slab: '#6b4a3a' },
+  A1: { solid: '#4d2f26', hi: '#7a5040', lo: '#2b1914', speck: '#6b4a3a', back: '#22150f', back2: '#2c1c14', mortar: '#6b4a3a', slab: '#6b4a3a' },
+  B: { solid: '#8c8577', hi: '#b3ab98', lo: '#5a554b', speck: '#7a7466', back: '#6d6650', back2: '#3f5a4a', dado: '#3c5a48', slab: '#a8823f' },
+  C: { solid: '#c9c3b0', hi: '#ece8da', lo: '#8f8a79', speck: '#b5af9b', back: '#77736a', back2: '#1f5f62', slab: '#f2c14e' },
+  D: { solid: '#465454', hi: '#62746f', lo: '#2f3a3a', speck: '#3a4747', back: '#182020', back2: '#1f2a2a', slab: '#56616b' },
+  E: { solid: '#b7c3c7', hi: '#e5eceb', lo: '#7d898d', speck: '#9fadb2', back: '#5f6c6d', back2: '#4f7f74', slab: '#2f3d40' },
+  F: { solid: '#6fa3c4', hi: '#bfe5f4', lo: '#456b85', speck: '#8cc0dd', back: '#1b2838', back2: '#22344a', slab: '#6b7d8a' },
+  G: { solid: '#56616b', hi: '#7f8a93', lo: '#363d44', speck: '#4a545d', back: '#1a1d22', back2: '#22262c', slab: '#7a7468' },
+};
+const paletteOf = (room) => (room.id === 'A1' ? PAL.A1 : PAL[room.region]);
+/** The colours that mean one thing in every room. */
+export const INK = {
+  acid: '#8fe03a', bubble: '#d4ff7a', steam: '#eef4f7', spark: '#ffe45c', stripe: '#f2c14e', stripe2: '#1a1414',
+  water: 'rgba(58, 124, 200, 0.55)', surface: '#9fd0ff', iron: '#5d7186', rivet: '#b8c7d6', wheel: '#d9a441',
+  eye: '#e3342c', eyeOpen: '#46d86a', soil: '#3b2a1a', rubble: '#7a7468', text: '#f6e7b8', dark: '#14101c',
+};
+
+// ------------------------------------------------------------------------------------------------- the letters
+// 5 × 7, upper case: each glyph seven rows of five bits (the leftmost is 16).
+const G = {
+  A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
+  E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17],
+  I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17], N: [17, 17, 25, 21, 19, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
+  Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
+  Y: [17, 17, 17, 10, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14],
+  4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8],
+  8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+  '.': [0, 0, 0, 0, 0, 12, 12], ',': [0, 0, 0, 0, 12, 4, 8], ':': [0, 12, 12, 0, 12, 12, 0], ';': [0, 12, 12, 0, 12, 4, 8],
+  '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4], "'": [12, 4, 8, 0, 0, 0, 0], '"': [10, 10, 10, 0, 0, 0, 0],
+  '-': [0, 0, 0, 14, 0, 0, 0], '—': [0, 0, 0, 31, 0, 0, 0], '+': [0, 4, 4, 31, 4, 4, 0], '=': [0, 0, 31, 0, 31, 0, 0],
+  '/': [0, 1, 2, 4, 8, 16, 0], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '&': [12, 18, 20, 8, 21, 18, 13],
+  '%': [24, 25, 2, 4, 8, 19, 3], '#': [10, 10, 31, 10, 31, 10, 10], '·': [0, 0, 0, 4, 0, 0, 0], '▼': [0, 31, 31, 14, 14, 4, 0],
+  '●': [0, 14, 31, 31, 31, 14, 0], '▣': [31, 17, 21, 21, 21, 17, 31], '□': [31, 17, 17, 17, 17, 17, 31], '✕': [0, 17, 10, 4, 10, 17, 0],
+  '◀': [2, 6, 14, 30, 14, 6, 2], '▶': [8, 12, 14, 15, 14, 12, 8], '↑': [4, 14, 21, 4, 4, 4, 4], '↓': [4, 4, 4, 4, 21, 14, 4],
+  '←': [0, 4, 8, 31, 8, 4, 0], '→': [0, 4, 2, 31, 2, 4, 0], '…': [0, 0, 0, 0, 0, 0, 21], '👏': [10, 21, 21, 31, 31, 14, 4],
+  '♪': [6, 5, 5, 4, 12, 28, 8], '★': [4, 4, 31, 14, 14, 27, 17],
+};
+const glyph = (c) => G[c] || G[c.toUpperCase?.()] || (c === ' ' ? null : G['?']);
+/** How wide a text is in 5 × 7 letters (px), at a scale. */
+export const textWidth = (s, k = 1) => Math.max(0, [...String(s)].length * 6 - 1) * k;
+/** Writes `s` in 5 × 7 letters, upper case, its top-left at (x, y); `align` 'left' | 'center' | 'right'; `k` its scale; `shadow` a colour drawn 1 px under. */
+export function text(ctx, s, x, y, color = INK.text, { align = 'left', k = 1, shadow = null } = {}) {
+  const chars = [...String(s)];
+  let x0 = Math.round(align === 'center' ? x - textWidth(s, k) / 2 : align === 'right' ? x - textWidth(s, k) : x);
+  const y0 = Math.round(y);
+  for (const pass of shadow ? [shadow, color] : [color]) {
+    ctx.fillStyle = pass;
+    const dy = pass === shadow && shadow ? k : 0;
+    let cx = x0;
+    for (const c of chars) {
+      const g = glyph(c);
+      if (g) for (let r = 0; r < 7; r++) { const row = g[r]; if (!row) continue; let run = -1; for (let b = 0; b <= 5; b++) { const on = b < 5 && (row >> (4 - b)) & 1; if (on && run < 0) run = b; else if (!on && run >= 0) { ctx.fillRect(cx + run * k, y0 + dy + r * k, (b - run) * k, k); run = -1; } } }
+      cx += 6 * k;
+    }
+  }
+  return textWidth(s, k);
+}
+/** Cuts a text into lines of at most `n` letters, at spaces. */
+export function wrap(s, n) {
+  const out = [];
+  let line = '';
+  for (const word of String(s).split(/\s+/)) {
+    if (!word) continue;
+    if (line && line.length + 1 + word.length > n) { out.push(line); line = word; } else line = line ? `${line} ${word}` : word;
+    while (line.length > n) { out.push(line.slice(0, n)); line = line.slice(n); }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------- the tiles
+const solidAt = (rows, c, r) => { if (c < 0 || r < 0 || c >= RW || r >= RH) return true; return '#=I*vsSxhDL'.includes(rows[r][c]); };
+/** Draws the still part of a room — its walls, its tiles, its things not taken — into `ctx` at (0, 0). */
+function drawStill(ctx, room, bits) {
+  const R = ROOMS[room], P = paletteOf(R), rows = R.rows, n = R.n;
+  // the far wall: dark and dull, a little texture seeded by the tile
+  ctx.fillStyle = P.back; ctx.fillRect(0, 0, W, H);
+  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
+    if (solidAt(rows, c, r)) continue;
+    const x = c * TS, y = r * TS, q = rnd(n, c, r);
+    if (R.region === 'A') {
+      if (R.id === 'A1') { ctx.fillStyle = P.back2; for (let k = 0; k < 2; k++) ctx.fillRect(x + ((r + k) % 2) * 4, y + k * 4, 4, 1); ctx.fillRect(x + (r % 2) * 4, y, 1, 4); }
+      else if (q < 0.35) { ctx.fillStyle = P.back2; ctx.fillRect(x + Math.floor(q * 20) % 7, y + Math.floor(q * 47) % 7, 2, 1); }
+    } else if (R.region === 'B') {
+      // cream concrete over a green dado (its line at the height of a robot's chest, from the floor of each storey)
+      ctx.fillStyle = r % 6 >= 4 ? P.back2 : P.back; ctx.fillRect(x, y, TS, TS);
+      if (r % 6 === 4) { ctx.fillStyle = P.dado; ctx.fillRect(x, y, TS, 1); }
+      if (c % 4 === 0 && r % 2 === 0) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y, 1, TS); }
+    } else if (R.region === 'C') {
+      ctx.fillStyle = r % 9 === 3 ? P.back2 : P.back; ctx.fillRect(x, y, TS, TS);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(x, y + 7, TS, 1); ctx.fillRect(x + 7, y, 1, TS);
+    } else if (R.region === 'E') {
+      ctx.fillStyle = r % 8 === 2 ? P.back2 : P.back; ctx.fillRect(x, y, TS, TS);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, TS, 1);
+    } else if (q < 0.3) { ctx.fillStyle = P.back2; ctx.fillRect(x + Math.floor(q * 33) % 6, y + Math.floor(q * 71) % 6, 2, 2); }
+  }
+  // the tiles
+  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) tile(ctx, R, P, rows, c, r, bits);
+  // a 1 px light on what one stands on, where air is over it; a 1 px shadow to its right and under it
+  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
+    const k = rows[r][c];
+    if (!'#=*'.includes(k)) continue;
+    const x = c * TS, y = r * TS;
+    if (!solidAt(rows, c, r - 1)) { ctx.fillStyle = P.hi; ctx.fillRect(x, y, TS, 1); }
+    if (!solidAt(rows, c + 1, r)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + TS, y, 1, TS); }
+    if (!solidAt(rows, c, r + 1)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y + TS, TS, 1); }
+  }
+  // what is still to be found (and what of the room is open, dug, grown — its bits)
+  OBJECTS[room].forEach((o, k) => { if (!o.of) object(ctx, R, o, ((bits >>> k) & 1) === 1); });
+}
+/** One tile of a room, by its character. */
+function tile(ctx, R, P, rows, c, r, bits) {
+  const k = rows[r][c], x = c * TS, y = r * TS, n = R.n, q = rnd(n, c, r);
+  void bits;
+  switch (k) {
+    case '#': {
+      ctx.fillStyle = P.solid; ctx.fillRect(x, y, TS, TS);
+      if (R.id === 'A1') { // soot brick: mortar every 4 px, the joints offset
+        ctx.fillStyle = P.mortar; ctx.fillRect(x, y + 3, TS, 1); ctx.fillRect(x, y + 7, TS, 1);
+        ctx.fillRect(x + (r % 2 ? 2 : 6), y, 1, 3); ctx.fillRect(x + (r % 2 ? 6 : 2), y + 4, 1, 3);
+      } else if (R.region === 'A') { // earth: specks, now and then a root
+        ctx.fillStyle = P.speck; ctx.fillRect(x + Math.floor(q * 7), y + Math.floor(q * 31) % 7, 1, 1); ctx.fillRect(x + Math.floor(q * 53) % 7, y + Math.floor(q * 97) % 7, 1, 1);
+        if (q > 0.9) { ctx.fillStyle = P.root; ctx.fillRect(x, y + 3, TS, 1); ctx.fillRect(x + 3, y + 4, 1, 2); }
+      } else if (R.region === 'B') { ctx.fillStyle = P.lo; if ((c + r * 3) % 2 === 0) ctx.fillRect(x, y + 7, TS, 1); if (c % 2 === 0) ctx.fillRect(x + 7, y, 1, TS); } // concrete: a seam every 2 tiles
+      else if (R.region === 'C' || R.region === 'E') { ctx.fillStyle = P.lo; ctx.fillRect(x, y + 7, TS, 1); ctx.fillRect(x + 7, y, 1, TS); } // glazed tile: a grout grid
+      else if (R.region === 'F') { ctx.fillStyle = P.hi; ctx.fillRect(x + 1 + Math.floor(q * 4), y + 5, 1, 1); ctx.fillRect(x + 2 + Math.floor(q * 4), y + 4, 1, 1); } // ice: a glint
+      else { ctx.fillStyle = P.speck; ctx.fillRect(x + Math.floor(q * 6), y + Math.floor(q * 29) % 6, 2, 1); }
+      break;
+    }
+    case '=': ctx.fillStyle = P.slab; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x, y + 5, TS, 3); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y + 1, TS, 1); break;
+    case '-': ctx.fillStyle = '#8a6a44'; ctx.fillRect(x, y, TS, 3); ctx.fillStyle = '#b08a5a'; ctx.fillRect(x, y, TS, 1); ctx.fillStyle = '#5a4128'; ctx.fillRect(x + (c % 2 ? 1 : 5), y + 3, 1, 2); break;
+    case 'H': { // a ladder: two rails and rungs (seen through: the wall behind it first)
+      ctx.fillStyle = '#9a7a4e'; ctx.fillRect(x + 1, y, 1, TS); ctx.fillRect(x + 6, y, 1, TS);
+      ctx.fillStyle = '#c49a6a'; ctx.fillRect(x + 1, y + 2, 6, 1); ctx.fillRect(x + 1, y + 6, 6, 1);
+      break;
+    }
+    case 'I': // riveted iron: blue-grey girders, rivets
+      ctx.fillStyle = INK.iron; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#44566a'; ctx.fillRect(x, y + 6, TS, 2);
+      ctx.fillStyle = INK.rivet; ctx.fillRect(x + 1, y + 2, 1, 1); ctx.fillRect(x + 5, y + 2, 1, 1); break;
+    case '*': ctx.fillStyle = INK.soil; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 1, y + 2, 2, 1); ctx.fillRect(x + 5, y + 5, 2, 1); ctx.fillStyle = '#6bb04a'; ctx.fillRect(x + 2, y, 1, 1); ctx.fillRect(x + 6, y + 1, 1, 1); break;
+    case 'x': ctx.fillStyle = INK.rubble; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#5a554b'; ctx.fillRect(x + 1, y + 1, 3, 2); ctx.fillRect(x + 4, y + 4, 3, 3); ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 4, y + 1, 2, 1); break;
+    case 'h': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x + 1, y + 1, 6, 1); ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 3, y + 2, 2, 5); break;
+    case 'D': ctx.fillStyle = '#7d868e'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#4a5157'; ctx.fillRect(x + 1, y, 1, TS); ctx.fillRect(x + 6, y, 1, TS); break;
+    case 'L': ctx.fillStyle = '#56616b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + (c % 2 ? 0 : 4), y, 4, 2); break;
+    case '|': ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + (c % 3 === 0 ? 1 : c % 3 === 2 ? 6 : 3), y, 1, TS); break;
+    case 'v': ctx.fillStyle = '#5a554b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; for (let i = 1; i < 8; i += 2) ctx.fillRect(x + i, y + 1, 1, 6); break;
+    case 's': case 'S': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; ctx.fillRect(x + 2, y, 4, 2); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 1, y + 2, 6, 1); break;
+    case '~': case 'T': case 'B': case 'G': case 'P': {
+      ctx.fillStyle = INK.water; ctx.fillRect(x, y, TS, TS);
+      if (rows[r - 1] && !'~TBGP'.includes(rows[r - 1][c])) { ctx.fillStyle = INK.surface; ctx.fillRect(x, y, TS, 1); }
+      break;
+    }
+    case 'a': {
+      ctx.fillStyle = INK.acid; ctx.fillRect(x, y + (rows[r - 1] && rows[r - 1][c] === 'a' ? 0 : 2), TS, TS);
+      ctx.fillStyle = INK.bubble; if (q < 0.5) ctx.fillRect(x + Math.floor(q * 12), y + 3 + Math.floor(q * 9) % 4, 1, 1);
+      break;
+    }
+    case '^': ctx.fillStyle = INK.spark; ctx.fillRect(x + 1, y + 6, 6, 2); ctx.fillStyle = '#c9d6dc'; ctx.fillRect(x + 1, y + 4, 1, 2); ctx.fillRect(x + 3, y + 3, 1, 3); ctx.fillRect(x + 5, y + 5, 1, 1); ctx.fillRect(x + 6, y + 4, 1, 2); break;
+    case 'w': { // a wheel for the crank: a gold hexagon on a post, its spokes and a socket in its hub
+      ctx.fillStyle = '#56616b'; ctx.fillRect(x + 3, y + 4, 2, 4);
+      ctx.fillStyle = INK.wheel; ctx.fillRect(x + 2, y - 2, 4, 1); ctx.fillRect(x + 2, y + 5, 4, 1); ctx.fillRect(x, y, 1, 4); ctx.fillRect(x + 7, y, 1, 4);
+      ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x + 6, y - 1, 1, 1); ctx.fillRect(x + 1, y + 4, 1, 1); ctx.fillRect(x + 6, y + 4, 1, 1);
+      ctx.fillRect(x + 3, y - 1, 2, 6); ctx.fillRect(x + 1, y + 1, 6, 2);
+      ctx.fillStyle = '#1a1414'; ctx.fillRect(x + 3, y + 1, 2, 2);
+      break;
+    }
+    case 'c': for (let i = 0; i < 2; i++) { ctx.fillStyle = INK.stripe; ctx.fillRect(x, y + i * 4, TS, 4); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + ((c + i) % 2) * 4, y + i * 4, 4, 4); } break;
+    case '!': ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 3, y + 5, 1, 3); ctx.fillStyle = '#1f2b4d'; ctx.fillRect(x, y, TS, 5); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + 1, y + 1, 5, 1); ctx.fillRect(x + 1, y + 3, 4, 1); break;
+    case 'C': ctx.fillStyle = '#3a2f22'; ctx.fillRect(x, y - 8, TS, 16); ctx.fillStyle = '#efe2c0'; for (let i = 0; i < 8; i += 2) ctx.fillRect(x + i, y - 8, 1, 16); ctx.fillRect(x, y - 8, TS, 1); break;
+    case 'E': ctx.fillStyle = '#56616b'; ctx.fillRect(x + 1, y, 6, TS); ctx.fillStyle = '#c8322b'; ctx.fillRect(x + 2, y - 3, 1, 5); ctx.fillRect(x + 1, y - 4, 3, 2); ctx.fillStyle = '#f1e4c3'; ctx.fillRect(x + 4, y + 2, 2, 2); break;
+    default: break;
+  }
+}
+/** An object of a room, by its kind: a thing still there (or a gate shut, soil bare…) — `set`: taken, open, grown. */
+function object(ctx, R, o, set) {
+  const x = o.c * TS, y = o.r * TS;
+  switch (o.kind) {
+    case 't': case 'T': if (!set) thing(ctx, 't', x, y); break;
+    case 'b': case 'B': if (!set) thing(ctx, 'b', x, y); break;
+    case 'g': case 'G': if (!set) thing(ctx, 'g', x, y); break;
+    case 'p': case 'P': if (!set) thing(ctx, 'p', x, y); break;
+    case '?': if (!set) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + 7, 6, 1); } break; // (a hint of disturbed ground: what is buried is heard, not seen)
+    case 'h': case 'x': case 'D': if (set) for (const [c, r] of o.cells) { ctx.fillStyle = paletteOf(R).back; ctx.fillRect(c * TS, r * TS, TS, TS); } break;
+    default: if (o.kind >= '1' && o.kind <= '8' && !set) ability(ctx, +o.kind, x, y); break;
+  }
+}
+/** A small thing, in its 8 × 8 tile: a tin, a bulb, a cog, a page. */
+export function thing(ctx, kind, x, y) {
+  if (kind === 't') { // silver, a peach on its label
+    ctx.fillStyle = '#c9d0d6'; ctx.fillRect(x + 2, y + 2, 4, 6); ctx.fillStyle = '#8a949c'; ctx.fillRect(x + 2, y + 2, 4, 1); ctx.fillRect(x + 2, y + 7, 4, 1);
+    ctx.fillStyle = '#f0a050'; ctx.fillRect(x + 3, y + 4, 2, 2);
+  } else if (kind === 'b') { // warm glass on a brass base
+    ctx.fillStyle = 'rgba(255, 216, 138, 0.35)'; ctx.fillRect(x + 1, y, 6, 6);
+    ctx.fillStyle = '#ffd88a'; ctx.fillRect(x + 2, y + 1, 4, 4); ctx.fillStyle = '#fff6d6'; ctx.fillRect(x + 3, y + 2, 1, 1);
+    ctx.fillStyle = '#c99a3a'; ctx.fillRect(x + 3, y + 5, 2, 2);
+  } else if (kind === 'g') { // brass, a dark hole
+    ctx.fillStyle = '#c99a3a'; ctx.fillRect(x + 2, y + 2, 4, 4); ctx.fillRect(x + 3, y + 1, 2, 6); ctx.fillRect(x + 1, y + 3, 6, 2);
+    ctx.fillStyle = '#3a2a10'; ctx.fillRect(x + 3, y + 3, 2, 2);
+  } else if (kind === 'p') { // a page of the world before
+    ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + 2, y + 1, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + 3, y + 3, 3, 1); ctx.fillRect(x + 3, y + 5, 2, 1);
+    ctx.fillStyle = '#d8cfb4'; ctx.fillRect(x + 6, y + 1, 1, 1);
+  }
+}
+/** One of the eight, lying where it is found (a little larger than a thing, and it shines). */
+export function ability(ctx, n, x, y) {
+  ctx.fillStyle = 'rgba(255, 236, 150, 0.28)'; ctx.fillRect(x - 1, y - 1, 10, 10);
+  const f = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  switch (n) {
+    case 1: for (let i = 0; i < 3; i++) { f('#d9a441', 1, 1 + i * 2, 6, 1); f('#7a5a1a', 1, 2 + i * 2, 6, 1); } f('#3a3d48', 2, 7, 4, 1); break; // spring legs: coils
+    case 2: f('#1a1a22', 1, 1, 6, 2); f('#1a1a22', 0, 2, 8, 1); f('#c9d0d6', 4, 3, 1, 4); f('#c9d0d6', 3, 6, 1, 1); break; // the umbrella
+    case 3: f('#3a3d48', 1, 3, 6, 3); f('#ffe9a6', 5, 3, 2, 3); f('#fff6d6', 6, 4, 1, 1); f('#5a4128', 0, 4, 1, 1); break; // the head lamp
+    case 4: f('#8a949c', 1, 1, 2, 6); f('#8a949c', 1, 1, 5, 2); f('#c99a3a', 5, 3, 2, 2); break; // the crank
+    case 5: f('#c8322b', 1, 1, 2, 6); f('#c8322b', 5, 1, 2, 6); f('#c8322b', 1, 5, 6, 2); f('#c9d0d6', 1, 1, 2, 1); f('#c9d0d6', 5, 1, 2, 1); break; // magnet hands
+    case 6: f('#22262c', 1, 1, 6, 7); f('#4a545d', 2, 2, 4, 2); f('#9fd0ff', 3, 2, 2, 1); break; // the sealed casing
+    case 7: f('#b08a5a', 2, 2, 4, 5); f('#8a6a44', 3, 1, 2, 1); f('#6bb04a', 3, 4, 1, 1); f('#e0b84a', 4, 5, 1, 1); break; // bean seeds
+    case 8: f('#d9b84a', 1, 2, 6, 5); f('#3a3d48', 2, 3, 3, 2); f('#46d86a', 5, 3, 1, 1); f('#3a3d48', 6, 0, 1, 2); break; // the Geiger counter
+    default: break;
+  }
+}
+
+// ------------------------------------------------------------------------------------------- the robot, and its hat
+// 8 × 12 facing right, the feet at the bottom: a round head with a dark visor and two cyan eyes, a body in its
+// owner's colour, dark legs and hands; outlined in cream round a dark body, in ink round a light one, so that a black
+// robot shows in the dark and a white one on the station's tiles. Letters: B body, S its shade, L its light, V the
+// visor, E an eye, D legs and hands, A the antenna, and, for what it wears, K a coil, U the umbrella, M a magnet hand.
+const FRAMES = {
+  head: ['..LBBB..', '.LBBBBS.', '.BVVVVV.', '.BVEVEV.', '.BBBBBS.'],
+  stand: ['..SBBS..', '.BBBBBS.', 'D.LBBS.D', '..BBBS..', '..D..D..', '.DD..DD.'],
+  blink: null,
+  run0: ['..SBBS..', '.BBBBBS.', 'D.LBBS..', '..BBBSD.', '.D...D..', 'DD....D.'],
+  run1: ['..SBBS..', '.BBBBBS.', '.DLBBS..', '..BBBS..', '...DD...', '...DDD..'],
+  run2: ['..SBBS..', '.BBBBBS.', '..LBBS.D', '.DBBBS..', '..D..D..', '.D....DD'],
+  run3: ['..SBBS..', '.BBBBBS.', '..LBBSD.', '..BBBS..', '...DD...', '..DDD...'],
+  rise: ['D.SBBS.D', '.BBBBBS.', '..LBBS..', '..BBBS..', '..DD.D..', '..D...D.'],
+  fall: ['..SBBS..', 'DBBBBBSD', '..LBBS..', '..BBBS..', '.D....D.', 'D......D'],
+  climb0: ['D.SBBS..', '.BBBBBSD', '..LBBS..', '..BBBS..', '..D..D..', '..D..DD.'],
+  climb1: ['..SBBS.D', 'DBBBBBS.', '..LBBS..', '..BBBS..', '..D..D..', '.DD..D..'],
+  take: ['D.SBBS.D', 'DBBBBBSD', '..LBBS..', '..BBBS..', '..D..D..', '.DD..DD.'],
+  hurt0: ['..SBBS..', 'DBBBBBS.', '..LBBS.D', '.DBBBS..', '..D..D..', '.D....D.'],
+  hurt1: ['.DSBBS..', '.BBBBBSD', '..LBBS..', '..BBBS..', '.D....D.', 'D......D'],
+};
+const POSE_FRAMES = (pose, x, t) => {
+  switch (pose) {
+    case POSE.RUN: return `run${Math.floor(x / 5) & 3}`; // (its frame from x: the same on every screen)
+    case POSE.RISE: case POSE.GLIDE: return 'rise';
+    case POSE.FALL: return 'fall';
+    case POSE.CLIMB: case POSE.HANG: case POSE.HANG_MOVE: return `climb${Math.floor(t * 6) & 1}`;
+    case POSE.TAKE: case POSE.READ: return 'take';
+    case POSE.HURT: return `hurt${Math.floor(t * 12) & 1}`;
+    default: return 'stand';
+  }
+};
+/** Hats: an 8 × 5 box over the head (a brim may pass it), facing right; their letters and colours. */
+const HAT = {
+  1: { rows: ['........', '..RRRR..', '.RRRRRR.', '.RRRRRRPP'], c: { R: '#d8343c', P: '#a8222a' } }, // cap: a dome, a peak
+  2: { rows: ['........', '...YYY..', '..YYYYY.', 'YYYYYYYY', '..rrrr..'], c: { Y: '#f2d24b', r: '#c8322b' }, y: 1 }, // straw: a yellow brim 8 wide
+  3: { rows: ['....W...', '..BBBB..', '.BBBBBB.', '.WWWWWW.'], c: { B: '#3a7cc8', W: '#efe2c0' } }, // beanie: a dome, a bobble
+  4: { rows: ['..KKKK..', '..KKKK..', '..KKKK..', '..rrrr..', 'KKKKKKKK'], c: { K: '#1a1a22', r: '#c8322b' }, y: 1 }, // top hat: 4 tall, a brim
+  5: { rows: ['........', '...BBB..', '..BBBBB.', 'B.BBBBB.B', '.BBBBBBB.'], c: { B: '#9a6a3a' }, y: 1, w: 9 }, // cowboy: the brim turned up
+  6: { rows: ['.Y..Y..Y', '.YY.Y.YY', '.YYYYYYY', '.YrYYbYY'], c: { Y: '#ffd25c', r: '#c8322b', b: '#3a7cc8' } }, // crown: gold, 3 points
+  7: { rows: ['....B...', '...BB*..', '..BBBB..', '.BBBBBB.', 'BBBBBBBB'], c: { B: '#3b4fc8', '*': '#ffe45c' }, y: 1 }, // wizard: a blue cone, a star
+  8: { rows: ['........', '.KK..KK.', 'KKKKWKKK', '.KKKKKK.'], c: { K: '#1a1a22', W: '#f6f2e8' } }, // pirate: a black tricorn, a white dot
+  9: { rows: ['W......W', 'W.GGGG.W', '.GGGGGG.', '.GrrrrG.'], c: { G: '#8a949c', W: '#efe2c0', r: '#b08a5a' } }, // viking: a helmet, two horns
+  10: { rows: ['.WWWWWW.', 'WWWWWWWW', '.WWWWWW.', '..WWWW..', '..wwww..'], c: { W: '#ffffff', w: '#d8d8d8' }, y: 1 }, // chef: a white puff
+  11: { rows: ['.PP.PP..', '...Y....', '..RYGB..', '.RRGGBB.'], c: { P: '#c9d0d6', Y: '#ffd25c', R: '#d8343c', G: '#4caf50', B: '#3a7cc8' } }, // propeller: a cap, its blades
+  12: { rows: ['....Y...', '...RR...', '..YYYY..', '.RRRRRR.'], c: { Y: '#ffe45c', R: '#ff5fa0' } }, // party: a striped cone
+  13: { rows: ['.YYYYYY.', 'Y......Y', '.YYYYYY.', '........'], c: { Y: '#ffe45c' } }, // halo: a yellow ring over the head
+  14: { rows: ['Y......Y', 'RR....GG', '.RRRGGG.', '.RRRGGG.'], c: { R: '#c8322b', G: '#4caf50', Y: '#ffd25c' } }, // jester: two points, two bells
+  15: { rows: ['B.B..B.B', '.BB..BB.', '..B..B..', '........'], c: { B: '#9a6a3a' } }, // antlers
+  16: { rows: ['....R....', '...RRR...', '..RYYYR..', 'RRRRRRRRRR', '.R.R.R.R.'], c: { R: '#e8952f', Y: '#c8322b' }, y: 1, w: 10 }, // sombrero: a brim 10 wide
+  17: { rows: ['KKKKKKKK', '...KK..Y', '..KKKK.Y', '..KKKK..'], c: { K: '#1a1a22', Y: '#ffd25c' } }, // mortarboard: flat, a tassel
+  18: { rows: ['....O...', '...WW...', '...OO...', '..WWWW..', '.OOOOOO.'], c: { O: '#ff7a1a', W: '#ffffff' }, y: 1 }, // cone: orange and white
+};
+const sprites = new Map();
+/**
+ * The robot drawn into a canvas of its own (cached): 14 × 22 px, the middle of its feet at (7, 19). `look`:
+ * { color (a number of AVATAR_COLORS), hat (of HATS), gear (bits), frame (a key of FRAMES), face, blink }.
+ */
+function robotSprite(look) {
+  const key = `${look.color}|${look.hat}|${look.gear}|${look.frame}|${look.face}|${look.blink ? 1 : 0}`;
+  let cv = sprites.get(key);
+  if (cv) return cv;
+  if (sprites.size > 400) sprites.clear();
+  cv = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(16, 24) : Object.assign(document.createElement('canvas'), { width: 16, height: 24 }));
+  const c = cv.getContext('2d'), body = hex(AVATAR_COLORS[look.color] ?? AVATAR_COLORS[0]), shade = mix(body, '#000000', 0.3), light = mix(body, '#ffffff', 0.35);
+  const lum = (() => { const v = AVATAR_COLORS[look.color] ?? 0, r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255; return 0.299 * r + 0.587 * g + 0.114 * b; })();
+  const outline = lum < 90 ? '#f6e7b8' : '#14101c';
+  const colour = { B: body, S: shade, L: light, V: '#1b1d2a', E: look.blink ? '#1b1d2a' : '#9ff3ff', D: '#3a3d48', A: '#3a3d48', K: '#d9a441', M: '#c8322b' };
+  const rows = [...FRAMES.head, ...(FRAMES[look.frame] || FRAMES.stand)];
+  // what it wears of the eight (§5): coils on the legs, a lamp on the head, the umbrella on the back, a crank at the
+  // belt, a rubber rim, horseshoe hands, a seed pouch, a box with a green dot on the chest
+  const g = look.gear || 0, px = [];
+  rows.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') px.push([x, y, (g & GEAR.magnets) && k === 'D' && y >= 6 && y <= 8 ? 'M' : (g & GEAR.springs) && k === 'D' && y >= 9 ? 'K' : k]); }));
+  const extra = [];
+  extra.push([3, -2, 'A'], [3, -1, 'A']); // the antenna
+  if (g & GEAR.lamp) extra.push([6, 1, '#ffe9a6']);
+  if (g & GEAR.umbrella) extra.push([0, 5, '#1a1a22'], [0, 6, '#1a1a22'], [0, 7, '#1a1a22']);
+  if (g & GEAR.crank) extra.push([5, 8, '#8a949c']);
+  if (g & GEAR.seeds) extra.push([1, 8, '#b08a5a']);
+  if (g & GEAR.geiger) extra.push([4, 6, '#d9b84a'], [5, 6, '#46d86a']);
+  // the hat, on the head (its box from 5 px over the top of the head)
+  const hat = HAT[look.hat];
+  if (hat) hat.rows.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.' && hat.c[k]) extra.push([x - ((hat.w || 8) > 8 ? 1 : 0), y - hat.rows.length + 1 + (hat.y || 0) - 1, hat.c[k]]); }));
+  const all = [...px.map(([x, y, k]) => [x, y, colour[k] || k]), ...extra.map(([x, y, k]) => [x, y, colour[k] || k])];
+  if (g & GEAR.casing) for (const [x, y] of px) if ((x === 1 || x === 6) && y >= 5 && y <= 8) all.push([x, y, '#22262c']);
+  const ox = 4, oy = 7, X = (x) => (look.face < 0 ? 7 - x : x);
+  // its outline: the silhouette, one pixel out, first
+  c.fillStyle = outline;
+  for (const [x, y] of all) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.fillRect(ox + X(x) + dx, oy + y + dy, 1, 1);
+  for (const [x, y, col] of all) { c.fillStyle = col; c.fillRect(ox + X(x), oy + y, 1, 1); }
+  sprites.set(key, cv);
+  return cv;
+}
+
+/**
+ * A robot in a scene: { x, y (room px: the middle of its feet, its feet), pose, face, color, hat, gear, name?,
+ * alpha?, t (s, for what blinks and turns), mark? (a line over it: "▼ BOB"), say? (a line over its head) }.
+ */
+export function drawRobot(ctx, r) {
+  const t = r.t || 0, frame = POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
+  if (r.pose === POSE.UP && r.up !== undefined && r.up >= 1) return;
+  const cv = robotSprite({ color: r.color | 0, hat: r.hat | 0, gear: r.gear | 0, frame, face: r.face < 0 ? -1 : 1, blink });
+  const a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0);
+  ctx.save();
+  ctx.globalAlpha = a * (r.pose === POSE.BACK ? 0.45 + 0.55 * (Math.floor(t * 16) & 1) : 1);
+  ctx.drawImage(cv, x, y);
+  if (r.pose === POSE.HURT) { ctx.fillStyle = INK.spark; for (let i = 0; i < 4; i++) ctx.fillRect(x + 8 + Math.round(Math.cos(t * 9 + i * 1.6) * 7), y + 12 + Math.round(Math.sin(t * 9 + i * 1.6) * 6), 1, 1); }
+  if (r.pose === POSE.READ) { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + (r.face < 0 ? 2 : 9), y + 3, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + (r.face < 0 ? 3 : 10), y + 5, 3, 1); }
+  if (r.pose === POSE.TAKE && r.held) thing(ctx, r.held, x + 4, y - 6);
+  if (r.pose === POSE.MAP) { ctx.fillStyle = '#efe2c0'; ctx.fillRect(x + 5, y - 6, 6, 4); ctx.fillStyle = '#2b8a8c'; ctx.fillRect(x + 6, y - 5, 2, 2); }
+  if (r.rope) { ctx.fillStyle = '#c49a6a'; ctx.fillRect(x + 8, 0, 1, Math.max(0, y + 6)); }
+  ctx.restore();
+  if (r.name) text(ctx, r.name.toUpperCase().slice(0, 14), Math.round(r.x), y - 9, r.nameColor || INK.text, { align: 'center', shadow: '#000000' });
+  if (r.mark) text(ctx, r.mark, Math.round(r.x), y - (r.name ? 18 : 9), '#ffe45c', { align: 'center', shadow: '#000000' });
+  if (r.dots) text(ctx, '…', Math.round(r.x), y - 8, INK.text, { align: 'center' });
+}
+
+/** A line over a robot's head, in a small bubble (what a gate says; a chat line; an emote). */
+export function bubble(ctx, s, x, yTop, { color = '#14101c', back = '#f6e7b8', width = 34 } = {}) {
+  const lines = wrap(String(s).toUpperCase(), width).slice(0, 3), w = Math.max(...lines.map((l) => textWidth(l))) + 6, h = lines.length * 8 + 4;
+  let bx = Math.round(x - w / 2);
+  bx = Math.max(1, Math.min(W - w - 1, bx));
+  const by = Math.max(1, Math.round(yTop - h - 3));
+  ctx.fillStyle = back; ctx.fillRect(bx, by, w, h); ctx.fillRect(Math.round(x) - 1, by + h, 3, 2);
+  ctx.fillStyle = color; lines.forEach((l, i) => text(ctx, l, bx + 3, by + 2 + i * 8, color));
+}
+
+// ---------------------------------------------------------------------------------------------------- the scene
+const still = new Map(); // `${room}:${bits}` → its canvas (the last six kept)
+function stillOf(room, bits) {
+  const key = `${room}:${bits}`;
+  let cv = still.get(key);
+  if (cv) { still.delete(key); still.set(key, cv); return cv; }
+  cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  drawStill(cv.getContext('2d'), room, bits);
+  still.set(key, cv);
+  while (still.size > 6) still.delete(still.keys().next().value);
+  return cv;
+}
+let dark = null;
+/**
+ * Draws a scene: { room, bits, t (shared s), robots: [as drawRobot], ox, oy (where the room is drawn: a slide),
+ * lamps: [{ x, y }] (room px: the head lamps in the room — one's own and the others', §15.7) }.
+ */
+export function drawScene(ctx, s) {
+  const ox = Math.round(s.ox || 0), oy = Math.round(s.oy || 0);
+  ctx.drawImage(stillOf(s.room, s.bits >>> 0), ox, oy);
+  // what moves by itself, by the shared clock (nothing in the first rooms)
+  for (const m of movingAt(s.room, s.t, s.bits)) { ctx.fillStyle = m.color || INK.steam; ctx.fillRect(ox + m.x, oy + m.y, m.w || 2, m.h || 2); }
+  ctx.save();
+  ctx.translate(ox, oy);
+  // the others first, see-through; one's own last
+  for (const r of s.robots || []) if (!r.me) drawRobot(ctx, r);
+  for (const r of s.robots || []) if (r.me) drawRobot(ctx, r);
+  ctx.restore();
+  // dark zones: black at 92 %, but for a disc round every head lamp in the room and what glows
+  const R = ROOMS[s.room];
+  if (R.dark.length) {
+    dark ||= typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const d = dark.getContext('2d');
+    d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
+    d.fillStyle = 'rgba(4, 3, 8, 0.92)';
+    for (const [c0, r0, c1, r1] of R.dark) d.fillRect(c0 * TS, r0 * TS, (c1 - c0 + 1) * TS, (r1 - r0 + 1) * TS);
+    d.globalCompositeOperation = 'destination-out';
+    for (const l of s.lamps || []) { const g = d.createRadialGradient(l.x, l.y, 4, l.x, l.y, 48); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.beginPath(); d.arc(l.x, l.y, 48, 0, 7); d.fill(); }
+    OBJECTS[s.room].forEach((o, k) => { if ((o.kind === 'b' || o.kind === 'B') && !((s.bits >>> k) & 1)) { d.fillStyle = 'rgba(0,0,0,0.85)'; d.beginPath(); d.arc(o.c * TS + 4, o.r * TS + 4, 6, 0, 7); d.fill(); } });
+    ctx.drawImage(dark, ox, oy);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------ the map
+const REGION_INK = { A: '#9c7650', B: '#cbbd96', C: '#ece8da', D: '#7fe6d2', E: '#8fd3c1', F: '#bfe5f4', G: '#e8952f' };
+const THING_INK = { t: '#c9d0d6', b: '#ffd88a', g: '#c99a3a', p: '#ffffff' };
+/**
+ * The cave as one knows it, at one pixel per tile (its top-left at (x, y): 197 × 113 px): the rooms entered in their
+ * region's colours, a room behind an exit one has seen as a dotted outline; the things seen and not taken blinking;
+ * the robots blinking in their colours ({ room, x, y, color }). `p`: { rooms, seen } — what one has.
+ */
+export function drawMap(ctx, x0, y0, p, robots = [], t = 0, { lit = -1 } = {}) {
+  const seen = (n) => ((p.seen >>> n) & 1) === 1, blink = Math.floor(t * 3) & 1;
+  for (let cr = 0; cr < GR; cr++) for (let cc = 0; cc < GC; cc++) {
+    const n = roomAtCell(cc, cr), x = x0 + cc * (RW + 1), y = y0 + cr * (RH + 1);
+    if (n < 0) continue;
+    const R = ROOMS[n];
+    if (seen(n)) {
+      ctx.fillStyle = n === lit ? '#3a3220' : '#15121a'; ctx.fillRect(x, y, RW, RH);
+      ctx.fillStyle = REGION_INK[R.region];
+      for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if ('#=I*vsSxhDL'.includes(R.rows[r][c])) ctx.fillRect(x + c, y + r, 1, 1);
+      ctx.fillStyle = 'rgba(58, 124, 200, 0.8)';
+      for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if ('~TBGP'.includes(R.rows[r][c])) ctx.fillRect(x + c, y + r, 1, 1);
+      if (blink) for (const th of THINGS) if (th.room === n && !th.buried && !has(p, n, th.k) && THING_INK[th.kind]) { ctx.fillStyle = THING_INK[th.kind]; ctx.fillRect(x + th.c, y + th.r, 1, 1); }
+    } else if (neighbourSeen(n, seen)) {
+      ctx.fillStyle = 'rgba(246, 231, 184, 0.35)';
+      for (let i = 0; i < RW; i += 2) { ctx.fillRect(x + i, y, 1, 1); ctx.fillRect(x + i, y + RH - 1, 1, 1); }
+      for (let i = 0; i < RH; i += 2) { ctx.fillRect(x, y + i, 1, 1); ctx.fillRect(x + RW - 1, y + i, 1, 1); }
+    }
+  }
+  for (const r of robots) {
+    if (r.room < 0 || (!blink && !r.steady)) continue;
+    const R = ROOMS[r.room], x = x0 + R.cell.c * (RW + 1) + Math.floor(r.x / TS), y = y0 + R.cell.r * (RH + 1) + Math.floor((r.y - 6) / TS);
+    ctx.fillStyle = hex(AVATAR_COLORS[r.color] ?? 0xffffff); ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1);
+  }
+}
+const neighbourSeen = (n, seen) => {
+  const { c, r } = ROOMS[n].cell;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const m = roomAtCell(c + dx, r + dy); return m >= 0 && seen(m); });
+};
+/** The valley over the cave, in a strip of pixels: the mountains, the mill and its wheel, the Iris Pond, the red headframe, the plaza, the pier and its big wheel. */
+export function drawSkyline(ctx, x0, y0, w, t = 0) {
+  ctx.fillStyle = '#1b2440'; ctx.fillRect(x0, y0, w, 18);
+  ctx.fillStyle = '#2c3a5e';
+  for (let i = 0; i < w; i++) { const h = 7 + Math.round(5 * Math.sin(i * 0.07) + 3 * Math.sin(i * 0.19 + 1)); ctx.fillRect(x0 + i, y0 + 18 - h, 1, h); }
+  ctx.fillStyle = '#3e5a3a'; ctx.fillRect(x0, y0 + 14, w, 4);
+  const at = (f) => x0 + Math.round(f * w);
+  ctx.fillStyle = '#6b4a3a'; ctx.fillRect(at(0.12), y0 + 8, 6, 6); ctx.fillStyle = '#c49a6a'; ctx.fillRect(at(0.12) + 6, y0 + 7 + (Math.floor(t * 2) & 1), 3, 3); // the mill
+  ctx.fillStyle = '#3a7cc8'; ctx.fillRect(at(0.3), y0 + 14, 14, 2); // the Iris Pond
+  ctx.fillStyle = '#c8322b'; ctx.fillRect(at(0.5), y0 + 6, 1, 8); ctx.fillRect(at(0.5) + 4, y0 + 6, 1, 8); ctx.fillRect(at(0.5), y0 + 6, 5, 1); ctx.fillStyle = '#ffd25c'; ctx.fillRect(at(0.5) + 2, y0 + 5, 1, 1); // the headframe
+  ctx.fillStyle = '#cbbd96'; ctx.fillRect(at(0.66), y0 + 11, 10, 3); // the plaza
+  ctx.fillStyle = '#8a6a44'; ctx.fillRect(at(0.8), y0 + 13, 30, 1); // the pier
+  ctx.strokeStyle = '#ffd25c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(at(0.92) + 0.5, y0 + 8.5, 5, 0, 7); ctx.stroke(); // the big wheel
+}

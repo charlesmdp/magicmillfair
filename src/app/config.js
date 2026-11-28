@@ -48,6 +48,7 @@ export const RELEASE = {
   dive: false, // diving under the water — where it is deep one goes under and swims in three dimensions — and a secret cave under the sea, to be found (an extra; a place, not a game)
   weapons: false, // toy weapons: a cork gun and a spark zapper anybody can draw (C) — a robot that is hit falls as after a strange mushroom, and stands again where it fell (an extra; not a game)
   bar: false, // The Velvet Gasket: a hidden cabaret of robots in a cave of its own under the southern slopes — one pays in flowers, one drinks "Alcooil", and what comes off on the stage is hardware (an extra; a place, not a game)
+  under: false, // Still Humming: a cave under the oasis in two dimensions, down Service Lift No. 3 by the valley path — what one finds opens new ways — and a big screen by the lift where the others watch it live (an extra)
 };
 export const SKY_STAGES = ['hidden', 'soon', 'open'];
 /** Switches made clean: only those above, each of its kind; what is missing or wrong is as in `base`. */

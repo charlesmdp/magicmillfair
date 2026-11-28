@@ -14,6 +14,7 @@
 // seeds, the counter), what moves on the clock (`movingAt`: jets, the crusher) and the search come next — each
 // has its place marked below ("step 3").
 import { ROOM_TEXT, BURIED } from './rooms.js';
+import { POSE } from './wire.js';
 
 export const UNDER = {
   tile: 8, room: { w: 32, h: 18 }, grid: { cols: 6, rows: 6 }, step: 1 / 120,
@@ -359,8 +360,8 @@ export function step(b, inp, env) {
 export function movingAt(room, t, bits = 0) { void room; void t; void bits; return []; }
 
 // ------------------------------------------------------------------------------------------------- the poses
-/** What the robot is doing, as the wire carries it (wire.js: POSE). */
-export const POSE = { STAND: 0, RUN: 1, RISE: 2, FALL: 3, GLIDE: 4, HANG: 5, HANG_MOVE: 6, SWIM: 7, CLIMB: 8, USE: 9, TAKE: 10, READ: 11, HURT: 12, BACK: 13, UP: 14, MAP: 15 };
+/** What the robot is doing, as the wire carries it (wire.js). */
+export { POSE };
 
 // ---------------------------------------------------------------------------------------------------- a run
 /** Where one starts the very first time: A1, at the foot of the ladder (c15, standing on r15), climbing down into view. */

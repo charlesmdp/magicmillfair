@@ -755,6 +755,8 @@ export const WORDS = {
 export const KEYS = {
   computer: 'A D or ← →: run · Space: jump — hold it to go higher; held while falling: the umbrella · W or ↑: climb, use, dig, plant, read · S or ↓: climb down, let go · M: the map · E: back up the lift — everything you found is kept · H: these keys again',
   phone: '◀ ▶: run · JUMP: jump — hold it to go higher; held while falling: the umbrella · ▲: climb, use, dig, plant, read · ▼: climb down, let go · ▦: the map · ✕: back up the lift — everything you found is kept',
+  hint: '← → run · Space jump (hold it: higher) · ↑ ↓ climb · ↑ read, use · M map · E back up · H keys',
   watch: '← → or A D: the previous / next player down there · Space or a tap on the picture: cheer · E or Esc: stop watching · H: these keys again',
+  watchHint: '← → the others · Space cheer · E or Esc stop watching',
   watchPhone: '◀ ▶: the previous / next player down there · 👏 or a tap on the picture: cheer · ✕: stop watching',
 };

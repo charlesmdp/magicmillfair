@@ -1610,7 +1610,7 @@ async function boot() {
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
-  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar'];
+  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar', 'under'];
   // (the games among them — each says, while one of its runs is on, which run: app.slideRide(), app.pondRun()…;
   // the seven with a gate are plugged in the same way, by src/extras/plug.js: app.wavesRun(), app.lavaRun()…)
   const LAB_GAMES = {
@@ -2655,7 +2655,7 @@ async function boot() {
     // down. Done before, the names were laid out for the camera of the walk: beside the robots, and never still)
     if (presence) avatars.update(dt, camera, engine.width, engine.height);
     const t0 = world.profile ? performance.now() : 0;
-    if (!arcade.isOpen || app.frames % 4 === 0) engine.renderer.render(scene, camera); // (behind the screen of the arcade, the world is drawn one frame in four)
+    if ((!arcade.isOpen && !app.covered) || app.frames % 4 === 0) engine.renderer.render(scene, camera); // (behind the screen of the arcade — or of the cave under the oasis, which sets app.covered — the world is drawn one frame in four)
     if (world.profile) { world.profile.mainPass = (world.profile.mainPass || 0) + performance.now() - t0; world.profile.frames = (world.profile.frames || 0) + 1; }
 
     // interface, a few times per second

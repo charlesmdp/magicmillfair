@@ -16,7 +16,9 @@
 const KIND = 15; // (the relay's "kind" of this message: the boats have 1)
 const SILENT = 2500; // ms without a word: that visitor is not in a game any more
 // (the place of a game in this list is its number on the wire: only ever add at the end)
-const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'slide', 'pond', 'hill', 'crack', 'hollow', 'boats'];
+// (exported: a game that listens to its own messages — the cave under the oasis, whose players are watched — finds
+// its number here, never hard-coded)
+export const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'slide', 'pond', 'hill', 'crack', 'hollow', 'boats', 'under'];
 
 export function mates(app) {
   if (app.mates) return app.mates;
