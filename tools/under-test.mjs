@@ -9,7 +9,7 @@
 // Then in the running game (a headless browser): with its switch off nothing of it is in the world; switched on,
 // the headframe stands by the valley path, its cage says "Take the lift down", a run starts, the bot plays the
 // first stretch, what it found is kept when it comes back up and down again, and the world is left as it was.
-// usage: node tools/under-test.mjs [--no-browser]
+// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--skew=4000] [--shots=<folder>]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -232,7 +232,7 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
 }
 
 // ------------------------------------------------------------------------------------------------- in the game
-if (!opt['no-browser']) {
+if (!opt['no-browser'] && !opt['duo-only']) {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const { createServer } = await import('vite');
   const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5252, strictPort: false, host: '127.0.0.1', hmr: false, watch: null } });
@@ -364,12 +364,22 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const took = (Date.now() - t0) / 1000;
     await sleep(1500);
     // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock)
-    // (at(t + delay) asks the film where it draws the robot now, without moving its clock)
-    const seen = await B.evaluate((id) => { const w = window.__mmf.under.watching, p = w.players().find((q) => q.id === id); if (!p) return { room: -1, t: 0 }; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, featured: w.screen.featured, drawnAt: window.__mmf.under.screen.drawnAt > 0 }; }, ids[0]);
-    const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
-    const k = Math.floor(seen.t / 100), f = seen.t / 100 - k, a0 = log.find((q) => q[0] === k), a1 = log.find((q) => q[0] === k + 1);
-    const off = a0 && a1 && a0[1] === seen.room ? Math.hypot(a0[2] + (a1[2] - a0[2]) * f - seen.x, a0[3] + (a1[3] - a0[3]) * f - seen.y) : null;
-    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && off !== null && off <= 3 && seen.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen.room]?.id, offPx: off === null ? null : +off.toFixed(2) });
+    // (at(t + delay) asks the film where it draws the robot now, without moving its clock; five readings, 300 ms apart,
+    // each held against Alice's own samples at the same tick — straight between two of one room, and from half-way the
+    // second of two rooms, as the film draws it)
+    const offs = [];
+    let seen = null;
+    for (let i = 0; i < 5; i++) {
+      seen = await B.evaluate((id) => { const w = window.__mmf.under.watching, p = w.players().find((q) => q.id === id); if (!p) return null; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, drawnAt: window.__mmf.under.screen.drawnAt > 0 }; }, ids[0]);
+      const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
+      if (!seen) { offs.push(null); continue; }
+      const k = Math.floor(seen.t / 100), f = seen.t / 100 - k, a0 = log.find((q) => q[0] === k), a1 = log.find((q) => q[0] === k + 1);
+      const want = !a0 || !a1 ? null : a0[1] === a1[1] ? [a0[1], a0[2] + (a1[2] - a0[2]) * f, a0[3] + (a1[3] - a0[3]) * f] : f < 0.5 ? a0.slice(1) : a1.slice(1);
+      offs.push(want && want[0] === seen.room ? Math.hypot(want[1] - seen.x, want[2] - seen.y) : null);
+      await sleep(300);
+    }
+    const worst = offs.some((o) => o === null) ? null : Math.max(...offs);
+    check(`within 3 s Bob's screen features Alice, in her room, her robot within 3 px of where her rules had it at the same tick (Bob's clock ${SKEW / 1000} s ahead)`, on && took <= 3 && worst !== null && worst <= 3 && seen?.drawnAt, { seconds: took.toFixed(1), room: ROOMS[seen?.room]?.id, offPx: offs.map((o) => (o === null ? null : +o.toFixed(2))) });
     await B.screenshot({ path: path.join(SHOTS, 'b-screen.png') });
     // ---- Bob: E "Watch Alice" — full screen; Alice's frame says Bob watches; Bob cheers, Alice sees it
     const label = await B.evaluate(() => document.querySelector('.prompt[data-prompt="0"] span')?.textContent || '');
