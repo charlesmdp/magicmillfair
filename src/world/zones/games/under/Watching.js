@@ -34,6 +34,7 @@ export class Watching {
     this.wired = null;
     this.screen = { featured: null, cut: -1e9, slot: -1, banner: null, last: 0, panel: null, demo: null, board: null, boardAt: -1e9, drawnAt: 0 };
     this.watching = null; // { id, since, upAt, awayAt, left }
+    this.liveAt = null; // (shared ms) the last frame somebody was live down there: the idle loop of the screen starts from it
     this.lastCheer = -1e9;
     this.beaconAt = 0;
   }
@@ -108,6 +109,7 @@ export class Watching {
     const players = this.players(), live = players.filter((p) => p.state === 'live'), now = worldClock();
     for (const p of players) p.film.at(now, dt); // (each film's playback clock runs once a frame, on real time)
     U.below = live.length;
+    if (live.length) this.liveAt = now;
     if (this.watching) this._watchFrame(players);
     else if (camera) this._screenFrame(camera, players);
     this._marquee(players);
@@ -155,6 +157,7 @@ export class Watching {
     for (const e of events) if (now - e.at < 3000 && (!D.banner || D.banner.key !== `${e.id}:${e.what}`)) { const p = players.find((q) => q.id === e.id); if (p) D.banner = { key: `${e.id}:${e.what}`, at: t, text: e.what === 'switch' ? `${p.name} LEFT IT ON!` : `${p.name} FOUND THE ${ABILITIES[e.what].name}!` }; }
     const p = live.find((q) => q.id === D.featured);
     if (p) {
+      D.panel = null; // (the canvas holds a live picture: an idle panel is drawn anew when it comes back)
       const r = this.robotOf(p, now, { mark: `▼ ${p.name}`, name: false });
       if (!r) { this._snow(ctx); return; }
       const others = [], lamps = r.lamp ? [r.lamp] : [];
@@ -169,10 +172,12 @@ export class Watching {
       if (t - D.cut < 250) this._snow(ctx);
       return;
     }
-    // nobody down there: the map (20 s), the demo (14 s), the board (6 s)
-    const k = (now % 40000) / 1000;
+    // nobody down there: a loop of 40 s — the map (20 s), the demo (14 s), the board (6 s) —, from the moment the last
+    // one stopped being live (their last word, pose UP, or 2.5 s of silence: heard alike by everybody), so that the
+    // screen is back on the map at once; if nobody was heard since this page opened, on the shared clock alone
+    const from = this.liveAt ?? 0, k = ((((now - from) % 40000) + 40000) % 40000) / 1000, loop = now - k * 1000;
     if (k < 20) this._idleMap(ctx, now);
-    else if (k < 34) this._demo(ctx, now, Math.floor(now / 40000) * 40000 + 20000);
+    else if (k < 34) this._demo(ctx, now, loop + 20000);
     else this._board(ctx, distance);
   }
 

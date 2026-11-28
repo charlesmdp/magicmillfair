@@ -418,14 +418,19 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     // ---- Alice leaves (the bot ends its stretch up the ladder of A1): Bob, watching her again, sees her go back up
     await B.keyboard.press('KeyE');
     await until(() => B.evaluate(() => !!window.__mmf.under.watching.watching), 3000);
-    const left = await until(() => A.evaluate(() => (window.__mmf.underRun() ? null : Date.now())), 90000);
-    const sawUp = await until(() => B.evaluate(() => { const w = window.__mmf.under.watching.watching; return w && w.upAt !== null ? true : null; }), 3000);
-    const upIn = left ? (Date.now() - left) / 1000 : null;
-    check('Alice leaves by the ladder of A1: within a second Bob sees her pulled up, "ALICE WENT BACK UP TO THE OASIS."', !!left && !!sawUp, { after: upIn?.toFixed(1) });
+    // (the moments, each read in its own page at its frames, on the one clock of this machine: when Alice's run ends;
+    // when Bob's view has her pulled up; when his screen shows the map — his own clock runs SKEW ahead)
+    await A.evaluate(() => { window.__leftAt = null; const tick = () => { if (!window.__mmf.underRun()) window.__leftAt = Date.now(); else requestAnimationFrame(tick); }; tick(); });
+    await B.evaluate((skew) => { window.__upAt = null; window.__mapAt = null; const tick = () => { const w = window.__mmf.under.watching; if (window.__upAt === null && w.watching && w.watching.upAt !== null) window.__upAt = Date.now() - skew; if (!w.watching && w.screen.featured === null && /^map:/.test(w.screen.panel || '')) window.__mapAt = Date.now() - skew; else requestAnimationFrame(tick); }; tick(); }, SKEW);
+    const left = await until(() => A.evaluate(() => window.__leftAt), 90000);
+    const upAt = await until(() => B.evaluate(() => window.__upAt), 3000);
+    const upIn = left && upAt ? (upAt - left) / 1000 : null;
+    check('Alice leaves by the ladder of A1: within a second Bob sees her pulled up, "ALICE WENT BACK UP TO THE OASIS."', upIn !== null && upIn <= 1, { seconds: upIn === null ? null : +upIn.toFixed(2) });
     await B.screenshot({ path: path.join(SHOTS, 'b-wentup.png') });
     const closed = await until(() => B.evaluate(() => !window.__mmf.under.watching.watching && !document.querySelector('.under-cave.on')), 6000);
-    const map = await until(() => B.evaluate(() => (window.__mmf.under.watching.screen.featured === null && /^map:/.test(window.__mmf.under.watching.screen.panel || '') ? true : null)), 25000);
-    check('…a few seconds later Bob\'s view closes (nobody else down there), and the screen shows the map', !!closed && !!map);
+    const mapAt = await until(() => B.evaluate(() => window.__mapAt), 8000);
+    const mapIn = left && mapAt ? (mapAt - left) / 1000 : null;
+    check('…a few seconds later Bob\'s view closes (nobody else down there), and within 5 s of her leaving his screen shows the map', !!closed && mapIn !== null && mapIn <= 5, { seconds: mapIn === null ? null : +mapIn.toFixed(2) });
     // ---- both below: in one room each draws the other, and plug's line says "with"; in two rooms, neither
     await B.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x, g.z - 0.5, 0, a.under.padY); localStorage.removeItem('mmf.under.save'); });
     await A.evaluate(() => { const a = window.__mmf, g = a.under.gate; a.player.teleport(g.x + 0.8, g.z - 0.5, 0, a.under.padY); });
