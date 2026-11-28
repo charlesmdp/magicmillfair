@@ -111,6 +111,7 @@ export class Watching {
     // which the engine holds to 0.1 s: on a slow device the playback fell behind and leapt to catch up)
     const at = performance.now(), real = this._frameAt === undefined ? dt : Math.min(10, Math.max(0, (at - this._frameAt) / 1000));
     this._frameAt = at;
+    this.clock = now; // (the shared time the films last ran to)
     for (const p of players) p.film.at(now, real);
     U.below = live.length;
     if (live.length) this.liveAt = now;

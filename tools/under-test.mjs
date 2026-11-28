@@ -404,15 +404,15 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const on = await until(() => B.evaluate((id) => window.__mmf.under.watching.screen.featured === id, ids[0]), 8000);
     const took = (Date.now() - t0) / 1000;
     await sleep(1500);
-    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock — read in one of
-    // Bob's frames, just after his films have run: at(t + delay) asks the film where it draws the robot at its own clock
-    // without moving it; and how far that clock is from the shared clock less the delay, where it should be. Five
-    // readings, 300 ms apart, each held against Alice's own samples at the same tick — straight between two of one room,
-    // and from half-way the second of two rooms, as the film draws it)
+    // (what Bob's screen draws, against what Alice's rules told, at the same tick of the shared clock: at(t + delay)
+    // asks the film where it draws the robot at its own clock without moving it; and how far that clock is from where it
+    // should be — the shared time it last ran to (watching.clock), less the delay. Five readings, 300 ms apart, each held
+    // against Alice's own samples at the same tick — straight between two of one room, and from half-way the second of
+    // two rooms, as the film draws it)
     const offs = [], lags = [];
     let seen = null;
     for (let i = 0; i < 5; i++) {
-      seen = await B.evaluate((id) => new Promise((res) => requestAnimationFrame(() => { const a = window.__mmf, w = a.under.watching, p = w.players().find((q) => q.id === id); if (!p) { res(null); return; } const r = p.film.at(p.film.t + p.film.delay, 0); res({ room: r.room, x: r.x, y: r.y, t: r.t, lag: a.worldClock() - p.film.delay - p.film.t, drawnAt: a.under.screen.drawnAt > 0 }); })), ids[0]);
+      seen = await B.evaluate((id) => { const a = window.__mmf, w = a.under.watching, p = w.players().find((q) => q.id === id); if (!p) return null; const r = p.film.at(p.film.t + p.film.delay, 0); return { room: r.room, x: r.x, y: r.y, t: r.t, lag: w.clock - p.film.delay - p.film.t, drawnAt: a.under.screen.drawnAt > 0 }; }, ids[0]);
       const log = await A.evaluate(() => window.__mmf.underRun().log.map((q) => [q.tick, q.room, q.x, q.y]));
       if (!seen) { offs.push(null); lags.push(null); continue; }
       lags.push(Math.round(seen.lag));
