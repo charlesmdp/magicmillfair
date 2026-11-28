@@ -281,7 +281,9 @@ if (!opt['no-browser'] && !opt['duo-only']) {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 } });
   await stubOutside(context);
-  const page = await context.newPage(), errors = [];
+  const page = await context.newPage(), errors = [], asked = [];
+  page.on('request', (r) => asked.push(r.url())); // (what the page fetches: nothing of the extra while its switch is off)
+  const ours = () => asked.filter((u) => /\/extras\/under\.js|\/games\/under\//.test(u));
   page.on('console', (m) => { if (m.type() === 'error' && !/api\/|404|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   page.on('pageerror', (e) => errors.push(e.message));
   try {
@@ -297,12 +299,13 @@ if (!opt['no-browser'] && !opt['duo-only']) {
 
     const off = await page.evaluate(() => ({ group: !!window.__mmf.world.scene.getObjectByName('under'), overlay: !!document.querySelector('.under-cave'), run: !!window.__mmf.underRun }));
     await frames(30);
-    check('with its switch off — as the game is delivered — nothing of it is in the world, and nothing is sent', !off.group && !off.overlay && !off.run && (await sent()) === 0, off);
+    const fetchedOff = ours();
+    check('with its switch off — as the game is delivered — nothing of it is fetched, nothing is in the world, and nothing is sent', fetchedOff.length === 0 && !off.group && !off.overlay && !off.run && (await sent()) === 0, { ...off, fetched: fetchedOff.slice(0, 3) });
 
     await page.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { under: true })).then(() => window.__mmf.extrasBuilt()));
     await frames(6);
     const on = await page.evaluate(() => { const a = window.__mmf, g = a.world.scene.getObjectByName('under'); let tris = 0, meshes = 0; g?.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return { group: !!g, meshes, tris: Math.round(tris), gate: a.under?.gate, pad: a.under?.padY }; });
-    check('switched on, the headframe and its cage stand by the valley path, the screen, the marquee and the winch house by them: one group, its still parts merged (about twenty meshes), a few thousand triangles', on.group && on.meshes <= 24 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, on);
+    check('switched on, the headframe and its cage stand by the valley path, the screen, the marquee and the winch house by them: one group, its still parts merged (about twenty meshes), a few thousand triangles', ours().length > 0 && on.group && on.meshes <= 24 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, { ...on, fetched: ours().length });
     // ---- the cage: walked to by the game's own controller, up the steps from the path
     const walk = (from, points) => page.evaluate(([from, points]) => {
       const a = window.__mmf, { player, input } = a, dt = 1 / 60;

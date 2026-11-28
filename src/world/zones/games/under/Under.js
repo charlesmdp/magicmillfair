@@ -181,8 +181,9 @@ export class Under {
       paint.pop();
     }
     { const [x, z] = SEATS[1], gy = data.heightAt(x + 1.2, z); paint.tint(0.3, 0.3, 0.32, 1).cylinder(x + 1.2, gy, z, 0.05, 0.05, 1.2, 6); paint.tint(0.75, 0.78, 0.8, 1).box(x + 1.05, gy + 1.15, z - 0.12, x + 1.35, gy + 1.38, z + 0.12); }
-    // the marquee's posts, and the winch house: red brick, a green corrugated roof, a round window, a tin chimney
-    { const M = MARQUEE, gy = data.heightAt(M.x, M.z), mx = Math.cos(M.yaw), mz = -Math.sin(M.yaw); for (const s of [-1, 1]) paint.tint(0.25, 0.25, 0.27, 1).cylinder(M.x + mx * s * 1.55, gy - 0.3, M.z + mz * s * 1.55, 0.07, 0.07, 2.6, 8); }
+    // the marquee's posts (at the ends of its board, 3.4 m: in front of its letters they hid the first and the last),
+    // and the winch house: red brick, a green corrugated roof, a round window, a tin chimney
+    { const M = MARQUEE, gy = data.heightAt(M.x, M.z), mx = Math.cos(M.yaw), mz = -Math.sin(M.yaw); for (const s of [-1, 1]) paint.tint(0.25, 0.25, 0.27, 1).cylinder(M.x + mx * s * 1.75, gy - 0.3, M.z + mz * s * 1.75, 0.07, 0.07, 2.6, 8); }
     {
       const H = WINCH, gmin = Math.min(...[[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].map(([a, b]) => data.heightAt(H.x + a, H.z + b))), gmax = Math.max(...[[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].map(([a, b]) => data.heightAt(H.x + a, H.z + b)));
       const wall = gmax + 2.4;

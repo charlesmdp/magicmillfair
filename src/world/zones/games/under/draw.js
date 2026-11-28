@@ -33,7 +33,7 @@ const paletteOf = (room) => (room.id === 'A1' ? PAL.A1 : PAL[room.region]);
 /** The colours that mean one thing in every room. */
 export const INK = {
   acid: '#8fe03a', bubble: '#d4ff7a', steam: '#eef4f7', spark: '#ffe45c', stripe: '#f2c14e', stripe2: '#1a1414',
-  water: 'rgba(58, 124, 200, 0.55)', surface: '#9fd0ff', iron: '#5d7186', rivet: '#b8c7d6', wheel: '#d9a441',
+  water: 'rgba(58, 124, 200, 0.55)', surface: '#9fd0ff', iron: '#5d7186', rivet: '#b8c7d6', wheel: '#a9b3bb', socket: '#c99a3a',
   eye: '#e3342c', eyeOpen: '#46d86a', soil: '#3b2a1a', rubble: '#7a7468', text: '#f6e7b8', dark: '#14101c',
 };
 
@@ -169,11 +169,12 @@ function tile(ctx, R, P, rows, c, r, bits) {
       break;
     }
     case '^': ctx.fillStyle = INK.spark; ctx.fillRect(x + 1, y + 6, 6, 2); ctx.fillStyle = '#c9d6dc'; ctx.fillRect(x + 1, y + 4, 1, 2); ctx.fillRect(x + 3, y + 3, 1, 3); ctx.fillRect(x + 5, y + 5, 1, 1); ctx.fillRect(x + 6, y + 4, 1, 2); break;
-    case 'w': { // a wheel for the crank: a gold hexagon on a post, its spokes and a socket in its hub
+    case 'w': { // a wheel for the crank: a steel rim on a post, its spokes, a brass socket in its hub (not gold: a cog is a thing to take, a wheel is not)
       ctx.fillStyle = '#56616b'; ctx.fillRect(x + 3, y + 4, 2, 4);
       ctx.fillStyle = INK.wheel; ctx.fillRect(x + 2, y - 2, 4, 1); ctx.fillRect(x + 2, y + 5, 4, 1); ctx.fillRect(x, y, 1, 4); ctx.fillRect(x + 7, y, 1, 4);
       ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x + 6, y - 1, 1, 1); ctx.fillRect(x + 1, y + 4, 1, 1); ctx.fillRect(x + 6, y + 4, 1, 1);
-      ctx.fillRect(x + 3, y - 1, 2, 6); ctx.fillRect(x + 1, y + 1, 6, 2);
+      ctx.fillStyle = '#6b7178'; ctx.fillRect(x + 3, y - 1, 2, 6); ctx.fillRect(x + 1, y + 1, 6, 2);
+      ctx.fillStyle = INK.socket; ctx.fillRect(x + 2, y, 4, 4);
       ctx.fillStyle = '#1a1414'; ctx.fillRect(x + 3, y + 1, 2, 2);
       break;
     }
