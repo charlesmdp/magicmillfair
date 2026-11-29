@@ -90,7 +90,7 @@ A4 | The Sinkhole | cell 2,2
 #....................=======...#
 #..............................#
 #..............................#
-.........t.....................#
+........t......................#
 ............................####
 ............................####
 ###.............===............#
@@ -187,7 +187,7 @@ C1 | The Ticket Hall | cell 4,0
 ################################
 ################################
 ########IIIIIIIIIIIIIIIII#######
-#........g......................
+#.......g.......................
 #...............................
 #...............................
 #................b........######
@@ -528,7 +528,7 @@ G2 | The Long Drop | cell 3,3 | dark 1,9,30,16
 #..............................#
 #..............................#
 #..............................#
-#.........b....................#
+#.......b......................#
 #..............................#
 #..............................#
 #........................!.....#
@@ -640,11 +640,11 @@ export const SIGNS = {
   F2: 'THE LONG LARDER — one of everything that grows, kept cold, for afterwards. Keep closed. Keep cool. Keep calm.',
   G2: 'SURVEY LINE ENDS HERE. Rope: 40 m. Hole: more.',
 };
-/** Decor that speaks when one stands by it (↑): where it is drawn is draw.js's to say. */
+/** Decor that speaks when one stands by it (↑): its card's name and its line — where it stands, rules.js's SPEAKERS_AT. */
 export const SPEAKERS = {
-  vending: { room: 'C1', text: 'It hums. It wants exact change. Nobody has had exact change for forty years.' },
-  news: { room: 'C1', text: 'EVERYTHING FINE, SAY EXPERTS' },
-  switch: { room: 'G4', text: 'THE FAIR — MAIN SUPPLY · ON / OFF. The OFF has been painted over with a daisy.' },
+  vending: { room: 'C1', name: 'A VENDING MACHINE', text: 'It hums. It wants exact change. Nobody has had exact change for forty years.' },
+  news: { room: 'C1', name: 'THE NEWS STAND', text: 'EVERYTHING FINE, SAY EXPERTS' },
+  switch: { room: 'G4', name: 'THE MAIN SWITCH', text: 'THE FAIR — MAIN SUPPLY · ON / OFF. The OFF has been painted over with a daisy.' },
 };
 
 /**
@@ -744,11 +744,19 @@ export const WORDS = {
   lost: 'Your notes of the cave could not be read: it starts again.',
   sideways: 'Turn your phone sideways for a bigger cave.',
   marquee: 'SOMETHING STILL HUMS DOWN THERE',
+  short: 'Short circuit!', // (water, without the casing: §9)
+  openerKind: 'THE TIN OPENER',
   // the end (§12)
   heart: 'You haven\'t the heart. Nobody ever had.',
   mo: 'If you have come this far, you have found the switch. I couldn\'t do it either. Gone up to see the lights; it must look lovely by now. Back in 5 minutes. — Mo',
   still: 'THE FAIR IS STILL ON.',
   ask: 'Switch the fair off?',
+  heartLines: ['YOU HAVEN\'T THE HEART.', 'NOBODY EVER HAD.'], // (in the middle of the picture: the words of `heart`, in its letters)
+  moKind: 'MO\'S LAST NOTE',
+  endKind: 'STILL HUMMING',
+  /** The end's card (§12): what was found, in how long, with how many slips. */
+  endCard: (found, secs, slips) => `You found ${found} of 100 things, in ${secs >= 3600 ? `${Math.floor(secs / 3600)} h ${Math.floor(secs / 60) % 60} min` : `${Math.max(1, Math.floor(secs / 60))} min`}, with ${slips} slip${slips === 1 ? '' : 's'}. Mo's chair is empty. The kettle sits on the Atom: it has been warm for forty years.`,
+  backDown: 'Back down', upLift: 'Up the lift',
 };
 
 // ------------------------------------------------------------------------- what the screens write, laid out to fit
@@ -797,7 +805,19 @@ export const SCREEN = {
   away: (name) => `${name} HAS STEPPED AWAY…`,
   cheer: (name) => `${name} 👏`,
   said: (name, text) => fitLine(`${name} (WATCHING): ${text}`.toUpperCase(), LINE_PX),
-  mapFoot: (found) => `FOUND ${found} OF 100 · M: BACK`,
+};
+
+/** The map page and its count page (§10): what they say. */
+export const MAP = {
+  foot: (found, time, touch) => `${found} OF 100 · ${time} · ${touch ? 'COUNT: TOP RIGHT' : '→ COUNT · M: BACK'}`,
+  down: (list) => `DOWN HERE: ${list.join(' · ')}`, here: 'HERE',
+  title: 'WHAT YOU FOUND',
+  tally: (n) => [`TINS ${n.t}/20 · BULBS ${n.b}/20 · COGS ${n.g}/20 · PAGES ${n.p}/30 · THINGS ${n.a}/8 · OPENER ${n.o}/1`, `FOUND ${n.found} OF 100 · ${n.time} BELOW`],
+  none: 'No page found yet. The world before left them lying about everywhere.',
+  lift: 'Back to the lift', over: 'Start over', sure: (what) => `${what}? Press again`,
+  keys: '↑ ↓ choose · Space: read it again, or press · ← the map · M: back to the cave',
+  lifted: 'Back at the foot of the lift. Everything you found is kept.',
+  started: 'The cave starts again, from the top of the ladder. Your best stays on the board.',
 };
 
 /** The keys, for plug (help.js): a keyboard, then a phone. */

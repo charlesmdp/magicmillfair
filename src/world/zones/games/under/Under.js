@@ -14,12 +14,15 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, originOf, newRun, advance, use, stripOf, bitsOf, gearOf, foundOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS } from './rules.js';
+import { ROOMS, ROOM_PX, THINGS, originOf, movingAt, newRun, advance, use, usable, backDown, toLift, stripOf, bitsOf, gearOf, foundOf, countOf, hasThing, saveOf, readSave, freshSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
 import { tellOf } from './wire.js';
-import { drawScene, drawMap, drawSkyline, text, bubble, ability, INK } from './draw.js';
+import { scoreOf, hms } from './score.js';
+import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
+import { drawClimb, drawEndWords, drawRide, WAY_UP } from './end.js';
 import { Watching } from './Watching.js';
-import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
+import { CaveSound } from './sound.js';
+import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, OPENER, SETS, GATE_LINES, WORDS, KEYS, MAP as MAP_WORDS, fitLine } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
 /** Where it stands (§14): the cage's middle on the bank south of the valley path; one goes in heading south. */
@@ -32,11 +35,25 @@ export const LIFT = { x: -47, z: -17, pad: 4.5, cage: 2.4, shaft: 3 };
 const TURN = (6 * Math.PI) / 180;
 export const SCREEN = { x: -55.5, z: -10.5, yaw: Math.atan2(-Math.sin(TURN), -Math.cos(TURN)), watch: { x: -55.5, z: -17, r: 9 } };
 export const SEATS = [[-59.5, -18.5], [-55.5, -19], [-51.5, -18.6]];
-export const MARQUEE = { x: -49.5, z: -13, yaw: Math.atan2(-Math.SQRT1_2, -Math.SQRT1_2) };
+/**
+ * The marquee: east of the collar, by its steps, before the winch house, facing north-north-west — to whoever stands at
+ * the cage's door and to the path from the arrival; read from the plaza's side too (both faces). (The spec had it at
+ * (−49.5, −13), behind the cage: from its door only a corner showed past the headframe's leg.)
+ */
+export const MARQUEE = { x: -42.3, z: -18.2, yaw: Math.atan2(-Math.sin(Math.PI / 8), -Math.cos(Math.PI / 8)) };
 export const WINCH = { x: -43.5, z: -14 };
+/** Its board of scores (§14: main.js stands it where the game says), its face to the path, west of the seats. */
+export const BOARD = { x: -67, z: -17.5, yaw: Math.PI };
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
+/** What a hazard sounds like (its burst: draw.js's burstOf): acid fizzes, a live rail and water spark, glass shatters, steam puffs, the crusher bangs; out of the dark one backs. */
+const HURT_SOUND = { fizz: 'fizz', sparks: 'zap', shards: 'glass', puff: 'puff', flat: 'bang', dark: 'back' };
+/** What a thing taken sounds like: a tin's tonk, a bulb's ting, a cog's clink, a page's rustle (the opener: a clink). */
+const TAKE_SOUND = { t: 'tonk', b: 'ting', g: 'clink', p: 'rustle', o: 'clink' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+/** The thirty pages' things, in the order of PAGES (the map's count page lists those found, to be read again). */
+const PAGE_THINGS = PAGES.map((q) => THINGS.find((t) => t.kind === 'p' && ROOMS[t.room].id === q.at && t.c === q.c && t.r === q.r));
+const bitCount = (g) => { let n = 0; for (; g; g >>= 1) n += g & 1; return n; };
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export class Under {
@@ -47,6 +64,8 @@ export class Under {
     this.group.name = 'under';
     this.session = null;
     this.below = 0; // how many are down there, as far as this browser knows (oneself included): the lamp, the wheel
+    this.boardSpot = BOARD; // (main.js stands the board of scores there: "STILL HUMMING — MOST FOUND")
+    this.sound = new CaveSound(app); // (its nodes are made the first time something is to be heard)
   }
 
   // ----------------------------------------------------------------------------------------------- the gate
@@ -63,7 +82,7 @@ export class Under {
     const foot = ground(front - steps * run), rise = (padY - foot) / steps;
     this.stairs = { x0: L.x - 1.0, x1: L.x + 1.0, z0: front - (steps - 1) * run, z1: front, y0: foot, y1: padY, n: steps, rise, run };
     this.gate = { x: L.x, y: padY, z: front + 0.55, yaw: 0 };
-    const parts = new Parts(), matte = parts.get('matte'), paint = parts.get('paint'), wood = parts.get('woodDark'), glow = parts.get('glow');
+    const parts = new Parts(), matte = parts.get('matte'), paint = parts.get('paint'), wood = parts.get('woodDark'), legBulbs = [new MeshBuilder(), new MeshBuilder()]; // (the legs' bulbs: two sets, that chase when somebody left it on)
     matte.tint(0.55, 0.53, 0.5, 1).box(L.x - half, low - 0.6, L.z - half, L.x + half, padY - 0.1, L.z + half);
     matte.tint(0.74, 0.72, 0.67, 1).box(L.x - half - 0.05, padY - 0.1, L.z - half - 0.05, L.x + half + 0.05, padY, L.z + half + 0.05);
     for (let i = 1; i < steps; i++) { // (each step a block, its tread lighter than its riser)
@@ -89,7 +108,7 @@ export class Under {
     for (const [a, b] of legs) {
       const n = 8;
       for (let i = 0; i < n; i++) { const p0 = a.clone().lerp(b, i / n), p1 = a.clone().lerp(b, (i + 1) / n); paint.tint(...(i % 3 === 2 ? cream : red), 1).beam(p0, p1, 0.2, 0.2); }
-      for (let i = 1; i < 10; i++) { const p = a.clone().lerp(b, i / 10); glow.tint(2.6, 2.1, 1.2, 1).box(p.x - 0.05, p.y - 0.05, p.z - 0.16, p.x + 0.05, p.y + 0.05, p.z - 0.1); }
+      for (let i = 1; i < 10; i++) { const p = a.clone().lerp(b, i / 10); legBulbs[i % 2].box(p.x - 0.05, p.y - 0.05, p.z - 0.16, p.x + 0.05, p.y + 0.05, p.z - 0.1); }
     }
     for (const z of [L.z - 1.45, L.z + 1.45]) for (const t of [0.32, 0.6, 0.86]) { const xl = L.x - 2.05 + (2.05 - 0.28) * t, y = padY + 7.85 * t; paint.tint(...red, 1).beam(V(xl, y, z), V(2 * L.x - xl, y, z), 0.12, 0.14); }
     for (const s of [-1, 1]) for (const t of [0.3, 0.62]) { const x = L.x + s * (2.05 - (2.05 - 0.28) * t), y = padY + 7.85 * t; paint.tint(...red, 1).beam(V(x, y, L.z - 1.45), V(x, y + 1.6, L.z + 1.45), 0.08, 0.08); }
@@ -103,6 +122,7 @@ export class Under {
     paint.tint(0.3, 0.3, 0.32, 1).box(L.x + 0.7, padY, L.z + 0.6, L.x + 0.82, padY + 1.0, L.z + 0.72); paint.tint(1.0, 0.25, 0.2, 1).box(L.x + 0.66, padY + 0.98, L.z + 0.56, L.x + 0.86, padY + 1.1, L.z + 0.76);
     const mesh = parts.toMeshes(mats, { name: 'under-lift', layers: [LAYER.STATIC_CASTER] });
     this.group.add(mesh);
+    this.legBulbs = legBulbs.map((b) => { const m = new THREE.Mesh(b.build(), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.2), toneMapped: false })); m.name = 'under-bulbs'; this.group.add(m); return m.material; });
     // the sheave wheel (it turns while anybody is down there), its cable down to the cage and over to the winch
     const wb = new MeshBuilder(), R = 1.1;
     for (let i = 0; i < 24; i++) { const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2; wb.tint(1.7, 1.25, 0.3, 1).beam(V(Math.cos(a0) * R, Math.sin(a0) * R, 0), V(Math.cos(a1) * R, Math.sin(a1) * R, 0), 0.1, 0.12); }
@@ -225,7 +245,7 @@ export class Under {
     this.marquee = { board, text: null };
   }
 
-  setBest() { /* the board of the cave is its own (step 8 of the spec) */ }
+  setBest() { /* (the cave keeps its own count: its save; its score is told to the board on leaving and at the end) */ }
   /** The cave's screen over the game (one for the page). */
   overlayOf() { return (this.overlay ||= new Overlay(this.app)); }
   near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 2.5 * 2.5; }
@@ -237,11 +257,18 @@ export class Under {
 
   /** Every frame: what is watched (the screen, the marquee, the others); the wheel turns while anybody is down there; the lamp on the cage is red then. */
   update(dt = 0, time = 0, camera = null) {
-    this.watching?.frame(dt, camera);
+    // (what is watched is drawn from what the others tell — anybody's to forge: whatever comes, the world's own frame
+    // goes on; a fault there is said once)
+    try { this.watching?.frame(dt, camera); } catch (e) { if (!this._fault) { this._fault = true; console.error('Still Humming: the screen', e); } }
+    // (somebody left it on: for a minute the headframe's bulbs chase, one set then the other)
+    const chase = this.watching?.leftOn ? Math.floor(performance.now() / 150) % 2 : -1;
+    if (this.legBulbs && this._chase !== chase) { this._chase = chase; this.legBulbs.forEach((m, i) => m.color.setRGB(...(i === chase ? [0.4, 0.3, 0.2] : [2.6, 2.1, 1.2]))); }
     const busy = this.session ? 1 : this.below;
     if (busy) this.wheel.rotation.z -= dt * 0.6;
     const want = busy ? 'red' : 'white';
     if (this._lamp !== want) { this._lamp = want; this.lamp.material.color.setRGB(...(busy ? [2.2, 0.25, 0.15] : [1.6, 1.4, 1.0])); }
+    // (by the headframe, within 12 m, while anybody is below: the hum, faintly — out of the shaft, the thread one follows down)
+    if (!this.session) { const p = this.app.player?.pos, d = p ? Math.hypot(p.x - LIFT.x, p.z - LIFT.z) : 99, level = this.below && d < 12 ? 1 - d / 12 : 0; if (level || this._humd) { this.sound.world(level); this._humd = level > 0; } }
   }
 
   // ---------------------------------------------------------------------------------------------- the session
@@ -252,17 +279,20 @@ export class Under {
     try { stored = localStorage.getItem(SAVE_KEY); } catch { /* no storage: it plays all the same, and keeps nothing */ }
     const today = new Date().toISOString().slice(0, 10), { save, ok } = readSave(stored, today);
     const run = newRun(save, worldClock() / 1000);
-    const touch = ov.touch;
+    const touch = ov.touch, snd = this.sound; // (the cave's own sounds: sound.js)
     let bot = null, lastSave = 0, leaving = false;
-    const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null };
-    const view = { room: run.room, from: -1, at: -1, dx: 0, dy: 0 };
+    const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null, sets: setsOf(run.p), queue: [], queueAt: 0 };
+    const view = { room: run.view, from: -1, at: -1, dx: 0, dy: 0 }; // (the room shown: the rules' view, which follows the robot's middle with 2 px of hysteresis)
     const write = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveOf(run))); } catch { /* no storage */ } };
     const onHide = () => write();
     addEventListener('pagehide', onHide);
     ov.open('play', touch ? '' : KEYS.hint);
     // (what the cave says on opening is said on its own picture: the game's notes stay under the cave's screen)
     if (!ok) ov.line(WORDS.lost, 5000);
-    if (run.first) { ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500); said.room = performance.now() + 1000; }
+    // (the first time: the card of the lift, then — as it shuts — the card of the region one stands in, THE WAY DOWN:
+    // under the valley path; the room one starts in counts as seen from the start, so that no room's entry shows it)
+    const arrive = () => { ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500); said.room = performance.now() + 1000; said.region = ROOMS[run.view].region; said.regionAt = performance.now() + 6500; };
+    if (run.first) arrive();
     else said.room = performance.now();
     try { if (touch && innerHeight > innerWidth && !localStorage.getItem('mmf.under.sideways')) { localStorage.setItem('mmf.under.sideways', '1'); ov.line(WORDS.sideways, 4500); } } catch { /* no storage */ }
     const lineOf = (e) => {
@@ -276,36 +306,108 @@ export class Under {
       if (e.type === 'save') { const t = performance.now(); if (t - lastSave > 400) { lastSave = t; write(); } }
       else if (e.type === 'room') { said.room = performance.now(); said.first = !!e.first; if (e.region) { said.region = e.region; said.regionAt = performance.now(); } }
       else if (e.type === 'gate') { said.gate = GATE_LINES[e.line]; said.gateAt = performance.now(); }
-      else if (e.type === 'hurt') io.play(e.kind === 1 ? 'splash' : 'fail', { volume: 0.45 });
+      else if (e.type === 'hurt') { snd.play(HURT_SOUND[burstOf(e.kind, run.room)] || 'zap', 0.9); if (e.kind === HAZARD.water) ov.line(WORDS.short, 1500); } // (water, without the casing: "Short circuit!" with the sparks)
+      else if (e.type === 'use') snd.play(e.what === 'dig' ? 'dig' : e.what === 'plant' ? 'grow' : e.what === 'cage' ? 'cage' : 'ratchet'); // (the crank's ratchet, a dig, a seed, the cage's ride)
+      else if (e.type === 'open') snd.play(e.what === 'door' ? 'click' : 'clunk');
+      else if (e.type === 'grown') snd.play('grow', 0.7);
+      else if (e.type === 'lift') snd.play(e.moving ? 'ratchet' : 'clunk', 0.8);
+      else if (e.type === 'end') { // (the end: the rules walk the robot up to the handle — its words are drawn, _draw; the hum swells, the tune plays every part; the score is told at once, and a run note asked anew for a better one later)
+        said.card = null; ov.card(null); ov.line('');
+        const s = told(scoreNow());
+        if (s) { app.underDone?.(s, run); app.fair?.boards?.under?.start?.(); }
+      }
+      else if (e.type === 'mo') { said.card = 'read'; ov.card({ kind: WORDS.moKind, text: WORDS.mo, foot: on, dark: true }); snd.play('rustle'); }
+      else if (e.type === 'night') { said.night = performance.now(); said.endCard = false; ov.card(null); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
+      else if (e.type === 'speak') { said.card = 'read'; ov.card({ kind: SPEAKERS[e.id]?.name || '', text: SPEAKERS[e.id]?.text || '', foot: on }); }
       else if (e.type === 'take') {
         said.took = e.kind; said.tookAt = performance.now();
         if (e.kind >= '1' && e.kind <= '8') {
           const A = ABILITIES[+e.kind];
           said.card = 'ability';
           ov.card({ kind: `YOU FOUND THE ${A.name}`, text: A.card, foot: touch ? A.tap : A.how, dark: true }, 6500);
-          io.play('victory');
+          snd.play('phrase', 1, +e.kind); // (its own four notes)
         } else if (e.kind === 'p') {
           const page = PAGES.find((q) => q.at === ROOMS[e.thing.room].id && q.c === e.thing.c && q.r === e.thing.r);
           said.card = 'read';
           ov.card({ kind: page ? page.kind : 'A PAGE', text: page ? page.line : '', foot: on });
-          io.play('pick');
-        } else { ov.line(lineOf(e), 2400); io.play('pick', { volume: 0.7 }); }
+        } else if (e.kind === 'o') { // (the tin opener, dug up in the canteen: its card, read as a page's)
+          said.card = 'read';
+          ov.card({ kind: WORDS.openerKind, text: OPENER.replace(/^THE TIN OPENER\. /, ''), foot: on });
+        } else if (e.kind !== 'E') ov.line(lineOf(e), 2400);
+        if (TAKE_SOUND[e.kind]) snd.play(TAKE_SOUND[e.kind]);
+        // a set completed (§8): said once, after the thing's own line — the end's card says "Everything" itself
+        const sets = setsOf(run.p), fresh = sets.filter((k) => !said.sets.includes(k) && !(k === 'all' && e.kind === 'E'));
+        said.sets = sets;
+        if (fresh.length) { said.queue.push(...fresh.map((k) => SETS[k])); said.queueAt = performance.now() + ('tbg'.includes(e.kind) ? 2400 : 0); }
       }
     };
-    // (✕ and the ladder out of A1: the session is over — plug lets the robot go; E and Esc: plug's own way out.
-    // Either way everything found is kept. The score told on leaving is step 8 of the spec.)
-    const leaveNow = () => { if (!session.over) { session.over = true; session.score = 0; session.ended = true; } };
+    // The score (§13: score.js) is told to the board when one comes back up having found more than was told last
+    // (`told`, in the save), and at the end. ✕ and the ladder out of A1 (and the end's "Up the lift"): the session is
+    // over, with its score — plug tells it, then lets the robot go; E and Esc, plug's own way out: drop tells it.
+    // Either way everything found is kept.
+    const scoreNow = () => { const found = foundOf(run.p); return found > (run.save.told || 0) ? scoreOf(found, run.lastFind) : 0; };
+    const told = (score) => { if (score) { run.save.told = Math.floor(score / 1e6); write(); } return score; };
+    const leaveNow = () => { if (!session.over && !held()) { session.score = told(scoreNow()); session.over = true; session.ended = true; } };
+    /** The end's 8 s, and Mo's last note after them: the keys do nothing meanwhile — no way up the lift either (✕, Esc, E). */
+    const held = () => !!(run.hold.end || run.hold.mo);
+    /** "Back down", after the end: the night shut, on with the cave (the express cages are lit). */
+    const goDown = () => { backDown(run); run.b.held = true; said.endCard = false; ov.card(null); }; // (the press that said so is not a jump as play goes on)
+    said.goDown = goDown; said.leave = () => leaveNow();
+    // the map (M, Tab or ▦) and its count page (§10): ← → from one to the other — or their tabs —; on the count page
+    // ↑ ↓ choose, Space reads a page found again or presses a button: "Back to the lift", "Start over", each asked twice
+    const book = (said.book = { page: 'map', sel: 0, ask: null, askAt: 0, reading: -1 });
+    const pagesFound = () => PAGE_THINGS.map((t, i) => (t && hasThing(run.p, t) ? i : -1)).filter((i) => i >= 0);
+    const unread = () => { if (book.reading >= 0) { book.reading = -1; ov.card(null); } };
+    const shut = () => { unread(); Object.assign(book, { page: 'map', sel: 0, ask: null }); ov.tabs(null); ov.count(null); ov.hint(touch ? '' : KEYS.hint); };
+    const asked = () => (book.ask && performance.now() - book.askAt < 4000 ? book.ask : null);
+    const startOver = () => {
+      const fresh = newRun(freshSave(today), worldClock() / 1000);
+      for (const k of Object.keys(run)) delete run[k];
+      Object.assign(run, fresh); // (the same run, anew: the session, the wire and the tune all read it)
+      Object.assign(said, { sets: [], queue: [], first: true, card: null, took: null, endCard: false });
+      Object.assign(view, { room: run.view, from: -1, at: -1, juice: null });
+      write();
+      arrive();
+      ov.line(MAP_WORDS.started, 4500);
+    };
+    const press = (i) => {
+      const found = pagesFound();
+      if (i < found.length) { const q = PAGES[found[i]]; book.reading = i; ov.card({ kind: q.kind, text: q.line, foot: on }); return; }
+      const what = i === found.length ? 'lift' : 'over';
+      if (asked() !== what) { book.ask = what; book.askAt = performance.now(); return; } // (asked once: the button says "…? Press again")
+      run.hold.map = false; shut();
+      if (what === 'lift') { toLift(run); run.b.held = true; ov.line(MAP_WORDS.lifted, 3500); } else startOver(); // (the press that said so is spent: no jump at the foot of the lift)
+    };
+    const mapKeys = (inp) => {
+      if (book.reading >= 0) { if (inp.pressUp || inp.pressJump || inp.pressDown || inp.pressLeft || inp.pressRight) unread(); return; }
+      if (inp.pressLeft) book.page = 'map'; else if (inp.pressRight) book.page = 'count';
+      if (book.page !== 'count') return;
+      const n = pagesFound().length + 2;
+      if (inp.pressDown) book.sel = Math.min(n - 1, book.sel + 1); else if (inp.pressUp) book.sel = Math.max(0, book.sel - 1);
+      if (inp.pressJump) press(book.sel);
+    };
+    /** What the count page shows now. */
+    const countPage = () => {
+      const p = run.p, n = { t: countOf(p, 't'), b: countOf(p, 'b'), g: countOf(p, 'g'), p: countOf(p, 'p'), a: bitCount(gearOf(p)), o: countOf(p, 'o'), found: foundOf(p), time: hms(run.time) };
+      return { title: MAP_WORDS.title, tally: MAP_WORDS.tally(n), sets: setsOf(p).map((k) => SETS[k]), pages: pagesFound().map((i) => PAGES[i].kind), none: MAP_WORDS.none, acts: [asked() === 'lift' ? MAP_WORDS.sure(MAP_WORDS.lift) : MAP_WORDS.lift, asked() === 'over' ? MAP_WORDS.sure(MAP_WORDS.over) : MAP_WORDS.over], sel: touch ? -1 : book.sel };
+    };
+    said.countPage = countPage;
     ov.on = {
       leave: () => leaveNow(),
-      esc: () => app.labGames?.under?.leave(false),
-      map: () => { if (!run.hurt) run.hold.map = !run.hold.map; },
+      esc: () => { if (!held()) app.labGames?.under?.leave(false); },
+      map: () => { if (!run.hurt && !held() && !run.hold.night) { run.hold.map = !run.hold.map; if (!run.hold.map) shut(); } },
+      tab: (which) => { if (run.hold.map) { unread(); book.page = which; book.ask = null; } },
+      read: (i) => { if (run.hold.map && book.reading < 0) press(i); },
+      act: (i) => { if (run.hold.map) { unread(); press(pagesFound().length + i); } },
+      tap: () => unread(),
     };
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: run, auto: false,
       instance: 0, // (the cave is one place for everybody: who is down there too is told "· with Ana")
       log: [],
       unseen: true, // (one's own robot is held in the shaft, out of one's own picture)
+      stay: held, // (true while the end holds the robot: the actions at hand say nothing then — Watching.sources)
       /** What the others are told: six numbers (wire.js). */
       tell: () => {
         const strip = stripOf(run);
@@ -318,7 +420,14 @@ export class Under {
         const inputOf = (r) => {
           if (session.auto) return bot.input(r);
           const inp = ov.input();
-          if (inp.pressUp && r.b.mode !== 'ladder' && r.hold.read <= 0) use(r); // (↑ by something: read it, crank it, dig it…)
+          // (the way up, its card shown: ↑ or Space — back down into the cave)
+          if (r.hold.night) { if (said.endCard && (inp.pressUp || inp.pressJump)) goDown(); return inp; }
+          // (the map open: its keys are the map's — nothing is used, read or dug meanwhile)
+          if (r.hold.map) { mapKeys(inp); return inp; }
+          // (one of the eight just found, its card still up: ↑ or Space shuts it, as a page's — the press is spent there)
+          if (said.card === 'ability' && ov.cardOn && r.hold.pause <= 0 && (inp.pressUp || inp.pressJump)) { said.card = null; ov.card(null); if (inp.pressJump) r.b.held = true; return { ...inp, up: false }; }
+          // (↑ by something: read it, crank it, dig it, plant it… — on a ladder too: B3's floor hatch is cranked from D2's ladder under it)
+          if (inp.pressUp && r.hold.read <= 0) use(r);
           return inp;
         };
         const events = advance(run, now, inputOf);
@@ -327,14 +436,36 @@ export class Under {
         for (const q of run.strip) if (q.tick > (session.log.at(-1)?.tick ?? -1)) { session.log.push(q); if (session.log.length > 600) session.log.shift(); }
         // (a page or a sign is read until ↑ or Space, or 6 s: then its card goes)
         if (said.card === 'read' && run.hold.read <= 0) { said.card = null; ov.card(null); }
-        if (run.b.ground && !wasGround && wasVy > 120) io.play('land', { volume: 0.25 });
-        else if (!run.b.ground && wasGround && run.b.vy < -100) io.play('jump', { volume: 0.3 });
+        // (a set completed: its line, once, after the thing's own)
+        if (said.queue.length && performance.now() >= said.queueAt && !run.hold.end && !run.hold.night) { ov.line(said.queue.shift(), 3400); said.queueAt = performance.now() + 3600; snd.play('set'); }
+        // (what the robot does, in the cave's own sounds: a landing, a jump — a boing with the springs —, the umbrella
+        // opening, the magnets on the iron, a splash in and out)
+        if (run.b.ground && !wasGround && wasVy > 120) snd.play('land', 0.8);
+        else if (!run.b.ground && wasGround && run.b.vy < -100) snd.play(gearOf(run.p) & GEAR.springs ? 'boing' : 'jump', 0.8);
+        if (run.b.umb && !said.umb) snd.play('umbrella', 0.8);
+        if (run.b.mode === 'hang' && said.mode !== 'hang') snd.play('clank');
+        if ((run.b.mode === 'swim') !== (said.mode === 'swim') && said.mode) snd.play('splash', 0.7);
+        said.umb = run.b.umb; said.mode = run.b.mode;
+        // (the hum by the depth, the region's bed, a jet that comes on hissing; muffled under water; at the end the hum in full)
+        snd.below(ROOMS[run.view], run.b.mode === 'swim', now, movingAt(run.view, now, bitsOf(run.p, run.view)).filter((m) => m.kind === 'jet'), !!(run.hold.end || run.hold.night));
+        // the counter: it ticks 1 + 15·(1 − d/96)² a second for the nearest thing buried; within reach, "↑ Dig"
+        if (gearOf(run.p) & GEAR.geiger) {
+          const g = (said.geiger = geigerAt(run.b, run.p));
+          if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); snd.play('tick', g.dig ? 1 : 0.55); } }
+          if (g?.dig && !said.digShown) { said.digShown = true; ov.line(touch ? '▲ Dig' : '↑ Dig', 1800); } else if (!g?.dig) said.digShown = false;
+        } else said.geiger = null;
+        // by the switch, before the end — or after it, its night never seen (the page shut meanwhile: ↑ plays it again): "↑ Switch the fair off?"
+        const ask = !held() && !run.hold.night && usable(run.b, run.p, gearOf(run.p)).some((a) => a.what === 'end' || (a.id === 'switch' && !run.save.night));
+        if (ask && !said.asked) { said.asked = true; ov.line(`${touch ? '▲' : '↑'} ${WORDS.ask}`, 2600); } else if (!ask) said.asked = false;
         if (run.up) leaveNow();
+        if (said.held !== held()) { said.held = held(); ov.q('.uc-out').disabled = said.held; } // (✕ dimmed while the end holds the robot: it does nothing then)
         // the robot, held in the shaft under the cage
         pl.pos.set(L.x, this.padY - L.shaft, L.z); pl.vel?.set(0, 0, 0);
         pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
-        const R = ROOMS[run.room];
+        const R = ROOMS[run.view];
         session.line = `${TITLE} · ${R ? R.name : ''} · ${foundOf(run.p)} of ${TOTALS.all}`;
+        // (the map's pages: its tabs, the count page over the picture, the keys said under it)
+        if (run.hold.map && ov.mode === 'play') { ov.tabs(book.page); ov.count(book.page === 'count' ? countPage() : null); ov.hint(touch ? '' : book.page === 'count' ? MAP_WORDS.keys : KEYS.hint); }
         if (ov.mode === 'play') this._draw(run, view, said, now);
       },
       /** The camera looks straight down the shaft, narrowly: little to draw behind the screen of the cave. */
@@ -352,8 +483,10 @@ export class Under {
           strip.samples[3] = { ...strip.samples[3], pose: POSE.UP }; // (its newest sample: pose UP)
           if (k >= 0) app.presence?.sendThing?.(15, 0, [k, ...tellOf(strip, bitsOf(run.p, strip.room), gearOf(run.p), foundOf(run.p), !!run.save.ended)]);
         } catch { /* nobody to tell */ }
+        if (!session.over) { const s = told(scoreNow()); if (s) app.underDone?.(s, run); } // (E or Esc: the score told here — the visit's run note is still held)
         write();
         removeEventListener('pagehide', onHide);
+        snd.stop();
         pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0;
         // (out of the cage's door, turned to the cage: the camera, put behind the robot, is then on the path side and
         // sees it before the lift — turned to the path, the camera fell inside the cage's bars)
@@ -368,18 +501,34 @@ export class Under {
     return session;
   }
 
-  /** One's own picture: the room (sliding to the next), the robot, what it says, the cards. */
+  /** One's own picture: the room (sliding to the next), the robot, what it says, the cards; the end's way up; a cage's ride. */
   _draw(run, view, said, now) {
-    const ctx = this.overlay.ctx, app = this.app, t = performance.now();
-    if (run.room !== view.room && run.room >= 0) {
-      const a = ROOMS[view.room]?.cell, b = ROOMS[run.room].cell;
-      view.from = view.room; view.room = run.room; view.at = t;
+    const ctx = this.overlay.ctx, app = this.app, t = performance.now(), ov = this.overlay;
+    const frame = () => { const R = ROOMS[run.view], names = app.mates ? app.mates.names('under') : []; ov.frame({ room: R.name, also: names.length ? `with ${names.join(', ')}` : '', watch: this.watching ? this.watching.watchedOverlay(ctx) : '', gear: gearOf(run.p), count: `${foundOf(run.p)} OF ${TOTALS.all}` }); };
+    // the way up (§12): the view climbs out of the cave into the night over the valley; its words; then its card
+    if (run.hold.night) {
+      const k = (t - (said.night ?? t)) / 1000;
+      drawClimb(ctx, k / WAY_UP.climb, (n) => bitsOf(run.p, n), now, countOf(run.p, 'b'));
+      if (k > WAY_UP.words) text(ctx, WORDS.still, W / 2, 5, '#fff3c4', { align: 'center', k: 2, shadow: '#000000' });
+      if (k > WAY_UP.card && !said.endCard) {
+        said.endCard = true;
+        const found = foundOf(run.p);
+        ov.card({ kind: WORDS.endKind, text: `${WORDS.endCard(found, run.save.endTime || run.time, run.slips)}${found >= TOTALS.all ? ` ${SETS.all}` : ''}`, foot: this.overlay.touch ? '' : `↑ or Space: ${WORDS.backDown.toLowerCase()} · E: ${WORDS.upLift.toLowerCase()}`, dark: true, low: true, strip: true, acts: [{ label: WORDS.backDown, on: () => said.goDown() }, { label: WORDS.upLift, on: () => said.leave() }] });
+      }
+      frame();
+      return;
+    }
+    // an express cage's ride: 4 s in the dark, the rock sliding by
+    if (run.act?.what === 'cage' && run.hold.use > 0) { drawRide(ctx, now, ROOMS[run.room]?.id === 'G4', { color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear: gearOf(run.p), face: run.b.face, t: now, me: true }); frame(); return; }
+    if (run.view !== view.room && run.view >= 0) {
+      const a = ROOMS[view.room]?.cell, b = ROOMS[run.view].cell;
+      view.from = view.room; view.room = run.view; view.at = t;
       view.dx = a ? Math.sign(b.c - a.c) : 0; view.dy = a ? Math.sign(b.r - a.r) : 0;
       if (Math.abs(b.c - (a?.c ?? b.c)) + Math.abs(b.r - (a?.r ?? b.r)) !== 1) view.at = -1; // (put back in another room: no slide)
     }
     const k = view.at < 0 ? 1 : Math.min(1, (t - view.at) / (UNDER.slide * 1000)), e = easeInOut(k);
     const o = originOf(view.room), b = run.b, gear = gearOf(run.p);
-    const me = { x: b.x - o.x, y: b.y - o.y, pose: run.pose, face: b.face, color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear, me: true, t: now, held: run.hold.take > 0 ? said.took : null };
+    const me = { x: b.x - o.x, y: b.y - o.y, pose: run.pose, face: b.face, color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear, me: true, t: now, held: run.hold.take > 0 || (run.hold.read > 0 && said.took === 'o' && t - said.tookAt < 6500) ? said.took : null };
     // the juice (§4, drawn only): a squash on landing, a stretch on taking off, three grains of dust as it lands, two
     // as it skids into a turn, a shake of a pixel when it lands hard
     const J = (view.juice ||= { ground: true, vy: 0, dust: [], shake: 0, squash: 0 }), dt = Math.min(0.1, (t - (J.at ?? t)) / 1000);
@@ -394,18 +543,23 @@ export class Under {
     J.dust = J.dust.filter((d) => d.life > 0);
     const shook = J.shake > 0;
     if (shook) { J.shake -= dt; ctx.save(); ctx.translate(Math.floor(t / 40) % 2 ? 1 : -1, 0); }
-    if (run.hurt && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; }
+    // (hurt: frozen where it was caught, in a burst that says what it was; out of the dark it backs, in its own pose)
+    if (run.hurt) { me.burst = burstOf(run.hurt.kind, run.room); me.hurtT = run.hurt.t; if (run.hurt.kind !== HAZARD.dark && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; } }
     // (the others down there in this room, about half a second behind: see-through, their names; their lamps light it too)
     const others = this.watching ? this.watching.othersIn(view.room) : { robots: [], lamps: [] };
     // (somebody comes into one's room: a soft chime, and its name blinks once)
     const met = new Map();
-    for (const r of others.robots) { const was = view.met?.get(r.id); met.set(r.id, was ?? t); if (was === undefined) this.app.audio?.play('tick', { volume: 0.3 }); const since = t - met.get(r.id); if (since < 900 && Math.floor(since / 150) % 2) r.name = null; }
+    for (const r of others.robots) { const was = view.met?.get(r.id); met.set(r.id, was ?? t); if (was === undefined) this.sound.play('ting', 0.45); const since = t - met.get(r.id); if (since < 900 && Math.floor(since / 150) % 2) r.name = null; }
     view.met = met;
     const lamps = [...(gear & GEAR.lamp ? [{ x: me.x, y: me.y - 9 }] : []), ...others.lamps];
     if (k < 1 && view.from >= 0) {
-      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H });
-      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H });
-    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps });
+      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H, lift: run.lift.y, done: !!run.save.ended });
+      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H, lift: run.lift.y, done: !!run.save.ended });
+    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, lift: run.lift.y, done: !!run.save.ended });
+    // the end (§12): the words in the middle of the picture, Mo's note fluttering down from the lever
+    if (run.hold.end) drawEndWords(ctx, run.hold.end, { x: 119, y: 110 }, me, WORDS.heartLines);
+    // the counter's needle, top right, while it is held (§5: a needle in the frame shows its ticks too)
+    if (gear & GEAR.geiger) geigerDial(ctx, W - 22, 3, said.geiger);
     for (const d of J.dust) { ctx.fillStyle = `rgba(196, 160, 120, ${Math.min(1, d.life * 4)})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1); }
     if (shook) ctx.restore();
     for (const o of others.robots) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
@@ -413,7 +567,8 @@ export class Under {
     if (run.hold.pause > 0 && said.took >= '1' && said.took <= '8') ability(ctx, +said.took, Math.round(me.x) - 4, Math.round(me.y) - 26);
     // the room's name at the top (1.5 s; 2.5 s the first time); a region's card the first time (3 s)
     const R = ROOMS[view.room], since = (t - said.room) / 1000;
-    if (said.region && (t - said.regionAt) / 1000 < 3) {
+    const rk = (t - said.regionAt) / 1000;
+    if (said.region && rk >= 0 && rk < 3) {
       const G = REGIONS[said.region];
       ctx.fillStyle = 'rgba(8, 6, 12, 0.82)'; ctx.fillRect(0, 6, W, 28); ctx.fillStyle = INK.stripe; ctx.fillRect(0, 6, W, 1); ctx.fillRect(0, 33, W, 1);
       text(ctx, G.name, W / 2, 10, INK.stripe, { align: 'center', shadow: '#000' });
@@ -438,14 +593,22 @@ export class Under {
     this.overlay.frame({ room: R.name, also: names.length ? `with ${names.join(', ')}` : '', watch, gear, count: `${foundOf(run.p)} OF ${TOTALS.all}` });
   }
 
-  /** The map page (M): the valley over the cave, the cave as one knows it, where one is. (Its count page and its buttons: step 8.) */
+  /**
+   * The map page (M, §10): the valley's skyline over the cave, the cave as one knows it, where one is and where the
+   * others down there are (blinking pixels in their colours), a line of who is where, and what is found in how long.
+   */
   _map(ctx, run, now) {
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, W, H);
-    drawSkyline(ctx, 30, 4, 197, now);
-    const o = originOf(run.room), robots = [{ room: run.room, x: run.b.x - o.x, y: run.b.y - o.y, color: this.app.me?.colorIndex ?? 0, steady: true }];
-    // (the others down there now: blinking pixels in their colours)
-    if (this.watching) for (const p of this.watching.players()) { const s = p.film.at(now * 1000, 0); if (s && p.state !== 'up') robots.push({ room: s.room, x: s.x, y: s.y, color: p.peer.color | 0 }); }
-    drawMap(ctx, 30, 25, run.p, robots, now);
-    text(ctx, SCREEN_WORDS.mapFoot(foundOf(run.p)), W / 2, H - 7, INK.text, { align: 'center' });
+    drawSkyline(ctx, 30, -3, 197, now); // (its three top rows, plain sky, above the picture)
+    const o = originOf(run.room), robots = [{ room: run.room, x: run.b.x - o.x, y: run.b.y - o.y, color: this.app.me?.colorIndex ?? 0, steady: true }], down = [];
+    if (this.watching) for (const p of this.watching.players()) {
+      const s = p.state !== 'up' && p.film.at(now * 1000, 0);
+      if (!s) continue;
+      robots.push({ room: s.room, x: s.x, y: s.y, color: p.peer.color | 0 });
+      down.push(`${p.name} — ${s.room === run.room ? MAP_WORDS.here : (ROOMS[s.room]?.name || '').toUpperCase()}`);
+    }
+    drawMap(ctx, 30, 16, run.p, robots, now);
+    if (down.length) text(ctx, fitLine(MAP_WORDS.down(down), 252), W / 2, 130, '#ffd76a', { align: 'center' });
+    text(ctx, MAP_WORDS.foot(foundOf(run.p), hms(run.time), this.overlay.touch), W / 2, down.length ? 137 : 133, INK.text, { align: 'center' });
   }
 }

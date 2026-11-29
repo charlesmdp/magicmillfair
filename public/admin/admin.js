@@ -211,6 +211,7 @@
   const scoreText = (unit, score) => {
     if (unit === 'time') { const s = score / 1000, m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; }
     if (unit === 'strokes') { const s = score % 1000; return `${Math.floor(score / 1000)} strokes (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})`; } // (the golf: strokes × 1000 + seconds)
+    if (unit === 'found') { const s = 999_999 - (score % 1_000_000); return `${Math.floor(score / 1_000_000)} of 100 (${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')})`; } // (Still Humming: things found × 1,000,000, then 999,999 less the seconds to the last find)
     return unit === 'ms' ? `${score} ms` : score.toLocaleString('en-US');
   };
   // (every board at once, a card each: the first five of the period chosen — the rest behind "Show all")

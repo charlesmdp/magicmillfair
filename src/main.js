@@ -1626,7 +1626,7 @@ async function boot() {
   const LAB_GAMES = {
     slide: 'slideRide', pond: 'pondRun', boats: 'boatRace', hill: 'hillClimb', crack: 'cleftClimb', hollow: 'hollowFlight',
     waves: 'wavesRun', lava: 'lavaRun', hive: 'hiveRun', flip: 'flipRun', spiral: 'spiralRun', cars: 'carsRun', golf: 'golfRun',
-    ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun',
+    ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun', under: 'underRun',
   };
   const labBusy = () => Object.values(LAB_GAMES).some((run) => !!app[run]?.());
   const applyRelease = (release, before) => {
@@ -1647,6 +1647,10 @@ async function boot() {
   // arrive (the slide says itself where its board goes — the combs and the golf too). `deck`: the gate is on planks
   // over the sea — the board stands at their height, smaller, on piles; `level`: the gate is on the deck of the pier —
   // the board stands on it. `format`: how a score is written, when it is not a time.
+  // (Still Humming's score — things found × 1,000,000, then 999,999 less the seconds to the last find — as its board
+  // writes it: "87 of 100 · 2:14:05"; written here, as the cave's own score.js does, so that nothing of the cave is
+  // fetched while its switch is off)
+  const underScore = (s) => { const t = 999_999 - (s % 1_000_000); return `${Math.floor(s / 1_000_000)} of 100 · ${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   const LAB_BOARD = {
     slide: { title: 'BEST TIMES', sub: 'from the top of the cliffs to the sea · fastest down' },
     pond: { title: 'LONGEST RUNS', sub: 'three ponds · who held the longest', at: [5.0, -1.4, -0.35] },
@@ -1667,6 +1671,7 @@ async function boot() {
     sneak: { title: 'BEST TIMES', sub: 'through the alleys, unseen · fastest', at: [4.4, -0.5, 0] },
     mine: { title: 'BEST TIMES', sub: 'the whole line of the mine · fastest', at: [4.4, -0.5, 0] },
     coaster: { title: 'BEST TIMES', sub: 'round every mountain, on the rails · fastest', at: [4.4, -0.5, 0] },
+    under: { title: 'MOST FOUND', sub: 'everything found under the oasis · then the least time', format: underScore }, // (its stand where the game says: game.boardSpot)
   };
   const labSigns = { group: null, key: null, planted: new Set() };
   /** What follows the building of the extras that were switched on. */

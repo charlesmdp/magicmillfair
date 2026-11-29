@@ -359,3 +359,56 @@ glasses and no more, a flower on the stage, the curtain down keeping it, the num
 "Nearby" chat inside, and everything stopped once out). Pictures (the free camera is kept over the ground: a shot
 lets it go under): `node tools/game-shots.mjs bar room=at:-65,193,180 'go=js:__mmf.free.groundAt=()=>-1e9'
 counter=-63.4,34.9,195.6,-90,8`.
+
+### Still Humming, the cave under the oasis (`under`)
+
+"A game like my screenshots — a 2D cave where the things one finds let one do what one could not before (jump
+higher, glide with an umbrella…), in our world — and I want to watch people play it live." A side view of a great
+cave, one screen at a time: 28 rooms written as text (`under/rooms.js`) in seven regions — the Way Down, Shelter
+No. 4, Pier Road (the last station of the Coast Line, the 4:12 still at the platform), the Glow Grotto, the Flooded
+Laboratory, the Long Larder (the seed vault) and the Hum — down to the Friendly Atom, a small tired reactor painted
+like a carousel that has kept the fair lit all along, and the fair's main switch, which nobody ever had the heart to
+throw. The player's own robot (its colour, its hat) finds eight things, each opening ways that were shut: spring
+legs, an umbrella (a glide, and a lift over warm gratings), a head lamp (dark galleries, photocell doors), a crank
+(hatches, wheels, a lift), magnet hands (hanging under iron), a sealed casing (swimming), bean seeds (a vine is a
+ladder) and a Geiger counter (it ticks for what is buried; ↑ digs). A hundred things in all — 20 tins, 20 bulbs, 20
+cogs, 30 pages of the world before, the tin opener, the eight and the switch —; hazards send one back to the last
+safe spot, never end anything. The map (M, Tab, ▦) fills in as one goes — its gates red while shut, a small green
+cross on a room where the counter heard something still buried —; its count page lists what is found, the
+pages to read again, and "Back to the lift" and "Start over", each asked twice. Everything is kept in the browser
+(`mmf.under.save`). Its board, "STILL HUMMING — MOST FOUND", ranks the most found, then the least time below at the
+last find ("87 of 100 · 2:14:05"); the score is told on coming up with more than was told, and at the end.
+
+**Where.** Service Lift No. 3, an old red headframe on a concrete collar on the bank south of the valley path, its
+cage at (−47, −17), its door (the gate) at (−47, −18.7); the drive-in screen on the top of the bank at (−55.5, −10.5)
+with three car seats before it; the marquee east of the collar (−42.3, −18.2); the winch house (−43.5, −14); the
+board of scores west of the seats (−67, −17.5). Its star on the map; its plank on the games' signposts of the arrival
+and of the plaza.
+
+**Watched live.** Only the robot travels: six whole numbers a few times a second through the game's kit (kind 15 of
+the relay, no change to the server's protocol), and every browser draws the room itself from the same code, half a
+second behind (`under/wire.js`: the strip of samples, the film, the director). By the lift the big screen shows
+whoever is down there (each in turn; who just found one of the eight first) — nobody: the map, a demo, the board —;
+in front of it E "Watch Alice" opens her cave full screen, with cheers she sees; those down there at once see each
+other in a room, and one's head lamp lights a friend's dark. Kind 11 of the relay says who watches whom.
+
+**Switch** `under` (`RELEASE`), off as delivered: with it off nothing of it is fetched, built or shown — no board, no
+star, no plank. **How.** `src/extras/under.js` plugs it in (`plug.js`); `src/world/zones/games/under/`: `rooms.js`
+(the rooms and every word), `rules.js` (the movement, the eight, the hazards on the shared clock, the save, the
+cave's own bot), `search.js` (the proof that it can be finished, read by the checks alone), `wire.js`, `draw.js` and
+`dress.js` (pixel art made of rectangles), `end.js`, `overlay.js` (the screen over the game, its pads on a phone),
+`Under.js`, `Watching.js`, `sound.js` (its own sounds through the game's engine: the hum that grows as one goes down,
+a bed for each region), `score.js`; its tune `TUNES.under` (a waltz in D minor heard through the rock). Outside it,
+a line or two each: `src/extras/index.js`, `src/app/config.js`, `src/main.js` (`EXTRA`, `LAB_GAMES`, `LAB_BOARD`, the
+world drawn one frame in four behind the cave), `public/admin/admin.js`, `server/scores.js`, `server/catalog.js`,
+`src/extras/mates.js`, `src/extras/tunes.js`, `src/world/layout/layout.js`. Its chunk: about 210 KB (73 KB packed).
+
+Its checks: `node tools/under-test.mjs` — without a browser: the rooms hold together, the rules (a jump, the
+springs, each of the eight in numbers), the search (from the lift with nothing, all eight, the 91 small things and
+the switch; with any one of the eight withheld, never the switch; no order of play traps anyone), the cave's own bot
+to the switch, the save, the wire (a forged message — a room the cave has not, more than 100 found — is not heard),
+the film, the director, the score; in the running game: off and on, the cage, a
+run by the bot kept and told to the board, each of the eight with the keys and a phone's pads, the map and its count
+page, the end; with two browsers on the game's own server (and Bob's clock four seconds off): the screen, "Watch",
+cheers, both below, the score on the server's board, ALICE LEFT IT ON!, a forged message sent through the relay. `--full` plays the search again without its
+memo; `--pictures=<folder>` keeps the cave's picture at each moment.

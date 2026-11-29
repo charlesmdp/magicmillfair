@@ -17,12 +17,17 @@ const cl = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
 export const packSample = (s) => cl(s.x * 2, 0, 511) | cl(s.y * 2, 0, 511) << 9 | (s.pose & 15) << 18 | (s.face < 0 ? 1 : 0) << 22;
 export const packA = (room, bits, gear) => (room & 31) | (bits & 1023) << 5 | (gear & 255) << 15;
 export const packB = (tick, split, found, done) => (tick & 4095) | (split & 3) << 12 | (Math.min(found, 127) & 127) << 14 | (done ? 1 : 0) << 21;
-/** The six numbers a player told (after the game's own index), or null. */
-export function readTold(d) {
+/**
+ * The six numbers a player told (after the game's own index), or null — null too for a room the cave has not or more
+ * found than it holds (`rooms`, `all`: its 28 rooms and its 100 things, given by who reads; the bits allow 32 and 127):
+ * a message is anybody's to forge, and every browser near draws what it says.
+ */
+export function readTold(d, { rooms = 32, all = 127 } = {}) {
   if (!Array.isArray(d) || d.length < 6 || !d.slice(0, 6).every((v) => Number.isInteger(v) && v >= 0 && v < 1 << 23)) return null;
-  const [A, B] = [d[4], d[5]];
-  return { room: A & 31, bits: (A >> 5) & 1023, gear: (A >> 15) & 255,
-    tick: B & 4095, split: (B >> 12) & 3, found: (B >> 14) & 127, done: (B >> 21) & 1,
+  const [A, B] = [d[4], d[5]], room = A & 31, found = (B >> 14) & 127;
+  if (room >= rooms || found > all) return null;
+  return { room, bits: (A >> 5) & 1023, gear: (A >> 15) & 255,
+    tick: B & 4095, split: (B >> 12) & 3, found, done: (B >> 21) & 1,
     samples: d.slice(0, 4).map((v) => ({ x: (v & 511) / 2, y: ((v >> 9) & 511) / 2, pose: (v >> 18) & 15, face: (v >> 22) & 1 ? -1 : 1 })) };
 }
 /** The six numbers of a message: the strip of four samples ({ samples, room, split } of rules.stripOf), the room's bits, the gear, found, done. */
@@ -40,7 +45,7 @@ const AT_HEAD = [POSE.TAKE, POSE.USE, POSE.READ];
 export class Film {
   constructor() {
     this.samples = new Map(); // absolute tick → { tick, room, x, y, pose, face }
-    this.heads = []; // [{ tick, bits, gear, found, done }] in the order of their ticks: what of it is taken, held, found
+    this.heads = []; // [{ tick, room, bits, gear, found, done }] in the order of their ticks: what of it is taken, held, found
     this.t = null; // the playback clock (ms of the shared clock)
     this.delay = 650;
     this.newest = -Infinity; // the newest tick held
@@ -50,10 +55,15 @@ export class Film {
     this.lastPose = null;
   }
 
-  /** A message heard (readTold's), at shared time `now` (ms). */
+  /**
+   * A message heard (readTold's), at shared time `now` (ms) → whether it was taken. Not taken: one whose newest sample
+   * lies further behind than the playback keeps (a tick far from the shared clock — a forged one): it would be
+   * forgotten as it came, and leave a player with nothing to draw.
+   */
   push(m, now) {
-    if (!m) return;
+    if (!m) return false;
     const abs = tickNear(m.tick, now);
+    if (abs * TICK < now - this.delay - 5000) return false;
     this.heardAt = now; this.grew = false;
     for (let i = 0; i < 4; i++) {
       const tick = abs - 3 + i, s = m.samples[i];
@@ -71,10 +81,11 @@ export class Film {
     // (the headers take effect at the gesture that caused them — a TAKE, a USE, a READ — else at the newest sample)
     let at = abs;
     for (let i = 0; i < 4; i++) if (AT_HEAD.includes(m.samples[i].pose)) { at = abs - 3 + i; break; }
-    const head = { tick: at, bits: m.bits, gear: m.gear, found: m.found, done: m.done };
+    const head = { tick: at, room: m.room, bits: m.bits, gear: m.gear, found: m.found, done: m.done };
     const j = this.heads.findIndex((h) => h.tick > at);
     if (j < 0) this.heads.push(head); else this.heads.splice(j, 0, head);
     this.lastPose = m.samples[3].pose;
+    return true;
   }
 
   /** The header in force at tick `k` (the latest at or before it; the first of all if none). */
@@ -149,6 +160,19 @@ export function featured(players, now, events = []) {
   return list[Math.floor(now / SLOT) % list.length].id;
 }
 
+/** How long everybody near says who left it on (ms): the marquee, the screen's banner, the headframe's bulbs (§12). */
+export const LEFT_ON = 60000;
+/**
+ * Who left it on (§12): a player whose messages turned `done` to 1 — known from the ear's events, kept the minute
+ * though the ear lets go of the headers that brought it after a few seconds. Pure: `prev` what it said last ({ key,
+ * id, at (shared ms) } or null), `events` the ear's, `now` shared ms → { key, id, at } or null.
+ */
+export function leftOnOf(prev, events, now) {
+  let cur = prev;
+  for (const e of events) if (e.what === 'switch' && now - e.at < LEFT_ON && e.at <= now + 5000 && (!cur || e.at > cur.at)) cur = { key: `${e.id}:${e.at}`, id: e.id, at: e.at };
+  return cur && now - cur.at < LEFT_ON && now >= cur.at - 5000 ? cur : null;
+}
+
 // ------------------------------------------------------------------------------------------------------ the ear
 // §15.3: what every browser with the switch on hears of those down there — a film for each player, who watches
 // whom (the beacons), what was found (one of the eight, the switch). Pure: the page feeds it from its presence
@@ -157,20 +181,25 @@ export const LIVE = 2500, GONE = 15000;
 /** The watched visitor a beacon names, or null. */
 export const readBeacon = (d) => (Array.isArray(d) && d.length >= 1 && Number.isInteger(d[0]) && d[0] > 0 ? d[0] : null);
 export class Ear {
-  /** `darkAt(room, x, y)`: is that point in a dark zone (rules.js)? — for whom the screen would show only the dark. */
-  constructor({ darkAt = () => false } = {}) {
-    this.films = new Map(); // visitor id → { film, lastMove, mapFrom, events: [{ id, at, what }] }
+  /**
+   * `darkAt(room, x, y)`: is that point in a dark zone (rules.js)? — for whom the screen would show only the dark;
+   * `rooms`, `all`: how many rooms and things the cave has (readTold: a message that says more is not heard).
+   */
+  constructor({ darkAt = () => false, rooms = 32, all = 127 } = {}) {
+    this.films = new Map(); // visitor id → { film, lastMove, mapFrom, kept: Map(what → at), events: [{ id, at, what }] }
     this.beacons = new Map(); // watcher id → { watched, at }
     this.darkAt = darkAt;
+    this.limits = { rooms, all };
   }
 
   /** A player's message (the six numbers after the game's index), heard at `now`. */
   hear(id, d, now) {
-    const m = readTold(d);
+    const m = readTold(d, this.limits);
     if (!m) return null;
     let p = this.films.get(id);
-    if (!p) this.films.set(id, (p = { film: new Film(), lastMove: -Infinity, mapFrom: null, events: [] }));
-    p.film.push(m, now);
+    if (!p) p = { film: new Film(), lastMove: -Infinity, mapFrom: null, kept: new Map(), events: [] };
+    if (!p.film.push(m, now)) return null; // (too old to be drawn: not heard — nor its player, if it has nothing else)
+    this.films.set(id, p);
     // (what it does, from its samples in their order: when it last moved, since when it looks at its map)
     const ticks = [...p.film.samples.keys()].sort((a, b) => a - b);
     let prev = null;
@@ -182,13 +211,18 @@ export class Ear {
       prev = s;
     }
     if (p.lastMove === -Infinity && ticks.length) p.lastMove = ticks[0] * TICK;
-    // (one of the eight found, or the switch: from its headers in the order of their ticks — whatever the order they came in)
-    p.events = [];
+    // (one of the eight found, or the switch: from its headers in the order of their ticks — whatever the order they
+    // came in —, each kept a minute here, whatever the film forgets: it lets go of its headers 5 s behind its playback,
+    // and the screen features a finder 15 s. Heard again — a header that came late, earlier than those around it —, a
+    // find keeps its earliest moment; 5 s later or more, it is found anew: the cave started over)
+    const kept = p.kept, mark = (what, at) => { const was = kept.get(what); if (was === undefined || at < was || at - was >= 5000) kept.set(what, at); };
     for (let i = 1; i < p.film.heads.length; i++) {
       const a = p.film.heads[i - 1], b = p.film.heads[i], got = b.gear & ~a.gear;
-      if (got) for (let n = 0; n < 8; n++) if ((got >> n) & 1) p.events.push({ id, at: b.tick * TICK, what: n + 1 });
-      if (b.done && !a.done) p.events.push({ id, at: b.tick * TICK, what: 'switch' });
+      if (got) for (let n = 0; n < 8; n++) if ((got >> n) & 1) mark(n + 1, b.tick * TICK);
+      if (b.done && !a.done) mark('switch', b.tick * TICK);
     }
+    for (const [what, at] of kept) if (now - at >= LEFT_ON) kept.delete(what);
+    p.events = [...kept].map(([what, at]) => ({ id, at, what }));
     return m;
   }
 
@@ -205,7 +239,9 @@ export class Ear {
       const f = p.film, silent = now - f.heardAt;
       if (silent > GONE) { this.films.delete(id); continue; }
       const newest = f.samples.get(f.newest), h = f.heads[f.heads.length - 1] || {};
-      const state = f.lastPose === POSE.UP ? 'up' : silent <= LIVE ? 'live' : 'away';
+      // (live: heard lately, and something to draw — a message whose tick lay far behind the shared clock has its
+      // samples forgotten at once: no room, nothing to show)
+      const state = f.lastPose === POSE.UP ? 'up' : silent <= LIVE && newest ? 'live' : 'away';
       out.push({ id, film: f, room: newest ? newest.room : -1, found: h.found ?? 0, gear: h.gear ?? 0, done: h.done ?? 0, state,
         onMap: p.mapFrom === null ? 0 : f.newest * TICK - p.mapFrom, still: f.newest * TICK - p.lastMove, dark: !!newest && !(h.gear & 4) && this.darkAt(newest.room, newest.x, newest.y), events: p.events });
     }
