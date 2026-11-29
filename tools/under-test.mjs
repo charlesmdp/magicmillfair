@@ -265,6 +265,13 @@ const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.origi
   check('the hazards on the clock: each steam jet and the crusher leave a window of at least 1.2 s to pass, and a safe tile to wait on within 3 tiles on each side', windows.length === 7 && windows.every((w) => w.window >= 1.2 && w.safe), windows);
 }
 {
+  // the decor that speaks (§7): ↑ before the Ticket Hall's vending machine and news stand opens their words as a card
+  // (a read, closed by ↑ or Space); a step aside, nothing
+  const speak = (c) => { const run = runAt('C1', c * TS + 4, 11 * TS, ['1']); const evs = stepRun(run, NOI(), 1, true); return { used: run.used, said: evs.filter((e) => e.type === 'speak').map((e) => e.id).join(''), read: run.hold.read > 0 }; };
+  const v = speak(12), n = speak(8), none = speak(11);
+  check('the decor that speaks: ↑ before the Ticket Hall\'s vending machine, or its news stand, opens its words as a card; a step aside, nothing', v.used === 'speak' && v.said === 'vending' && v.read && n.said === 'news' && none.used === null && !none.said, { vending: v, news: n, aside: none });
+}
+{
   // a hazard's burst says what it was (§9), for whoever watches too — the wire says only HURT: at each of a run's HURT
   // samples, what hurtKindAt reads from where the robot is, the room's tiles and the clock is what hurt it — acid, the
   // live rail, live coils, glass, water, the steam wall, the dark (backing out of it), a jet, the crusher
@@ -780,7 +787,7 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const toScreen = () => B.evaluate(() => { const a = window.__mmf, s = a.under.screen.watch; a.player.teleport(s.x, s.z - 1, 0); a.rig.snap(a.player.pos, Math.PI); });
     await toDoor();
     const door1 = await prompts((p) => p[0] === 'Take the lift down');
-    await B.evaluate(() => { const w = window.__mmf.under.watching, orig = w.players.bind(w); w.__players = orig; w.players = () => { const l = orig(); if (l[0]) { const f = l[0].film; l.push({ ...l[0], id: 999999, film: { at: (now) => f.at(now, 0) }, peer: { ...l[0].peer, name: 'Kim' }, name: 'KIM' }); } return l; }; }); // (Kim's film only reads Alice's: her clock runs once a frame, as before)
+    await B.evaluate(() => { const w = window.__mmf.under.watching, orig = w.players.bind(w); w.__players = orig; w.players = () => { const l = orig(); if (l[0]) { const f = l[0].film; l.push({ ...l[0], id: 999999, film: { at: (now) => f.at(now, 0), heads: f.heads }, peer: { ...l[0].peer, name: 'Kim' }, name: 'KIM' }); } return l; }; }); // (Kim's film only reads Alice's — her clock runs once a frame, as before — and her headers)
     await sleep(600);
     const door2 = await prompts((p) => p[0] === 'Take the lift down');
     await toScreen();
