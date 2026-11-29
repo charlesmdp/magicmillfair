@@ -499,7 +499,10 @@ try {
   const again = await ask('/api/people?fresh=1&size=2');
   check('People: an account made in the game is on the list the next time it is read — a name and an address: "no password yet"; a name and a password: just that',
     joined.status === 200 && made.status === 200 && again.body.total === 35 && again.body.accounts[0].name === 'Omar' && again.body.accounts[0].how === 'password' && again.body.accounts[0].email === '' && again.body.accounts[1].name === 'Nina' && again.body.accounts[1].how === 'email' && again.body.accounts[1].email === 'nina@example.org' && again.body.accounts[1].devices === 1 && again.body.counts.waiting === 6, [joined.status, made.status, again.body?.accounts]);
-  const beforeLook = fs.readFileSync(storeFile, 'utf8');
+  // (the e-mails of the join and of the account just made leave after their answers, and are noted on the list of
+  // the year then — mails.js —: the store is read once it has been still for a moment, not while they are written)
+  let beforeLook = fs.readFileSync(storeFile, 'utf8');
+  for (let still = 0, k = 0; still < 3 && k < 40; k++) { await new Promise((r) => setTimeout(r, 250)); const now = fs.readFileSync(storeFile, 'utf8'); still = now === beforeLook ? still + 1 : 0; beforeLook = now; }
   await ask('/api/people?fresh=1'); await ask('/api/people?format=csv'); await ask('/api/people?format=emails');
   check('People: looking changes nothing — the store is as it was', fs.readFileSync(storeFile, 'utf8') === beforeLook);
 

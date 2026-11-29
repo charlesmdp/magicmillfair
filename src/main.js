@@ -1846,7 +1846,7 @@ async function boot() {
     const id = `village:${v.id}`;
     if (!forSale(v)) { hud.note(`${v.name} is not for sale.`, 5000); return; }
     const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`,
-      `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — one of only fifty, named after you: your name on its sign and over the map, your logo on its sign and its board, a link to your site, an address of your own to invite people. Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
+      `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — one of only fifty, named after you: your name on its sign and over the map, your logo on its sign and its board, a link to your site, an address of your own to invite people. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
       sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     hud.note('Opening the payment page…', 8000);
