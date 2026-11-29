@@ -156,13 +156,21 @@ async function boot() {
   // (those who arrive do not all stand on one spot — "quand les gens arrivent, tout le monde s'empile au même
   // endroit", said the owner —: each is put somewhere on the lane within a few metres of the gate, on free and
   // level ground, looking the same way. For a picture, the spot itself.)
+  // …and none where a tree stands between the robot and the camera behind it ("quand j'arrive sur la carte parfois je
+  // vois un arbre", said the owner: a birch by the lane hid the view of one arrival in five)
+  let spawnTrees = null;
+  const seesClear = (x, z) => {
+    spawnTrees ||= (() => { try { return world.forest.colliders().filter(([tx, tz]) => Math.hypot(tx - SPAWN.x, tz - SPAWN.z) < 24); } catch { return []; } })();
+    const D = (rig.distance || 7) + 0.5, cx = x + Math.sin(SPAWN.yaw) * D, cz = z + Math.cos(SPAWN.yaw) * D, dx = cx - x, dz = cz - z, l = dx * dx + dz * dz;
+    return spawnTrees.every(([tx, tz, r]) => { const t = Math.max(0, Math.min(1, ((tx - x) * dx + (tz - z) * dz) / l)); return Math.hypot(x + dx * t - tx, z + dz * t - tz) > r + 0.6; });
+  };
   const spawnPlace = () => {
     if (SHOT) return [SPAWN.x, SPAWN.z];
     const y0 = data.heightAt(SPAWN.x, SPAWN.z), p = { x: 0, z: 0 };
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()), x = SPAWN.x + Math.cos(a) * r * 3.4, z = SPAWN.z + Math.sin(a) * r * 6, y = data.heightAt(x, z);
       p.x = x; p.z = z; world.collision.resolve(p, 0.7, y);
-      if (Math.hypot(p.x - x, p.z - z) < 0.05 && world.collision.walkable(x, z) && Math.abs(y - y0) < 0.8) return [x, z];
+      if (Math.hypot(p.x - x, p.z - z) < 0.05 && world.collision.walkable(x, z) && Math.abs(y - y0) < 0.8 && seesClear(x, z)) return [x, z];
     }
     return [SPAWN.x, SPAWN.z];
   };
