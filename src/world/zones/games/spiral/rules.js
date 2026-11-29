@@ -59,7 +59,7 @@ const hash = (n, k = 0) => { const s = Math.sin(n * 127.1 + k * 311.7 + 74.7) * 
 export const SPIRAL = {
   name: 'Spiral of Death',
   at: { x: 168, z: 84 }, // the middle of the tower, in the south of the bay
-  gate: { x: 52, z: 71 }, // where one asks to run: on the sand of the south beach, the tower in sight
+  gate: { x: 154.08, z: 79.94 }, // where one asks to run: on the beach at the foot of the tower (beachPoint(1.8, -3.6)), facing it — one swims out to it, some 80 m, from the south beach
   core: 5.2, // m: the radius of the tower itself
   r: 9.6, half: 1.6, // the track: how far its middle is from the middle of the tower, and half its width
   turns: 19, rise: 7.68, // so many turns, each so many metres up (room enough between two for the camera to look in under the one above)
@@ -89,6 +89,32 @@ export const SPIRAL = {
   cam: { back: 7.4, out: 3.9, up: 5.8, ahead: 2.25 }, // the camera: so far behind (m of arc), outside the middle of the track (beyond its rail), above; looking so far ahead (as it looked at a run when its eye trailed: the same picture, standing or running)
 };
 const S = SPIRAL;
+/**
+ * The beach at the foot of the tower: sand banked against the west face of the plinth, under the foot of the
+ * track — the gate is on it, and one gets there by swimming. Measured from the stone: `d` metres out from the
+ * wall of the plinth (`wall` m from the middle of the tower, at the sea), `w` metres along it (+: south). A level
+ * strip `strip` m deep and twice `half` m long, `top` m over the sea; round it, the sand slopes at `face` into
+ * the sea, then at `drop` under it, and is stood on down to `floor`: every edge of what one stands on is under the
+ * water, so that a swimmer finds the bottom and walks out onto it from any side — as on the island's beach. Past
+ * that, out of one's depth, a flank `steep` down to the bed of the bay. On its level sand, [d, w]: the stand of the
+ * best times and the board of its five sponsors, south of the gate (SPIRAL.gate is beachPoint(1.8, -3.6)).
+ */
+export const BEACH = { wall: 12.7, strip: 2.5, half: 4.5, top: 0.7, face: 0.2, drop: 0.45, floor: -1, steep: 2, stand: [2, 1.2], roll: [2, 4.4] };
+/** A place of the beach in the world: `d` metres out from the stone, `w` along it (+: south). */
+export const beachPoint = (d, w) => { const a = S.from - w / BEACH.wall, r = BEACH.wall + d; return { x: S.at.x + Math.cos(a) * r, z: S.at.z + Math.sin(a) * r }; };
+/** How high the sand is `d` metres out from the stone, `w` along it (m over the sea; under `floor`: its flank, only seen). */
+export function beachHeight(d, w) {
+  const B = BEACH, q = Math.hypot(Math.max(d - B.strip, 0), Math.max(Math.abs(w) - B.half, 0)), dry = B.top / B.face, toe = dry - B.floor / B.drop;
+  return q <= dry ? B.top - q * B.face : q <= toe ? -(q - dry) * B.drop : B.floor - (q - toe) * B.steep;
+}
+/** How high the sand of the beach is at (x, z) (m over the sea), or null where one does not stand on it — the shape of its platform. */
+export function beachAt(x, z) {
+  if (Math.abs(x - S.at.x + 15) > 7 || Math.abs(z - S.at.z) > 13) return null; // (a quick no outside the box it lies in: the ground is asked of every platform, all the time)
+  const dx = x - S.at.x, dz = z - S.at.z, d = Math.hypot(dx, dz) - BEACH.wall;
+  if (d < -1.5) return null; // (in the stone)
+  const t = Math.atan2(dz, dx) - S.from, h = beachHeight(d, -Math.atan2(Math.sin(t), Math.cos(t)) * BEACH.wall);
+  return h > BEACH.floor ? h : null;
+}
 /** Metres of track a turn, along its middle; and from the foot to the bell. */
 export const TURN = TAU * S.r, LENGTH = S.turns * TURN;
 

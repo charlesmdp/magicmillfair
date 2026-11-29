@@ -9,6 +9,7 @@
 // usage: node tools/sneak-test.mjs
 import { check, done, ground } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
+import { SPIRAL } from '../src/world/zones/games/spiral/rules.js';
 import { SNEAK, BOXES, CORES, GATES, SAVES, ROOMS, DOOR, TOWER, VIEWERS, ROBOTS, ROUTE, SHORTEST, BOARD, poseAt, sight, clear, rateAt, seeRate, reach, startRun, stepRun, timeOf, coresOf, progressOf, heatOf, botInput, botRun, rnd } from '../src/world/zones/games/sneak/rules.js';
 
 const S = SNEAK, STEP = S.step, TAU = Math.PI * 2;
@@ -34,7 +35,7 @@ const height = await ground();
   const xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
   check('the quay stands in the sea of the south bay, south of the pier and of its machine, clear of the shore and of the tower: water under all of it', hi < -0.2 && Math.min(...xs) > 66 && Math.max(...xs) < 146 && Math.min(...zs) > 58 && Math.max(...zs) < 94 && S.deck >= 1 && S.deck <= 2.5, `x ${Math.min(...xs).toFixed(0)} … ${Math.max(...xs).toFixed(0)}, z ${Math.min(...zs).toFixed(0)} … ${Math.max(...zs).toFixed(0)}; the sea bed under it ${hi.toFixed(1)} m at the highest; its floor ${S.deck} m over the sea`);
   const g = S.gate, hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg))), [sx, sz] = toWorld(SAVES[0].x, SAVES[0].z);
-  check('its gate is on the sand, on ground one walks on, in sight of the quay', hg > 0.4 && hg < 4 && tilt < 0.6 && Math.hypot(g.x - sx, g.z - sz) < 30 && Math.hypot(g.x - 52, g.z - 71) > 9, `(${g.x}, ${g.z}) at ${hg.toFixed(2)} m, ${tilt.toFixed(2)} m of tilt, ${Math.hypot(g.x - sx, g.z - sz).toFixed(0)} m from where one starts; ${Math.hypot(g.x - 52, g.z - 71).toFixed(0)} m from the gate of the spiral`);
+  check('its gate is on the sand, on ground one walks on, in sight of the quay', hg > 0.4 && hg < 4 && tilt < 0.6 && Math.hypot(g.x - sx, g.z - sz) < 30 && Math.hypot(g.x - SPIRAL.gate.x, g.z - SPIRAL.gate.z) > 9, `(${g.x}, ${g.z}) at ${hg.toFixed(2)} m, ${tilt.toFixed(2)} m of tilt, ${Math.hypot(g.x - sx, g.z - sz).toFixed(0)} m from where one starts; ${Math.hypot(g.x - SPIRAL.gate.x, g.z - SPIRAL.gate.z).toFixed(0)} m from the gate of the spiral`);
 }
 {
   // ---- the yard

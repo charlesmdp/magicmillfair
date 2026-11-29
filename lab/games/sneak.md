@@ -5,7 +5,7 @@ alleys, etc.)".*
 
 A yard on a quay of its own, in the sea in the south of the bay (x 74…138, z 60…90: south of the pier and of the
 machine of *Mostly Up & Down*, north of the cliffs, 30 m short of the spiral's tower; its floor 1.5 m over the
-sea). One asks to play on the sand of the south beach, at (60, 80), 12 m from the gate of the spiral; a gangway
+sea). One asks to play on the sand of the south beach, at (60, 80); a gangway
 of planks goes from the arch to the quay. One is put at the near end of the yard and let go at the arch again.
 
 **The yard is 30 × 64 m, five rooms in a row** between walls, and one goes through it away from the beach, "up"

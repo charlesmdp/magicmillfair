@@ -1,5 +1,7 @@
 // Checks of Spiral of Death, without a browser: the tower stands in the sea, clear of the cliffs, of the
-// cleft and of the pier, and its gate on dry sand; the track is a slope one can run and leaves room under the
+// cleft and of the pier; its gate on the beach at its foot, which one swims out to — sand over the sea, every
+// edge of it under the water, deep water under it, clear of the rest of the bay and of the shark; the track is a
+// slope one can run and leaves room under the
 // turn above; the camera sees far enough past the tower; the legs do what the stick asks — who lets go stops,
 // nobody runs back down, the clock starts with the first step —; each thing in the way is got past by its move
 // and ends the attempt without it, at a run and from a standstill; who only runs is back at the foot within a
@@ -12,9 +14,12 @@
 // usage: node tools/spiral-test.mjs
 import { check, done, ground } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
-import { BOUNDS, pierToWorld, PIER } from '../src/world/layout/layout.js';
+import { BOUNDS, SEA_REACH, SHARK, pierToWorld, PIER } from '../src/world/layout/layout.js';
 import { CLEFT } from '../src/world/zones/games/crack/cleft.js';
-import { SPIRAL, BOARD, TURN, LENGTH, LANDINGS, course, speedAt, trackY, slopeAt, spiralAt, sightAhead, fastest, floorAt, millAngle, stompAt, hammerAt, barrelAt, startRun, stepRun, botInput, botRun, heightOf, liftAt, gustAt, doorAt, cannonAt, ramAt } from '../src/world/zones/games/spiral/rules.js';
+import { SNEAK } from '../src/world/zones/games/sneak/rules.js';
+import { WALLS } from '../src/world/zones/games/walls/rules.js';
+import { DEEP } from '../src/world/zones/places/deep/plan.js';
+import { SPIRAL, BEACH, beachAt, beachPoint, BOARD, TURN, LENGTH, LANDINGS, course, speedAt, trackY, slopeAt, spiralAt, sightAhead, fastest, floorAt, millAngle, stompAt, hammerAt, barrelAt, startRun, stepRun, botInput, botRun, heightOf, liftAt, gustAt, doorAt, cannonAt, ramAt } from '../src/world/zones/games/spiral/rules.js';
 
 const S = SPIRAL, C = S.at, H = S.half, TAU = Math.PI * 2;
 const height = await ground();
@@ -71,10 +76,65 @@ const windowOf = (key, from, to, u = 0) => { let n = 0; for (let k = 0; k < 240;
   let tall = -99, tallAt = 0;
   for (let k = 0; k < 360; k++) for (let d = 0; d <= 45; d += 1) { const a = (k / 360) * TAU, h = height(C.x + Math.cos(a) * (S.r + H + d), C.z + Math.sin(a) * (S.r + H + d)); if (h > tall) { tall = h; tallAt = d; } }
   check('clear of the cliffs — all 146 m of it —, of the cleft of Bouncy Rock and of the pier', land - (S.r + H) > 15 && cleft > 35 && pier > 25 && tallAt > 30, `from its rail: ${(land - S.r - H).toFixed(0)} m to the nearest land (the cliffs within 45 m are ${tall.toFixed(0)} m high at most, ${tallAt} m off), ${cleft.toFixed(0)} m to the cleft, ${pier.toFixed(0)} m to the pier`);
-  const g = S.gate, gh = height(g.x, g.z); let sea = 99, hump = -9;
-  for (let k = 0; k < 72; k++) for (let d = 1; d < sea; d += 0.5) { const a = (k / 72) * TAU; if (height(g.x + Math.cos(a) * d, g.z + Math.sin(a) * d) < 0) { sea = d; break; } }
-  for (let f = 0.15; f <= 1; f += 0.01) hump = Math.max(hump, height(g.x + (C.x - S.r - g.x) * f, g.z + (C.z - g.z) * f));
-  check('the gate is on dry sand, a few steps from the water, the tower in sight across the bay', gh > 0.4 && gh < 3 && sea < 14 && hump < 0.5 && inside(g.x, g.z, BOUNDS), `${gh.toFixed(1)} m over the sea, ${sea.toFixed(0)} m from the water, ${Math.hypot(C.x - g.x, C.z - g.z).toFixed(0)} m from the tower`);
+}
+{
+  // ---- the beach at its foot, which one swims out to: what one stands on there is its sand (a platform), not the
+  // bed of the bay. Looked at where a walker can be: outside the stone of the plinth (its collider, and half a body)
+  const B = BEACH, wall = S.r + H + 1.55 + 0.38, open = (x, z) => Math.hypot(x - C.x, z - C.z) >= wall;
+  let area = 0, dry = 0, wet = 99, steep = 0, bed = -99, out = 0, cut = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  const foot = [];
+  for (let x = 140; x <= 168; x += 0.2) for (let z = 66; z <= 102; z += 0.2) {
+    const h = beachAt(x, z);
+    if (h === null || !open(x, z)) continue;
+    foot.push([x, z]); area += 0.04; if (h > 0) dry += 0.04;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    bed = Math.max(bed, height(x, z)); if (!inside(x, z, BOUNDS)) out++;
+    const hx = beachAt(x + 0.05, z), hz = beachAt(x, z + 0.05);
+    if (hx !== null && hz !== null) steep = Math.max(steep, Math.hypot(hx - h, hz - h) / 0.05);
+    // (where it ends — a step further is the sea, no sand — it is under the water: a swimmer meets it from below)
+    if ([[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([ex, ez]) => open(x + ex, z + ez) && beachAt(x + ex, z + ez) === null)) wet = Math.min(wet, -h);
+  }
+  // (the quick no of beachAt, outside its box, cuts nothing off it: just inside the box, all round, no sand outside the stone)
+  for (let k = 0; k <= 400; k++) { const f = k / 400; for (const [x, z] of [[C.x - 21.99, C.z - 13 + 26 * f], [C.x - 8.01, C.z - 13 + 26 * f], [C.x - 22 + 14 * f, C.z - 12.99], [C.x - 22 + 14 * f, C.z + 12.99]]) if (open(x, z) && beachAt(x, z) !== null) cut++; }
+  const g = S.gate, gh = beachAt(g.x, g.z), yaw = Math.atan2(C.x - g.x, C.z - g.z), ax = Math.cos(yaw), az = -Math.sin(yaw);
+  check('at the foot of the tower, a beach of sand against the plinth: level sand over the sea, its face sloping into the water, every edge of it under the water — one walks out of the sea onto it from any side —, deep water under it, inside the bay',
+    B.top >= 0.6 && dry > 80 && steep < B.drop + 0.02 && wet > 0.8 && bed < -4 && out === 0 && cut === 0 && x1 - x0 < 16 && z1 - z0 < 26,
+    `${area.toFixed(0)} m², ${dry.toFixed(0)} m² of it dry, ${B.top} m over the sea at the most; x ${x0.toFixed(1)} … ${x1.toFixed(1)}, z ${z0.toFixed(1)} … ${z1.toFixed(1)}; ${steep.toFixed(2)} at the steepest; its edges ${wet.toFixed(2)} m under the water at the least; the bed under it ${(-bed).toFixed(1)} m down at the least${out ? `; ${out} places outside the bay` : ''}${cut ? `; ${cut} places cut off by its box` : ''}`);
+  // (the arch's posts, ±2 m across, go 0.4 m under its foot; the posts of the stand and of the board of the five sponsors, 0.3 m under the gate's height: in the sand, all of them)
+  const posts = [-1, 1].map((s) => beachAt(g.x + ax * s * 2, g.z + az * s * 2));
+  const stand = beachPoint(...B.stand), roll = beachPoint(...B.roll), legs = [[stand, 1.79], [roll, 1.14]].flatMap(([p, r]) => [-1, 1].map((s) => beachAt(p.x - ax * s * r, p.z - az * s * r)));
+  const toWater = Math.min(...Array.from({ length: 72 }, (_, k) => { const a = (k / 72) * TAU; for (let d = 0; d < 20; d += 0.25) if ((beachAt(g.x + Math.cos(a) * d, g.z + Math.sin(a) * d) ?? -1) < 0) return d; return 20; }));
+  check('the gate is on its level sand, a few steps from the water, the tower before it; the arch, the stand of the best times and the board of the five sponsors stand in the sand beside it',
+    gh === B.top && posts.every((h) => h !== null && h > gh - 0.4) && legs.every((h) => h !== null && h > gh - 0.3) && toWater < 8 && Math.hypot(stand.x - g.x, stand.z - g.z) > 4 && Math.hypot(roll.x - stand.x, roll.z - stand.z) > 2.3,
+    `the gate ${gh} m over the sea, ${toWater.toFixed(1)} m from the water, ${Math.hypot(C.x - g.x, C.z - g.z).toFixed(1)} m from the middle of the tower; under the posts ${[...posts, ...legs].map((h) => (h === null ? 'nothing' : h.toFixed(2))).join(', ')} m of sand; the stand ${Math.hypot(stand.x - g.x, stand.z - g.z).toFixed(1)} m from the gate, the five sponsors ${Math.hypot(roll.x - stand.x, roll.z - stand.z).toFixed(1)} m from the stand`);
+  // (clear of the rest of the bay: the quay of the robots, the sight line of Run the Walls from its gate to its
+  // ruin, the Diver's Rest, the cleft of Bouncy Rock — and out of the shark's reach, there and all the way from the
+  // south beach: the open sea is the shark's)
+  const within = (bd, x, z) => inside(x, z, bd), edges = [];
+  for (const bd of [BOUNDS, ...SEA_REACH]) {
+    let sum = 0;
+    for (let i = 0; i < bd.length; i++) { const a = bd[i], c = bd[(i + 1) % bd.length]; sum += a[0] * c[1] - c[0] * a[1]; }
+    for (let i = 0; i < bd.length; i++) {
+      const a = bd[i], c = bd[(i + 1) % bd.length], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, t = sum > 0 ? 1 : -1, nx = ((c[1] - a[1]) / l) * t, nz = (-(c[0] - a[0]) / l) * t;
+      if ([BOUNDS, ...SEA_REACH].some((o) => o !== bd && within(o, mx + nx * 2, mz + nz * 2))) continue;
+      if (height(mx, mz) < -2 && height(mx + nx * 20, mz + nz * 20) < -3 && height(mx + nx * 42, mz + nz * 42) < -3) edges.push([a[0], a[1], c[0], c[1]]);
+    }
+  }
+  const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const toEdge = (x, z) => Math.min(...edges.map((e) => seg(x, z, ...e)));
+  const rect = (x, z, r) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
+  const qc = [[-15.4, -32.4], [15.4, 32.4]].map(([x, z]) => [SNEAK.at.x + x * Math.cos(SNEAK.yaw) + z * Math.sin(SNEAK.yaw), SNEAK.at.z - x * Math.sin(SNEAK.yaw) + z * Math.cos(SNEAK.yaw)]);
+  const quayBox = { x0: Math.min(qc[0][0], qc[1][0]), x1: Math.max(qc[0][0], qc[1][0]), z0: Math.min(qc[0][1], qc[1][1]), z1: Math.max(qc[0][1], qc[1][1]) };
+  let quay = 1e9, sight = 1e9, deep = 1e9, cleft = 1e9, shark = 1e9;
+  for (const [x, z] of foot) {
+    quay = Math.min(quay, rect(x, z, quayBox)); sight = Math.min(sight, seg(x, z, WALLS.gate.x, WALLS.gate.z, WALLS.at.x, WALLS.at.z));
+    deep = Math.min(deep, Math.hypot(x - DEEP.at.x, z - DEEP.at.z) - DEEP.r); cleft = Math.min(cleft, Math.hypot(x - CLEFT.at.x, z - CLEFT.at.z));
+  }
+  for (let f = 0; f <= 1; f += 0.01) shark = Math.min(shark, toEdge(52 + (g.x - 52) * f, 71 + (g.z - 71) * f));
+  for (let k = 0; k < foot.length; k += 50) shark = Math.min(shark, toEdge(...foot[k]));
+  check('the beach is clear of the rest of the bay — the quay of the robots, the sight line of Run the Walls to its ruin, the Diver\'s Rest, the cleft of Bouncy Rock —, and out of the shark\'s reach, all the way from the south beach',
+    edges.length > 0 && quay > 5 && sight > 1 && deep > 20 && cleft > 20 && shark > SHARK.far + 20,
+    `${quay.toFixed(1)} m of water to the quay, ${sight.toFixed(1)} m to the sight line of Run the Walls, ${deep.toFixed(0)} m to the Diver's Rest, ${cleft.toFixed(0)} m to the cleft; the open sea ${shark.toFixed(0)} m off at the nearest (the shark comes within ${SHARK.far} m of it)`);
 }
 {
   // ---- the track

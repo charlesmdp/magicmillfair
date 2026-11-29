@@ -12,7 +12,7 @@ They borrow the *mechanics* of games one knows — never their look, their names
 | `lava` | **No Touch Lava!** — the lava only rises, columns come up out of it: one keeps to the summits, and keeps a way on | a small volcano east of the head of the pier, at (188, 8); the gate on the deck of the pier head at (142.4, 13.3) | `node tools/lava-test.mjs` (36) |
 | `hive` | **Bee Fly** — four combs of wax over the sea: the cell one sets foot on gives way | the north of the bay: combs at (84, -84), the gate on the beach at (43.5, -79.5) | `node tools/hive-test.mjs` (30) |
 | `flip` | **Mostly Up & Down** — one runs on the spot in a machine of travelling girders, and one key turns gravity over | a tall frame in the sea along the south side of the pier; the gate on the south beach at (41.1, 42.8) | `node tools/flip-test.mjs` (45) |
-| `spiral` | **Spiral of Death** — a track wound round a tower: obstacles worse every turn, up to the bell | a tower in the south of the bay, at (168, 84); the gate on the south beach at (52, 71) | `node tools/spiral-test.mjs` (52) |
+| `spiral` | **Spiral of Death** — a track wound round a tower: obstacles worse every turn, up to the bell | a tower in the south of the bay, at (168, 84); the gate on a little beach at its foot, at (154.1, 79.9), which one swims out to from the south beach | `node tools/spiral-test.mjs` (54) |
 | `cars` | **Karting Simulator** — radio-controlled cars raced on a table, seen from above | the meadow south of the acid pond: a table at (-243.5, -55.8), the arch at (-243.5, -45.9) | `node tools/cars-test.mjs` (40) |
 | `golf` | **Balthazar Golf** — nine holes of crazy golf round the acid pond | round the acid pond (-236, -82); the gate at (-225.5, -75.6) | `node tools/golf-test.mjs` (69) |
 
@@ -261,7 +261,7 @@ the course.
 metres higher, and new obstacles".*
 
 A striped helter-skelter stands on a stone plinth in the sea, in the south of the bay ((168, 84); one asks to
-play on the sand of the south beach, at (52, 71)), and a track of planks winds up round it like a giant spiral
+play on a little beach at its foot, at (154.1, 79.9), which one swims out to), and a track of planks winds up round it like a giant spiral
 stair: **nineteen turns, 1146 m of track, from the foot to a bell 146 m higher** — it stands well over the big
 wheel. **One runs as the stick asks**: pushed up, the legs run — a little faster as one climbs —; let go, they
 stop within a quarter of a second; nobody runs back down. One steers across the track (a rail on each side),
@@ -304,6 +304,31 @@ not drawn while one runs under it (`this.nets` in `Spiral.js`). And "the last th
 the Pistons: let it start just before the jump" — the second cable of the Low Bridge ends at the edge of the
 hole, the planks between the hole and the gate carry one hurdle and nothing else, and a board comes down onto
 the top of its cable seven tenths of a second before it leaves (it harms nobody yet: it is seen coming).
+
+**Asked by its owner on 29 November 2026**: "for Spiral of Death, put a beach one can swim to at the foot of the
+tower, to get to it, rather than getting to it from the main beach". The gate stood on the sand of the south beach,
+at (52, 71), 117 m away, and carried who asked across the water; now **one swims out to it**. A crescent of sand is
+banked against the west face of the plinth, under the foot of the track (`BEACH`, `beachAt` in `rules.js`): a level
+strip 0.7 m over the sea along the stone, 9 m long and 2.5 m deep, a dry face sloping into the sea at 0.2 and a toe
+at 0.45 under it — 16 × 6 m of dry sand, 20 m along the stone in all. Every edge of what one stands on is about a
+metre under the water, so a swimmer finds the bottom and walks out onto it from any side, as on the island's beach; past
+that a flank goes down to the bed of the bay, 6 m down, where the sand fades into the deep. It is one mesh (784
+triangles, one draw, no shadow of its own: the tower's falls on it), one platform of the same shape, and a circle
+for the stone of the plinth, which nobody walks or swims through any more (before, a swimmer went through it); and
+nobody flies to the tower — one swims. On the sand: the arch (6 m from the foot of the track, facing the tower),
+the board of one's best time, and to the south of it the stand of the scores and the board of its five sponsors,
+facing who comes out of the sea (`game.boardSpot`, `game.rollSpot`; `level: true` in main.js). A run ends, or is
+left, on the sand at the arch. From the south beach it is some 80 m of swimming — 19 s from its sand to the arch,
+at the pace one swims by default —, well out of the shark's reach; Barnaby says where it is ("on the beach at the foot of the tower in the bay — swim
+out to it"), the star on the map and the plank of the signpost point at it. Nothing of the spiral is left on the
+south beach. What its owner should know: the board of its scores and the panel of its sponsor are now seen up close
+only by who swims there (from the south beach and the bay they are seen from afar); and the beach is not on the map
+or the minimap, which are drawn once from the baked world — only the star is. `node tools/spiral-test.mjs` checks
+the beach (level sand over the sea, its edges under the water, deep water under it, inside the bay, clear of the
+quay of the robots, of the sight line of Run the Walls, of the Diver's Rest and of the cleft, out of the shark's
+reach) and that the arch, the stand and the five sponsors stand in its sand; `node tools/play-test.mjs spiral`
+swims there in the running game from the south beach and from out at sea all round — each time the swimmer walks
+out onto the sand and is offered the run —, walks and swims into the stone, and is let go on the sand after a run.
 
 The bot reaches the bell at its first attempt in 161 to 164 s (138 keys, three waits); the tightest moment it
 has to act in is 0.29 s wide, half of them 0.41 s or more; the longest wait for something that moves is 2 s.

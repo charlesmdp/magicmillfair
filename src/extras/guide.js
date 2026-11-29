@@ -31,6 +31,7 @@ const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'walls', 'sneak', 'cra
 export function whereIs(x, z) {
   if (x > 150 && z > 150) return 'in the secret cove';
   if (x > 28 && z < -28) return 'on the north beach';
+  if (Math.hypot(x - 168, z - 84) < 25) return 'on the beach at the foot of the tower in the bay — swim out to it';
   if (x > 28 && z > 28) return 'on the south beach';
   if (x > 28) return 'on the pier';
   if (x < -200 && z < 0) return 'in the west meadow';

@@ -22,7 +22,7 @@ const SPECS = {
   lava: { offer: /No Touch Lava!/, score: (ms) => ms > 3000 && ms < 900000 },
   hive: { offer: /Bee/, score: (ms) => ms > 3000 && ms < 900000 },
   flip: { offer: /Mostly Up & Down/, score: (ms) => ms > 10000 && ms < 900000 },
-  spiral: { offer: /Spiral of Death/, score: (ms) => ms > 20000 && ms < 900000 },
+  spiral: { offer: /Spiral of Death/, score: (ms) => ms > 20000 && ms < 900000, also: swimOut }, // (its gate is on the beach at the foot of the tower, out in the bay: swum to)
   cars: { offer: /Karting Simulator/, score: (ms) => ms > 5000 && ms < 900000 },
   golf: { offer: /Balthazar Golf/, score: (n) => n > 0, star: false }, // (the golf has no star on the map)
   ages: { offer: /War Through the Ages/, score: (ms) => ms > 80000 && ms < 900000 }, // (a whole war by its bot: two or three minutes)
@@ -33,6 +33,63 @@ const SPECS = {
   coaster: { offer: /Hold the Rails!/, score: (ms) => ms > 100000 && ms < 900000 }, // (the whole line by its bot: two and a half minutes)
 };
 const asked = process.argv.slice(2).filter((a) => SPECS[a]), ids = asked.length ? asked : Object.keys(SPECS);
+
+/**
+ * Spiral of Death: its gate is on the beach at the foot of the tower, out in the bay — one swims there. A swimmer
+ * from the south beach, and from out at sea all round it, finds the bottom under its sand, walks out of the sea
+ * and is offered the run (the shark stays away); the stone of the plinth stops who walks or swims into it; who is
+ * let go after a run stands on the sand at the gate, out of the sea. (The player is moved by its own controller,
+ * the stick held towards the gate, the shark ticked with it.)
+ */
+async function swimOut(page, check) {
+  const got = await page.evaluate(async () => {
+    const a = window.__mmf, { player, input, world } = a, g = world.games, game = a.labGames.spiral.game, gate = game.gate, dt = 1 / 30;
+    const { SPIRAL } = await import('/src/world/zones/games/spiral/rules.js');
+    const C = SPIRAL.at, r2 = (v) => +v.toFixed(2);
+    a.setMode?.('walk', true);
+    const step = (dx, dz, f) => { input.move.x = dx; input.move.y = -dz; input.run = false; input.jump = false; player.update(dt, 0, true); g._tickShark(dt, f * dt, player); };
+    const rest = () => { for (let f = 0; f < 15; f++) step(0, 0, f); };
+    const offer = () => world.actionSources.map((f) => f(player)).filter(Boolean).map((x) => x.label).join(' | ');
+    const towards = (x, z, n, o) => { for (let f = 0; f < n && Math.hypot(x - player.pos.x, z - player.pos.z) > 0.5; f++) { const dx = x - player.pos.x, dz = z - player.pos.z, l = Math.hypot(dx, dz); step(dx / l, dz / l, f); o?.(f); } };
+    const swim = (x, z, y) => {
+      player.teleport(x, z, 0, y);
+      rest();
+      const o = { from: [x, z], swam: false, landed: null, far: 1e9, modes: new Set(), t: 0 };
+      towards(gate.x, gate.z, 3000, () => {
+        o.t += dt; if (player.swimming) o.swam = true;
+        o.far = Math.min(o.far, g.seaEdgeDistance(player.pos.x, player.pos.z)); o.modes.add(g.sharkState.mode);
+        // (where the swimmer finds the bottom and walks: on the sand of the beach — the bed of the bay is 6 m down)
+        if (o.swam && !o.landed && !player.swimming && player.grounded) o.landed = { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1), y: r2(player.pos.y) };
+      });
+      rest();
+      return { from: o.from, swam: o.swam, landed: o.landed, far: Math.round(o.far), modes: [...o.modes].join(), t: +o.t.toFixed(1), y: r2(player.pos.y), d: r2(Math.hypot(gate.x - player.pos.x, gate.z - player.pos.z)), swimming: player.swimming, grounded: player.grounded, dead: !!player.dead, offer: offer() };
+    };
+    const south = swim(52, 71); // (the old gate, on the sand of the south beach)
+    const round = [[150, 55], [152, 108], [165, 69.5], [166, 98.5]].map(([x, z]) => swim(x, z, -1.05)); // (out at sea north and south of it; along the stone from the north-east and the south-east)
+    // (into the stone: walked from the gate, swum from the far side)
+    player.teleport(gate.x, gate.z, gate.yaw);
+    towards(C.x, C.z, 120);
+    const walked = { r: r2(Math.hypot(player.pos.x - C.x, player.pos.z - C.z)), y: r2(player.pos.y), grounded: player.grounded, swimming: player.swimming };
+    player.teleport(C.x + 24, C.z, 0, -1.05);
+    towards(C.x, C.z, 360);
+    const swum = { r: r2(Math.hypot(player.pos.x - C.x, player.pos.z - C.z)), swimming: player.swimming };
+    // (a run, opened and let go: the player is put back at the gate, on the sand)
+    player.teleport(gate.x, gate.z, gate.yaw);
+    const run = game.open(player, { play() {}, note() {} }), foot = r2(player.pos.y);
+    run.drop(player);
+    rest();
+    const back = { foot, y: r2(player.pos.y), d: r2(Math.hypot(gate.x - player.pos.x, gate.z - player.pos.z)), swimming: player.swimming, grounded: player.grounded, offer: offer() };
+    input.move.x = 0; input.move.y = 0;
+    return { gate: { x: r2(gate.x), y: r2(gate.y), z: r2(gate.z) }, south, round, walked, swum, back };
+  });
+  const out = (s) => s.swam && !!s.landed && s.landed.y > -1.1 && !s.dead && !s.swimming && s.grounded && s.d < 0.6 && Math.abs(s.y - got.gate.y) < 0.1 && /Run up Spiral of Death/.test(s.offer);
+  check('spiral: its gate is on the beach at the foot of the tower, out in the bay: who swims there from the south beach finds the bottom under its sand, walks out of the sea and is offered the run — the shark stays away',
+    out(got.south) && got.south.t > 10 && got.south.far > 30 && got.south.modes === 'patrol', JSON.stringify({ gate: got.gate, ...got.south })); // (some 100 m: 19 s at the least, at the pace one swims by default)
+  check('spiral: so does who swims to it from out at sea, north and south of it, or along the stone of the plinth from either side', got.round.every(out), JSON.stringify(got.round.map((s) => ({ from: s.from, landed: s.landed, t: s.t, y: s.y, d: s.d, swimming: s.swimming, offer: s.offer }))));
+  check('spiral: the stone of the plinth stops who walks into it, and who swims: nobody goes through it; and who is let go after a run stands on the sand at the gate, out of the sea',
+    got.walked.r > 13 && got.walked.grounded && !got.walked.swimming && Math.abs(got.walked.y - got.gate.y) < 0.1 && got.swum.r > 13 && got.back.foot > 3 && got.back.d < 0.1 && Math.abs(got.back.y - got.gate.y) < 0.1 && !got.back.swimming && got.back.grounded && /Run up Spiral of Death/.test(got.back.offer),
+    JSON.stringify({ walked: got.walked, swum: got.swum, back: got.back }));
+}
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { createServer } = await import('vite');

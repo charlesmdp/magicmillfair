@@ -2,8 +2,8 @@
 // checked alone. Here, in the running game (a headless browser), all of them are loaded the way the game loads them,
 // in one go; each is built; what two of them cut into the same ground is all there (the mouth of the hidden bar
 // and the court of The Sanctuary, both holes in the one terrain); the player is carried to the places where the
-// extras crowd (the court, the bar's mouth, the deep water of the dive, the mill where Barnaby and the plane are)
-// and the game runs there; nothing complains.
+// extras crowd (the court, the bar's mouth, the deep water of the dive, the mill where Barnaby and the plane are,
+// the beach at the foot of the spiral's tower, out in the bay) and the game runs there; nothing complains.
 // usage: node tools/all-extras-test.mjs
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { stubOutside } from './lib/outside.mjs';
 import { EXTRAS } from '../src/extras/index.js';
 import { BAR } from '../src/world/zones/places/bar/plan.js';
 import { DOOR } from '../src/world/zones/places/sanctuary/plan.js';
+import { SPIRAL } from '../src/world/zones/games/spiral/rules.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -63,6 +64,7 @@ try {
   await visit('the mouth of the hidden bar', BAR.mouth.x, BAR.mouth.z + 3);
   await visit('the mill, by Barnaby', -110, -28);
   await visit('the bay, over the Diver\'s Rest', 196, 64);
+  await visit('the beach at the foot of the tower of the spiral', SPIRAL.gate.x, SPIRAL.gate.z, 1.29);
   list = await holes();
   check('after all that, the two still share the ground', near(list, BAR.mouth.x, BAR.mouth.z, 30) && near(list, DOOR.x, DOOR.z, 30), { holes: list.length });
   await frames(4);

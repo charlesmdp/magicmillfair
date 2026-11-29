@@ -1,6 +1,7 @@
 // Spiral of Death: what is seen of it and how it is run. Its rules are in rules.js; here the tower is built
 // — a striped tower on a rock in the sea, the gallery of planks that winds up round it nineteen times, its rails
-// and its bulbs, what stands in the way and what moves, a pointed roof and a bell — and a run is a session that
+// and its bulbs, what stands in the way and what moves, a pointed roof and a bell; at its foot a little beach,
+// which one swims out to, and the gate on it — and a run is a session that
 // drives the player (see PlayerController.driver): the legs do what the stick asks — up, they run; let go, they
 // stop —, and the camera rides behind, as one piece with the runner: it stops when the runner stops. What moves
 // is drawn from the clock of the world: everybody sees the same.
@@ -13,13 +14,14 @@
 // The tower is long: what never moves is merged into a few meshes; what moves is drawn as instances, one draw
 // for each kind, and only near the camera (a turn and a half up and down); only the gallery near it casts shadows.
 import * as THREE from 'three';
-import { Parts } from '../../../props/MeshBuilder.js';
+import { Parts, MeshBuilder } from '../../../props/MeshBuilder.js';
 import { LAYER } from '../../../../render/Shadows.js';
+import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
 import { ANIM } from '../../../../player/Character.js';
 import { canvasBoard } from '../Boards.js';
 import { formatTime } from '../course.js';
 import { V, clamp, worldClock, gateArch, stakeSign } from '../gates.js';
-import { SPIRAL, TURN, LENGTH, LANDINGS, course, trackY, slopeAt, spiralAt, floorAt, startRun, stepRun, botInput, millAngle, stompAt, stompSoon, hammerAt, barrelsOf, heightOf, turnOf, liftAt, gustAt, doorAt, cannonAt, ramAt, trolleysOf, trodAt } from './rules.js';
+import { SPIRAL, BEACH, beachPoint, beachHeight, beachAt, TURN, LENGTH, LANDINGS, course, trackY, slopeAt, spiralAt, floorAt, startRun, stepRun, botInput, millAngle, stompAt, stompSoon, hammerAt, barrelsOf, heightOf, turnOf, liftAt, gustAt, doorAt, cannonAt, ramAt, trolleysOf, trodAt } from './rules.js';
 
 const S = SPIRAL, C = S.at, H = S.half, TAU = Math.PI * 2;
 const DECK = 0.24; // how thick the gallery is
@@ -433,8 +435,39 @@ export class Spiral {
     this.blob.rotation.x = -Math.PI / 2; this.blob.visible = false; this.blob.renderOrder = 5; this.blob.name = 'spiral-blob';
     this.group.add(this.blob);
 
-    // ---- the gate, on the sand of the south beach, looking at the tower
-    const gx = S.gate.x, gz = S.gate.z, gy = this.data.heightAt(gx, gz), yaw = Math.atan2(C.x - gx, C.z - gz), gate = new Parts();
+    // ---- the beach at its foot, under the foot of the track: sand banked against the plinth (BEACH), where who
+    // swims out to the tower walks out of the sea. A grid of sand coloured by its vertices — the sea darkens it
+    // at the water's edge —, its lines close where it meets the sea, its flank on down to the bed of the bay (where
+    // the sand fades into the deep); walked on as a platform of the same shape. The stone of the plinth stops who
+    // walks or swims into it; and nobody flies to the tower: one swims
+    {
+      const ds = [-1.2, 1.2, 2.5, 3.4, 4.3, 5.2, 5.6, 6, 6.4, 6.9, 7.6, 8.3, 9.4, 10.5, 11.6], half = [1.5, 3, 4.5, 5.5, 6.5, 7.2, 7.8, 8.4, 9, 9.7, 10.3, 11.3, 12.3, 13.6], ws = [...half.map((w) => -w).reverse(), 0, ...half];
+      const sand = new MeshBuilder(), grain = (p) => 0.93 + 0.1 * Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453 % 1); // (no two metres of sand quite alike)
+      const tone = (p) => (p.y > 0.2 ? [0.47, 0.37, 0.23] : p.y > -0.3 ? [0.43, 0.35, 0.23] : [0.4, 0.35, 0.25]).map((c) => c * grain(p)); // (warm and dry over the sea; the sea darkens it at its edge, and deepens it under the water)
+      const rows = ds.map((d) => ws.map((w) => { const p = beachPoint(d, w); return V(p.x, Math.max(beachHeight(d, w), this.data.heightAt(p.x, p.z) - 0.3), p.z); })), n = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0);
+      const ids = rows.map((row, i) => row.map((p, j) => {
+        a.subVectors(rows[Math.min(rows.length - 1, i + 1)][j], rows[Math.max(0, i - 1)][j]); b.subVectors(row[Math.min(row.length - 1, j + 1)], row[Math.max(0, j - 1)]);
+        n.crossVectors(a, b).normalize(); if (n.y < 0) n.negate();
+        return sand.vert(p, n, p.x, p.z, [...tone(p), 1]);
+      }));
+      for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < ws.length; j++) {
+        const p = ids[i][j], q = ids[i + 1][j], r = ids[i + 1][j + 1], t = ids[i][j + 1];
+        a.subVectors(rows[i + 1][j], rows[i][j]); b.subVectors(rows[i + 1][j + 1], rows[i][j]);
+        if (a.cross(b).y > 0) sand.idx.push(p, q, r, p, r, t); else sand.idx.push(p, r, q, p, t, r);
+      }
+      const beach = new THREE.Mesh(sand.build(), surfaceMaterial({ name: 'spiral-sand', rough: 0.96, spec: 0.05, waterline: true }));
+      beach.name = 'spiral-beach'; beach.matrixAutoUpdate = false; // (it casts no shadow: the tower's falls on it)
+      this.group.add(beach);
+      world.collision.addPlatform({ clearance: 1.2, heightAt: beachAt });
+      world.collision.addCircle(C.x, C.z, S.r + H + 1.55, -9, 2.7); // (the plinth, where it meets the sea)
+      world.noFly.push({ x: C.x, z: C.z, r: 30 });
+    }
+
+    // ---- the gate, on the beach, looking at the tower; the stand of the best times and the board of its five
+    // sponsors to its right, on the level sand along the stone, facing who comes out of the sea (main.js reads
+    // boardSpot, rollSpot)
+    const sandAt = (x, z) => beachAt(x, z) ?? BEACH.top;
+    const gx = S.gate.x, gz = S.gate.z, gy = sandAt(gx, gz), yaw = Math.atan2(C.x - gx, C.z - gz), gate = new Parts();
     gateArch(this.group, gate.get('paint'), gx, gy, gz, yaw, S.name.toUpperCase(), S.back === 'landing' ? `UP THE TOWER TO THE BELL · A SAVE AT EVERY LANDING, EVERY ${Math.round(heightOf(LANDINGS[0]))} M UP` : 'UP THE TOWER TO THE BELL · ONE TOUCH AND IT IS THE FOOT AGAIN', { width: 4 });
     this.group.add(gate.toMeshes(mats, { name: 'spiral-gate', layers: [LAYER.STATIC_CASTER] }));
     this.board = canvasBoard(512, 256, (ctx, w, h) => {
@@ -446,9 +479,11 @@ export class Spiral {
     }, 1.7, 0.85, { both: true });
     // (to the left of the gate, a step back, on dry sand: the stand of the best times is to its right)
     const bx = gx + Math.cos(yaw) * 3.1 - Math.sin(yaw) * 0.6, bz = gz - Math.sin(yaw) * 3.1 - Math.cos(yaw) * 0.6;
-    this.board.mesh.position.set(bx, this.data.heightAt(bx, bz) + 1.25, bz); this.board.mesh.rotation.y = yaw - 0.3; this.board.mesh.name = 'spiral-board';
+    this.board.mesh.position.set(bx, sandAt(bx, bz) + 1.25, bz); this.board.mesh.rotation.y = yaw - 0.3; this.board.mesh.name = 'spiral-board';
     this.group.add(this.board.mesh);
     this.gate = { x: gx, y: gy, z: gz, yaw };
+    this.boardSpot = { ...beachPoint(...BEACH.stand), yaw: yaw + Math.PI };
+    this.rollSpot = beachPoint(...BEACH.roll);
     this.group.updateMatrixWorld(true);
     world.scene.add(this.group);
     this._place(this.clock() / 1000);
