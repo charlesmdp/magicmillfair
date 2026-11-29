@@ -271,7 +271,7 @@ try {
   await alice.page.keyboard.press('Enter');
   const loud = await until(() => bob.page.evaluate(() => [...document.querySelectorAll('.chat .log p.important')].map((e) => e.textContent).find((l) => /The fair closes at ten$/.test(l)) || null), 20000);
   const bobChannels = await bob.page.evaluate(() => { const a = window.__mmf; a.hud.toggleChat(true); const b = document.querySelector('.chat .chan'), seen = [b.textContent]; b.click(); seen.push(b.textContent); b.click(); seen.push(b.textContent); a.hud.toggleChat(false); return seen; });
-  check('the "important" channel: an administrator\'s line reaches everyone in another colour; a visitor has no such channel', channel === 'Important' && /important/.test(loud || '') && bobChannels.join() === 'Nearby,Everyone,Nearby', JSON.stringify({ channel, loud, bobChannels }));
+  check('the "important" channel: an administrator\'s line reaches everyone in another colour; a visitor has no such channel', channel === 'Important' && /important/.test(loud || '') && bobChannels.join() === 'Everyone,Nearby,Everyone', JSON.stringify({ channel, loud, bobChannels }));
   // the administrator's badge: Alice wears it when she chooses — Bob then reads "Admin" on her name — and takes it off
   {
     const tagOf = () => bob.page.evaluate(() => { const t = [...document.querySelectorAll('.tag')].find((q) => [...q.childNodes].some((n) => n.nodeType === 3 && n.textContent === 'Alice')); return t ? { admin: t.classList.contains('is-admin'), badge: t.querySelector('.badge')?.textContent || '' } : null; });
