@@ -15,14 +15,12 @@
 //   glowsOf(R)            what glows in the dark (a hole in the black of a dark zone): fungi, a caged bulb
 //
 // Everything still is drawn once into the room's canvas (draw.js keeps the last six); what lives is drawn each frame.
-import { text, hatAt } from './draw.js';
+import { text, hatAt, rnd } from './draw.js';
 import { SPEAKERS_AT, objectOfKind } from './rules.js';
 import { AVATAR_COLORS } from '../../../../player/Character.js';
 
 const TS = 8, W = 256, H = 144;
 const f = (ctx, color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-/** A number in [0, 1) from whole numbers (the same in every browser). */
-const rnd = (a, b = 0, c = 0) => { let h = (Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x85EBCA6B) ^ Math.imul((c | 0) + 0x165667B1, 0xC2B2AE35)) | 0; h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
 const SOLID = '#=I*vsSxhDL';
 const solidIn = (R, c, r) => c < 0 || r < 0 || c >= 32 || r >= 18 || SOLID.includes(R.rows[r][c]);
 /** The floors the dado (the Shelter) and the band (the station) run over, by room: [c0, c1, the floor's row]. */
@@ -504,7 +502,6 @@ const BACK = {
     // THE FRIENDLY ATOM: a small, tired reactor painted like a carousel — its pipe up through the roof to the fair, a
     // striped canopy with gold bulbs round its rim, a drum striped red and cream with a round window on its heart, a
     // plinth; before it the panel of the main supply (THE FAIR · MAIN SUPPLY · ON / the OFF painted over with a daisy)
-    text(ctx, 'THE FRIENDLY ATOM', 246, 10, '#c99a3a', { align: 'right' });
     f(ctx, '#3a3f45', 122, 0, 12, 24); f(ctx, '#56616b', 124, 0, 3, 24); f(ctx, '#c99a3a', 122, 6, 12, 2); f(ctx, '#c99a3a', 122, 16, 12, 2);
     f(ctx, '#2a2623', 104, 0, 1, 34); f(ctx, '#2a2623', 152, 0, 1, 34);
     for (let y = 22; y < 46; y++) { const w = 8 + Math.round(((y - 22) * 36) / 24); for (let x = -w; x < w; x++) f(ctx, Math.floor(((x + w) / (2 * w)) * 10) % 2 ? '#f1e4c3' : '#c8322b', 128 + x, y, 1, 1); }
@@ -710,7 +707,7 @@ function fish(ctx, s, list) {
     const y = y0 + Math.round(Math.sin(s.t + x0) * 2);
     for (const r of s.robots || []) if (Math.abs(r.x - x) < 20 && Math.abs(r.y - 6 - y) < 14) { dir = r.x < x ? 1 : -1; x += dir * (20 - Math.abs(r.x - x)); }
     x = Math.round(x);
-    f(ctx, col, x - 2, y, 5, 2); f(ctx, col, x - 3 * dir - (dir < 0 ? 0 : 0), y - 1, 1, 4); f(ctx, '#1a1414', x + 1 * dir + (dir > 0 ? 0 : 0), y, 1, 1);
+    f(ctx, col, x - 2, y, 5, 2); f(ctx, col, x - 3 * dir, y - 1, 1, 4); f(ctx, '#1a1414', x + dir, y, 1, 1);
   }
 }
 // (steel shelves of glass jars, each with its seeds as coloured dots: `rows` shelves `h` apart from (x, y), `w` wide)
@@ -750,10 +747,10 @@ function line(ctx, x0, y0, x1, y1) {
   }
 }
 // (a disc of radius r round (cx, cy))
-function disc(ctx, cx, cy, r, col) { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); f(ctx, col, cx - w, cy + y, 2 * w + 1, 1); } }
+export function disc(ctx, cx, cy, r, col) { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); f(ctx, col, cx - w, cy + y, 2 * w + 1, 1); } }
 // (amber lamps on the pipes, shining over the dark too)
 function lamps(ctx, s, list) { for (const [x, y] of list) { const g = 0.75 + 0.25 * Math.sin(s.t * 1.7 + x); f(ctx, `rgba(232, 149, 47, ${0.16 * g})`, x - 5, y - 5, 11, 11); f(ctx, `rgba(232, 149, 47, ${0.32 * g})`, x - 2, y - 2, 5, 5); f(ctx, '#ffc070', x - 1, y - 1, 2, 2); } }
-/** The Friendly Atom's slow thrum, like a heartbeat: 0 … 1 on the shared clock — two beats, then a rest (the hum's sound follows it). */
+/** The Friendly Atom's slow thrum, like a heartbeat: 0 … 1 on the shared clock — two beats, then a rest (its glow beats so; the hum's sound is still to come). */
 export const hum = (t) => { const u = (((t % 1.6) + 1.6) % 1.6) / 1.6; return Math.max(Math.exp(-((u - 0.1) ** 2) / 0.004), 0.7 * Math.exp(-((u - 0.32) ** 2) / 0.004)); };
 /** What lives in a room by the shared clock: `s` the scene ({ t, robots, lamps, plat (room px of the lift's top, or null) }), `at` 'back' (under the robots), 'front' (over them) or 'glow' (over the black of a dark zone: what shines). */
 export function live(ctx, R, s, at) { const d = LIVE[R.id]; if (d) d(ctx, s, at, R); }

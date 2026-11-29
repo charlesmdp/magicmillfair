@@ -608,7 +608,7 @@ function useFx(ctx, R, r, t) {
   for (let ty = rf - 3; ty <= rf; ty++) for (let tx = c - 1; tx <= c + 1; tx++) {
     const k = R.rows[ty]?.[tx], cx = tx * TS + 4, cy = ty * TS + 4;
     if (k === 'w') { for (let i = 0; i < 2; i++) { const a = t * 7 + i * Math.PI / 2; ctx.fillStyle = '#d8dde2'; for (let d = -3; d <= 3; d++) ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy - 2 + Math.sin(a) * d), 1, 1); } return; }
-    if (k === '?' || k === 'x') { for (let i = 0; i < 5; i++) { const q = (t * 2.6 + i / 5) % 1, sx = (i - 2) * 5; ctx.fillStyle = k === 'x' ? (i % 2 ? '#9a948a' : '#5a554b') : i % 2 ? '#7a5a32' : INK.soil; ctx.fillRect(Math.round(cx + sx * q), Math.round(cy - 2 - 16 * q + 18 * q * q), 2, 2); } return; }
+    if (k === '?' || k === 'x') { for (let i = 0; i < 6; i++) { const q = (t * 2.4 + i / 6) % 1, sx = (i - 2.5) * 6; ctx.fillStyle = k === 'x' ? (i % 2 ? '#b5afa4' : '#7a7468') : i % 2 ? '#9c7650' : '#6b4a2a'; ctx.fillRect(Math.round(cx + sx * q), Math.round(cy - 4 - 34 * q + 30 * q * q), 2, 2); } return; } // (earth, or rubble, thrown up in arcs)
     if (k === '*') { const h = Math.floor((t * 6) % 7); ctx.fillStyle = '#6bb04a'; ctx.fillRect(cx, cy - 4 - h, 1, h + 1); ctx.fillRect(cx - 2, cy - 4 - h, 2, 1); ctx.fillRect(cx + 1, cy - 2 - h, 2, 1); return; }
   }
 }

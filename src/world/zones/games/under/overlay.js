@@ -38,7 +38,7 @@ const CSS = `
 .under-cave .uc-card.dark b { color: #f2c14e; }
 .under-cave .uc-card.dark small { color: #cbbfa8; }
 .under-cave .uc-card.low { top: auto; bottom: 3%; transform: translateX(-50%); }
-.under-cave .uc-card.acts { pointer-events: auto; }
+.under-cave .uc-card.acts { pointer-events: auto; max-height: none; overflow: visible; } /* (the end's card and its buttons are never cut, on a phone held upright either) */
 .under-cave .uc-acts { display: none; gap: 10px; justify-content: center; margin-top: 10px; }
 .under-cave .uc-card.acts .uc-acts { display: flex; }
 .under-cave .uc-acts button { padding: 8px 16px; border-radius: 999px; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.85); color: #f6e7b8; font: 700 13px/1 system-ui, sans-serif; }

@@ -7,10 +7,10 @@
 // the one watched —, its ride of 4 s in the dark, the rock sliding by.
 import { ROOMS, POSE, END } from './rules.js';
 import { text, drawRoomAt, drawRobot, rnd } from './draw.js';
+import { disc } from './dress.js';
 
 const W = 256, H = 144, TS = 8;
 const f = (ctx, c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-const disc = (ctx, cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); f(ctx, c, cx - w, cy + y, 2 * w + 1, 1); } };
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 /** The column of the grid the end climbs: the rooms over the Atom, from the Lift Foot (row 0) down to it (row 5). */
