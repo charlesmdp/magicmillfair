@@ -277,9 +277,9 @@
       if (l.form) title.append(T.el('span', 'tag quiet', l.form));
       if (l.test) title.append(T.el('span', 'tag', 'a test'));
       if (l.state === 'failed') title.append(T.el('span', 'tag old', 'not delivered'));
-      if (l.state === 'off') title.append(T.el('span', 'tag quiet', 'not sent'));
+      if (l.state === 'off' || l.state === 'held') title.append(T.el('span', 'tag quiet', 'not sent'));
       const whom = w.you ? `to you — ${w.email || 'your address'}` : w.account ? `to ${w.account} — ${w.paid ? 'at the address they gave at the payment (it is not kept)' : w.email || 'their account has no address any more'}` : w.guest ? 'to a buyer without an account — their address is not kept' : 'to an address the list does not keep';
-      const how = l.state === 'sent' ? 'handed to the mailer' : l.state === 'off' ? 'not sent: this kind of message was switched off' : `the mailer refused it: ${l.error || 'no reason given'}`;
+      const how = l.state === 'sent' ? 'handed to the mailer' : l.state === 'off' ? 'not sent: this kind of message was switched off' : l.state === 'held' ? `not sent: that address had ${data.mailbox || 3} welcomes, links or codes in the last day already` : `the mailer refused it: ${l.error || 'no reason given'}`;
       const row = T.item(title, `${clock(l.at)} · ${whom} · ${how}`);
       row.classList.add(`left-${l.state}`);
       box.append(row);

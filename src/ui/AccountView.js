@@ -95,7 +95,9 @@ export class AccountView {
       b.disabled = true;
       const res = (await this.handlers.mailcode?.(name)) || {};
       b.disabled = false;
-      this._say(res.error || 'If that account has an e-mail, a code is on its way to it. It is good for half an hour.', !res.error);
+      // (an address gets three welcomes, links and codes a day at the most — server/mails.js: a fourth code is not sent,
+      // and the last one that came still works)
+      this._say(res.error || 'If that account has an e-mail, a code is on its way to it, good for half an hour. Nothing comes? Look in the spam folder: an address gets three messages from the fair a day at the most, and the last code that came still works.', !res.error);
       if (!res.error) this.inputs.code.focus();
     };
     for (const k of Object.keys(this.inputs)) this.inputs[k].addEventListener('input', () => this._check(k));

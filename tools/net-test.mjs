@@ -2280,11 +2280,14 @@ async function testAccounts({ port }) {
     const tries = [];
     for (let i = 0; i < 10; i++) tries.push((await acct({ action: 'login', device: b, name: who, password: `guess ${i}` }, { 'x-forwarded-for': `10.7.7.${n++}` })).status);
     const locked = await acct({ action: 'login', device: b, name: who, password: 'brand new one' }, { 'x-forwarded-for': `10.7.7.${n++}` });
+    // (…but never to the recovery code: whoever tries the passwords cannot keep its owner out)
+    const opened = await acct({ action: 'reset', device: b, name: who, code: json(made).recovery, password: 'brand new one' }, { 'x-forwarded-for': `10.7.7.${n++}` });
     const nobody = await acct({ action: 'login', device: b, name: 'Nobody Here', password: 'correct horse' }, { 'x-forwarded-for': `10.7.7.${n++}` });
+    // (as many sign-ins a minute as a class makes together — a school shares one address: thirty)
     let flood = 0;
-    for (let i = 0; i < 12; i++) if ((await acct({ action: 'login', device: b, name: 'Somebody Else', password: 'x'.repeat(9) }, { 'x-forwarded-for': '10.7.8.1' })).status === 429) flood++;
-    check('accounts: ten wrong passwords close an account for a while, even to the right one; a name that does not exist is answered like a wrong password; an address may only try a few a minute',
-      tries.every((t) => t === 403) && nobody.status === 403 && json(nobody).error === json(wrong).error && locked.status === 429 && Number(locked.headers['retry-after']) > 800 && flood === 2, [tries, locked.status, locked.headers['retry-after'], flood]);
+    for (let i = 0; i < 32; i++) if ((await acct({ action: 'login', device: b, name: 'Somebody Else', password: 'x'.repeat(9) }, { 'x-forwarded-for': '10.7.8.1' })).status === 429) flood++;
+    check('accounts: ten wrong passwords close an account to passwords for a while, even to the right one — never to its recovery code; a name that does not exist is answered like a wrong password; an address may only try so many a minute',
+      tries.every((t) => t === 403) && nobody.status === 403 && json(nobody).error === json(wrong).error && locked.status === 429 && Number(locked.headers['retry-after']) > 800 && opened.status === 200 && flood === 2, [tries, locked.status, locked.headers['retry-after'], opened.status, flood]);
   }
   // e-mails: where the host can send some, an account may carry an address, and a code to set a new password is mailed there
   const says = json(await request(port, '/api/status'));

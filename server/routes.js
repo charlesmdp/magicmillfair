@@ -36,7 +36,7 @@
 //        here(): how many visitors are connected (stats.js),
 //        directory(), keep(), tell(room, message), maxPlayers: the rooms and their door (door.js) }
 // An answer is { status, body, headers }, or { status, bytes, headers } for a picture.
-import { allowed } from './api.js';
+import { allowed, spent, charge } from './api.js';
 import { BOARDS, PERIODS, SHOWN, addScore, beyondBots, cleanScore, removeScore, runFits, topsOf, topsWith, wouldRank, wouldEnter } from './scores.js';
 import { replayable, replay, agrees } from './replay.js';
 import { randomId, sign, verify } from './token.js';
@@ -108,12 +108,20 @@ export async function route(req, ctx) {
   if (path === '/api/status') return out(200, { ok: true, ...ctx.flags, time: now, ...(await releaseNews(ctx)) });
 
   // who is asking: the owner (the host has recognised its key), an administrator the owner or another has
-  // named (their key is looked up here), or a visitor
+  // named (their key is looked up here), or a visitor. A key that is nobody's is a guess: an address that has
+  // sent a few is not listened to for a while — no key it sends is looked at, not even the right one (and
+  // /api/admin says why); the right key never counts against it
+  const guessing = !!req.bearer && spent(ctx.limiter, 'key', client, now);
+  if (guessing) { req.admin = false; req.bearer = ''; }
   const owner = !!req.admin;
   req.owner = owner; // (money is given back by the owner alone: shop.js)
-  if (!owner && req.bearer) req.admin = !!(await adminOf(ctx.store, '', req.bearer));
+  if (!owner && req.bearer) {
+    req.admin = !!(await adminOf(ctx.store, '', req.bearer));
+    if (!req.admin) charge(ctx.limiter, 'key', client, now);
+  }
 
   // (with the boards of scores — their names, and what a score on each is: the back office lists them)
+  if (path === '/api/admin' && guessing) return out(429, { error: 'Too many wrong keys from this address: wait a minute, then try again.' }, { 'Retry-After': '60' });
   if (path === '/api/admin') return req.admin ? out(200, { ok: true, owner, boards: Object.keys(BOARDS).map((id) => ({ id, name: GAME_NAMES[id] || id, unit: BOARDS[id].unit || (BOARDS[id].order !== 'asc' ? 'points' : BOARDS[id].max <= 10_000 ? 'ms' : 'time') })) }) : out(403, { error: 'Forbidden.' });
 
   // which room a visitor is sent to, the rooms and how many each holds, the rules of it all (door.js)
@@ -354,7 +362,7 @@ export async function route(req, ctx) {
   if (account) return account;
 
   // the game in figures (stats.js)
-  const stats = await statsRoute(req, ctx);
+  const stats = await statsRoute(req, ctx, limited);
   if (stats) return stats;
 
   // the shop, the sponsors (shop.js) — and what a sponsor's own site says of itself, to fill their form in (peek.js)

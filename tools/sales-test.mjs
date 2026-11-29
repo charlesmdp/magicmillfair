@@ -27,7 +27,7 @@ function fair({ live = false } = {}) {
     list: async (prefix = '') => [...mem].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)]),
   };
   const ctx = {
-    store, limiter: { allow: () => true }, now: () => clock.t, flags: {}, secret: async () => 'a-secret', build: () => 'test',
+    store, limiter: { allow: () => true, room: () => true, hit: () => {} }, now: () => clock.t, flags: {}, secret: async () => 'a-secret', build: () => 'test',
     stripe: stripeConfig({ STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: HOOK, STRIPE_API: 'https://stripe.test' }), fetch: stripe.fetch,
     mail: async (m) => { mails.push(m); }, later: (work) => { pending.push(work); }, push: async (m) => { pushed.push(m); return 1; },
   };

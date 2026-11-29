@@ -1306,7 +1306,15 @@ places, the Game Pass and the look of the robot (name, colour, size, hat, paint,
 browser and it is all there. Signing out makes the browser a guest again, with what it bought itself.
 Passwords are never kept, only a salted PBKDF2-SHA256 of them (100,000 rounds, the most the Workers
 runtime allows); a wrong name and a wrong password get the same answer; ten wrong passwords close an
-account for a quarter of an hour, and an address may try ten a minute. A **recovery code** is shown once
+account to passwords for a quarter of an hour (each is forgotten after a minute and a half: slips over a day
+never add up) — never to its recovery code, nor to a code by e-mail, so that whoever tries passwords cannot keep
+its owner out. One address may make thirty accounts a minute and try thirty sign-ins a minute, three hundred
+an hour of each — a class does it together, and a school shares one address; a sign-in with Google counts
+once (as it leaves for Google); signing out and the look kept are counted apart, lightly (120 a minute), and
+write only what changed. There is no ceiling for everybody together: whoever filled one would stop every
+sale. An address is one account's, however it is written — in capitals, with a `+tag`, with the dots Gmail
+does not read (`canonEmail` in `server/mail.js`): *Create an account* and the settings refuse one that another
+account has, without saying which (*How should we call you?* names it, as before). A **recovery code** is shown once
 when the account is made, and sets a new password (*Forgot the password*). Without an e-mail address, lose
 both and the account is lost — the administrator cannot read a password either.
 
@@ -1343,7 +1351,15 @@ two minutes and five a day per account at the most; the answer is the same wheth
 exists or has an address), and the settings let who is signed in add, change or take away the address
 (with the password). The address is kept with the account, shown to its owner with most of it hidden
 (`j•••@e•••.org`) and to nobody else in the game — the owner of the fair, and nobody else, reads it whole in the
-back office (*People*); where no e-mail can be sent, none is ever asked for or kept. To
+back office (*People*); where no e-mail can be sent, none is ever asked for or kept. **One address gets
+three welcomes, links and codes a day at the most** — the messages anybody can have sent to any address —,
+whichever account asks and however the address is written (`UNASKED`, `MAILBOX_DAY` in `server/mails.js`): a
+fourth is not sent, the list of what left says so, and a code or a link that is not sent does not take the
+place of the last one, which still works (the card says so after *Send me a code by e-mail*; *Send the link
+again* says it). What is paid for, and what goes to the owner, always leaves. Of each address the server
+keeps an HMAC of it with the secret of the deployment and the times — never the address (`mails:to:…`). Past
+500 of these messages in a day, all addresses together, the owner is told by e-mail, once that day, at the
+address new sponsors are told at (or else the one for the tests); nothing is held back for it. To
 switch it on at Cloudflare (their Email Service — on the Workers Paid plan — sends to any address):
 
 1. In the Cloudflare dashboard: *Compute → Email Service → Email Sending → Onboard Domain*, choose the
@@ -1554,6 +1570,24 @@ reads may take long:
 Left as they were: the rate limits are counted per address, an IPv6 address being one address like any other
 (not its whole network), in the notebook's memory — they start again when it does; and the Worker sets no
 CPU limit of its own (`limits.cpu_ms` in `wrangler.jsonc`): Cloudflare's default stands.
+
+**What one address may write.** Every path that writes is counted by address (`LIMITS` in `server/api.js`),
+as wide as a school — which shares one address — and no wider. A request turned away uses up nothing: whoever is
+told to wait, waits a minute and gets in. The counts are kept in the notebook's memory, 50,000 at the most
+(some 21 MB): a crowd of addresses makes those that are over go first, then the oldest. An address is counted
+for itself (an IPv6 address too: no neighbour of its /64 is taken for it). Besides the accounts and the
+e-mails (above):
+- **the figures** (`server/stats.js`): what a browser is counted as is one of the names the game sends — any
+  other word is *other*, and what was kept under another name goes at the next count; a list keeps 300 names
+  at the most. One address posts 120 times a minute and 4,800 an hour (sixty pupils, and the tabs they leave),
+  brings 60 new browsers a minute, 600 an hour, 3,000 a day, and reads the figures 120 times a minute;
+- **the first visit** of a browser, which starts its day with the light jetpack, is written by `GET /api/shop`
+  as often as a school brings new browsers (120 a minute); past that the day is still counted from that moment,
+  and written down by a later look;
+- **the keys**: an address may send ten keys a minute, sixty an hour, that are nobody's — then no key it sends
+  is looked at for a while, not even the right one (`/api/admin` says so); the right key never counts. (A
+  room's relay hangs up on a connection after a few wrong keys: `KEY_TRIES` in `server/protocol.js`.)
+There is no check that a visitor is a person (a puzzle to solve, Cloudflare's Turnstile): see *Known limits*.
 
 ### What is released, new versions, the back office
 
@@ -1863,6 +1897,7 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 | `node tools/waves-test.mjs`, `node tools/lava-test.mjs`, `node tools/hive-test.mjs`, `node tools/flip-test.mjs`, `node tools/spiral-test.mjs`, `node tools/cars-test.mjs`, `node tools/golf-test.mjs`, `node tools/tunes-test.mjs`, `node tools/play-test.mjs` | the checks of the seven games with a gate — the rules of each (its bot plays it; the line of its board is held against `server/scores.js`), their music, and the seven played in the running game, in a browser, each switched on the way the game does it (see `lab/GAMES.md`) |
 | `npm run test:load` | a crowd at the door, with the real rules: 600 connections arrive in twenty seconds and walk (everybody gets in, rooms of about fifty, the lists say what is true, a state reaches the neighbours in time), 230 more follow one link (that room holds 200, never one more; the relay refuses whoever comes without asking; the owner still gets in), then most leave (the rooms that have emptied are offered a livelier one, nobody is moved or cut off) — 11 checks; `-- --cloudflare` plays it against the real Worker in the local Workers runtime, `-- --visitors=400` changes the crowd |
 | `npm run sim:rooms` | a whole day at the door, simulated with the real rules: the size of every room through the day as a picture (`tools/preview/rooms-<scenario>.png`), next to what the old door did; `-- --peak=800`, `-- --rules=open:40,start:15,low:6` try other days and other numbers |
+| `node tools/abuse-test.mjs` | what keeps a script from writing without end, or from mailing strangers, without a browser (`route()` over a store in memory, the clock moved by hand): a refusal uses up nothing and the limiter's memory has a ceiling; a class of thirty behind one address makes its accounts and signs in, a sign-in with Google counts once; an address is one account's however it is written; wrong passwords fade and never close an account to its codes; three welcomes, links and codes a day to one mailbox (an HMAC of it is kept), the fourth not sent and the last one still good, what is paid for always sent, the owner told once a day past 500; the figures take only the names the game sends, clean what was kept before, keep a school of sixty and stop a script; the first view of `GET /api/shop` written as often as a school needs; the owner's key not guessed (21 checks) |
 | `node tools/sales-test.mjs` | the list of the sales and their refunds, without a browser, against a stand-in for Stripe (`tools/lib/stripe.mjs`): 85 checks — a line for each thing paid (said twice: one line), the search (an address only Stripe knows is asked of Stripe, and kept nowhere), fifty lines at a time, one record a sale; what Stripe remembers of the past, read a page at a time, pressed twice, cut in the middle; a full refund of each kind of thing and what it takes back (a hat of a browser, of an account — worn —, paid twice, kept; the Game Pass, kept or not; a room by the month and for good; a place by the month, for good, a plaque, a bid; a place sold again since); a part, another part, the rest; more than what is left; a payment that has an invoice; what Stripe refuses (too old, no balance, a dispute, out of reach, silent at the very moment) and that nothing changes then; the same click twice at once, said again later, two pages at once, Stripe's own word come first; a visitor and a named administrator refused everywhere; a refund made in Stripe, a dispute opened, lost, won; test payments left out once the shop sells for real; Stripe's newer invoices; the backdrop and a village bought for good, said so on their lines, and given back |
 | `npm run test:shop` | the shop in the real game, on the Node server with test keys and a stand-in for Stripe: a hat bought and worn, the panel of a game sponsored, filled in (with a logo) and approved by the administrator, the stand of the gondolas (one held by the month since before, one bought for good — $199, once, no subscription —; the administrator offered to pay as well as to fill one in), a beach hut (offered on the sand by the hut, for good, its panel on the roof, its card in the Trading Post), a plaque for a companion (bought at a bare plate, engraved with a picture, approved), an account made and signed in to on its card, the payment form inside the game (and Stripe's page when it cannot be shown); and a newcomer: the padlocks of the welcome card and the free day of the jetpack, the Game Pass bought as a subscription, what it lends (black, the largest size, a hat that was never bought), stopped (its card says until when), its end and the end of the free day; the cards of the Game Pass and of an account, come by themselves at their times; the window of the Trading Post; and a room of one's own: its card and its payment, for good, its settings from a form, its password asked for at the door, a score on its board and on the world's, a visitor put out, one held by the month since before asleep when it ends and woken for good; the five sponsors of a big attraction (42 checks) |
 | `npm run test:smoke` | drives the real site: welcome screen, walking, free camera, settings, large map (and its stars), who comes back going straight in, the two cards that make an offer, the emotes and the pictures of their animals, the story of the opening told once (`-- --mobile` for the touch layout) |
@@ -1955,6 +1990,17 @@ Game and multiplayer
 - **No e-mail was ever sent for real**: the Node server only writes them to a file, and the three lines
   of the Worker that hand a message to Cloudflare's Email Service were written from its documentation —
   the first code mailed to your own address is the test.
+- **Nothing checks that a visitor is a person.** A script that goes through many addresses can still make
+  accounts and post figures — each address as often as a school, the limits counted in the notebook's memory
+  (a delivery starts them again), and every request reaching the one notebook before it is counted. What would
+  stop it is Cloudflare's Turnstile on *Create an account*, *How should we call you?* and *Send me a code by
+  e-mail*: the owner makes a widget in the dashboard (*Turnstile → Add widget*, the game's domain, managed
+  mode), gives the game its site key and its secret (two secrets: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`);
+  the card of the account shows the widget and sends its token; the server asks Cloudflare whether the token is
+  good (`siteverify`: once, for that domain and that action) before it hashes anything — and, without the
+  secret, asks nothing, as the Node server and the tests do. A Google sign-in needs none (Google checks). The
+  privacy page would name it. Not built yet; a rule of Cloudflare's own in front of the Worker (*Security →
+  WAF → Rate limiting rules*) would also stop a flood before it reaches the notebook.
 - **The shop was never run against the real Stripe**: its tests use a stand-in that answers like Stripe
   (payment page, signed webhook, forged and stale ones). The first real purchase, with a test key, is yours
   to make — and the form inside the game (step 5 of *The shop*) even more so: its test plays Stripe's

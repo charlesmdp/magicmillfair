@@ -603,7 +603,9 @@ export async function shopRoute(req, ctx) {
     if (mine) {
       const holder = await holderOf(ctx.store, device);
       let first = holder.first;
-      if (!first) { first = now; await holder.save({ first }); }
+      // (the first time: written down — as often as a school brings new browsers from its one address; past that,
+      // the day is still counted from now, and written by a later look)
+      if (!first) { first = now; if (!limited('first')) await holder.save({ first }); }
       // (stopped: it goes on until `ends` — 0 when Stripe did not say —, and nothing more is charged: passStopped)
       if (passLive(holder.pass, now)) pass = { since: holder.pass.since || 0, ...(holder.pass.gift && { gift: true, until: holder.pass.until }), ...(holder.pass.customer && { managed: true }), ...(holder.pass.stopped > 0 && { stopped: true, ends: holder.pass.ends || 0 }) };
       trial = { item: TRIAL.item, until: first + TRIAL.ms };

@@ -7,7 +7,7 @@
 import game, { Room as GameRoom } from '../cloudflare/worker.js';
 import { statsRoute } from '../server/stats.js';
 import { BOARDS } from '../server/scores.js';
-import { parseBody } from '../server/api.js';
+import { Limiter, allowed, parseBody } from '../server/api.js';
 import { bearerKey, sameSecret } from '../server/token.js';
 import { unpackGeo } from '../server/visitors.js';
 
@@ -21,11 +21,11 @@ export class Room extends GameRoom {
     const reading = request.method === 'GET' || request.method === 'HEAD';
     let body = null;
     if (!reading) { const text = await request.text(); if (text.length <= 4096) body = parseBody(text); }
-    const bearer = bearerKey(request.headers.get('Authorization'));
+    const bearer = bearerKey(request.headers.get('Authorization')), client = url.searchParams.get('client') || '', limiter = (this.limiter ||= new Limiter());
     const out = await statsRoute({
-      method: request.method, path: url.pathname, query: url.searchParams, body, client: url.searchParams.get('client') || '',
+      method: request.method, path: url.pathname, query: url.searchParams, body, client,
       admin: sameSecret(bearer, (this.env.ADMIN_KEY || '').trim()), geo: unpackGeo(request.headers.get('X-Fair-Geo')),
-    }, { store, now: () => Date.now() });
+    }, { store, now: () => Date.now() }, (name) => !allowed(limiter, name, client)); // (as often as the game's own: api.js)
     return Response.json(out.body, { status: out.status, headers: { 'Cache-Control': 'no-store', ...out.headers } });
   }
 }

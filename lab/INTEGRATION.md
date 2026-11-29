@@ -260,7 +260,12 @@ To have the server itself not send it (rather than each browser not show it), `R
   (the site that sent them, or `?utm_source=`). It adds "The game in figures" to the settings (the cogwheel),
   which opens the page in a window.
 - `server/stats.js` keeps **sums only**: `GET /api/stats` gives them; `POST /api/stats` adds to them (a device
-  is not counted twice, nor more than can be done in the time since it last said so);
+  is not counted twice, nor more than can be done in the time since it last said so). What a device is counted
+  as is one of the names `src/extras/stats.js` sends (`KNOWN`: the three kinds, the seven systems, the sixteen
+  sites and *direct*) — any other word is *other*, a `?utm_source=` tag too: the page shows no word of a
+  stranger's, and what was kept under another name before goes at the next count. One address may post 120
+  times a minute and 4,800 an hour, bring 60 new devices a minute (600 an hour, 3,000 a day) and read the figures
+  120 times a minute — a school shares one address (`LIMITS` in `server/api.js`);
   `POST /api/stats/set` — the owner's key — sets what was before the counting began
   (`{ "money": 1234.5, "passes": 12, "people": 5000 }`).
 - `public/opendata/index.html` is the page (`/opendata`; `/opendate` leads to it): visitors now, today, this week,

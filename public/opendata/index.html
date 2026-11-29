@@ -156,14 +156,17 @@
     $('own').hidden = false;
     set('myKeys', n(m.keys)); set('myKm', n(m.metres / 1000, 1)); set('myTime', span(m.secs)); set('myMoving', span(m.moving)); set('myBlasts', n(m.blasts));
   }
+  let seen = false; // (the shared figures were shown once already)
   async function load() {
     try {
       const res = await fetch('/api/stats', { headers: { Accept: 'application/json' } });
+      // (asked too often from this address just now — a school shares one: what is shown stays, until the next time)
+      if (res.status === 429 && seen) { mine(); return; }
       if (!res.ok) throw new Error(String(res.status));
       const s = await res.json();
       if (typeof s.keys !== 'number') throw new Error('not the figures');
       $('shared').hidden = false; $('none').hidden = true;
-      show(s);
+      show(s); seen = true;
     } catch { $('shared').hidden = true; $('none').hidden = false; }
     mine();
   }

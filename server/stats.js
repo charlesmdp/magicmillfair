@@ -5,6 +5,10 @@
 //
 // Nothing here says anything of anybody: only sums are kept, and, for each device (the random name a browser
 // gave itself), the day it was last counted and what it was last counted as — so that nobody is counted twice.
+// What it is counted as is one of the names the game itself sends (KNOWN: the kind of device, its system, the site
+// that sent its visitor) — any other word is 'other': the page shows no word of a stranger's. An address may say
+// so many times a minute what it did, and bring so many new browsers (api.js: as many as a school, which shares
+// one address); the figures can be read so often.
 //
 //   POST /api/stats      { device, d: { keys, metres, secs, moving, blasts }, color, kind, os, from }
 //                        what one browser did since it last said so (the game says so about once a minute)
@@ -19,8 +23,18 @@ const DEVICE = /^[A-Za-z0-9_-]{16,64}$/;
 const DAYS = 400, LIVE = 150_000, EVERY = 20_000; // days kept; how long one stays "here now"; the least between two posts of a device
 const COLORS = 64;
 const out = (status, body, headers = {}) => ({ status, body, headers });
+const busy = () => out(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
 const num = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(max, v) : 0);
-const word = (s, max = 24) => (typeof s === 'string' ? s.replace(/[^\w .:+-]/g, '').trim().slice(0, max) : '');
+/** What the game sends (src/extras/stats.js: device(), origin()) — whatever else comes is counted as 'other'. */
+export const KNOWN = {
+  kind: new Set(['phone', 'tablet', 'computer']),
+  os: new Set(['iOS', 'Android', 'Windows', 'macOS', 'Linux', 'ChromeOS', 'other']),
+  from: new Set(['direct', 'Google', 'Bing', 'DuckDuckGo', 'X', 'Reddit', 'YouTube', 'TikTok', 'Instagram', 'Facebook', 'Discord', 'LinkedIn', 'Twitch', 'Product Hunt', 'Hacker News', 'WhatsApp', 'Telegram', 'other']),
+};
+const label = (k, v) => (typeof v === 'string' && v ? (KNOWN[k].has(v) ? v : 'other') : '');
+/** A list of names and their counts keeps so many at the most, the largest (the countries are some 250; the others far fewer). */
+const NAMES = 300;
+const trim = (map, n) => { const keys = Object.keys(map); if (keys.length > n) for (const [k] of keys.map((k) => [k, map[k]]).sort((a, b) => a[1] - b[1]).slice(0, keys.length - n)) delete map[k]; };
 
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 const monthOf = (now) => dayOf(now).slice(0, 7);
@@ -30,12 +44,18 @@ const weekOf = (now) => { const d = new Date(now); d.setUTCDate(d.getUTCDate() -
 const blank = (now) => ({ since: now, keys: 0, metres: 0, secs: 0, moving: 0, blasts: 0, money: 0, passes: 0, sales: 0, people: 0, colors: [], kind: {}, os: {}, from: {}, cc: {}, weeks: {}, months: {} });
 const bump = (map, key, by = 1) => { if (!key) return; map[key] = (map[key] || 0) + by; if (map[key] <= 0) delete map[key]; };
 
-/** What one browser did since it last said so: added to the sums. Returns false when it is not to be counted. */
-async function count(ctx, body, geo) {
+/**
+ * What one browser did since it last said so: added to the sums. Returns false when it is not to be counted, null
+ * when its address has brought too many new browsers lately (`limited`: as for route()).
+ */
+async function count(ctx, body, geo, limited) {
   const now = ctx.now(), device = body.device, d = body.d && typeof body.d === 'object' ? body.d : {};
   const key = `stats:dev:${device}`, was = await ctx.store.get(key);
   if (was && now - was.at < EVERY) return false; // (too soon after the last one: not counted)
+  if (!was && limited?.('statsNew')) return null;
   const all = (await ctx.store.get('stats:all')) || blank(now), days = (await ctx.store.get('stats:days')) || {};
+  // (a name the game does not send was kept before they were checked: a word somebody typed, not a device — it goes)
+  for (const k of ['kind', 'os', 'from']) for (const name of Object.keys(all[k])) if (name !== 'other' && !KNOWN[k].has(name)) delete all[k][name];
   const day = dayOf(now), week = weekOf(now), month = monthOf(now);
   // what can have been done in the time since: no more (somebody will send a million)
   const span = Math.min(was ? (now - was.at) / 1000 + 5 : 180, 600);
@@ -51,10 +71,10 @@ async function count(ctx, body, geo) {
   if (me.month !== month) bump(all.months, month);
   // what they are counted as: taken off what they were, put on what they are
   const color = Number.isInteger(body.color) && body.color >= 0 && body.color < COLORS ? body.color : null;
-  const now2 = { color, kind: word(body.kind), os: word(body.os), from: word(body.from, 40) || (was ? was.from : ''), cc: cleanGeo(geo)?.cc || (was ? was.cc : '') };
+  const now2 = { color, kind: label('kind', body.kind), os: label('os', body.os), from: label('from', body.from) || label('from', was?.from), cc: cleanGeo(geo)?.cc || (was ? was.cc : '') };
   if (was && was.color !== null && was.color !== undefined) all.colors[was.color] = Math.max(0, (all.colors[was.color] || 0) - 1);
   if (color !== null) all.colors[color] = (all.colors[color] || 0) + 1;
-  for (const k of ['kind', 'os', 'from', 'cc']) { if (was) bump(all[k], was[k], -1); bump(all[k], now2[k]); }
+  for (const k of ['kind', 'os', 'from', 'cc']) { if (was) bump(all[k], was[k], -1); bump(all[k], now2[k]); trim(all[k], NAMES); }
   for (let i = 0; i < all.colors.length; i++) all.colors[i] ||= 0;
   // (only so many days, weeks and months are kept)
   for (const k of Object.keys(days).sort().slice(0, -DAYS)) delete days[k];
@@ -107,8 +127,11 @@ export async function noteRefund(store, { cents = 0, pass = false } = {}, now = 
   await store.put('stats:all', all);
 }
 
-/** The paths above. `req`, `ctx`: as for route() (routes.js). Returns an answer, or null for another path. */
-export async function statsRoute(req, ctx) {
+/**
+ * The paths above. `req`, `ctx`: as for route() (routes.js); `limited(name)`: has this address asked too often
+ * (api.js) — where it is not given, nothing is limited. Returns an answer, or null for another path.
+ */
+export async function statsRoute(req, ctx, limited) {
   const { method, path, body } = req;
   if (path === '/api/stats/set') {
     if (!req.admin) return out(403, { error: 'Forbidden.' });
@@ -120,8 +143,10 @@ export async function statsRoute(req, ctx) {
     return out(200, await report(ctx));
   }
   if (path !== '/api/stats') return null;
-  if (method === 'GET' || method === 'HEAD') return out(200, await report(ctx), { 'Cache-Control': 'public, max-age=20' });
+  if (method === 'GET' || method === 'HEAD') return limited?.('figures') ? busy() : out(200, await report(ctx), { 'Cache-Control': 'public, max-age=20' });
   if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST' });
+  if (limited?.('stats')) return busy();
   if (!body || !DEVICE.test(body.device || '')) return out(400, { error: 'Not a count.' });
-  return out(200, { counted: await count(ctx, body, req.geo) });
+  const counted = await count(ctx, body, req.geo, limited);
+  return counted === null ? busy() : out(200, { counted });
 }

@@ -9,18 +9,52 @@ export const bodyMax = (path) => BIG_BODY[path] || BODY_MAX;
 // (…and the owner's own words for a whole e-mail, as they are typed in the back office: mails.js)
 BIG_BODY['/api/mails'] = 48_000;
 
-/** Counts what each client does: allow(key, max, windowMs) is true while `key` stays under `max` per window. */
+/** How many counts the limiter keeps in memory at the most (about 430 bytes each: some 21 MB). */
+export const COUNTS = 50_000;
+
+/**
+ * Counts what each client does: allow(key, max, windowMs) is true while `key` stays under `max` per window — and only
+ * what is let through is counted: a request turned away uses up nothing (whoever is told to wait, waits, and gets
+ * in). room() asks without counting, hit() counts. The counts are kept in memory, `most` of them at the most: when
+ * more come (somebody going through a great many addresses), those whose window is over go first, then the oldest.
+ */
 export class Limiter {
-  constructor() { this.hits = new Map(); this.swept = 0; }
+  constructor(most = COUNTS) { this.hits = new Map(); this.swept = 0; this.most = most; }
+
+  /** Would one more of `key` stay under `max` in its window? Counts nothing. */
+  room(key, max, windowMs, now = Date.now()) {
+    const h = this.hits.get(key);
+    return !h || now - h.since > windowMs || h.count < max;
+  }
+
+  /** One more of `key`, counted in its window. */
+  hit(key, windowMs, now = Date.now()) {
+    if (now - this.swept > 60_000) { this.swept = now; this.sweep(now); }
+    let h = this.hits.get(key);
+    if (!h || now - h.since > windowMs) {
+      // (a window that begins again goes to the end of the list: the list stays in the order its windows began)
+      this.hits.delete(key);
+      if (this.hits.size >= this.most) this.thin(now);
+      this.hits.set(key, (h = { since: now, count: 0, window: windowMs }));
+    }
+    h.count++;
+  }
 
   allow(key, max, windowMs, now = Date.now()) {
-    if (now - this.swept > 60_000) {
-      this.swept = now;
-      for (const [k, h] of this.hits) if (now - h.since > h.window) this.hits.delete(k);
-    }
-    let h = this.hits.get(key);
-    if (!h || now - h.since > windowMs) this.hits.set(key, (h = { since: now, count: 0, window: windowMs }));
-    return ++h.count <= max;
+    if (!this.room(key, max, windowMs, now)) return false;
+    this.hit(key, windowMs, now);
+    return true;
+  }
+
+  /** The counts whose window is over are forgotten. */
+  sweep(now) { for (const [k, h] of this.hits) if (now - h.since > h.window) this.hits.delete(k); }
+
+  // (too many counts: those that are over go, then the oldest — down to nine tenths of the most, so that this is
+  // not done again at each new one)
+  thin(now) {
+    this.sweep(now);
+    const keep = Math.floor(this.most * 0.9);
+    for (const k of this.hits.keys()) { if (this.hits.size <= keep) break; this.hits.delete(k); }
   }
 }
 
@@ -46,18 +80,37 @@ export const LIMITS = {
   peek: [[6, 60_000], [30, 3600_000]], // a sponsor's own site read to fill their form in: the server goes and fetches a page (peek.js)
   peekDay: [1500, 24 * 3600_000], // …and everyone together: a ceiling on what strangers can send the server to fetch in a day
   click: [[30, 60_000], [300, 3600_000]], // a sponsor's site opened from the game: counted for the sponsor
-  account: [[10, 60_000], [40, 3600_000]], // a name and a password tried (creating, signing in, a new password)
+  // the accounts (accounts.js), as wide as a class that makes its accounts together, then signs in (a school shares one address):
+  account: [[30, 60_000], [300, 3600_000]], // an account made — a name and a password, or a name and an address
+  signin: [[30, 60_000], [300, 3600_000]], // a password or a code tried, a code or a link mailed, the way to Google (once for a sign-in)
+  keep: [[120, 60_000], [2400, 3600_000]], // a browser that is signed in: its look kept, signing out
   names: [[60, 60_000], [900, 3600_000]], // is that name free? (asked as it is typed, on the card of the account)
   enter: [[20, 60_000], [240, 3600_000]], // the door of a room a player made: a ticket asked for (a password tried)
   myroom: [[20, 60_000], [120, 3600_000]], // …and its owner changing something about it
   npc: [[10, 60_000], [120, 3600_000]],
   npcDay: [3000, 24 * 3600_000], // everyone together: a ceiling on what the key can spend in a day
+  key: [[10, 60_000], [60, 3600_000]], // a key that is nobody's, come with a request: the owner's cannot be guessed (only wrong keys count: routes.js)
+  first: [[120, 60_000], [2400, 3600_000]], // the first visit of a browser written down — the start of its day with the light jetpack (shop.js)
+  // the figures (stats.js): a school, sixty pupils behind one address, each saying about once a minute what they did —
+  // and once more each time a tab is left
+  stats: [[120, 60_000], [4800, 3600_000]],
+  statsNew: [[60, 60_000], [600, 3600_000], [3000, 24 * 3600_000]], // …a browser counted for the first time: a new person in the figures
+  figures: [[120, 60_000], [2400, 3600_000]], // the figures read (the page /opendata asks every half minute)
 };
 
+/**
+ * May `client` do that once more? Then it is counted. Every window is asked first, and what is turned away is
+ * counted in none of them. `route`: a name of LIMITS — or several, which must all say yes.
+ */
 export function allowed(limiter, route, client, now) {
-  // (every window is counted, even when an earlier one already says no)
-  return LIMITS[route].map(([max, window]) => limiter.allow(`${route}:${window}:${client}`, max, window, now)).every(Boolean);
+  const windows = [route].flat().flatMap((r) => LIMITS[r].map(([max, window]) => [`${r}:${window}:${client}`, max, window]));
+  if (!windows.every(([key, max, window]) => limiter.room(key, max, window, now))) return false;
+  for (const [key, , window] of windows) limiter.hit(key, window, now);
+  return true;
 }
+/** Has `client` used up a window of that route? Counts nothing: what counts is said with charge() (a wrong key, say). */
+export const spent = (limiter, route, client, now) => !LIMITS[route].every(([max, window]) => limiter.room(`${route}:${window}:${client}`, max, window, now));
+export const charge = (limiter, route, client, now) => { for (const [, window] of LIMITS[route]) limiter.hit(`${route}:${window}:${client}`, window, now); };
 
 /**
  * The text of a request's body (a Request of the Fetch API), read no further than it may go — or null: too long.

@@ -30,6 +30,19 @@ export function cleanEmail(text) {
 }
 
 /**
+ * The mailbox an address reaches: two ways of writing one address are one mailbox. In lower case, without what
+ * follows a + before the @ (most providers deliver ada+fair@ to ada@), and at Gmail — which reads no dots before
+ * the @, and is googlemail.com too — without its dots. '' when it is not an address.
+ */
+export function canonEmail(text) {
+  const t = cleanEmail(text), at = t.lastIndexOf('@');
+  if (!t) return '';
+  let name = t.slice(0, at).split('+')[0], domain = t.slice(at + 1);
+  if (domain === 'gmail.com' || domain === 'googlemail.com') { name = name.replace(/\./g, ''); domain = 'gmail.com'; }
+  return name ? `${name}@${domain}` : t;
+}
+
+/**
  * How to send an e-mail through Cloudflare's REST API — async ({ to, subject, text, html }) → void, throwing
  * when Cloudflare says no — or null when the three secrets are not all there. `env`: the variables of the host.
  */

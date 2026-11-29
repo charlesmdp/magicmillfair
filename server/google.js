@@ -83,7 +83,8 @@ export async function googleRoute(req, ctx, limited) {
   const secret = await ctx.secret(), back = `${site}/api/google/callback`;
 
   if (req.path === '/api/google/start') {
-    if (limited('account')) return out(429, { error: 'Too many tries: wait a minute.' }, { 'Retry-After': '60' });
+    // (a sign-in with Google counts once, here, against what an address may try: accounts.js counts the way back lightly)
+    if (limited('signin')) return out(429, { error: 'Too many tries from this address: wait a minute.' }, { 'Retry-After': '60' });
     const nonce = randomId(18), want = String(req.query.get('name') || '').slice(0, 24);
     const state = await sign(secret, { g: 1, h: await digest(nonce), exp: now + STATE_MS, n: want });
     // (`openid email`: who it is, and the address Google has checked — no name, no picture, no contacts, nothing to read later)

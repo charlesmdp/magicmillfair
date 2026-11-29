@@ -30,12 +30,18 @@
 //
 // Passwords are never kept: only a salted PBKDF2-SHA256 of them (100,000 rounds — the most the Workers
 // runtime allows), compared without telling where they differ. The recovery code is kept the same way. Ten
-// wrong passwords in a row close an account for a quarter of an hour; an address may try a handful a minute.
+// wrong passwords close an account to passwords for a quarter of an hour — each is forgotten after a minute and a
+// half, so that a few slips over a day never add up; the recovery code and a mailed code still open it, whoever
+// is trying the passwords. An address may make so many accounts a minute, and try so many sign-ins (api.js: as
+// many as a class that does it together — a school shares one address). An address is one account's at the most,
+// however it is written (mail.js canonEmail), and the messages a stranger could have sent to it are counted
+// (mails.js: three a day).
 //
 // Kept: `acct:<name in lower case>` → { name, salt, hash, code, created, devices: [device…], items: [what was
 // bought], visit: { day, days, best }, profile: { name, color, hat, paint, trail, size }, fails, lock,
 // pass: the Game Pass ({ sub, customer, since } — or { gift: true, until }), first: when they first came (ms),
 // email (an address, when one was given), mail: { code, until } (the code that was mailed), mailed: [when],
+// failed: when the last wrong password came,
 // google (the number Google gives its owner for this site, when they sign in that way — such an account may have
 // no password at all: no `hash`, no `code`) }; `goog:<that number>` → { acct } (the account it stands for);
 // `dev:<device>` → { acct } (the account a browser is attached to). A browser without an account keeps the
@@ -44,11 +50,13 @@ import { randomId, sameSecret, sign, verify } from './token.js';
 import { cleanName } from './protocol.js';
 import { nameOk } from './decency.js';
 import { COLORS, sizeOf } from './items.js';
-import { cleanEmail, maskEmail, codeMail, mailLater, welcomeMail, inviteMail } from './mail.js';
+import { cleanEmail, canonEmail, maskEmail, codeMail, mailLater, welcomeMail, inviteMail } from './mail.js';
 import { readClaim, dropClaim } from './google.js';
 
 const enc = new TextEncoder();
-const ROUNDS = 100_000, DEVICES = 12, FAILS = 10, LOCK = 15 * 60_000;
+const ROUNDS = 100_000, DEVICES = 12, DAY = 24 * 3600_000;
+/** `FAILS` wrong passwords close an account to passwords for `LOCK`; each is forgotten after `FORGIVE`. */
+const FAILS = 10, LOCK = 15 * 60_000, FORGIVE = 90_000;
 /** A code that was mailed lasts `MAIL_CODE`; an account is sent one every `MAIL_GAP` at the most, `MAIL_DAY` a day. */
 const MAIL_CODE = 30 * 60_000, MAIL_GAP = 2 * 60_000, MAIL_DAY = 5;
 /** The link of the message that lets a new account choose its password lasts a week. */
@@ -73,18 +81,24 @@ export function accountName(text) {
   return /^[\p{L}\p{N}][\p{L}\p{N} _-]{1,14}[\p{L}\p{N}]$/u.test(s) && nameOk(s) ? s : '';
 }
 const keyOf = (name) => `acct:${name.toLowerCase()}`;
-// `mail:<address>` → { acct }: the account an address belongs to (one account for an address: whoever gives a name
+// `mail:<mailbox>` → { acct }: the account an address belongs to (one account for an address: whoever gives a name
 // and an address at the fair is told when that address has an account already — and signing in with Google finds
-// the account of its address). The accounts made before this list existed are put on it the first time it is read.
-const mailKey = (email) => `mail:${email}`;
+// the account of its address). The mailbox: the address as it reaches somebody, however it is written (mail.js
+// canonEmail). The accounts made before this list existed — or before it was by mailbox — are put on it the first
+// time it is read.
+const mailKey = (email) => `mail:${canonEmail(email)}`, MAIL_INDEX = 2;
 async function accountByEmail(store, email) {
   if (!email) return null;
-  if (store.list && !(await store.get('mailidx'))) {
-    for (const [, a] of await store.list('acct:')) if (a?.email && a.name && !(await store.get(mailKey(a.email)))) await store.put(mailKey(a.email), { acct: a.name.toLowerCase() });
-    await store.put('mailidx', { at: Date.now() });
+  if (store.list && !((await store.get('mailidx'))?.v >= MAIL_INDEX)) {
+    for (const [, a] of await store.list('acct:')) if (a?.email && a.name && !(await listedFor(store, a.email))) await store.put(mailKey(a.email), { acct: a.name.toLowerCase() });
+    await store.put('mailidx', { at: Date.now(), v: MAIL_INDEX });
   }
+  return listedFor(store, email);
+}
+/** …as the list says it, when that account still has that address. */
+async function listedFor(store, email) {
   const link = await store.get(mailKey(email)), acct = link?.acct ? await store.get(`acct:${link.acct}`) : null;
-  return acct && acct.email === email ? acct : null;
+  return acct && canonEmail(acct.email) === canonEmail(email) ? acct : null;
 }
 /** The address of an account is listed (unless another account holds it already: the first keeps it). */
 async function listEmail(store, email, name) {
@@ -124,6 +138,12 @@ function recoveryCode() {
   return [...bytes].map((b, i) => `${i && i % 4 === 0 ? '-' : ''}${ALPHABET[b % 32]}`).join('');
 }
 const cleanCode = (text) => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** A wrong password: the account as it is then kept — the wrong ones that still count (they fade, one each FORGIVE), and closed at FAILS. */
+function failed(acct, now) {
+  const fails = Math.max(0, (acct.fails || 0) - Math.floor((now - (acct.failed || 0)) / FORGIVE)) + 1;
+  return { ...acct, fails: fails >= FAILS ? 0 : fails, failed: now, lock: fails >= FAILS ? now + LOCK : 0 };
+}
+const locked = (acct, now) => out(429, { error: 'Too many wrong passwords: this account is closed to passwords for a quarter of an hour. “Forgot the password” still opens it — with the recovery code, or a code by e-mail.' }, { 'Retry-After': String(Math.ceil((acct.lock - now) / 1000)) });
 
 /** The account a browser is attached to (its record), or null. */
 export async function accountOf(store, device) {
@@ -222,14 +242,20 @@ async function readInvite(ctx, store, token, now) {
   const acct = await store.get(`acct:${t.a}`);
   return acct && acct.invite && acct.invite.n === t.n && acct.invite.until > now ? { acct, t } : null;
 }
-/** A link to choose its password is made for an account (kept on it: good once, for a week) and mailed. Returns the account as it is kept. */
-async function sendInvite(req, ctx, store, acct, now) {
-  const n = randomId(12), sent = (acct.mailed || []).filter((t) => now - t < 24 * 3600_000);
-  const next = { ...acct, invite: { n, until: now + INVITE }, mailed: [...sent, now] };
-  await store.put(keyOf(acct.name), next);
-  const token = await sign(await ctx.secret(), { p: 1, a: acct.name.toLowerCase(), n, exp: now + INVITE });
-  mailLater(ctx, { to: acct.email, ...inviteMail(req.site || '', acct.name, `${req.site || ''}/?pw=${encodeURIComponent(token)}`, Math.round(INVITE / 86_400_000)) });
-  return next;
+/**
+ * A link to choose its password, made for an account (good once, for a week): { message (to mail), keep(account)
+ * (it is kept on the account: → the account as it is kept) }.
+ */
+async function inviteOf(req, ctx, store, acct, now) {
+  const n = randomId(12), token = await sign(await ctx.secret(), { p: 1, a: acct.name.toLowerCase(), n, exp: now + INVITE });
+  return {
+    message: { to: acct.email, ...inviteMail(req.site || '', acct.name, `${req.site || ''}/?pw=${encodeURIComponent(token)}`, Math.round(INVITE / 86_400_000)) },
+    keep: async (was) => {
+      const next = { ...was, invite: { n, until: now + INVITE }, mailed: [...(was.mailed || []).filter((t) => now - t < DAY), now] };
+      await store.put(keyOf(acct.name), next);
+      return next;
+    },
+  };
 }
 
 /** Answers /api/account; returns nothing for any other path. `limited(name)`: has this address asked too often? */
@@ -257,22 +283,33 @@ export async function accountRoute(req, ctx, limited) {
   const device = body?.device, action = body?.action;
   if (!DEVICE.test(device || '')) return out(400, { error: 'Not a browser of the game.' });
 
+  // (signing out, the look kept, the way back from Google — whose sign-in was counted as it left: google.js —
+  // are counted lightly; making an account and signing in each have their own budget)
+  const known = ['create', 'login', 'reset', 'email', 'mailcode', 'google', 'join', 'setpw', 'invite', 'logout', 'save'];
+  if (!known.includes(action)) return out(400, { error: 'Unknown action.' });
+  const budget = ['logout', 'save', 'google'].includes(action) ? 'keep' : action === 'create' || action === 'join' ? 'account' : 'signin';
+  if (limited(budget)) return out(429, { error: 'Too many tries from this address: wait a minute.' }, { 'Retry-After': '60' });
+
   if (action === 'logout') {
-    const acct = await accountOf(store, device);
-    if (acct) await store.put(keyOf(acct.name), { ...acct, devices: acct.devices.filter((d) => d !== device) });
-    await store.delete(`dev:${device}`);
+    // (a browser that is attached to nothing has nothing to write)
+    const link = await store.get(`dev:${device}`);
+    if (link) {
+      const acct = link.acct ? await store.get(`acct:${link.acct}`) : null;
+      if (acct?.devices?.includes(device)) await store.put(keyOf(acct.name), { ...acct, devices: acct.devices.filter((d) => d !== device) });
+      await store.delete(`dev:${device}`);
+    }
     return out(200, { account: null });
   }
   if (action === 'save') {
     const acct = await accountOf(store, device), profile = cleanProfile(body.profile);
     if (!acct) return out(403, { error: 'Sign in first.' });
     if (!profile) return out(400, { error: 'Nothing to keep.' });
+    // (the page says the look each time it is put on — mostly the one that is kept: nothing to write then)
+    if (JSON.stringify(profile) === JSON.stringify(acct.profile)) return out(200, { account: shown(acct) });
     const next = { ...acct, profile };
     await store.put(keyOf(acct.name), next);
     return out(200, { account: shown(next) });
   }
-  if (!['create', 'login', 'reset', 'email', 'mailcode', 'google', 'join', 'setpw', 'invite'].includes(action)) return out(400, { error: 'Unknown action.' });
-  if (limited('account')) return out(429, { error: 'Too many tries: wait a minute.' }, { 'Retry-After': '60' });
   if (action === 'google') {
     // back from Google (google.js): this browser claims what Google said — the game's page does, in the browser
     // that went there. The account Google stands for is signed in to; the first time there is none: Google is
@@ -324,7 +361,8 @@ export async function accountRoute(req, ctx, limited) {
     const acct = { name, salt: randomId(16), created: now, devices: [], items: [], visit: null, profile: cleanProfile(body.profile), fails: 0, lock: 0, email };
     await attach(store, acct, device, now);
     await store.put(mailKey(email), { acct: name.toLowerCase() });
-    const made = await sendInvite(req, ctx, store, await store.get(keyOf(name)), now);
+    const link = await inviteOf(req, ctx, store, acct, now), made = await link.keep(await store.get(keyOf(name)));
+    mailLater(ctx, link.message);
     return out(200, { account: shown(made), created: true });
   }
   if (action === 'setpw') {
@@ -341,9 +379,15 @@ export async function accountRoute(req, ctx, limited) {
     const acct = await accountOf(store, device);
     if (!acct) return out(403, { error: 'Sign in first.' });
     if (acct.hash || !acct.email || !ctx.mail || !ctx.secret) return out(400, { error: acct.hash ? 'This account has a password already.' : 'This account has no e-mail.' });
-    const sent = (acct.mailed || []).filter((t) => now - t < 24 * 3600_000);
+    const sent = (acct.mailed || []).filter((t) => now - t < DAY);
     if (sent.length >= MAIL_DAY || (sent.length && now - sent[sent.length - 1] < MAIL_GAP)) return out(429, { error: 'A link was sent a moment ago: look in your mail — and in its spam folder.' });
-    await sendInvite(req, ctx, store, acct, now);
+    // (the new link is kept once it has left: one that does not leave — the address had its three messages of the
+    // day, mails.js — leaves the last one as it was, and it still works)
+    const link = await inviteOf(req, ctx, store, acct, now);
+    let left = '';
+    try { left = (await ctx.mail(link.message)) || 'sent'; } catch (err) { console.error('[mail]', String(err?.message || err).slice(0, 160)); }
+    if (left === 'held') return out(429, { error: 'Your address has had three messages from the fair today: the last link still works — look in your mail, and in its spam folder. Another can be sent tomorrow.' });
+    if (left === 'sent') await link.keep((await store.get(keyOf(acct.name))) || acct);
     return out(200, { ok: true, account: shown(acct) });
   }
   if (action === 'email') {
@@ -353,18 +397,20 @@ export async function accountRoute(req, ctx, limited) {
     if (!ctx.mail) return out(501, { error: 'This server sends no e-mail.' });
     const email = body.email ? cleanEmail(body.email) : '';
     if (body.email && !email) return out(400, { error: 'That does not look like an e-mail address.' });
-    if (acct.lock > now) return out(429, { error: 'Too many wrong tries: this account is closed for a quarter of an hour.' }, { 'Retry-After': String(Math.ceil((acct.lock - now) / 1000)) });
+    if (acct.lock > now) return locked(acct, now);
     const pw = String(body.password || '');
     if (!pw || pw.length > 100 || !sameSecret(await hashOf(pw, acct.salt), acct.hash)) {
-      const fails = (acct.fails || 0) + 1;
-      await store.put(keyOf(acct.name), { ...acct, fails: fails >= FAILS ? 0 : fails, lock: fails >= FAILS ? now + LOCK : 0 });
+      await store.put(keyOf(acct.name), failed(acct, now));
       return out(403, { error: 'Wrong password.' });
     }
+    // (an address is one account's: another that has it keeps it — whoever asks is not told which)
+    const holder = email ? await accountByEmail(store, email) : null;
+    if (holder && holder.name.toLowerCase() !== acct.name.toLowerCase()) return out(409, { field: 'email', error: 'Another account has this address. Give another one — or none.' });
     const { email: _was, mail: _code, ...rest } = acct; // (a code mailed to the old address dies with it)
     const next = { ...rest, ...(email && { email }), fails: 0, lock: 0 };
     await store.put(keyOf(acct.name), next);
     // (the list of the addresses follows: the old one is free again, the new one is this account's unless another holds it)
-    if (_was && _was !== email && (await store.get(mailKey(_was)))?.acct === acct.name.toLowerCase()) await store.delete(mailKey(_was));
+    if (_was && canonEmail(_was) !== canonEmail(email) && (await store.get(mailKey(_was)))?.acct === acct.name.toLowerCase()) await store.delete(mailKey(_was));
     await listEmail(store, email, acct.name);
     return out(200, { account: shown(next) });
   }
@@ -373,11 +419,15 @@ export async function accountRoute(req, ctx, limited) {
     // is such an account, whether it has an address, whether a message left: nobody learns anything by asking.
     const who = accountName(body.name), acct = who ? await store.get(keyOf(who)) : null, said = out(200, { ok: true });
     if (!ctx.mail || !acct?.email) { await hashOf('nobody', 'nobody'); return said; }
-    const sent = (acct.mailed || []).filter((t) => now - t < 24 * 3600_000);
+    const sent = (acct.mailed || []).filter((t) => now - t < DAY);
     if (sent.length >= MAIL_DAY || (sent.length && now - sent[sent.length - 1] < MAIL_GAP)) { await hashOf('nobody', 'nobody'); return said; }
-    const code = recoveryCode();
-    await store.put(keyOf(who), { ...acct, mail: { code: await hashOf(cleanCode(code), acct.salt), until: now + MAIL_CODE }, mailed: [...sent, now] });
-    try { await ctx.mail({ to: acct.email, ...codeMail(req.site || '', acct.name, code, MAIL_CODE / 60_000) }); } catch (err) { console.error('[mail]', String(err?.message || err).slice(0, 160)); }
+    // (the code is kept once it has left: one that does not leave — its address had three messages of the fair in
+    // the last day, mails.js — takes nothing away, and the last code that came still works for its half hour)
+    const code = recoveryCode(), hash = await hashOf(cleanCode(code), acct.salt);
+    let left = ''; // (what the door of the e-mails says became of it — a mailer without that door says nothing: it left)
+    try { left = (await ctx.mail({ to: acct.email, ...codeMail(req.site || '', acct.name, code, MAIL_CODE / 60_000) })) || 'sent'; } catch (err) { console.error('[mail]', String(err?.message || err).slice(0, 160)); }
+    const was = left === 'sent' ? await store.get(keyOf(who)) : null;
+    if (was) await store.put(keyOf(who), { ...was, mail: { code: hash, until: now + MAIL_CODE }, mailed: [...(was.mailed || []).filter((t) => now - t < DAY), now] });
     return said;
   }
   const name = accountName(body.name);
@@ -391,6 +441,9 @@ export async function accountRoute(req, ctx, limited) {
     // (an address is only kept where it can be of use: on a host that sends e-mail)
     const email = ctx.mail && body.email ? cleanEmail(body.email) : '';
     if (ctx.mail && body.email && !email) return out(400, { error: 'That does not look like an e-mail address.' });
+    // (an address is one account's, however it is written: another account that has it keeps it — whoever asks is not
+    // told which. An account needs no address)
+    if (email && (await accountByEmail(store, email))) return out(409, { field: 'email', error: 'An account already has this address. Give another one — or none: an account needs no address.' });
     const salt = randomId(16), code = recoveryCode();
     const acct = { name, salt, hash: await hashOf(body.password, salt), code: await hashOf(cleanCode(code), salt), created: now, devices: [], items: [], visit: null, profile: cleanProfile(body.profile), fails: 0, lock: 0, ...(email && { email }) };
     const made = await attach(store, acct, device, now);
@@ -402,14 +455,15 @@ export async function accountRoute(req, ctx, limited) {
   // (the same answer whether the name or the password is wrong: nobody learns which names exist)
   const wrong = out(403, { error: action === 'login' ? 'Wrong name or password.' : 'Wrong name or recovery code.' });
   if (!found) { await hashOf(String(body.password || body.code || ''), 'nobody'); return wrong; }
-  if (found.lock > now) return out(429, { error: 'Too many wrong tries: this account is closed for a quarter of an hour.' }, { 'Retry-After': String(Math.ceil((found.lock - now) / 1000)) });
+  // (closed to passwords — never to the recovery code, nor to a code that was mailed: whoever tries passwords
+  // cannot keep its owner out. Those codes are twelve characters drawn at random: nobody guesses one)
+  if (action === 'login' && found.lock > now) return locked(found, now);
   const secret = action === 'login' ? String(body.password || '') : cleanCode(body.code), kept = action === 'login' ? found.hash : found.code;
   const given = secret && secret.length <= 100 ? await hashOf(secret, found.salt) : '';
   // (a new password can also be set with the code that was mailed, while it lasts)
   const byMail = action === 'reset' && !!given && !!found.mail && found.mail.until > now && sameSecret(given, found.mail.code);
   if (!given || !(sameSecret(given, kept) || byMail)) {
-    const fails = (found.fails || 0) + 1;
-    await store.put(keyOf(name), { ...found, fails: fails >= FAILS ? 0 : fails, lock: fails >= FAILS ? now + LOCK : 0 });
+    if (action === 'login') await store.put(keyOf(name), failed(found, now));
     return wrong;
   }
   let acct = found;

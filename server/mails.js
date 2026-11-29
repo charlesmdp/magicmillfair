@@ -22,22 +22,32 @@
 // with its kind (the builders of mail.js say it: { kind, args, form }) is then:
 //   · not sent at all when its kind is switched off — except the two that must always leave (LOCKED: the code to set
 //     a new password, the link to choose a first one);
+//   · not sent either when it is one of those anybody can have sent to any address — the welcome, the link to choose
+//     a password, the code (UNASKED) — and that mailbox had MAILBOX_DAY of them in the last day, whichever account
+//     asked (an address written another way is the same mailbox: mail.js canonEmail). What is paid for, and what goes
+//     to the owner, always leaves. Past ALERT_DAY of them in a day, all addresses together, the owner is told — once
+//     that day, at the address new sponsors are told at (shop.js), or else the one for the tests; nothing is held
+//     back for it;
 //   · written again with the owner's words, where some were typed for that kind;
 //   · handed to the mailer;
 //   · and noted on the list of what left: when, which kind, to whom, whether the mailer took it — or why not.
-// Nothing leaves any other way: neither the switches, nor the words, nor the list can be gone round.
+// Nothing leaves any other way: neither the switches, nor the words, nor the list can be gone round. ctx.mail says
+// what became of a message: 'sent', 'off', 'held' (a code or a link that is not sent does not take the place of
+// the last one: accounts.js).
 //
 // The list keeps no address. For an account it keeps its name — the back office shows the address that account has
 // at the moment it is looked at; for a buyer without an account, whose address is asked of Stripe for one message
 // and kept nowhere (the privacy page says so), it keeps nothing of who it was. The owner's own address is the owner's.
 //
 // Kept: `mails:set` → { off: { <kind>: true }, words: { <kind>: { <sentence>: text } }, me }; `mails:log` → the last
-// MAIL_LOG messages, [{ at, kind, form?, state: 'sent' | 'off' | 'failed', error?, test?, to (the owner's own
-// address) | acct (the name of an account; paid: at the address given at the payment, not at the account's) | guest }].
-// (Neither begins with "mail:" — those are the addresses of the accounts: accounts.js. And both have a colon in
+// MAIL_LOG messages, [{ at, kind, form?, state: 'sent' | 'off' | 'held' | 'failed', error?, test?, alert?, to (the
+// owner's own address) | acct (the name of an account; paid: at the address given at the payment, not at the
+// account's) | guest }]; `mails:to:<mailbox>` → { at: [when, in the last day] } — the mailbox by an HMAC of it with
+// the secret of the deployment, never the address; `mails:day` → { day, n, told } (the UNASKED of the day, UTC).
+// (None begins with "mail:" — those are the addresses of the accounts: accounts.js. And all have a colon in
 // their name: the Node server takes a list kept under a name without one for a board of scores of its first
 // version, and puts it away as such the next time it starts — server/index.js, `store.load`.)
-import { MAILS, buildMail, checkWords, cleanEmail } from './mail.js';
+import { MAILS, buildMail, checkWords, cleanEmail, canonEmail, mailLater } from './mail.js';
 import { PASS } from './items.js';
 import { PRICES } from './catalog.js';
 import { LEGAL } from '../src/app/legal.js';
@@ -53,6 +63,10 @@ export const LOCKED = {
 };
 /** The kinds that go to the owner (at the address given in the back office: shop.js). */
 const TO_OWNER = new Set(['ownerSale', 'ownerRefund']);
+/** The kinds anybody can have sent to any address — no payment behind them, no address proved: so many a day to one mailbox. */
+export const UNASKED = new Set(['welcome', 'invite', 'code']);
+export const MAILBOX_DAY = 3, ALERT_DAY = 500;
+const DAY = 24 * 3600_000, TODAY = 'mails:day';
 
 const settingsOf = async (store) => {
   const s = (await store.get(SET)) || {};
@@ -69,28 +83,29 @@ function noteMail(ctx, entry) {
 }
 
 /** To whom a message goes, as the list keeps it: never the address of anybody but the owner (see the top of this file). */
-async function whomOf(ctx, kind, args, to, test) {
-  if (test || TO_OWNER.has(kind)) return { to: cleanEmail(to) };
+async function whomOf(ctx, kind, args, to, test, alert) {
+  if (test || alert || TO_OWNER.has(kind)) return { to: cleanEmail(to) };
   if (!kind) return {}; // (a message that does not say what it is: nothing is known of whom it is for)
   const name = typeof args?.[1] === 'string' ? args[1] : '';
   const acct = name ? await ctx.store.get(`acct:${name.toLowerCase()}`) : null;
   return acct ? { acct: acct.name, ...(acct.email !== to && { paid: 1 }) } : { guest: 1 };
 }
 
-/** One message at the door: see the top of this file. Resolves once it has left (or was not to leave); throws what the mailer threw. */
+/** One message at the door: see the top of this file. Resolves to what became of it ('sent', 'off', 'held'); throws what the mailer threw. */
 async function leave(ctx, send, message) {
-  const { kind: its, args, form: as, test, ...mail } = message || {};
+  const { kind: its, args, form: as, test, alert, ...mail } = message || {};
   const kind = typeof its === 'string' && Object.hasOwn(MAILS, its) ? its : '', form = kind && typeof as === 'string' ? as.slice(0, 24) : '';
   // (a store that cannot be read stops no message: it leaves as its builder wrote it)
   const set = await settingsOf(ctx.store).catch(() => ({ off: {}, words: {}, me: '' }));
-  const whom = await whomOf(ctx, kind, args, mail.to, test).catch(() => ({}));
-  const note = (state, more) => noteMail(ctx, { at: ctx.now(), kind, ...(form && { form }), ...whom, state, ...(test && { test: 1 }), ...more });
+  const whom = await whomOf(ctx, kind, args, mail.to, test, alert).catch(() => ({}));
+  const note = (state, more) => noteMail(ctx, { at: ctx.now(), kind, ...(form && { form }), ...whom, state, ...(test && { test: 1 }), ...(alert && { alert: 1 }), ...more });
   if (kind && !test && set.off[kind] && !Object.hasOwn(LOCKED, kind)) {
     await note('off');
     // (the owner trying the address of the new sponsors, under "Sponsors": told why nothing comes)
     if (kind === 'ownerSale' && form === 'test') throw new Error('this kind of message is switched off (the tab “E-mails”)');
-    return;
+    return 'off';
   }
+  if (UNASKED.has(kind) && !test && !(await room(ctx, mail.to))) { await note('held'); return 'held'; }
   let leaving = mail;
   const words = kind && !test && Array.isArray(args) ? set.words[kind] : null;
   if (words && typeof words === 'object' && Object.keys(words).length) {
@@ -98,6 +113,61 @@ async function leave(ctx, send, message) {
   }
   try { await send(leaving); } catch (err) { await note('failed', { error: said(err) }); throw err; }
   await note('sent');
+  return 'sent';
+}
+
+// ---- how many messages one mailbox is sent (see the top of this file)
+const enc = new TextEncoder(), hmacs = new Map(); // secret → its key
+/** The name a mailbox is kept under: an HMAC of it with the secret of the deployment (a hash alone could be undone by trying addresses). */
+async function boxOf(ctx, to) {
+  const box = canonEmail(to);
+  if (!box) return '';
+  let secret = 'mailbox:';
+  try { secret += String((await ctx.secret?.()) || ''); } catch { /* none here: the mailbox is still not kept as it is written */ }
+  let key = hmacs.get(secret);
+  if (!key) hmacs.set(secret, (key = crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])));
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', await key, enc.encode(box)));
+  return btoa(String.fromCharCode(...mac.subarray(0, 18))).replace(/\+/g, '-').replace(/\//g, '_');
+}
+/**
+ * Is there room for one more UNASKED message to that mailbox? Then it is counted at once — so is the day's figure —
+ * before the message leaves (one at a time: two leaving together are both counted). A store that cannot be read
+ * or written holds nothing back.
+ */
+function room(ctx, to) {
+  const take = async () => {
+    const box = await boxOf(ctx, to);
+    if (!box) return true;
+    const key = `mails:to:${box}`, now = ctx.now(), had = ((await ctx.store.get(key))?.at || []).filter((t) => now - t < DAY);
+    if (had.length >= MAILBOX_DAY) return false;
+    await ctx.store.put(key, { at: [...had, now] });
+    await countDay(ctx, now);
+    return true;
+  };
+  const turn = (ctx.mailRoom || Promise.resolve()).then(take, take).catch((err) => { console.error('[mail] the messages of a mailbox', said(err)); return true; });
+  ctx.mailRoom = turn;
+  return turn;
+}
+/** One more UNASKED message today: past ALERT_DAY the owner is told, once that day. */
+async function countDay(ctx, now) {
+  const day = new Date(now).toISOString().slice(0, 10), was = (await ctx.store.get(TODAY)) || {};
+  const n = (was.day === day ? was.n || 0 : 0) + 1, told = was.day === day && !!was.told, tell = n > ALERT_DAY && !told;
+  await ctx.store.put(TODAY, { day, n, told: told || tell });
+  if (tell) await alertOwner(ctx, n);
+}
+/** The owner is told that many messages have left today for addresses nobody proved (nothing is held back for it). */
+async function alertOwner(ctx, n) {
+  const set = await settingsOf(ctx.store), to = cleanEmail((await ctx.store.get('notify'))?.email || '') || set.me;
+  if (!to) { console.error(`[mail] more than ${ALERT_DAY} welcomes, links and codes today, and no address to tell the owner at`); return; }
+  const subject = `Atomic Oasis: more than ${ALERT_DAY} welcomes, links and codes today`;
+  const text = [
+    `More than ${ALERT_DAY} messages — welcomes, links to choose a password, codes to set a new one — have left the fair today (the day of UTC), for addresses nobody had to prove were theirs. That is far more than usual: somebody may be making accounts with the addresses of other people.`,
+    `Nothing is held back for this: one address still gets ${MAILBOX_DAY} such messages a day at the most, whoever asks; payments and what goes to you always leave.`,
+    'In the back office, the tab “E-mails” lists what left lately; the welcome can be switched off there. You are told this once a day at the most.',
+  ];
+  const esc = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  mailLater(ctx, { to, subject, text: text.join('\n\n'), html: text.map((p) => `<p>${esc(p)}</p>`).join(''), alert: true });
+  console.log(`[mail] ${n} welcomes, links and codes today: the owner is told`);
 }
 
 /**
@@ -124,15 +194,15 @@ const TOO_OLD = 'This payment is too old to be refunded.';
 const notice = (site, what, name = ROBIN) => [site, name, { contact: LEGAL.contact, ...what }];
 export const ABOUT = {
   welcome: {
-    name: 'The welcome', when: 'Once, when an account is made with a password and an address — or with Google.', to: 'The address of the new account.',
+    name: 'The welcome', when: 'Once, when an account is made with a password and an address — or with Google. (One address gets three welcomes, links and codes a day at the most, whoever asks for them: the others are not sent, and the list below says so.)', to: 'The address of the new account.',
     forms: [{ id: 'welcome', name: 'The welcome', args: (site) => [site, ROBIN] }],
   },
   invite: {
-    name: 'The link to choose a first password', when: 'When an account is made with a name and an address only (“How should we call you?”, or at the moment of paying) — and again when its owner asks for the link once more. The link is good for a week, once.', to: 'The address they gave.',
+    name: 'The link to choose a first password', when: 'When an account is made with a name and an address only (“How should we call you?”, or at the moment of paying) — and again when its owner asks for the link once more. The link is good for a week, once. (Three welcomes, links and codes a day at the most to one address: a link that is not sent leaves the last one good.)', to: 'The address they gave.',
     forms: [{ id: 'invite', name: 'The link', args: (site) => [site, ROBIN, `${site}/?pw=a-link-made-up-for-this-page`, 7] }],
   },
   code: {
-    name: 'The code to set a new password', when: 'When somebody who forgot their password asks for a code by e-mail (Settings, Your account, “Forgot the password”). The code is good for half an hour, once.', to: 'The address of that account.',
+    name: 'The code to set a new password', when: 'When somebody who forgot their password asks for a code by e-mail (Settings, Your account, “Forgot the password”). The code is good for half an hour, once. (Three welcomes, links and codes a day at the most to one address: a code that is not sent leaves the last one good.)', to: 'The address of that account.',
     forms: [{ id: 'code', name: 'The code', args: (site) => [site, ROBIN, 'K7QM-2HXP-9WRT', 30] }],
   },
   pass: {
@@ -259,7 +329,7 @@ async function readLog(ctx) {
   const log = [...((await ctx.store.get(LOG)) || [])].reverse(), emails = new Map();
   for (const e of log) if (e.acct && !e.paid && !emails.has(e.acct)) emails.set(e.acct, (await ctx.store.get(`acct:${String(e.acct).toLowerCase()}`))?.email || '');
   return log.map((e) => ({
-    at: e.at, kind: e.kind || '', name: ABOUT[e.kind]?.name || 'Another message', ...(CASES[e.kind]?.[e.form] && { form: CASES[e.kind][e.form] }), state: e.state, ...(e.error && { error: e.error }), ...(e.test && { test: true }),
+    at: e.at, kind: e.kind || '', name: ABOUT[e.kind]?.name || (e.alert ? 'To you: many messages today' : 'Another message'), ...(CASES[e.kind]?.[e.form] && { form: CASES[e.kind][e.form] }), state: e.state, ...(e.error && { error: e.error }), ...(e.test && { test: true }),
     whom: e.to ? { you: true, email: e.to } : e.acct ? { account: e.acct, ...(e.paid ? { paid: true } : { email: emails.get(e.acct) || '' }) } : e.guest ? { guest: true } : {},
   }));
 }
@@ -271,7 +341,7 @@ export async function mailsRoute(req, ctx) {
   const { method, body } = req, store = ctx.store, site = req.site || '', set = await settingsOf(store);
   // (where the owner's tests go: the address given for them — or, while none was, the one the owner is told of new sponsors at)
   const notify = cleanEmail((await store.get('notify'))?.email || ''), mine = set.me || notify;
-  if (method === 'GET' || method === 'HEAD') return out(200, { mail: !!ctx.mail, me: mine, notify, kinds: Object.keys(ABOUT).map((kind) => shown(kind, set, site)), log: await readLog(ctx), keeps: MAIL_LOG });
+  if (method === 'GET' || method === 'HEAD') return out(200, { mail: !!ctx.mail, me: mine, notify, kinds: Object.keys(ABOUT).map((kind) => shown(kind, set, site)), log: await readLog(ctx), keeps: MAIL_LOG, mailbox: MAILBOX_DAY });
   if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST' });
   // (what could not be read: too long — a whole message typed to the brim, several times over —, or not what this page sends)
   if (!body || typeof body !== 'object') return out(400, { error: 'That could not be read: if it is a great many sentences at once, save a few at a time.' });

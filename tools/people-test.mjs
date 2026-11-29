@@ -188,6 +188,9 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
     off.status === 200 && shownOff.off === true && sent.length === 3 && /^Your Game Pass/.test(sent[1].subject) && offLog[1].state === 'off' && offLog[1].kind === 'welcome' && offLog[0].state === 'sent' && on.status === 200 && /^Welcome/.test(sent[2].subject), [off.status, sent.map((m) => m.subject), offLog.slice(0, 2)]);
 
   // the two that must always leave
+  // (a day later each time Ada is written to again: one address gets three welcomes, links and codes a day at the
+  // most — tools/abuse-test.mjs holds that)
+  w.clock.t += 86_400_000;
   const lockCode = await post({ kind: 'code', off: true }), lockInvite = await post({ kind: 'invite', off: true });
   kept.set('mails:set', { ...kept.get('mails:set'), off: { code: true, invite: true } }); // (…and even if the store said so)
   await ctx.mail({ to: 'ada@example.org', ...mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30) });
@@ -199,6 +202,7 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
   kept.set('mails:set', { ...kept.get('mails:set'), off: {} });
 
   // the owner's words
+  w.clock.t += 86_400_000;
   const bad = await post({ kind: 'welcome', words: { subject: 'Bienvenue {name}', intro: 'Bonjour {prenom}' } });
   const nothingKept = !kept.get('mails:set')?.words?.welcome;
   const saved = await post({ kind: 'welcome', words: { subject: ' Bienvenue,\n{name} ', intro: 'Bonjour {name} <b>& co</b>', keep1: null } });
@@ -273,7 +277,7 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
 
   // bounded
   const many = [], had = sent.length;
-  for (let i = 0; i < MAIL_LOG + 40; i++) many.push(ctx.mail({ to: 'ada@new.example', ...mail.welcomeMail(SITE, 'Ada') }));
+  for (let i = 0; i < MAIL_LOG + 40; i++) many.push(ctx.mail({ to: `ada.${i}@new.example`, ...mail.welcomeMail(SITE, 'Ada') })); // (each to an address of its own: see above)
   await Promise.all(many);
   const full = kept.get('mails:log'), left = sent.length - had;
   w.clock.t += 60_000;
