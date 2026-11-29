@@ -4,6 +4,15 @@
 // a board each (see zones/games/Notices.js), the others stay here as the history of the place.
 export const NEWS = [
   {
+    date: '29 November 2026',
+    items: [
+      ['Yours for good', 'A gondola of the big wheel, a beach hut, the backdrop of the shooting gallery, a sky village, a room of your own: each is now paid once, and yours for good. The Game Pass alone is by the month.'],
+      ['The chat talks to everyone', 'The chat now opens on "Everyone" — Tab (or the button left of the line) still switches to those nearby. In a cave it is "Nearby", as ever. Each line says when it was said, in your own time.'],
+      ['A whole class on the boards', 'Thirty pupils on one school network all get their scores on the boards. When the fair is busy for a moment, your score waits and is sent a little later — you are told when.'],
+      ['Records, checked', 'A score better than any of our own robots manage is kept for its author until it is looked at: the boards hold what can be done.'],
+    ],
+  },
+  {
     date: '26 November 2026',
     items: [
       ['The five sponsors of each attraction', 'The highest bid now keeps the panel over the board of scores, and a new board beside it lists all five sponsors — and the places still free. The golf has no star on the map any more.'],
