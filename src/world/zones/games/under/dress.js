@@ -1,9 +1,10 @@
-// Still Humming: the dress of the regions (steps 4 and 5 of the spec: §6) — what each room holds besides its tiles,
+// Still Humming: the dress of the regions (steps 4 to 7 of the spec: §6) — what each room holds besides its tiles,
 // drawn with rectangles, seeded by (room, tile), never by chance, so that every browser draws the same room:
 //
 //   wall(ctx, R)          the far wall, darker and duller than what one stands on: Shelter No. 4's cream concrete over
-//                         its green dado, Pier Road's white glazed tiles and teal band, the Glow Grotto's wet rock —
-//                         the dado and the band follow each floor
+//                         its green dado, Pier Road's white glazed tiles and teal band, the Glow Grotto's wet rock, the
+//                         lab's dull tiles and mint band, the vault's cold dark and its frost, the root shaft's earth,
+//                         the Hum's cast concrete — the dado and the bands follow each floor
 //   back(ctx, R)          the room's still decor behind its tiles: the bunks, the 500 tins, the bolted door, the
 //                         pedal generator; the station clock, the board, the posters, the stalled train, the lost
 //                         umbrellas; the toadstools and the glowing fungi, Pump 2, the pipes of the steam
