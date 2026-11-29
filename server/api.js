@@ -49,6 +49,39 @@ export function allowed(limiter, route, client, now) {
   return LIMITS[route].map(([max, window]) => limiter.allow(`${route}:${window}:${client}`, max, window, now)).every(Boolean);
 }
 
+/**
+ * The text of a request's body (a Request of the Fetch API), read no further than it may go — or null: too long.
+ * `max`: the letters it may hold (bodyMax of its path). A body that says (Content-Length) it is longer than any
+ * text of `max` letters can be — three bytes a letter at the most — is not read at all; one that does not say
+ * is read as it comes, and let go of beyond that; then, as ever, no more than `max` letters. So a stranger's
+ * 100 MB never sits in memory, and nothing an honest page sends is refused (an owner's e-mail full of accents
+ * is under 3 × max bytes).
+ */
+export async function readCapped(request, max = BODY_MAX) {
+  const most = 3 * max, said = request.headers.get('content-length');
+  if (said !== null && !(Number(said) <= most)) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader(), chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > most) { reader.cancel().catch(() => {}); return null; }
+      chunks.push(value);
+    }
+  } catch { return null; } // (the sender went away)
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
+  const text = new TextDecoder().decode(bytes);
+  return text.length <= max ? text : null;
+}
+
+/** What a body that is too long is answered (413), on both servers. */
+export const TOO_LONG = 'That is too long to be sent at once.';
+
 /** JSON text → object, or null (too long, not JSON, not an object). */
 export function parseBody(text, max = BODY_MAX) {
   if (typeof text !== 'string' || text.length > max) return null;

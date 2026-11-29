@@ -150,6 +150,8 @@ const logoUrl = (id, version, draft) => `/api/logo?slot=${encodeURIComponent(id)
 const shown = (id, s) => ({ title: s.title || '', subtitle: s.subtitle || '', url: s.url || '', logo: s.logo ? logoUrl(id, s.logo) : null, ...(s.bg && { bg: s.bg }), ...(s.url && { clicks: s.clicks || 0 }) }); // (clicks: how many times its site was opened from here)
 /** What awaits approval, as it is told: its picture is an address (`keep`: no new picture — the one already shown stays). */
 const draftOf = (id, s) => (s.draft ? { ...s.draft, logo: s.draft.logo > 0 ? logoUrl(id, s.draft.logo, true) : null, ...(s.draft.logo === -1 && { keep: true }) } : null);
+/** Which version of its picture a place shows to everybody now (what GET /api/logo serves), 0 for none: the Worker of Cloudflare keeps the picture in its cache under it. */
+export const liveLogo = async (ctx, id) => { const s = (await slotsOf(ctx))[id]; return s && s.state === 'live' && s.logo > 0 ? s.logo : 0; };
 
 const MONTH = 30.4375 * 86_400_000;
 /**

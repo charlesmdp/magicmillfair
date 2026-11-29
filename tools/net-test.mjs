@@ -33,6 +33,8 @@ import { flightOf, flightLog } from '../src/world/zones/games/WingRules.js';
 import { runOf, runLog } from '../src/ui/ArcadeRules.js';
 import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
 import { openRoom, sleepRoom, userRoom, isUserRoom, cleanRoomName } from '../server/urooms.js';
+import { Room as Relay, NAME_BURST, NAME_EVERY, EMOTE_RATE, EMOTE_BURST } from '../server/protocol.js';
+import { BODY_MAX } from '../server/api.js';
 
 // what the test servers are given: the secret that signs the notes of the runs, the administrator's key
 const SCORE_SECRET = 'test-score-secret', ADMIN_KEY = 'test-admin-key';
@@ -569,14 +571,18 @@ async function testProtocol(server) {
   const bigLeft = await a.wait((m) => m.t === 'leave' && m.id === big.id);
   check('ws: a frame over 2 KB closes the connection (1009)', bigCode === 1009 && !!bigLeft && server.alive(), bigCode);
 
-  // Flooding → disconnected, after the allowed burst (2 s × 40 messages) went through.
+  // Flooding → disconnected, after the allowed burst (2 s × 40 messages) went through: seventy at once are all
+  // answered, and the connection stays; four hundred more close it (pings, each of them answered: an emote is
+  // handed on a few times a second only — see the section 'freeze')
   const flood = new Client(port, 't1');
   await flood.hello('Flood');
-  for (let i = 0; i < 400; i++) flood.send({ t: 'e', e: 9 });
+  for (let i = 0; i < 70; i++) flood.send({ t: 'ping', c: i });
+  await until(() => flood.msgs.filter((m) => m.t === 'pong').length >= 70, 2000);
+  const relayed = flood.msgs.filter((m) => m.t === 'pong').length, stayed = flood.code === null;
+  for (let i = 0; i < 400; i++) flood.send({ t: 'ping', c: i });
   const floodCode = await Promise.race([flood.closed, sleep(3000)]);
   const floodLeft = await a.wait((m) => m.t === 'leave' && m.id === flood.id);
-  const relayed = a.msgs.filter((m) => m.t === 'e' && m.id === flood.id).length;
-  check('ws: a flooding client is disconnected (> 40 msg/s over 2 s)', Number.isInteger(floodCode) && !!floodLeft && relayed >= 70 && relayed <= 90 && server.alive(), { floodCode, relayed });
+  check('ws: a flooding client is disconnected (> 40 msg/s over 2 s)', Number.isInteger(floodCode) && !!floodLeft && relayed === 70 && stayed && server.alive(), { floodCode, relayed, stayed });
   const polite = new Client(port, 't2');
   await polite.hello('Poli');
   for (let i = 0; i < 60; i++) {
@@ -1206,7 +1212,7 @@ async function testApi({ port }) {
   res = await post('/api/run', { board: 'sky' });
   const fresh = json(res)?.run, mine = await verify(SCORE_SECRET, fresh);
   const noBoard = await post('/api/run', { board: 'nope' }), tooBig = await post('/api/run', `{"board":"sky","pad":"${'x'.repeat(6000)}"}`);
-  check('api: POST /api/run hands out a signed note of the start; unknown boards and oversized bodies are refused', res.status === 200 && mine?.b === 'sky' && Math.abs(mine.t - Date.now()) < 5000 && noBoard.status === 400 && tooBig.status === 400, [res.status, mine, noBoard.status, tooBig.status]);
+  check('api: POST /api/run hands out a signed note of the start; unknown boards and oversized bodies are refused', res.status === 200 && mine?.b === 'sky' && Math.abs(mine.t - Date.now()) < 5000 && noBoard.status === 400 && tooBig.status === 413, [res.status, mine, noBoard.status, tooBig.status]);
   // eight posts a minute per address. A score needs the note of its run, old enough for the time it claims.
   const refused = [];
   refused.push((await post('/api/scores', { board: 'sky', name: 'Nobody', score: 240000 })).status); // 1: no note
@@ -2035,6 +2041,113 @@ async function testThings({ port }) {
   a.ws.close(); b.ws.close(); far.ws.close();
   check('a thing one steers in a game — a boat of the regatta — is handed on to those near enough, carried to the hundredth, with whose it is; what has not its shape is not; a flood is cut to a few a second; who is far away is told nothing',
     got?.id === a.id && got.k === 1 && got.n === 17955 && JSON.stringify(got.d) === '[12.35,-7.89,0.5,6,120.4,2,31000,0]' && bads === 0 && flood >= 1 && flood <= 14 && farGot === 0, [got, bads, flood, farGot]);
+}
+
+// ------------------------------------------------------------------- what a stranger can make the server do
+
+async function testFreeze({ port }) {
+  // a request written by hand: its body in pieces, said long (Content-Length) or not (sent as it comes) — what comes
+  // back, or status 0 when the server hung up before answering
+  const send = (target, { method = 'POST', headers = {}, pieces = [], said = true, from } = {}) => new Promise((resolve) => {
+    const size = pieces.reduce((n, c) => n + Buffer.byteLength(c), 0);
+    const req = http.request({ host: '127.0.0.1', port, path: target, method, agent: false, ...(from && { localAddress: from }), headers: { 'content-type': 'application/json', ...(said ? { 'content-length': size } : { 'transfer-encoding': 'chunked' }), ...headers } }, (res) => {
+      const got = [];
+      res.on('data', (d) => got.push(d));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(got).toString() }));
+    });
+    req.setTimeout(8000, () => req.destroy(new Error('timeout')));
+    req.on('error', (err) => resolve({ status: 0, error: err.code || String(err) }));
+    (async () => { for (const c of pieces) { if (req.destroyed) return; req.write(c); await sleep(0); } req.end(); })();
+  });
+  const of = (n, unit = 'x') => [JSON.stringify({ action: 'signin', name: unit.repeat(n) })];
+  const pieces = (text, size) => Array.from({ length: Math.ceil(text.length / size) }, (_, i) => text.slice(i * size, (i + 1) * size));
+  // …and one that says it brings `declared` bytes and brings one kilobyte of them: what comes back without the rest
+  // (status 0: nothing within four seconds — the server waits for what was said). The local runtime of Cloudflare
+  // takes in each request whole before the Worker sees it (the edge does not): there, it is sent whole — 2 MB at the most
+  const promise = (target, declared, headers = {}) => (CF ? send(target, { headers, pieces: pieces('p'.repeat(Math.min(declared, 2_000_000)), 65536) }) : new Promise((resolve) => {
+    const t = Date.now(), req = http.request({ host: '127.0.0.1', port, path: target, method: 'POST', agent: false, headers: { 'content-type': 'application/json', 'content-length': declared, ...headers } }, (res) => { resolve({ status: res.statusCode, took: Date.now() - t }); req.destroy(); });
+    req.setTimeout(4000, () => { resolve({ status: 0, took: Date.now() - t }); req.destroy(); });
+    req.on('error', (err) => resolve({ status: 0, error: err.code || String(err) }));
+    req.write(`{"pad":"${'p'.repeat(1000)}`);
+  }));
+  // bodies over the limit of their path (4,096 letters for most): said to be (Content-Length) or not, a little over
+  // or far over — refused with 413; never read further than three times the limit (a letter is three bytes at the
+  // most), and not at all when they say they are longer: 100 MB announced are answered at once
+  const said = await promise('/api/account', 100_000_000), scores = await promise('/api/scores', 100_000_000), little = await send('/api/account', { pieces: of(BODY_MAX * 2) });
+  const unsaid = await send('/api/account', { pieces: pieces(of(BODY_MAX * 2)[0], 1000), said: false }), far = await send('/api/account', { pieces: pieces(of(BODY_MAX * 20)[0], 8192), said: false });
+  const after = await request(port, '/api/status');
+  check('freeze: a body over the limit of its path is refused with 413 — one that says it is far over (100 MB), at once and unread, for the scores too; a little over or far over, said to be or not —, and the server answers the next call at once',
+    said.status === 413 && scores.status === 413 && little.status === 413 && unsaid.status === 413 && [413, 0].includes(far.status) && after.status === 200, { said: said.status, scores: scores.status, little: little.status, unsaid: unsaid.status, far: far.status, after: after.status });
+  // …but what honest pages send is never refused for its length: an owner's e-mail of 40,000 accented letters (80 KB,
+  // under the 48,000 letters of /api/mails), a score of 390,000 letters (the log of a long game)
+  const admin = { authorization: `Bearer ${ADMIN_KEY}` };
+  const mail = await send('/api/mails', { headers: admin, pieces: [JSON.stringify({ kind: 'no-such-kind', words: { hello: 'é'.repeat(40_000) } })], from: '127.0.0.62' }), score = await send('/api/scores', { pieces: [JSON.stringify({ board: 'sky', name: 'Long Game', score: 1, log: 'A'.repeat(390_000) })], from: '127.0.0.62' });
+  check('freeze: …and what honest pages send is never refused for its length: an owner\'s e-mail of 40,000 accented letters (80 KB), a score with a log of 390,000 letters',
+    ![413, 0].includes(mail.status) && ![413, 0].includes(score.status), { mail: [mail.status, mail.body.slice(0, 80)], score: [score.status, score.body.slice(0, 80)] });
+  // Stripe's door: what does not say it is signed is not even read — whatever page of whatever site sends it
+  const unsigned = await promise('/api/stripe/webhook', 200_000), fromPage = await promise('/api/stripe/webhook', 200_000, { origin: 'https://another-site.example' });
+  const longSig = await promise('/api/stripe/webhook', 200_000, { 'stripe-signature': `t=1,v1=${'a'.repeat(700)}` }), plain = await send('/api/stripe/webhook', { pieces: ['{}'] });
+  const heavy = await send('/api/stripe/webhook', { headers: { 'stripe-signature': 't=1,v1=ab' }, pieces: [JSON.stringify({ pad: 'p'.repeat(300_000) })] });
+  check('freeze: the Stripe webhook takes nothing that does not carry a signature of 600 letters at the most — 400 at once, its body unread, from curl or from any page of another site —; a signed one is read up to 256 KiB (413 beyond)',
+    unsigned.status === 400 && fromPage.status === 400 && longSig.status === 400 && plain.status === 400 && /Not from Stripe/.test(plain.body) && heavy.status === 413, [unsigned.status, fromPage.status, longSig.status, plain.status, heavy.status]);
+  // the ways of asking that nothing of the game uses
+  const put = await request(port, '/api/scores', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' }), patch = await request(port, '/api/account', { method: 'PATCH', body: '{}' }), options = await request(port, '/api/status', { method: 'OPTIONS' });
+  check('freeze: PUT, PATCH, OPTIONS… are answered 405 — the game only ever asks with GET, HEAD, POST and DELETE', [put, patch, options].every((r) => r.status === 405 && r.headers.allow === 'GET, HEAD, POST, DELETE'), [put.status, patch.status, options.status, put.headers.allow]);
+  // a stranger's site is read by whoever answers /api (on Cloudflare the Worker itself): an address it will not go
+  // to, asked any other way than POST, and how often one address may ask
+  const PEEKER = '127.0.0.61', peek = (body, method = 'POST') => request(port, '/api/sponsor/peek', { method, headers: { 'content-type': 'application/json' }, ...(method === 'POST' && { body: JSON.stringify(body) }), from: PEEKER });
+  const peeks = [];
+  for (let i = 0; i < 7; i++) peeks.push((await peek({ url: 'https://localhost/' })).status);
+  const peekGet = await peek(null, 'GET');
+  check('freeze: a sponsor\'s site read for their form is answered by the Worker on Cloudflare, by the Node server here — refused addresses (400), POST only (405), six a minute from one address (429)',
+    peeks.slice(0, 6).every((s) => s === 400) && peeks[6] === 429 && peekGet.status === 405, { peeks, get: peekGet.status });
+  // a picture shown to everybody is read once (on Cloudflare: kept in the cache of the edge — the notebook only says
+  // which version is shown), and is gone at once with its place all the same
+  const admin2 = { authorization: `Bearer ${ADMIN_KEY}`, 'content-type': 'application/json' };
+  const filled = await request(port, '/api/sponsors', { method: 'POST', headers: admin2, body: JSON.stringify({ slot: 'gondola:13', set: { title: 'Cached Kites', subtitle: 'shown to everybody', url: 'https://kites.example', logo: PNG } }) });
+  const at = JSON.parse((await request(port, '/api/shop')).body.toString()).slots['gondola:13']?.logo || '/nowhere';
+  const first = await request(port, at), second = await request(port, at);
+  const freed = await request(port, '/api/sponsors?slot=gondola:13', { method: 'DELETE', headers: admin2 }), gone = await request(port, at);
+  check('freeze: a picture shown to everybody is served the same each time — on Cloudflare from the cache of the edge the second time — and is gone at once when its place is freed',
+    filled.status === 200 && first.status === 200 && second.status === 200 && second.body.equals(Buffer.from(PNG, 'base64')) && second.headers['content-type'] === 'image/png' && /public/.test(second.headers['cache-control'] || '')
+    && (!CF || second.headers['cf-cache-status'] === 'HIT') && freed.status === 200 && gone.status === 404, { filled: filled.status, at, first: first.status, second: [second.status, second.headers['cf-cache-status']], freed: freed.status, gone: gone.status });
+  // the rooms: a page that says hello under name after name has only NAME_BURST names looked up at once, then one
+  // every NAME_EVERY ms (the last asked for); one that waves without end has EMOTE_BURST waves handed on, then EMOTE_RATE a second
+  const seer = new Client(port, 'flood-names'), namer = new Client(port, 'flood-names');
+  await seer.hello('Seer', 1);
+  await namer.hello('Namer', 2);
+  const renamedAt = [], started = Date.now();
+  seer.ws.on('message', (d) => { try { const m = JSON.parse(d.toString()); if (m.t === 'join' && m.id === namer.id && /^P[iou]ng$/.test(m.name)) renamedAt.push([Date.now() - started, m.name]); } catch { /* not ours */ } });
+  for (let i = 0; i < 30; i++) { namer.send({ t: 'hello', name: ['Ping', 'Pong', 'Pung'][i % 3], color: 2, v: 2 }); await sleep(50); }
+  const during = renamedAt.length;
+  await until(() => renamedAt.length > during && renamedAt[renamedAt.length - 1][1] === 'Pung', NAME_EVERY + 1500);
+  check(`freeze: thirty names in a second and a half from one connection — ${NAME_BURST} are looked up at once, the rest wait, and the last one asked for is worn ${NAME_EVERY / 1000} s later at the most (it was one lookup of the notebook each)`,
+    during >= 1 && during <= NAME_BURST + 1 && renamedAt[renamedAt.length - 1]?.[1] === 'Pung' && renamedAt[renamedAt.length - 1][0] < 1500 + NAME_EVERY + 1000, renamedAt);
+  const waver = new Client(port, 'flood-names');
+  await waver.hello('Waver', 3);
+  await sleep(100);
+  for (let i = 0; i < 40; i++) waver.send({ t: 'e', e: 1 + (i % 8) });
+  await sleep(500);
+  const waved = seer.msgs.filter((m) => m.t === 'e' && m.id === waver.id).length;
+  await sleep(600);
+  waver.send({ t: 'e', e: 2 });
+  const again = await until(() => seer.msgs.filter((m) => m.t === 'e' && m.id === waver.id).length > waved, 1500);
+  seer.ws.close(); namer.ws.close(); waver.ws.close();
+  check(`freeze: forty waves at once from one visitor — ${EMOTE_BURST} are handed on to the room, then ${EMOTE_RATE} a second; the visitor is not dropped, and waves again a moment later`,
+    waved >= EMOTE_BURST && waved <= EMOTE_BURST + 2 && again && waver.code === null, { waved, again, code: waver.code });
+  if (CF) return;
+  // …and the relay itself, where each lookup can be counted (the same relay on both servers)
+  const asked = [], sent = [];
+  const relay = new Relay({ max: 8, tick: 50, now: () => Date.now(), send: (c, text) => sent.push(text), drop: () => {}, named: (dev, name) => { asked.push(name); return Promise.resolve(true); } });
+  const conn = {};
+  relay.add(conn, undefined, { ip: '10.0.0.1' });
+  for (let i = 0; i < 60; i++) relay.receive(conn, JSON.stringify({ t: 'hello', name: `Name ${i % 7}`, color: 1, v: 2 })); // (60: under the flood limit of a connection)
+  await sleep(50);
+  const soon = asked.length;
+  await sleep(NAME_EVERY + 300);
+  const welcome = sent.find((t) => t.includes('"welcome"')), worn = relay.players.get(conn).name;
+  check(`freeze: the relay looks up ${NAME_BURST} names at once and then one every ${NAME_EVERY / 1000} s for a connection, whatever it sends — the last name asked for is the one worn (60 hellos at once: ${soon} lookups, then ${asked.length})`,
+    soon <= NAME_BURST && asked.length <= NAME_BURST + 2 && !!welcome && worn === 'Name 3' && asked[asked.length - 1] === 'Name 3', { soon, asked, worn });
 }
 
 async function testAccounts({ port }) {
@@ -3196,6 +3309,7 @@ try {
     await section('chatlog', () => testChatLog(server));
     await section('decency', () => testDecency(server));
     await section('things', () => testThings(server));
+    await section('freeze', () => testFreeze(server));
     await section('cloudflare', () => testCloudflare(server, fx));
     await section('crowd', () => testCrowd(startWorker, fx.dist));
     await section('moderation', () => testModeration(startWorker, fx.dist));
@@ -3224,6 +3338,7 @@ try {
     await section('chatlog', () => testChatLog(server));
     await section('decency', () => testDecency(server));
     await section('things', () => testThings(server));
+    await section('freeze', () => testFreeze(server));
     await section('crowd', () => testCrowd(startServer, fx.dist));
     await section('moderation', () => testModeration(startServer, fx.dist));
     await section('visitors', () => testVisitors(startServer, fx.dist));

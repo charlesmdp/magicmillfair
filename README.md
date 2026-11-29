@@ -699,7 +699,9 @@ a `.ico`, an SVG, where the browser reads them —, fitted within 512 pixels, ke
 90 KB, and put in the field of the logo as if it had been chosen by hand; where it cannot, the words are
 filled all the same and the form says "No usable icon found: upload yours." One address may ask six times a
 minute and thirty an hour, everybody together 1,500 times a day (`LIMITS.peek`, `LIMITS.peekDay`). What it
-costs: one request to the server for each press of the button, and nothing kept.
+costs: one request to the server for each press of the button, and nothing kept — a page made to keep the
+server busy is read in milliseconds all the same, and on Cloudflare it is the Worker that goes to the site and
+reads the page, not the notebook (see *What a stranger can make the server do*).
 
 **The Trading Post** is where sponsors do business: on the north side of the plaza at the foot of the
 pier — on everybody's way to the games, and a long way from where one arrives. A red and white kiosk, its
@@ -1453,6 +1455,45 @@ played: a program that plays well still gets on the board; what stops that is th
 courses (the Sky Stones, the quad race, the slide) are not played again — a course is the whole world, not a
 booth: they keep their bounds in time (see *Known limits*).
 
+**What a stranger can make the server do.** Every call of the API ends in one place — on Cloudflare the
+notebook, the one object that every purchase, every score, every door of a room and every name worn waits
+for. A stranger needs no account to send it something, so what they send must cost it little, and nothing it
+reads may take long:
+- **a body is read no further than its path allows**, and before anything else: 4,096 letters for most calls,
+  180,000 for what a sponsor sends (its picture with it: the form keeps that under 90 KB), 262,144 for
+  Stripe, 400,000 for a score (the log of a long game), 48,000 for the owner's e-mails. A body that says
+  (Content-Length) it is longer than that many letters can be — three bytes a letter at the most — is
+  answered 413 at once, unread; one that does not say is read as it comes and let go of beyond that; then, as
+  ever, no more than its letters (`readCapped` in `server/api.js`, `readBody` in `server/index.js`: the same
+  rule on both servers). On Cloudflare the Worker reads it before handing it on: an upload of 100 MB never
+  reaches the notebook, nor sits whole in memory anywhere;
+- **only the ways of asking that the game uses** — GET, HEAD, POST and DELETE; anything else is 405;
+- **Stripe's door** (`POST /api/stripe/webhook`: Stripe is no browser, so any page of any site may send there)
+  takes nothing that does not carry a Stripe-Signature of 600 characters at the most — 400, unread. Another
+  site cannot make a browser send that header; a signed body is read up to 256 KiB;
+- **a stranger's page** (the sponsor's form that fills itself — *The shop*, above —: `server/peek.js`) is read in a few passes,
+  each going on from where the one before stopped. A page made of what never ends — a tag, a quote, a comment,
+  a script — is read in milliseconds where it took up to a minute; an icon made of comments and nothing else
+  is told to be no picture at once, where forty comments took hours. On Cloudflare the page is fetched and
+  read by the Worker itself, never by the notebook, which only counts how often each address asks;
+- **a picture shown to everybody** (`GET /api/logo`) is answered from Cloudflare's cache once it has been read:
+  the notebook only says which version of it is shown now, and nothing is decoded again (a picture taken
+  down is gone at once all the same);
+- **the door is waited for three seconds** at the most: a notebook that has not answered by then is taken for
+  one that cannot be reached — the newcomer comes in, as before (the room has its own limit), but not into a
+  room a player made;
+- **in a room**, besides the forty messages a second and the 2 KB a message of every connection: a hello under
+  a new name is looked up three times in a row at the most, then once every two seconds — the last name asked
+  for —; emotes are handed on four a second from one visitor, eight in a row (more is not relayed, and nobody
+  is dropped for it);
+- **what the server asks of others** — Stripe, Google, Cloudflare's e-mail — is given up after ten seconds;
+- **a page that found no server** because it could not reach it, or because it was in trouble (5xx), asks again
+  thirty seconds later (then one minute, two… five at the most), instead of going on without one until it is
+  reloaded; a site of plain files (404) is not asked again.
+Left as they were: the rate limits are counted per address, an IPv6 address being one address like any other
+(not its whole network), in the notebook's memory — they start again when it does; and the Worker sets no
+CPU limit of its own (`limits.cpu_ms` in `wrangler.jsonc`): Cloudflare's default stands.
+
 ### What is released, new versions, the back office
 
 **The switches.** The code of a novelty is delivered switched off; the owner switches it on, and every
@@ -1748,13 +1789,13 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 |---|---|
 | `npm run bake` | bakes the world, the statue and the textures again |
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
-| `npm test` | 278 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, a beach hut by the month and for good, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password), the rooms that players make (bought, entered with a ticket, their own boards, asleep when unpaid, freed) |
-| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections (213 in all) |
+| `npm test` | 289 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, a beach hut by the month and for good, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password), the rooms that players make (bought, entered with a ticket, their own boards, asleep when unpaid, freed) |
+| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (223 in all) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
 | `node tools/extras-test.mjs`, `node tools/slide-test.mjs`, `node tools/pond-test.mjs`, `node tools/boats-test.mjs`, `node tools/hill-test.mjs`, `node tools/crack-test.mjs`, `node tools/hollow-test.mjs`, `node tools/games-test.mjs` | the lab's own checks of its extras and of each of its games — the last one plays them in the running game, in a browser (see `lab/INTEGRATION.md`) |
 | `node tools/people-test.mjs` | the owner's two tabs of the back office, without a browser: every e-mail built in 10,668 ways still says byte for byte what it said before its words could be changed; a sentence typed changes that sentence and nothing else; what is typed is never markup; a broken placeholder breaks no message; the door every message leaves by (a kind switched off, the two that are always sent, the list of what left: two hundred lines, no address but the owner's); the accounts read a few hundred at a time; and, on the Node server, the list, its filters, its pages, the table for a spreadsheet — for the owner and nobody else (36 checks) |
 | `node tools/wall-test.mjs` | the wall of the companions, without a browser (`layout/plaquewall.js`): its galleries in the cliff, its stair walked with the real collision, its 324 plates and the plaques the server sells for them — while its switch is on; off, nothing of it is there |
-| `node tools/peek-test.mjs` | the form of a sponsor that fills itself from the sponsor's site (`server/peek.js`), without a browser and without the web — stand-in sites are handed to the server in place of `fetch`: the three things found on a typical page, on a page that only has a title, icons named by relative addresses, a site that sends elsewhere (three times, not four, never somewhere the server will not go), every address that is refused before anything is fetched, a page too big, a site too slow, markup in what a page says, what goes with a request and what comes back, how often one may ask (29 checks) |
+| `node tools/peek-test.mjs` | the form of a sponsor that fills itself from the sponsor's site (`server/peek.js`), without a browser and without the web — stand-in sites are handed to the server in place of `fetch`: the three things found on a typical page, on a page that only has a title, icons named by relative addresses, a site that sends elsewhere (three times, not four, never somewhere the server will not go), every address that is refused before anything is fetched, a page too big, a site too slow, markup in what a page says, what goes with a request and what comes back, pages and icons made to keep the server busy (read in milliseconds, each with its bound), how often one may ask (32 checks) |
 | `node tools/offers-test.mjs` | the six cards of the Game Pass and the six of an account, without a browser: when each is due (those of an account between those of the Game Pass), that who comes back after a while gets the last one that is due and not the others, that each says something of its own and fits its card (the cards in the running game: `npm run test:shop`) (9 checks) |
 | `node tools/waves-test.mjs`, `node tools/lava-test.mjs`, `node tools/hive-test.mjs`, `node tools/flip-test.mjs`, `node tools/spiral-test.mjs`, `node tools/cars-test.mjs`, `node tools/golf-test.mjs`, `node tools/tunes-test.mjs`, `node tools/play-test.mjs` | the checks of the seven games with a gate — the rules of each (its bot plays it; the line of its board is held against `server/scores.js`), their music, and the seven played in the running game, in a browser, each switched on the way the game does it (see `lab/GAMES.md`) |
 | `npm run test:load` | a crowd at the door, with the real rules: 600 connections arrive in twenty seconds and walk (everybody gets in, rooms of about fifty, the lists say what is true, a state reaches the neighbours in time), 230 more follow one link (that room holds 200, never one more; the relay refuses whoever comes without asking; the owner still gets in), then most leave (the rooms that have emptied are offered a livelier one, nobody is moved or cut off) — 11 checks; `-- --cloudflare` plays it against the real Worker in the local Workers runtime, `-- --visitors=400` changes the crowd |

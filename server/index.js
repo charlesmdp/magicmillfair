@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
 import { Room, MAX_FRAME, NEAR, RANGE, cleanRoom, originAllowed, parseOrigins } from './protocol.js';
-import { Limiter, LIMITS, BODY_MAX, allowed, parseBody, mayPost, bodyMax } from './api.js';
+import { Limiter, LIMITS, BODY_MAX, allowed, parseBody, mayPost, bodyMax, TOO_LONG } from './api.js';
 import { stripeConfig } from './stripe.js';
 import { restMailer } from './mail.js';
 import { googleConfig } from './google.js';
@@ -235,15 +235,21 @@ const api = {
   },
 };
 
-// The text of a small request body (null when it is too long).
+// The text of a small request body: `max` letters at the most, as on Cloudflare (readCapped of api.js) — null when
+// it is longer, or when the request is gone before its end.
 function readBody(req, max = BODY_MAX) {
   return new Promise((resolve) => {
+    // (one that says it is longer than any text of `max` letters can be — three bytes a letter — is not read at all:
+    // it is answered at once)
+    const most = 3 * max;
+    if (Number(req.headers['content-length']) > most) return resolve(null);
     let size = 0;
     const chunks = [];
     // (what comes after the limit is read and dropped, so that the answer can still be sent; far too much: hang up)
-    req.on('data', (c) => { size += c.length; if (size > Math.max(max * 4, BODY_MAX * 64)) req.destroy(); else if (size <= max) chunks.push(c); });
-    req.on('end', () => resolve(size > max ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('data', (c) => { size += c.length; if (size > Math.max(max * 4, BODY_MAX * 64)) req.destroy(); else if (size <= most) chunks.push(c); });
+    req.on('end', () => { const text = size > most ? null : Buffer.concat(chunks).toString('utf8'); resolve(text !== null && text.length <= max ? text : null); });
     req.on('error', () => resolve(null));
+    req.on('close', () => resolve(null)); // (after its end this changes nothing; before it, nobody waits for the answer any more)
   });
 }
 
@@ -252,18 +258,25 @@ async function onApi(req, res, pathname, query) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   const client = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
   const reading = req.method === 'GET' || req.method === 'HEAD';
-  // (Stripe is no browser: what it sends is told by its signature, not by where it comes from)
+  // (nothing of the game asks in any other way)
+  if (!reading && req.method !== 'POST' && req.method !== 'DELETE') return json(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST, DELETE' });
+  // (Stripe is no browser: what it sends is told by its signature, not by where it comes from — and what does not
+  // say it is signed is not even read)
   if (!reading && pathname !== '/api/stripe/webhook' && !mayPost(req.headers.origin, host, ALLOWED_ORIGINS)) return json(403, { error: 'Forbidden.' });
+  if (pathname === '/api/stripe/webhook' && req.method === 'POST') { const signed = String(req.headers['stripe-signature'] || ''); if (!signed || signed.length > 600) return json(400, { error: 'Not from Stripe.' }); }
   if (pathname === '/api/npc') {
     if (req.method !== 'POST') return json(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
     if (!NPC.apiKey) return json(501, { reply: null, error: 'No model is configured for the characters.' });
-    const talk = cleanTalk(parseBody(await readBody(req)));
+    const text = await readBody(req);
+    if (text === null) return json(413, { error: TOO_LONG });
+    const talk = cleanTalk(parseBody(text));
     if (!talk) return json(400, { error: 'Not a conversation.' });
     if (!allowed(limiter, 'npc', client) || !limiter.allow('npc:day', ...LIMIT_DAY)) return json(429, { reply: null, error: 'Too many requests.' }, { 'Retry-After': '60' });
     return json(200, { reply: await npcReply(NPC, talk) });
   }
   const bearer = bearerKey(req.headers.authorization);
   const max = bodyMax(pathname), raw = reading ? null : await readBody(req, max);
+  if (!reading && raw === null) return json(413, { error: TOO_LONG });
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (req.socket.encrypted ? 'https' : 'http');
   const out = await route({
     method: req.method, path: pathname, query: new URLSearchParams(query), client,

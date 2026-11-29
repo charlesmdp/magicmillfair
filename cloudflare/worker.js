@@ -2,6 +2,12 @@
 // this script only answers /ws (multiplayer presence), /api/presence, /api/scores (the leaderboards),
 // /api/npc (the characters one can talk to) and /healthz.
 //
+// What a stranger can send costs the game little (see "What a stranger can make the server do" in the README):
+// a body is read here, before anything is handed on, and no further than its path allows (readCapped); a
+// stranger's page is fetched and read here (peek.js), not by the notebook every call of the game waits for; a
+// picture shown to everybody is answered from Cloudflare's cache; and a connection waits KNOCK_MS for the door at
+// the most.
+//
 // Each room is a Durable Object running the very relay of the Node server (../server/protocol.js). It is
 // written to sleep whenever nobody moves: connections stay open while the object hibernates, the clients'
 // pings are answered by Cloudflare itself, and what a newcomer must know about each visitor travels in the
@@ -24,7 +30,7 @@
 // owner (who always gets in) — one question, answered at once.
 import { DurableObject } from 'cloudflare:workers';
 import { Room as Relay, MAX_FRAME, NEAR, RANGE, BLAST_EVERY, cleanRoom, originAllowed, parseOrigins } from '../server/protocol.js';
-import { Limiter, LIMITS, BODY_MAX, allowed, parseBody, mayPost, bodyMax } from '../server/api.js';
+import { Limiter, LIMITS, allowed, parseBody, mayPost, bodyMax, readCapped, TOO_LONG } from '../server/api.js';
 import { stripeConfig } from '../server/stripe.js';
 import { restMailer } from '../server/mail.js';
 import { googleConfig } from '../server/google.js';
@@ -37,6 +43,8 @@ import { isUserRoom } from '../server/urooms.js';
 import { randomId, sameSecret, bearerKey } from '../server/token.js';
 import { NPC_MODEL, cleanTalk, npcReply } from '../server/npc.js';
 import { adminOf, looksNamed, nameAdmin } from '../server/admins.js';
+import { mayPeek, peekAnswer } from '../server/peek.js';
+import { liveLogo } from '../server/shop.js';
 import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
 
 const BUILD = 'X-Fair-Build'; // which version of the game is online: read by the Worker from its own files, told to the notebook
@@ -50,11 +58,13 @@ const AGAIN_MS = 5 * 60_000; // …and again after this long, changed or not, wh
 const NOTEBOOK = '~api'; // the object that keeps the scores (room names are [a-z0-9_-] only)
 const GEO = 'X-Fair-Geo'; // where a request comes from, as Cloudflare knows it: set by the Worker below, and by nobody else
 // The request, handed on to an object with where it comes from (whatever the caller wrote in that header is dropped).
-const withGeo = (request, url) => {
+// `body`: its text, when it has been read already (readCapped) — handed on in place of what is left of it.
+const withGeo = (request, url, body = null) => {
   const headers = new Headers(request.headers), cf = request.cf || {};
   const geo = packGeo(cleanGeo({ cc: cf.country, city: cf.city, region: cf.region }));
   if (geo) headers.set(GEO, geo); else headers.delete(GEO);
   for (const name of [BUILD, MAX, PASS, WEAR, MUTE, HOST]) headers.delete(name);
+  if (body !== null) { headers.delete('Content-Length'); headers.delete('Transfer-Encoding'); return new Request(url || request.url, { method: request.method, headers, body }); }
   return new Request(url || request.url, new Request(request, { headers }));
 };
 
@@ -189,6 +199,8 @@ export class Room extends DurableObject {
       const ok = allowed(limiter, 'npc', client) && limiter.allow('npc:day', ...LIMITS.npcDay);
       return Response.json({ ok });
     }
+    // …may it have a site read once more? (the Worker reads it: peek.js)
+    if (url.pathname === '/peek') return Response.json({ ok: mayPeek(limiter, client) });
     // (`list`: every record whose key begins with `prefix`, as [[key, value]…] — the back office lists the accounts with
     // it, a few at a time with { after, limit }: the `limit` first ones, by key, after the key `after`)
     const store = { get: (key) => this.ctx.storage.get(key), put: (key, value) => this.ctx.storage.put(key, value), delete: (key) => this.ctx.storage.delete(key), list: async (prefix = '', { after = '', limit = 0 } = {}) => [...(await this.ctx.storage.list({ prefix, ...(after && { startAfter: after }), ...(limit > 0 && { limit }) }))] };
@@ -264,11 +276,16 @@ export class Room extends DurableObject {
     if (url.pathname === '/ban') return Response.json({ added: await addBan({ store, now: () => Date.now(), push: (message) => this.tellRooms(JSON.stringify(message)) }, (await request.json().catch(() => null)) || {}) }); // (push: a silence on a sponsor changes what the others see — bans.js)
     if (url.pathname === '/admin-key') return Response.json({ who: await adminOf(store, '', ((await request.json().catch(() => null)) || {}).key) });
     if (url.pathname === '/promote') return Response.json({ made: await nameAdmin(store, (await request.json().catch(() => null)) || {}, Date.now()) });
+    // (which version of its picture a place shows to everybody now: the Worker answers GET /api/logo from its cache with it)
+    if (url.pathname === '/logo-of') return Response.json({ v: await liveLogo(ctx, url.searchParams.get('slot') || '') });
     const reading = request.method === 'GET' || request.method === 'HEAD';
     let body = null, raw = null;
     if (!reading) {
-      const max = bodyMax(url.pathname), text = await request.text();
-      if (text.length <= max) { raw = text; body = parseBody(text, max); }
+      // (read by the Worker already, no further than its path allows — and here again, in case anything else comes)
+      const max = bodyMax(url.pathname);
+      raw = await readCapped(request, max);
+      if (raw === null) return Response.json({ error: TOO_LONG }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
+      body = parseBody(raw, max);
     }
     const bearer = bearerKey(request.headers.get('Authorization'));
     const out = await route({
@@ -355,7 +372,7 @@ export class Room extends DurableObject {
   // Reached through the Worker below: a WebSocket handshake, a head count, or the notebook.
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/') || ['/limit', '/knock', '/ban', '/admin-key', '/promote', '/room', '/wardrobe', '/named', '/said'].includes(url.pathname)) return this.api(request, url);
+    if (url.pathname.startsWith('/api/') || ['/limit', '/peek', '/logo-of', '/knock', '/ban', '/admin-key', '/promote', '/room', '/wardrobe', '/named', '/said'].includes(url.pathname)) return this.api(request, url);
     if (url.pathname === '/hush') {
       // the notebook says who is kept out in silence from now on, or no longer (not reachable from outside)
       const w = (await request.json().catch(() => null)) || {};
@@ -446,12 +463,16 @@ export class Room extends DurableObject {
 }
 
 // A connection is about to enter a room: is this address or this device kept out, how many may the room hold,
-// is this the owner, is that name a room at all? The notebook knows (asked once per connection).
+// is this the owner, is that name a room at all? The notebook knows (asked once per connection) — and is waited
+// for KNOCK_MS at the most: a notebook that does not answer by then is one that cannot be reached.
+const KNOCK_MS = 3000;
 async function knockAt(env, ip, dev, room, pass, ticket = '') {
+  let timer = 0;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, KNOCK_MS, null); });
   try {
-    const res = await env.ROOMS.get(env.ROOMS.idFromName(NOTEBOOK)).fetch(new Request(`https://notebook/knock?ip=${encodeURIComponent(ip)}&dev=${encodeURIComponent(dev)}&room=${encodeURIComponent(room)}&pass=${encodeURIComponent(pass)}&ticket=${encodeURIComponent(ticket)}`));
-    return (await res.json()) || {};
-  } catch { return {}; } // (the notebook cannot be reached: let them in — the room has its own limit)
+    const asked = env.ROOMS.get(env.ROOMS.idFromName(NOTEBOOK)).fetch(new Request(`https://notebook/knock?ip=${encodeURIComponent(ip)}&dev=${encodeURIComponent(dev)}&room=${encodeURIComponent(room)}&pass=${encodeURIComponent(pass)}&ticket=${encodeURIComponent(ticket)}`)).then((res) => res.json());
+    return (await Promise.race([asked, late])) || {};
+  } catch { return {}; } finally { clearTimeout(timer); } // (the notebook cannot be reached: let them in — the room has its own limit)
 }
 // Said on an ordinary socket, closed at once (it never becomes one of a room's connections).
 function turnedAway(text, code, reason) {
@@ -463,7 +484,7 @@ function turnedAway(text, code, reason) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/ws') {
       if (!env.ROOMS) return new Response('Multiplayer presence is not configured.\n', { status: 501 });
@@ -498,27 +519,55 @@ export default {
     }
     if (url.pathname.startsWith('/api/')) {
       const json = (status, body, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
-      const post = request.method === 'POST', reading = request.method === 'GET' || request.method === 'HEAD';
-      // (Stripe is no browser: what it sends is told by its signature, not by where it comes from)
-      if (!reading && url.pathname !== '/api/stripe/webhook' && !mayPost(request.headers.get('Origin'), url.host, parseOrigins(env.ALLOWED_ORIGINS))) return json(403, { error: 'Forbidden.' });
+      const post = request.method === 'POST', reading = request.method === 'GET' || request.method === 'HEAD', hook = url.pathname === '/api/stripe/webhook';
+      // (nothing of the game asks in any other way)
+      if (!reading && !post && request.method !== 'DELETE') return json(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST, DELETE' });
+      // (Stripe is no browser: what it sends is told by its signature, not by where it comes from — and what does not
+      // say it is signed is not even read: a page of another site can make its visitors send anything here, but
+      // never with that header)
+      if (!reading && !hook && !mayPost(request.headers.get('Origin'), url.host, parseOrigins(env.ALLOWED_ORIGINS))) return json(403, { error: 'Forbidden.' });
+      if (hook && post) { const signed = request.headers.get('Stripe-Signature') || ''; if (!signed || signed.length > 600) return json(400, { error: 'Not from Stripe.' }); }
       if (!env.ROOMS) return json(501, { error: 'Not configured.' });
+      // a body is read here, no further than its path allows — one that is too long is never handed on
+      const text = reading ? null : await readCapped(request, bodyMax(url.pathname));
+      if (!reading && text === null) return json(413, { error: TOO_LONG });
       const notebook = env.ROOMS.get(env.ROOMS.idFromName(NOTEBOOK));
       const client = request.headers.get('CF-Connecting-IP') || '';
+      // (may this address do that once more? the notebook counts — `what`: 'limit' for the characters, 'peek' for a site read)
+      const may = async (what) => { try { return (await (await notebook.fetch(new Request(`https://notebook/${what}?client=${encodeURIComponent(client)}`))).json()).ok === true; } catch { return false; } };
+      if (url.pathname === '/api/sponsor/peek') {
+        // a stranger's page is fetched and read here, never by the notebook: every other call of the game waits for
+        // the notebook, and it only says whether this address may ask once more (peek.js)
+        if (!post) return json(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+        if (!(await may('peek'))) return json(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
+        const said = await peekAnswer(parseBody(text), fetch);
+        return json(said.status, said.body, said.headers);
+      }
+      const to = new URL(request.url);
+      to.searchParams.set('client', client);
+      if (url.pathname === '/api/logo' && request.method === 'GET' && to.searchParams.get('draft') !== '1' && typeof caches !== 'undefined') {
+        // a picture shown to everybody (public, max-age=600) is answered from Cloudflare's cache once it has been
+        // read: the notebook only says which version of it is shown now — nothing is decoded again
+        const slot = to.searchParams.get('slot') || '';
+        let v = 0;
+        try { v = Number((await (await notebook.fetch(new Request(`https://notebook/logo-of?slot=${encodeURIComponent(slot)}`))).json()).v) || 0; } catch { /* asked as before */ }
+        const key = v > 0 ? new Request(`${url.origin}/api/logo?slot=${encodeURIComponent(slot)}&v=${v}`) : null, kept = key && (await caches.default.match(key));
+        if (kept) return kept;
+        const res = await notebook.fetch(withGeo(request, to));
+        if (key && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(caches.default.put(key, res.clone()).catch(() => {}));
+        return res;
+      }
       if (url.pathname !== '/api/npc') {
         // everything the game keeps is in the notebook (which is told, each time, which version is online)
-        const to = new URL(request.url);
-        to.searchParams.set('client', client);
-        const asked = withGeo(request, to);
+        const asked = withGeo(request, to, text);
         asked.headers.set(BUILD, await buildId(env, url.origin));
         return notebook.fetch(asked);
       }
       if (!post) return json(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
       if (!env.ANTHROPIC_API_KEY) return json(501, { reply: null, error: 'No model is configured for the characters.' });
-      const text = await request.text();
-      const talk = cleanTalk(text.length <= BODY_MAX ? parseBody(text) : null);
+      const talk = cleanTalk(parseBody(text));
       if (!talk) return json(400, { error: 'Not a conversation.' });
-      const may = await (await notebook.fetch(new Request(`https://notebook/limit?client=${encodeURIComponent(client)}`))).json();
-      if (!may.ok) return json(429, { reply: null, error: 'Too many requests.' }, { 'Retry-After': '60' });
+      if (!(await may('limit'))) return json(429, { reply: null, error: 'Too many requests.' }, { 'Retry-After': '60' });
       return json(200, { reply: await npcReply({ apiKey: env.ANTHROPIC_API_KEY, model: env.NPC_MODEL || NPC_MODEL }, talk) });
     }
     // Anything else that is not a file of the site (the files themselves never reach this script).

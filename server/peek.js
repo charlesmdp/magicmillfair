@@ -30,6 +30,8 @@
 // - how often: LIMITS.peek for one address, LIMITS.peekDay for everybody together (api.js);
 // - and what it may cost: the page is read in a few passes, each going on from where the one before stopped —
 //   a comment, a script or a tag that never ends costs what it is long, once, whatever the page holds (readPage).
+//   On Cloudflare the page is fetched and read by the Worker itself, never by the notebook, which every other
+//   call of the game waits for; the notebook only says whether this address may ask once more (mayPeek).
 // (On Cloudflare a Worker cannot reach a private network at all. On a Node host, a public name that points at a
 // private address is stopped by the certificate it would have to show for that name — and by nothing else.)
 import { allowed, LIMITS } from './api.js';
