@@ -313,7 +313,7 @@ export class Under {
     // Either way everything found is kept. The score told on leaving is step 8 of the spec.)
     const leaveNow = () => { if (!session.over) { session.over = true; session.score = 0; session.ended = true; } };
     /** "Back down", after the end: the night shut, on with the cave (the express cages are lit). */
-    const goDown = () => { backDown(run); said.endCard = false; ov.card(null); };
+    const goDown = () => { backDown(run); run.b.held = true; said.endCard = false; ov.card(null); }; // (the press that said so is not a jump as play goes on)
     said.goDown = goDown; said.leave = () => leaveNow();
     ov.on = {
       leave: () => leaveNow(),
