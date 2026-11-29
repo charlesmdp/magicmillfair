@@ -688,23 +688,28 @@ try {
     await frames(4);
     const said = await page.evaluate(() => ({ log: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent), bubble: document.querySelector('.tag.self .bubble')?.textContent, focus: document.activeElement === document.querySelector('.chat input') }));
     check('Enter opens the chat, the line shows in the log and over the avatar', typing && said.log.some((l) => l.endsWith('Hello valley')) && said.bubble === 'Hello valley' && !said.focus, JSON.stringify(said));
-    // who hears: the chat opens on "Nearby" and says so above the box; the first three lines said nearby are told
-    // how to talk to the whole oasis; Tab (or the button) switches, and the choice is this browser's from then on
+    // who hears: the chat opens on "Everyone" and says so above the box; Tab (or the button) switches to "Nearby",
+    // whose first three lines are told how to talk to the whole oasis; the choice is this browser's from then on;
+    // every line says when it was said, in the reader's time
     {
       const hints = () => page.evaluate(() => [...document.querySelectorAll('.chat .log p')].filter((e) => /Only people close to you \(20 m\) can read what you say\. Switch to "Everyone"/.test(e.textContent)).length);
       const box = () => page.evaluate(() => ({ button: document.querySelector('.chat .chan').textContent, heard: document.querySelector('.chat .heard').textContent, shown: getComputedStyle(document.querySelector('.chat .heard')).display !== 'none', kept: localStorage.getItem('mmf.chan') }));
       const line = async (text, keys = []) => { await page.keyboard.press('Enter'); await frames(2); for (const k of keys) await page.keyboard.press(k); const b = await box(); await page.keyboard.type(text); await page.keyboard.press('Enter'); await frames(3); return b; };
-      const first = { marked: said.log.some((l) => /nearby Hello valley$/.test(l)), hints: await hints() };
+      const first = await page.evaluate(() => { const p = [...document.querySelectorAll('.chat .log p')].find((e) => /Hello valley$/.test(e.textContent)), want = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date());
+        return { unmarked: !!p && !p.classList.contains('near') && !/nearby/.test(p.textContent), time: p?.dataset.time || '', drawn: p ? getComputedStyle(p, '::before').content : '', want }; });
+      first.hints = await hints();
+      const near = await line('one', ['Tab']);
+      await line('two'); await line('three');
+      const total = await hints();
+      const marked = await page.evaluate(() => [...document.querySelectorAll('.chat .log p.near')].filter((e) => /(one|two|three)$/.test(e.textContent)).length);
       const wide = await line('Hello everyone', ['Tab']);
       const unmarked = await page.evaluate(() => { const p = [...document.querySelectorAll('.chat .log p')].find((e) => /Hello everyone$/.test(e.textContent)); return !!p && !p.classList.contains('near'); });
       const stays = await line('still everyone');
       const afterAll = await hints();
-      const back = await line('one', ['Tab']);
-      await line('two'); await line('three');
-      const total = await hints();
-      check('the chat opens on "Nearby" and says who hears; the first three lines said nearby are told how to reach the whole oasis; Tab switches, and the choice is kept',
-        first.marked && first.hints === 1 && wide.button === 'Everyone' && wide.shown && /whole oasis/.test(wide.heard) && wide.kept === 'all' && unmarked && stays.button === 'Everyone' && afterAll === 1
-        && back.button === 'Nearby' && /within 20 m/.test(back.heard) && back.kept === 'near' && total === 3, JSON.stringify({ first, wide, unmarked, stays, afterAll, back, total }));
+      check('the chat opens on "Everyone" and says who hears; Tab switches to "Nearby", whose first three lines are told how to reach the whole oasis; the choice is kept; each line says the time it was said, in the reader\'s time',
+        first.unmarked && first.hints === 0 && /^\d{1,2}\D\d{2}/.test(first.time) && first.time.slice(0, 2) === first.want.slice(0, 2) && first.drawn.includes(first.time)
+        && near.button === 'Nearby' && /within 20 m/.test(near.heard) && near.kept === 'near' && marked === 3 && total === 3
+        && wide.button === 'Everyone' && wide.shown && /whole oasis/.test(wide.heard) && wide.kept === 'all' && unmarked && stays.button === 'Everyone' && afterAll === 3, JSON.stringify({ first, near, marked, total, wide, unmarked, stays, afterAll }));
     }
     // a gesture on a key, an emote by its name; the animals of light are earned by coming back day after day
     await page.keyboard.press('Digit7');

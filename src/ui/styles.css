@@ -931,6 +931,7 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
 .chat.typing .log { overflow-y: auto; pointer-events: auto; }
 .chat p { margin: 2px 0 0; padding: 3px 9px; border-radius: 10px; background: rgba(10, 16, 13, 0.55); font-size: 13px; line-height: 1.35; width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
 .chat p b { font-weight: 700; }
+.chat p[data-time]::before { content: attr(data-time); margin-right: 6px; font-size: 10.5px; opacity: 0.55; font-variant-numeric: tabular-nums; } /* (when it was said, in the reader's time: Hud.addChat) */
 .chat .say { display: none; margin-top: 6px; pointer-events: auto; }
 .chat.typing .say { display: block; }
 .chat input { width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--accent); background: rgba(8, 13, 10, 0.82); color: var(--ink); font: inherit; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }

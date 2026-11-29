@@ -361,8 +361,9 @@ export class Hud {
     this.chatForm = this.chatEl.querySelector('.say');
     this.chatInput = this.chatForm.querySelector('input');
     // who hears a line: those within twenty metres ("Nearby") or everyone in the room — the button, or Tab,
-    // switches, and a line above the box says which it is. The chat opens on Nearby until the visitor has
-    // chosen otherwise (their choice is kept by this browser); nothing is decided before it is first opened.
+    // switches, and a line above the box says which it is. The chat opens on Everyone, unless the visitor chose
+    // Nearby themselves (their choice is kept by this browser); in a cave it is Nearby (the caves' own rule, an
+    // extra: src/extras/caves.js).
     this.chatChannel = 'all';
     this._chanPick = (() => { try { const kept = localStorage.getItem('mmf.chan'); return kept === 'all' || kept === 'near' ? kept : ''; } catch { return ''; } })(); // ('': never chose)
     this.chanBtn = this.chatForm.querySelector('.chan');
@@ -1285,8 +1286,8 @@ export class Hud {
       this._chatTo = to;
       this.chanBtn.style.display = to ? 'none' : '';
       this.chatForm.querySelector('.heard').style.display = to ? 'none' : '';
-      // (the chat opens on Nearby — unless "Everyone" is what the visitor chose themselves)
-      if (!to && this.chatChannel === 'all' && this._chanPick !== 'all') this.chatChannel = 'near';
+      // (the chat opens on Everyone — unless "Nearby" is what the visitor chose themselves)
+      if (!to && this.chatChannel === 'all' && this._chanPick === 'near') this.chatChannel = 'near';
       if (to) this.chatInput.placeholder = to; else this._channel(this.chatChannel);
     }
     this.chatEl.classList.toggle('typing', open);
@@ -1299,11 +1300,16 @@ export class Hud {
   /**
    * A line in the chat log. `kind`: 'near' (said to those nearby only), 'important' (an administrator's
    * announcement), 'private' (between the visitor and a character: nobody else sees it), or nothing.
-   * Lines fade away after a while; the log shows again whenever one comes in.
+   * Lines fade away after a while; the log shows again whenever one comes in. Each says when it was said, in
+   * the reader's own time (the hour and the minute their browser keeps, in their time zone and their way of
+   * writing it: 14:05, 2:05 PM…) — a line is relayed at once and nobody is shown what was said before they came,
+   * so when it reached this page is when it was said. The time is drawn by the style sheet (data-time), outside
+   * the line's text; the whole date is in its title.
    */
   addChat(name, color, text, self = false, kind = '') {
     if (kind === true) kind = 'near';
-    const line = el('p', `${self ? 'self' : ''}${kind ? ` ${kind}` : ''}`);
+    const line = el('p', `${self ? 'self' : ''}${kind ? ` ${kind}` : ''}`), now = new Date();
+    try { line.dataset.time = (Hud._clock ||= new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })).format(now); line.title = now.toLocaleString(); } catch { /* an old browser: no time */ }
     const who = el('b');
     who.style.color = hex(color);
     who.textContent = name;

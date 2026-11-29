@@ -155,17 +155,16 @@ try {
   const emptied = await alice.page.evaluate(() => !window.__mmf.look.bouquet);
   await bob.page.evaluate(() => { const a = window.__mmf; a.look.bouquet = false; });
   check('a bouquet held out to somebody close is theirs: Alice gives hers to Bob', !!offer && /Alice gives you a bouquet/.test(given || '') && emptied, JSON.stringify({ offer, given, emptied }));
-  // chat: it opens on "Nearby" and says who hears (Bob stands close) — the line reaches him marked as such, and
-  // Alice is told, the first times, how to talk to the whole oasis
+  // chat: it opens on "Everyone" and says who hears — the line reaches Bob unmarked, with the time it was said
   await alice.page.keyboard.press('Enter');
   await frames(alice, 2);
   const opened = await alice.page.evaluate(() => ({ button: document.querySelector('.chat .chan').textContent, heard: document.querySelector('.chat .heard').textContent, shown: getComputedStyle(document.querySelector('.chat .heard')).display !== 'none' }));
   await alice.page.keyboard.type('Hello Bob!');
   await alice.page.keyboard.press('Enter');
-  const heard = await until(() => bob.page.evaluate(() => { const log = [...document.querySelectorAll('.chat .log p.near')].map((e) => e.textContent); const tag = [...document.querySelectorAll('.tag')].find((t) => t.firstChild && t.textContent.startsWith('Alice')); return log.some((l) => /^Alice.*Hello Bob!$/.test(l)) && tag?.querySelector('.bubble')?.textContent === 'Hello Bob!' ? log : null; }), 20000);
+  const heard = await until(() => bob.page.evaluate(() => { const log = [...document.querySelectorAll('.chat .log p:not(.near)')].filter((e) => e.dataset.time).map((e) => e.textContent); const tag = [...document.querySelectorAll('.tag')].find((t) => t.firstChild && t.textContent.startsWith('Alice')); return log.some((l) => /^Alice.*Hello Bob!$/.test(l)) && tag?.querySelector('.bubble')?.textContent === 'Hello Bob!' ? log : null; }), 20000);
   const hints = () => alice.page.evaluate(() => [...document.querySelectorAll('.chat .log p')].filter((e) => /Only people close to you \(20 m\) can read what you say\. Switch to "Everyone"/.test(e.textContent)).length);
   const hinted = await hints();
-  check('Bob reads what Alice says, in the chat and over her head — the chat opens on "Nearby", says who hears, and the line is marked as such', !!heard && opened.button === 'Nearby' && opened.shown && /within 20 m/.test(opened.heard) && hinted === 1, JSON.stringify({ heard, opened, hinted }));
+  check('Bob reads what Alice says, in the chat and over her head — the chat opens on "Everyone", says who hears, and the line comes with the time it was said', !!heard && opened.button === 'Everyone' && opened.shown && /whole oasis/.test(opened.heard) && hinted === 0, JSON.stringify({ heard, opened, hinted }));
   // sitting down: Alice takes the nearest seat of the world, Bob sees her seated there
   const seat = await alice.page.evaluate(() => { const a = window.__mmf, s = a.world.seats.find((q) => q.work); a.player.teleport(s.x + 0.6, s.z + 0.8, 0); a.rig.snap(a.player.pos, 0); return { x: s.x, z: s.z }; });
   await frames(alice, 4);
@@ -175,19 +174,20 @@ try {
   await bob.page.evaluate(([x, z]) => { const a = window.__mmf; a.player.teleport(x + 3, z + 3, 0); a.rig.snap(a.player.pos, Math.PI / 4); }, [seat.x, seat.z]);
   const laptop = seated && await until(() => bob.page.evaluate(() => [...window.__mmf.avatars.items.values()].some((it) => it.character.root.visible && it.character.laptop?.visible)), 10000);
   check('Bob sees Alice sitting at work, laptop on her knees', !!seated && !!laptop, seated ? `pose ${seated.anim}` : 'never seen seated');
-  // a line for the whole oasis: Tab switches who hears — and the chat opens there from now on (her own choice)
+  // a line for those nearby: Tab switches who hears — and the chat opens there from now on (her own choice); Bob,
+  // close by, reads it marked as such, and Alice is told the first time how to talk to the whole oasis
   await alice.page.keyboard.press('KeyE'); // (Alice gets up)
   await frames(alice, 3);
   await alice.page.keyboard.press('Enter');
   await frames(alice, 2);
   await alice.page.keyboard.press('Tab');
   const toAll = await alice.page.evaluate(() => ({ button: document.querySelector('.chat .chan').textContent, heard: document.querySelector('.chat .heard').textContent, kept: localStorage.getItem('mmf.chan') }));
-  await alice.page.keyboard.type('hello, oasis');
+  await alice.page.keyboard.type('hello, neighbour');
   await alice.page.keyboard.press('Enter');
-  const wide = await until(() => bob.page.evaluate(() => [...document.querySelectorAll('.chat .log p:not(.near)')].map((e) => e.textContent).find((l) => l === 'Alice hello, oasis') || null), 20000);
+  const wide = await until(() => bob.page.evaluate(() => [...document.querySelectorAll('.chat .log p.near')].map((e) => e.textContent).find((l) => /^Alice.*hello, neighbour$/.test(l)) || null), 20000);
   const again = await alice.page.evaluate(() => { const a = window.__mmf; a.hud.toggleChat(true); const button = document.querySelector('.chat .chan').textContent; a.hud.toggleChat(false); return button; });
   const hintedAfter = await hints();
-  check('Tab switches to everyone: the line reaches Bob unmarked, nothing more is said about who is near, and the chat opens there from now on', !!wide && toAll.button === 'Everyone' && /whole oasis/.test(toAll.heard) && toAll.kept === 'all' && again === 'Everyone' && hintedAfter === 1, JSON.stringify({ wide, toAll, again, hintedAfter }));
+  check('Tab switches to those nearby: the line reaches Bob marked as such, Alice is told once how to talk to the whole oasis, and the chat opens there from now on', !!wide && toAll.button === 'Nearby' && /within 20 m/.test(toAll.heard) && toAll.kept === 'near' && again === 'Nearby' && hintedAfter === 1, JSON.stringify({ wide, toAll, again, hintedAfter }));
   // a game finished by one is seen by the other at once: a line in the chat, the board redrawn
   // (she really plays the bell — three blows: a great score at a booth is played again by the server, from what
   // her page wrote down, before anybody else sees it)
