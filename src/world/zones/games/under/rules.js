@@ -667,15 +667,25 @@ export function usable(b, p, gear) {
       }
     } else if (k === '?' || k === 'x') { const o = objectAt(tx, ty); if (o && !has(p, o.room, o.k)) add(gear & GEAR.geiger ? { what: 'dig', room: o.room, k: o.k } : { what: 'need', line: 'hollow', room: o.room, k: o.k }); }
   }
+  // decor that speaks: standing before it, on its floor
+  if (standing) for (const [id, q] of Object.entries(SPEAKERS_AT)) {
+    const R = ROOM[q.room], ox = R.cell.c * RW * TS, oy = R.cell.r * RH * TS;
+    if (Math.abs(b.y - (oy + q.r * TS)) < 1e-6 && b.x + BW / 2 > ox + q.c0 * TS && b.x - BW / 2 < ox + (q.c1 + 1) * TS) add({ what: 'speak', id, room: R.n, k: -4 });
+  }
   // soft soil: standing on it or beside it (in the row under the feet, a column either side of the body)
   if (standing && !b.lift) {
     const rf = Math.round(b.y / TS), [a, c] = colsOf(b.x);
     for (let tx = a - 1; tx <= c + 1; tx++) if (ch(tx, rf) === '*') { const o = objectAt(tx, rf); if (o && !has(p, o.room, o.k)) add(gear & GEAR.seeds ? { what: 'plant', room: o.room, k: o.k } : { what: 'need', line: 'soil', room: o.room, k: o.k }); }
   }
-  const rank = { sign: 0, end: 1, cage: 1, ride: 2, open: 3, valve: 3, call: 3, dig: 4, plant: 5, need: 9 };
+  const rank = { sign: 0, speak: 0, end: 1, cage: 1, ride: 2, open: 3, valve: 3, call: 3, dig: 4, plant: 5, need: 9 };
   return out.sort((x, y) => rank[x.what] - rank[y.what]);
 }
 
+/**
+ * The decor that speaks when one stands by it (↑; rooms.js has what it says): its room, its columns, the row of the
+ * floor one stands on before it (dress.js draws it there). The vending machine and the news stand of the Ticket Hall.
+ */
+export const SPEAKERS_AT = { vending: { room: 'C1', c0: 12, c1: 13, r: 11 }, news: { room: 'C1', c0: 7, c1: 9, r: 11 } };
 /** The photocell doors a lamp at (x, y) (world px: the robot's head, 9 px over its feet) opens: [{ room, k }] — within 40 px of a cell of the door. */
 export function doorsLit(x, y, p) {
   const out = [], r0 = roomAt(x, y);
@@ -950,7 +960,7 @@ function act(run, a) {
 }
 
 /**
- * ↑ by something: read a sign; reach the switch (and after it, ride an express cage); with the crank, open a hatch, turn a wheel (a gate, the valve, the
+ * ↑ by something: read a sign, hear what decor says; reach the switch (and after it, ride an express cage); with the crank, open a hatch, turn a wheel (a gate, the valve, the
  * lift called), send the lift one stands on; with the counter, dig; with the seeds, plant. Without what it takes,
  * the gate says so. Returns what was done ('sign', 'end', 'open', 'valve', 'call', 'ride', 'dig', 'plant', 'need'), or null.
  */
@@ -962,6 +972,7 @@ export function use(run) {
   if (!a) return null;
   const ev = run.events;
   if (a.what === 'sign') { ev.push({ type: 'sign', room: ROOMS[a.room].id }); run.hold.read = 6; run.hold.readUp = true; return 'sign'; }
+  if (a.what === 'speak') { ev.push({ type: 'speak', id: a.id }); run.hold.read = 6; run.hold.readUp = true; return 'speak'; }
   if (a.what === 'end') {
     const t = THINGS.find((q) => q.kind === 'E');
     take(run, t);

@@ -640,11 +640,11 @@ export const SIGNS = {
   F2: 'THE LONG LARDER — one of everything that grows, kept cold, for afterwards. Keep closed. Keep cool. Keep calm.',
   G2: 'SURVEY LINE ENDS HERE. Rope: 40 m. Hole: more.',
 };
-/** Decor that speaks when one stands by it (↑): where it is drawn is draw.js's to say. */
+/** Decor that speaks when one stands by it (↑): its card's name and its line — where it stands, rules.js's SPEAKERS_AT. */
 export const SPEAKERS = {
-  vending: { room: 'C1', text: 'It hums. It wants exact change. Nobody has had exact change for forty years.' },
-  news: { room: 'C1', text: 'EVERYTHING FINE, SAY EXPERTS' },
-  switch: { room: 'G4', text: 'THE FAIR — MAIN SUPPLY · ON / OFF. The OFF has been painted over with a daisy.' },
+  vending: { room: 'C1', name: 'A VENDING MACHINE', text: 'It hums. It wants exact change. Nobody has had exact change for forty years.' },
+  news: { room: 'C1', name: 'THE NEWS STAND', text: 'EVERYTHING FINE, SAY EXPERTS' },
+  switch: { room: 'G4', name: 'THE MAIN SWITCH', text: 'THE FAIR — MAIN SUPPLY · ON / OFF. The OFF has been painted over with a daisy.' },
 };
 
 /**

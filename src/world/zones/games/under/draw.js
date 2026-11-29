@@ -12,6 +12,7 @@
 import { AVATAR_COLORS } from '../../../../player/Character.js';
 import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn, liftBitOf } from './rules.js';
 import { lineWidth, wrap } from './rooms.js';
+import { wall, back, front, live, glowsOf, tileDress } from './dress.js';
 
 const TS = 8, W = ROOM_PX.w, H = ROOM_PX.h;
 /** A number in [0, 1) from whole numbers: the seed of what decorates a tile (the same in every browser). */
@@ -88,9 +89,10 @@ const solidAt = (rows, c, r) => { if (c < 0 || r < 0 || c >= RW || r >= RH) retu
 /** Draws the still part of a room — its walls, its tiles, its things not taken — into `ctx` at (0, 0). */
 function drawStill(ctx, room, bits) {
   const R = ROOMS[room], P = paletteOf(R), rows = R.rows, n = R.n;
-  // the far wall: dark and dull, a little texture seeded by the tile
-  ctx.fillStyle = P.back; ctx.fillRect(0, 0, W, H);
-  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
+  // the far wall: dark and dull, a little texture seeded by the tile (Shelter No. 4, Pier Road and the Glow Grotto
+  // in their dress: dress.js)
+  if (!wall(ctx, R)) ctx.fillStyle = P.back, ctx.fillRect(0, 0, W, H);
+  if (!['B', 'C', 'D'].includes(R.region)) for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
     if (solidAt(rows, c, r)) continue;
     const x = c * TS, y = r * TS, q = rnd(n, c, r);
     if (R.region === 'A') {
@@ -109,8 +111,11 @@ function drawStill(ctx, room, bits) {
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, TS, 1);
     } else if (q < 0.3) { ctx.fillStyle = P.back2; ctx.fillRect(x + Math.floor(q * 33) % 6, y + Math.floor(q * 71) % 6, 2, 2); }
   }
-  // the tiles
-  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) tile(ctx, R, P, rows, c, r, bits);
+  // the room's still decor behind its tiles (dress.js), then the tiles
+  back(ctx, R);
+  const opened = new Set(); // (the cells of a gate opened — a hatch, a photocell door, rubble dug: its wall shows through)
+  OBJECTS[room].forEach((o, k) => { if (!o.of && 'hxD'.includes(o.kind) && ((bits >>> k) & 1)) for (const [c, r] of o.cells) opened.add(r * RW + c); });
+  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if (!opened.has(r * RW + c)) tile(ctx, R, P, rows, c, r, bits);
   // a 1 px light on what one stands on, where air is over it; a 1 px shadow to its right and under it
   for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
     const k = rows[r][c];
@@ -120,7 +125,8 @@ function drawStill(ctx, room, bits) {
     if (!solidAt(rows, c + 1, r)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + TS, y, 1, TS); }
     if (!solidAt(rows, c, r + 1)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y + TS, TS, 1); }
   }
-  // what is still to be found (and what of the room is open, dug, grown — its bits)
+  // what lies on the tiles (dress.js); what is still to be found (and what of the room is open, dug, grown — its bits)
+  front(ctx, R);
   OBJECTS[room].forEach((o, k) => { if (!o.of) object(ctx, R, o, ((bits >>> k) & 1) === 1); });
   // the vines grown (a ladder: a stem, leaves either side, seeded by the tile)
   for (const [c, r, nth] of vineTilesIn(room, bits)) {
@@ -134,6 +140,7 @@ function drawStill(ctx, room, bits) {
 function tile(ctx, R, P, rows, c, r, bits) {
   const k = rows[r][c], x = c * TS, y = r * TS, n = R.n, q = rnd(n, c, r);
   void bits;
+  if (tileDress(ctx, R, k, c, r, x, y)) return; // (a tile in its room's dress: dress.js)
   switch (k) {
     case '#': {
       ctx.fillStyle = P.solid; ctx.fillRect(x, y, TS, TS);
@@ -166,7 +173,11 @@ function tile(ctx, R, P, rows, c, r, bits) {
     case 'L': ctx.fillStyle = '#56616b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + (c % 2 ? 0 : 4), y, 4, 2); break;
     case '|': case 'L': ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + (c % 3 === 0 ? 1 : c % 3 === 2 ? 6 : 3), y, 1, TS); break; // (the lift's track: its platform is drawn where it is, drawScene)
     case 'v': ctx.fillStyle = '#5a554b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; for (let i = 1; i < 8; i += 2) ctx.fillRect(x + i, y + 1, 1, 6); break;
-    case 's': case 'S': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; ctx.fillRect(x + 2, y, 4, 2); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 1, y + 2, 6, 1); break;
+    case 's': case 'S': // a steam vent in the floor: a dark mouth in a plate striped yellow and black (what moves and hurts)
+      ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS);
+      for (let i = 0; i < 8; i += 2) { ctx.fillStyle = (i / 2 + c) % 2 ? INK.stripe2 : INK.stripe; ctx.fillRect(x + i, y, 2, 2); }
+      ctx.fillStyle = '#1a1414'; ctx.fillRect(x + 2, y, 4, 2); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 1, y + 3, 6, 1);
+      break;
     case '~': case 'T': case 'B': case 'G': case 'P': {
       ctx.fillStyle = INK.water; ctx.fillRect(x, y, TS, TS);
       if (rows[r - 1] && !'~TBGP'.includes(rows[r - 1][c])) { ctx.fillStyle = INK.surface; ctx.fillRect(x, y, TS, 1); }
@@ -177,7 +188,22 @@ function tile(ctx, R, P, rows, c, r, bits) {
       ctx.fillStyle = INK.bubble; if (q < 0.5) ctx.fillRect(x + Math.floor(q * 12), y + 3 + Math.floor(q * 9) % 4, 1, 1);
       break;
     }
-    case '^': ctx.fillStyle = INK.spark; ctx.fillRect(x + 1, y + 6, 6, 2); ctx.fillStyle = '#c9d6dc'; ctx.fillRect(x + 1, y + 4, 1, 2); ctx.fillRect(x + 3, y + 3, 1, 3); ctx.fillRect(x + 5, y + 5, 1, 1); ctx.fillRect(x + 6, y + 4, 1, 2); break;
+    case '^':
+      if (R.id === 'B4') { // live coils: copper turns in a trough, crackling yellow at their tops
+        ctx.fillStyle = '#2a2623'; ctx.fillRect(x, y + 6, TS, 2);
+        ctx.fillStyle = '#c87a3a'; for (let i = 0; i < 8; i += 2) ctx.fillRect(x + i, y + 3, 1, 4);
+        ctx.fillStyle = '#e8a860'; for (let i = 0; i < 8; i += 2) ctx.fillRect(x + i, y + 3, 1, 1);
+        ctx.fillStyle = INK.spark; ctx.fillRect(x + 1 + (c % 3) * 2, y + 2, 1, 1);
+      } else if (R.id === 'C3') { // the live rail on its white insulators, in the track bed
+        ctx.fillStyle = '#2a241f'; ctx.fillRect(x, y, TS, TS);
+        ctx.fillStyle = '#4a3a2e'; ctx.fillRect(x + 1, y + 5, 4, 3);
+        ctx.fillStyle = '#efe2c0'; ctx.fillRect(x + 3, y + 5, 2, 2);
+        ctx.fillStyle = '#c87a3a'; ctx.fillRect(x, y + 3, TS, 2); ctx.fillStyle = INK.spark; ctx.fillRect(x, y + 3, TS, 1);
+      } else { // broken glass
+        ctx.fillStyle = '#9fc6d8'; ctx.fillRect(x + 1, y + 7, 6, 1); ctx.fillStyle = '#dff4ff'; ctx.fillRect(x + 1, y + 4, 1, 3); ctx.fillRect(x + 3, y + 3, 1, 4); ctx.fillRect(x + 5, y + 5, 1, 2); ctx.fillRect(x + 6, y + 4, 1, 3);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y + 3, 1, 1);
+      }
+      break;
     case 'w': { // a wheel for the crank: a steel rim on a post, its spokes, a brass socket in its hub (not gold: a cog is a thing to take, a wheel is not)
       ctx.fillStyle = '#56616b'; ctx.fillRect(x + 3, y + 4, 2, 4);
       ctx.fillStyle = INK.wheel; ctx.fillRect(x + 2, y - 2, 4, 1); ctx.fillRect(x + 2, y + 5, 4, 1); ctx.fillRect(x, y, 1, 4); ctx.fillRect(x + 7, y, 1, 4);
@@ -204,11 +230,23 @@ function object(ctx, R, o, set) {
     case 'p': case 'P': if (!set) thing(ctx, 'p', x, y); break;
     case '?': if (!set) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + 7, 6, 1); } break; // (a hint of disturbed ground: what is buried is heard, not seen)
     case 'h': case 'x': case 'D':
-      if (set) for (const [c, r] of o.cells) { ctx.fillStyle = paletteOf(R).back; ctx.fillRect(c * TS, r * TS, TS, TS); }
-      if (o.kind === 'D') { ctx.fillStyle = '#2a2f35'; ctx.fillRect(x + 2, y + 1, 4, 4); ctx.fillStyle = set ? INK.eyeOpen : INK.eye; ctx.fillRect(x + 3, y + 2, 2, 2); } // (the photocell's eye, in its top cell)
+      if (set) gateOpen(ctx, o);
+      if (o.kind === 'D') { ctx.fillStyle = '#2a2f35'; ctx.fillRect(x + 2, y + 1, 4, 4); ctx.fillStyle = set ? INK.eyeOpen : INK.eye; ctx.fillRect(x + 3, y + 2, 2, 2); } // (the photocell's eye, in its top cell: red, green once open)
       break;
     default: if (o.kind >= '1' && o.kind <= '8' && !set) ability(ctx, +o.kind, x, y); break;
   }
+}
+/** What remains of a gate opened: a door or a shutter slid up into its lintel (its jambs, its lip), a floor hatch's hinges, rubble's last pebbles. */
+function gateOpen(ctx, o) {
+  const cs = o.cells, top = Math.min(...cs.map(([, r]) => r)), bottom = Math.max(...cs.map(([, r]) => r)), left = Math.min(...cs.map(([c]) => c)), right = Math.max(...cs.map(([c]) => c));
+  if (o.kind === 'x') { ctx.fillStyle = '#5a554b'; for (const [c] of cs.filter(([, r]) => r === bottom)) { ctx.fillRect(c * TS + 1, bottom * TS + 6, 2, 2); ctx.fillRect(c * TS + 5, bottom * TS + 7, 2, 1); } return; }
+  if (top === bottom && right > left || (o.kind === 'h' && top === bottom)) { // (in a floor: its hinges, the plate swung down out of sight)
+    ctx.fillStyle = '#3a3f45'; ctx.fillRect(left * TS, top * TS, 2, 3); ctx.fillRect((right + 1) * TS - 2, top * TS, 2, 3);
+    ctx.fillStyle = INK.stripe; ctx.fillRect(left * TS, top * TS, 1, 1); ctx.fillRect((right + 1) * TS - 1, top * TS, 1, 1);
+    return;
+  }
+  ctx.fillStyle = '#4a5157'; for (let r = top; r <= bottom; r++) { ctx.fillRect(left * TS, r * TS, 1, TS); ctx.fillRect((right + 1) * TS - 1, r * TS, 1, TS); } // (its jambs)
+  ctx.fillStyle = '#7d868e'; ctx.fillRect(left * TS, top * TS, (right - left + 1) * TS, 2); ctx.fillStyle = '#4a5157'; ctx.fillRect(left * TS, top * TS + 2, (right - left + 1) * TS, 1); // (its lip: the door slid up into the lintel)
 }
 /** A small thing, in its 8 × 8 tile: a tin, a bulb, a cog, a page. */
 export function thing(ctx, kind, x, y) {
@@ -515,6 +553,9 @@ export function drawScene(ctx, s) {
     if (rows[r][c] !== 'v') continue;
     for (let i = 0; i < 3; i++) { const k = (s.t * 0.7 + i / 3 + rnd(c, r, i) * 0.3) % 1, wy = r * TS - Math.round(k * 5 * TS), wx = c * TS + 2 + Math.round(Math.sin(s.t * 3 + i * 2 + c) * 2) + i; ctx.fillStyle = `rgba(246, 251, 255, ${0.55 * (1 - k)})`; ctx.fillRect(wx, wy, 1, 3); }
   }
+  // what lives in the room by the shared clock, under the robots (dress.js)
+  const life = { t: s.t, robots: s.robots, lamps: s.lamps, plat: plat ? plat.y : null };
+  live(ctx, ROOMS[s.room], life, 'back');
   // rubble shimmers for a robot with the counter within 6 tiles of it
   const counters = (s.robots || []).filter((r) => r.gear & GEAR.geiger);
   if (counters.length) OBJECTS[s.room].forEach((o, k) => {
@@ -527,6 +568,7 @@ export function drawScene(ctx, s) {
   // the others first, see-through; one's own last
   for (const r of s.robots || []) if (!r.me) drawRobot(ctx, r);
   for (const r of s.robots || []) if (r.me) drawRobot(ctx, r);
+  live(ctx, ROOMS[s.room], life, 'front'); // (and over them: the falls, moths)
   ctx.restore();
   // dark zones: black at 92 %, but for a disc round every head lamp in the room and what glows
   const R = ROOMS[s.room];
@@ -539,8 +581,14 @@ export function drawScene(ctx, s) {
     d.globalCompositeOperation = 'destination-out';
     for (const l of s.lamps || []) { const g = d.createRadialGradient(l.x, l.y, 4, l.x, l.y, 48); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.beginPath(); d.arc(l.x, l.y, 48, 0, 7); d.fill(); }
     OBJECTS[s.room].forEach((o, k) => { if (((o.kind === 'b' || o.kind === 'B') && !((s.bits >>> k) & 1)) || o.kind === 'D') { d.fillStyle = 'rgba(0,0,0,0.85)'; d.beginPath(); d.arc(o.c * TS + 4, o.r * TS + 4, o.kind === 'D' ? 4 : 6, 0, 7); d.fill(); } }); // (what glows: bulbs, a photocell's eye)
+    for (const g of glowsOf(R)) { d.fillStyle = 'rgba(0,0,0,0.7)'; d.beginPath(); d.arc(g.x, g.y, g.r, 0, 7); d.fill(); } // (and fungi, a caged bulb)
     ctx.drawImage(dark, ox, oy);
   }
+  // what shines, over the black too (dress.js): fungi, sparks
+  ctx.save();
+  ctx.translate(ox, oy);
+  live(ctx, R, life, 'glow');
+  ctx.restore();
 }
 
 // ------------------------------------------------------------------------------------------------------ the map

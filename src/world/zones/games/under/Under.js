@@ -19,7 +19,7 @@ import { tellOf } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { Watching } from './Watching.js';
-import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
+import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
 /** Where it stands (§14): the cage's middle on the bank south of the valley path; one goes in heading south. */
@@ -286,6 +286,7 @@ export class Under {
       else if (e.type === 'cage') io.play('teleport', { volume: 0.4 });
       else if (e.type === 'end') { said.card = 'end'; ov.card({ kind: 'THE FAIR — MAIN SUPPLY', text: WORDS.heart, dark: true }, 7500); io.play('victory'); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
+      else if (e.type === 'speak') { said.card = 'read'; ov.card({ kind: SPEAKERS[e.id]?.name || '', text: SPEAKERS[e.id]?.text || '', foot: on }); }
       else if (e.type === 'take') {
         said.took = e.kind; said.tookAt = performance.now();
         if (e.kind >= '1' && e.kind <= '8') {
