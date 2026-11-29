@@ -120,6 +120,18 @@
     if (!res.ok) { if (!older) { lines = []; more = false; draw(); $('sales').firstChild.textContent = wrong(res); } else toast(wrong(res), true); return; }
     const b = res.body;
     mode = b.mode;
+    // (Stripe's own messages — the webhook —: refused, nothing that ends or renews by itself is ever heard of)
+    {
+      const h = b.heard, box = $('sales-heard'), when = (t) => (t ? new Date(t).toLocaleString() : 'never');
+      if (box) {
+        const bad = b.stripe && (!b.webhook || (h && h.lastBad > (h.lastOk || 0)));
+        box.hidden = !b.stripe;
+        box.className = `hint${bad ? ' bad' : ''}`;
+        box.textContent = !b.webhook ? 'Stripe\'s messages (the webhook): this server has no STRIPE_WEBHOOK_SECRET, so every one is refused — a pass stopped, a month more, a refund made in Stripe are never heard of. The README says how to set it (The shop, step 2).'
+          : !h ? 'Stripe\'s messages (the webhook): none heard yet.'
+          : `Stripe's messages (the webhook): last one accepted ${when(h.lastOk)}${h.lastBad ? ` · last one refused ${when(h.lastBad)}` : ''}.${bad && h.why ? ` Refused because: ${h.why}` : ''}`;
+      }
+    }
     lines = older ? lines.concat(b.sales) : b.sales;
     before = b.before || before; more = !!b.more;
     drawTotals(b.totals, b.hidden || 0);

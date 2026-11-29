@@ -65,6 +65,16 @@ async function testLedger() {
   const bid = await f.buy({ item: 'board:spiral', device: ada, amount: 500, bid: 500, email: 'ada@example.org' });
   await f.settle();
   const all = await f.sales(), by = (o) => all.sales.find((s) => s.id === o.id);
+  {
+    // Stripe's deliveries: the list says what the last ones came to — and a refused one says why, to Stripe too
+    const okHeard = all.heard?.ok === true && all.heard.lastOk > 0 && !all.heard.lastBad && all.webhook === true;
+    f.clock.t += 61_000;
+    const raw = JSON.stringify({ type: 'invoice.paid', data: { object: {} } });
+    const refused = await route({ method: 'POST', path: '/api/stripe/webhook', query: new URLSearchParams(), body: JSON.parse(raw), client: 'stripe', admin: false, bearer: '', raw, signature: await signWebhook('whsec_another_endpoint', raw, f.clock.t), site: SITE }, f.ctx);
+    const after = await f.sales();
+    check('sales: what Stripe\'s messages came to is shown — the last one accepted, and a refused one with why (Stripe is told why too)', okHeard && refused.status === 400 && /does not match STRIPE_WEBHOOK_SECRET/.test(refused.body.error)
+      && after.heard.ok === false && after.heard.lastBad > after.heard.lastOk && /signing secret of this very endpoint/.test(after.heard.why), JSON.stringify({ heard: all.heard, refused: refused.body, after: after.heard }));
+  }
   check('sales: each thing Stripe says was paid is one line of the list, the newest first', all.sales.length === 7 && all.sales.map((s) => s.id).join() === [bid, plaque, good, month, room, pass, hat].map((o) => o.id).join(), all.sales.map((s) => s.what));
   check('sales: a line says what was bought in plain words', by(hat).what === 'Top hat' && by(pass).what === 'Game Pass — monthly' && by(room).what === 'A room of one\'s own — monthly' && by(month).what === 'Gondola 3 — monthly' && by(good).what === 'Gondola 4 — for good' && by(plaque).what === 'Plaque no. 5 for a companion' && by(bid).what === 'Bid on the panel of Spiral of Death', all.sales.map((s) => s.what));
   check('sales: …who bought it — the name and the address of the account, or a browser without an account by the first characters of its name, never the whole of it',

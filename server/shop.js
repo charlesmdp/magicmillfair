@@ -295,6 +295,19 @@ async function passStopped(ctx, cfg, o, site) {
   tellPassStop(ctx, cfg, { device: held.device, account: held.account, customer: (typeof o.customer === 'string' && o.customer) || recs[0][1].pass.customer || '', site, why: 'stopped', until: ends });
 }
 
+/**
+ * What Stripe's deliveries come to — the tab Sales of the back office shows it, so that a webhook refused for good
+ * (no secret, the secret of another endpoint or of the other mode) is seen without going to Stripe: `stripe:heard` →
+ * { at, ok, why?, type?, lastOk, lastBad }. Written when the answer changes, or a minute after the last time.
+ */
+async function noteHeard(ctx, now, ok, why = '', type = '') {
+  try {
+    const was = (await ctx.store.get('stripe:heard')) || {};
+    if (was.ok === ok && (was.why || '') === why && now - (was.at || 0) < 60_000) return;
+    await ctx.store.put('stripe:heard', { at: now, ok, ...(why && { why }), ...(type && { type }), lastOk: ok ? now : was.lastOk || 0, lastBad: ok ? was.lastBad || 0 : now });
+  } catch { /* (nothing stands in the way of the answer Stripe is given) */ }
+}
+
 /** A word for a visitor who is not there: they are told the next time their browser asks about the shop. */
 async function leaveNote(ctx, device, text) {
   if (!DEVICE.test(device || '')) return;
@@ -756,7 +769,14 @@ export async function shopRoute(req, ctx) {
   if (path === '/api/stripe/webhook') {
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
     const event = cfg.webhook ? await verifyWebhook(cfg.webhook, req.raw, req.signature, now) : null;
-    if (!event) return out(400, { error: 'Not from Stripe.' });
+    if (!event) {
+      // (Stripe shows this answer under each of its deliveries — where the owner looks when they fail —: why, then)
+      const why = !cfg.webhook ? 'This server has no STRIPE_WEBHOOK_SECRET: set it to the signing secret of this endpoint (Stripe: Developers, Webhooks, this destination, Signing secret).'
+        : 'The signature does not match STRIPE_WEBHOOK_SECRET: it must be the signing secret of this very endpoint, of the same mode (test or live), with nothing added round it.';
+      await noteHeard(ctx, now, false, why);
+      return out(400, { error: `Not from Stripe. ${why}` });
+    }
+    await noteHeard(ctx, now, true, '', event.type);
     const o = event.data?.object || {};
     await heard(ctx, cfg, event); // (the list of the sales: a month more, an end, a refund made in Stripe itself, a dispute)
     // (paid — or, with a way of paying that takes days, a bank transfer, paid later: the page was completed unpaid,

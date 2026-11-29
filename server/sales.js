@@ -270,9 +270,10 @@ async function listSales(req, ctx, cfg) {
   for (const [e] of lines) { const s = sums.get(e.currency || CURRENCY) || { currency: e.currency || CURRENCY, paid: 0, back: 0 }; s.paid += e.total || 0; s.back += e.back || 0; sums.set(s.currency, s); }
   const from = before ? lines.findIndex(([e]) => e.at < Number(before[1]) || (e.at === Number(before[1]) && e.id < before[2])) : 0;
   const page = from < 0 ? [] : lines.slice(from, from + PAGE), last = page[page.length - 1]?.[0];
-  const fill = (await ctx.store.get(FILL)) || null;
+  const fill = (await ctx.store.get(FILL)) || null, heard = (await ctx.store.get('stripe:heard')) || null;
   return out(200, {
-    mode, stripe: !!cfg.mode, sales: page.map(([e, w]) => shown(e, w)), more: from >= 0 && from + PAGE < lines.length, before: last ? `${last.at}:${last.id}` : '',
+    // (`heard`: what Stripe's last deliveries came to — shop.js noteHeard)
+    mode, stripe: !!cfg.mode, webhook: !!cfg.webhook, heard, sales: page.map(([e, w]) => shown(e, w)), more: from >= 0 && from + PAGE < lines.length, before: last ? `${last.at}:${last.id}` : '',
     totals: { count: lines.length, sums: [...sums.values()] }, hidden: sales.length - mine.length,
     fill: fill ? { at: fill.at || 0, done: fill.done || 0, seen: fill.seen || 0, added: fill.added || 0, updated: fill.updated || 0 } : null,
   });
