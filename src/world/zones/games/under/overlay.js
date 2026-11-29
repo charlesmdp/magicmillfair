@@ -37,6 +37,12 @@ const CSS = `
 .under-cave .uc-card.dark { background: #15121c; color: #f6e7b8; border-color: #f2c14e; }
 .under-cave .uc-card.dark b { color: #f2c14e; }
 .under-cave .uc-card.dark small { color: #cbbfa8; }
+.under-cave .uc-card.low { top: auto; bottom: 3%; transform: translateX(-50%); }
+.under-cave .uc-card.acts { pointer-events: auto; }
+.under-cave .uc-acts { display: none; gap: 10px; justify-content: center; margin-top: 10px; }
+.under-cave .uc-card.acts .uc-acts { display: flex; }
+.under-cave .uc-acts button { padding: 8px 16px; border-radius: 999px; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.85); color: #f6e7b8; font: 700 13px/1 system-ui, sans-serif; }
+.under-cave .uc-acts button:hover { background: #f2c14e; color: #2a1d05; }
 .under-cave .uc-keys { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 12px/1.3 system-ui, sans-serif; color: #b7ab94; padding: 0 12px; }
 .under-cave .uc-band { display: none; }
 .under-cave.watch .uc-band { display: flex; position: absolute; left: 0; right: 0; bottom: 8px; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
@@ -84,7 +90,7 @@ export class Overlay {
     const el = (this.el = document.createElement('div'));
     el.className = 'under-cave';
     el.innerHTML = `<div class="uc-top"><button type="button" class="uc-btn uc-out" title="Back up the lift" aria-label="Back up the lift">✕</button><b class="uc-room"></b><span class="uc-also"></span><span class="uc-watch"></span><span class="uc-gear"></span><b class="uc-count"></b><button type="button" class="uc-btn uc-map" title="The map (M)" aria-label="The map">▦</button></div>
-<div class="uc-stage"><canvas width="256" height="144"></canvas><div class="uc-line"></div><div class="uc-card"><b></b><p></p><small></small></div></div>
+<div class="uc-stage"><canvas width="256" height="144"></canvas><div class="uc-line"></div><div class="uc-card"><b></b><p></p><small></small><div class="uc-acts"></div></div></div>
 <canvas class="uc-mini" width="197" height="113"></canvas>
 <div class="uc-keys"></div>
 <div class="uc-band"><span class="uc-live">● LIVE</span><button type="button" class="uc-prev">◀</button><button type="button" class="uc-cheer">👏 CHEER</button><button type="button" class="uc-stop">✕ STOP WATCHING</button><button type="button" class="uc-next">▶</button></div>
@@ -213,7 +219,7 @@ export class Overlay {
     this._lineHide = setTimeout(() => n.classList.remove('on'), ms);
   }
 
-  /** A card over the picture: { kind (small capitals), text, foot, dark } — a page, a sign, one of the eight; null shuts it. */
+  /** A card over the picture: { kind (small capitals), text, foot, dark, low (at the foot of the picture), acts: [{ label, on }] (its buttons) } — a page, a sign, one of the eight, the end's; null shuts it. */
   card(c, ms = 0) {
     const n = this.q('.uc-card');
     clearTimeout(this._cardHide);
@@ -221,7 +227,9 @@ export class Overlay {
     n.querySelector('b').textContent = c.kind || '';
     n.querySelector('p').textContent = c.text || '';
     n.querySelector('small').textContent = c.foot || '';
-    n.classList.toggle('dark', !!c.dark);
+    n.classList.toggle('dark', !!c.dark); n.classList.toggle('low', !!c.low); n.classList.toggle('acts', !!c.acts?.length);
+    const acts = n.querySelector('.uc-acts');
+    acts.replaceChildren(...(c.acts || []).map((a) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); a.on(); }); return b; }));
     n.classList.add('on'); this.cardOn = true;
     if (ms) this._cardHide = setTimeout(() => { n.classList.remove('on'); this.cardOn = false; }, ms);
   }
@@ -229,7 +237,7 @@ export class Overlay {
   /** What was pressed since the last step (a tap is never lost), with what is held: the input of one step of the rules. */
   input() {
     const h = this.held, p = this.pressed;
-    const inp = { dir: (h.right ? 1 : 0) - (h.left ? 1 : 0), jump: h.jump || p.jump, up: h.up || p.up, down: h.down || p.down, pressUp: p.up };
+    const inp = { dir: (h.right ? 1 : 0) - (h.left ? 1 : 0), jump: h.jump || p.jump, up: h.up || p.up, down: h.down || p.down, pressUp: p.up, pressJump: p.jump };
     p.jump = p.up = p.down = false;
     return inp;
   }

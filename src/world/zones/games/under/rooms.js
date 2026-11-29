@@ -749,6 +749,12 @@ export const WORDS = {
   mo: 'If you have come this far, you have found the switch. I couldn\'t do it either. Gone up to see the lights; it must look lovely by now. Back in 5 minutes. — Mo',
   still: 'THE FAIR IS STILL ON.',
   ask: 'Switch the fair off?',
+  heartLines: ['YOU HAVEN\'T THE HEART.', 'NOBODY EVER HAD.'], // (in the middle of the picture: the words of `heart`, in its letters)
+  moKind: 'MO\'S LAST NOTE',
+  endKind: 'STILL HUMMING',
+  /** The end's card (§12): what was found, in how long, with how many slips. */
+  endCard: (found, secs, slips) => `You found ${found} of 100 things, in ${secs >= 3600 ? `${Math.floor(secs / 3600)} h ${Math.floor(secs / 60) % 60} min` : `${Math.max(1, Math.floor(secs / 60))} min`}, with ${slips} slip${slips === 1 ? '' : 's'}. Mo's chair is empty. The kettle sits on the Atom: it has been warm for forty years.`,
+  backDown: 'Back down', upLift: 'Up the lift',
 };
 
 // ------------------------------------------------------------------------- what the screens write, laid out to fit

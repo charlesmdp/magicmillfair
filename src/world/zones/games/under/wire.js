@@ -149,6 +149,19 @@ export function featured(players, now, events = []) {
   return list[Math.floor(now / SLOT) % list.length].id;
 }
 
+/** How long everybody near says who left it on (ms): the marquee, the screen's banner, the headframe's bulbs (§12). */
+export const LEFT_ON = 60000;
+/**
+ * Who left it on (§12): a player whose messages turned `done` to 1 — known from the ear's events, kept the minute
+ * though the ear lets go of the headers that brought it after a few seconds. Pure: `prev` what it said last ({ key,
+ * id, at (shared ms) } or null), `events` the ear's, `now` shared ms → { key, id, at } or null.
+ */
+export function leftOnOf(prev, events, now) {
+  let cur = prev;
+  for (const e of events) if (e.what === 'switch' && now - e.at < LEFT_ON && e.at <= now + 5000 && (!cur || e.at > cur.at)) cur = { key: `${e.id}:${e.at}`, id: e.id, at: e.at };
+  return cur && now - cur.at < LEFT_ON && now >= cur.at - 5000 ? cur : null;
+}
+
 // ------------------------------------------------------------------------------------------------------ the ear
 // §15.3: what every browser with the switch on hears of those down there — a film for each player, who watches
 // whom (the beacons), what was found (one of the eight, the switch). Pure: the page feeds it from its presence

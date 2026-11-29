@@ -669,6 +669,7 @@ export function usable(b, p, gear) {
   }
   // decor that speaks: standing before it, on its floor
   if (standing) for (const [id, q] of Object.entries(SPEAKERS_AT)) {
+    if (id === 'switch' && !ended(p)) continue;
     const R = ROOM[q.room], ox = R.cell.c * RW * TS, oy = R.cell.r * RH * TS;
     if (Math.abs(b.y - (oy + q.r * TS)) < 1e-6 && b.x + BW / 2 > ox + q.c0 * TS && b.x - BW / 2 < ox + (q.c1 + 1) * TS) add({ what: 'speak', id, room: R.n, k: -4 });
   }
@@ -685,7 +686,7 @@ export function usable(b, p, gear) {
  * The decor that speaks when one stands by it (↑; rooms.js has what it says): its room, its columns, the row of the
  * floor one stands on before it (dress.js draws it there). The vending machine and the news stand of the Ticket Hall.
  */
-export const SPEAKERS_AT = { vending: { room: 'C1', c0: 12, c1: 13, r: 11 }, news: { room: 'C1', c0: 7, c1: 9, r: 11 } };
+export const SPEAKERS_AT = { vending: { room: 'C1', c0: 12, c1: 13, r: 11 }, news: { room: 'C1', c0: 7, c1: 9, r: 11 }, switch: { room: 'G4', c0: 12, c1: 17, r: 15 } }; // (the switch speaks once the end is reached)
 /** The photocell doors a lamp at (x, y) (world px: the robot's head, 9 px over its feet) opens: [{ room, k }] — within 40 px of a cell of the door. */
 export function doorsLit(x, y, p) {
   const out = [], r0 = roomAt(x, y);
@@ -749,7 +750,7 @@ export function newRun(save, now = 0) {
     k, // the step of the shared clock the run is at: its time is k / 120 s
     lift: env.lift, // (where the lift's platform is and how it goes: { y, v } — the env reads the same)
     room: roomAt(b.x, b.y - BH / 2), view: roomAt(b.x, b.y - BH / 2), safe: first ? { x: st.x, y: st.y } : { x: b.x, y: b.y },
-    hold: { slide: 0, pause: 0, read: 0, map: false, intro: first, take: 0, use: 0 }, hurt: null, act: null,
+    hold: { slide: 0, pause: 0, read: 0, map: false, intro: first, take: 0, use: 0, end: null, mo: false, night: false }, hurt: null, act: null,
     touched: [], strip: [], said: new Set(), events: [], up: false, bumped: null,
     time: s.time || 0, lastFind: s.lastFind || 0, slips: s.slips || 0, sinceSave: 0, pose: POSE.STAND,
   };
@@ -767,7 +768,7 @@ export function forkRun(run) {
   const lift = { ...run.lift }, env = Object.assign(Object.create(Object.getPrototypeOf(run.env)), run.env, { lift });
   return {
     ...run, b: { ...run.b }, p: { rooms: run.p.rooms.slice(), seen: run.p.seen }, env, lift, safe: { ...run.safe },
-    hold: { ...run.hold }, hurt: run.hurt ? { ...run.hurt } : null, act: run.act ? { ...run.act } : null,
+    hold: { ...run.hold, end: run.hold.end ? { ...run.hold.end } : null }, hurt: run.hurt ? { ...run.hurt } : null, act: run.act ? { ...run.act } : null,
     touched: run.touched.slice(), strip: run.strip.slice(), said: new Set(run.said), events: [], save: { ...run.save },
   };
 }
@@ -846,8 +847,11 @@ function tick1(run, inp) {
     run.pose = POSE.READ;
     if ((inp.jump && !b.held) || (inp.up && !h.readUp)) h.read = 0; // (closed by ↑ or Space, or after 6 s)
     h.readUp = inp.up; b.held = inp.jump;
+    if (h.read <= 0 && h.mo) { h.mo = false; h.night = true; ev.push({ type: 'night' }); } // (Mo's last note read: the way up)
     return;
   }
+  if (h.end) { endStep(run, h.end); return; }
+  if (h.night) { run.pose = POSE.STAND; b.held = inp.jump; return; } // (the way up: the night over the valley, until "Back down" — the session's)
   if (h.map) { run.pose = POSE.MAP; b.held = inp.jump; return; }
   if (h.intro) inp = { dir: 0, jump: false, up: false, down: true }; // (the first time: down the ladder into view)
   // ---- the hands busy (a crank turned, a dig, a vine growing): no running, no jumping — what it does is done at the end
@@ -907,6 +911,29 @@ function tick1(run, inp) {
   if (h.use > 0) run.pose = POSE.USE;
 }
 
+/**
+ * The end (§12), played by the rules on the shared clock, so that whoever watches sees it too: ↑ at the switch — the
+ * robot walks up to the red handle (`spot` px from its tile's edge, on its own side), reaches for it (pose USE:
+ * drawn reaching) and stops a pixel short, steps back (`back` s), and stands; `all` s in all, its input locked. Then
+ * Mo's last note is read (a card, as a page: ↑ or Space, or `note` s), then the way up — the night over the valley,
+ * the robot held — until "Back down" (backDown) or the lift. Times in s from the ↑.
+ */
+export const END = { spot: 7, walk: 1.2, reach: 3.4, step: 0.15, all: 8, note: 10 };
+/** One step of the end: walk to the spot, reach, step back — never turning its back on the switch. */
+function endStep(run, E) {
+  const b = run.b;
+  E.t += DT;
+  let dir = 0;
+  if (E.t < END.walk) { const d = E.x - b.x; dir = Math.abs(d) < 0.4 || (Math.sign(d) === Math.sign(b.vx) && Math.abs(d) <= (b.vx * b.vx) / (2 * U.decG) + 0.2) ? 0 : Math.sign(d); } // (braking in time)
+  else if (E.t >= END.reach && E.t < END.reach + END.step) dir = -E.face;
+  step(b, { dir, jump: false, up: false, down: false }, run.env);
+  b.face = E.face;
+  run.pose = E.t >= END.walk * 0.6 && E.t < END.reach && Math.abs(b.vx) < 4 ? POSE.USE : Math.abs(b.vx) > 4 ? POSE.RUN : POSE.STAND;
+  if (E.t >= END.all) { run.hold.end = null; run.hold.read = END.note; run.hold.readUp = true; run.hold.mo = true; run.events.push({ type: 'mo' }); }
+}
+/** The way up is over: "Back down" — on with the cave, where it ended (the express cages are lit). */
+export function backDown(run) { run.hold.night = false; }
+
 /** A hazard is touched: back to the safe spot in 0.7 s; what was touched goes back to its place; a slip is counted. */
 function hurt(run, kind) {
   const b = run.b, room = ROOMS[run.room]?.id;
@@ -965,7 +992,7 @@ function act(run, a) {
  * the gate says so. Returns what was done ('sign', 'end', 'open', 'valve', 'call', 'ride', 'dig', 'plant', 'need'), or null.
  */
 export function use(run) {
-  if (run.hurt || run.hold.slide > 0 || run.hold.pause > 0 || run.hold.read > 0 || run.hold.use > 0) return null;
+  if (run.hurt || run.hold.slide > 0 || run.hold.pause > 0 || run.hold.read > 0 || run.hold.use > 0 || run.hold.end || run.hold.night) return null;
   const b = run.b, room = ROOMS[run.room], gear = run.env.gear;
   if (!room) return null;
   const list = usable(b, run.p, gear), a = list[0];
@@ -974,10 +1001,11 @@ export function use(run) {
   if (a.what === 'sign') { ev.push({ type: 'sign', room: ROOMS[a.room].id }); run.hold.read = 6; run.hold.readUp = true; return 'sign'; }
   if (a.what === 'speak') { ev.push({ type: 'speak', id: a.id }); run.hold.read = 6; run.hold.readUp = true; return 'speak'; }
   if (a.what === 'end') {
-    const t = THINGS.find((q) => q.kind === 'E');
-    take(run, t);
+    take(run, SWITCH);
     run.save.ended = true; run.save.endTime = run.time;
-    run.hold.pause = 8; // (the robot steps up, a hand on the handle, a pixel short, and steps back: the end, §12)
+    // (the robot steps up to the red handle from the side it stands, reaches for it, stops a pixel short, and steps back: §12)
+    const o = originOf(SWITCH.room), side = b.x < o.x + SWITCH.c * TS ? -1 : 1;
+    run.hold.end = { t: 0, x: o.x + SWITCH.c * TS + side * END.spot, face: -side };
     ev.push({ type: 'end' });
     return 'end';
   }

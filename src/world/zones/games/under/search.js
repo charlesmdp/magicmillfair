@@ -20,7 +20,7 @@
 // the Service Shaft at its bottom stop once one has the crank (its wheels call it either way). The steam jets and the
 // crusher go by the clock: the search crosses them in their windows (a window of 1.2 s at least, checked apart), and
 // the bot waits for them.
-import { UNDER, ROOMS, ROOM, WX, WY, RW, RH, LIFT, GEAR, THINGS, OBJECTS, START, JETS, CRUSHER, bodyAt, envOf, step, usable, doorsLit, has, setObject, freshProgress, roomOfTile, ironAt, touching, ended, newRun, advance, use, forkRun } from './rules.js';
+import { UNDER, ROOMS, ROOM, WX, WY, RW, RH, LIFT, GEAR, THINGS, OBJECTS, START, JETS, CRUSHER, bodyAt, envOf, step, usable, doorsLit, has, setObject, freshProgress, roomOfTile, ironAt, touching, ended, newRun, advance, use, forkRun, backDown } from './rules.js';
 
 const U = UNDER, TS = U.tile, BW = U.body.w, BH = U.body.h;
 export const KIND = { S: 0, L: 1, H: 2, W: 3 };
@@ -340,12 +340,13 @@ function stepOne(run, inp, useIt = false, finds = null) {
   advance(run, (run.k + 1.5) * DT, (r) => { if (useIt) use(r); return inp; }); // (k + 1.5: (k + 1) · DT / DT may floor to k)
   if (finds) for (const e of run.events) if (e.type === 'take') finds.push({ time: run.time, kind: e.kind, n: e.thing.n, k: run.k });
 }
-const busy = (r) => !!(r.hurt || r.hold.slide > 0 || r.hold.pause > 0 || r.hold.read > 0 || r.hold.use > 0 || r.hold.intro || r.lift.v);
+const busy = (r) => !!(r.hurt || r.hold.slide > 0 || r.hold.pause > 0 || r.hold.read > 0 || r.hold.use > 0 || r.hold.intro || r.lift.v || r.hold.end || r.hold.night);
 const NONE = () => ({ dir: 0, jump: false, up: false, down: false });
 /** Waits for the run's holds to pass (a card is read a moment, then shut) and for the robot to settle: true, or false (out, or never). */
 function settle(run, finds) {
   for (let n = 0, read = 0; n < 3000; n++) {
     if (run.up) return false;
+    if (run.hold.night) backDown(run); // (the way up, after the end: "Back down", on with the cave)
     if (run.hold.read > 0) { read++; stepOne(run, { ...NONE(), up: read % 24 === 12 }, false, finds); continue; }
     read = 0;
     const b = run.b;

@@ -15,14 +15,21 @@ import { worldClock } from '../gates.js';
 import { GAMES } from '../../../../extras/mates.js';
 import { keysHelp } from '../../../../extras/help.js';
 import { ROOMS, ROOM_PX, POSE, GEAR, newRun, advance, routeBot, darkAtRoom, readSave, SAVE_KEY, foundOf, gearOf, TOTALS, UNDER, liftOfHeads, hurtKindAt } from './rules.js';
-import { Ear, BEACON, featured, SLOT, TICK } from './wire.js';
+import { Ear, BEACON, featured, SLOT, TICK, leftOnOf } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, textWidth, burstOf, INK } from './draw.js';
 import { REGIONS, ABILITIES, WORDS, KEYS, SCREEN } from './rooms.js';
+import { drawRide, rideOf } from './end.js';
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
 const CHEER = EMOTE_LIST.findIndex((e) => e.id === 'cheer');
 const nameOf = (peer, id) => (peer?.name || `Robot ${id}`).toUpperCase();
+/** A watched player's room as it sees it (robotOf's r), the others in it — or, riding an express cage after the end, its ride in the dark. */
+function scene(ctx, r, others, lamps) {
+  const ride = rideOf(r.s.room, r.s.x, r.s.pose, r.s.done);
+  if (ride) drawRide(ctx, r.s.t / 1000, ride.up, r.robot);
+  else drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps, lift: r.lift, riders: [r.robot], done: !!r.s.done });
+}
 
 export class Watching {
   constructor(app, under) {
@@ -36,6 +43,7 @@ export class Watching {
     this.screen = { featured: null, cut: -1e9, slot: -1, banner: null, last: 0, panel: null, demo: null, board: null, boardAt: -1e9, drawnAt: 0 };
     this.watching = null; // { id, since, upAt, awayAt, left }
     this.liveAt = null; // (shared ms) the last frame somebody was live down there: the idle loop of the screen starts from it
+    this.leftOn = null; // { key, name, at (shared ms) }: who reached the switch lately — for a minute, "ALICE LEFT IT ON!" (§12)
     this.lastCheer = -1e9;
     this.beaconAt = 0;
   }
@@ -117,6 +125,11 @@ export class Watching {
     this.clock = now; // (the shared time the films last ran to)
     for (const p of players) p.film.at(now, real);
     U.below = live.length;
+    // somebody reached the switch: for a minute, for everyone near, the marquee says so, the screen too, the headframe's
+    // bulbs chase (the ear knows it from the headers that brought it; it is kept here a minute, whatever is heard since)
+    const L = leftOnOf(this.leftOn, this.ear.events(), now);
+    if (L && L.key !== this.leftOn?.key) L.name = players.find((q) => q.id === L.id)?.name || nameOf(peers?.get(L.id), L.id); else if (L) L.name = this.leftOn.name;
+    this.leftOn = L;
     if (live.length || U.session) this.liveAt = now; // (one's own run too: back up, one's own screen starts on the map)
     if (this.watching) this._watchFrame(players);
     else if (camera) this._screenFrame(camera, players);
@@ -145,7 +158,7 @@ export class Watching {
     S.drawnAt = t;
     if (this._drawScreen(S.ctx, players, d)) S.tex.needsUpdate = true; // (sent to the card only when its picture changed)
     // the bulbs chase a moment when something was found
-    const chase = this.screen.banner && t - this.screen.banner.at < 3000;
+    const chase = (this.screen.banner && t - this.screen.banner.at < 3000) || this.leftOn;
     S.bulbs[0].color.setRGB(...(chase && Math.floor(t / 150) % 2 ? [0.4, 0.3, 0.2] : [2.2, 1.8, 1.0]));
     S.bulbs[1].color.setRGB(...(chase && Math.floor(t / 150) % 2 === 0 ? [0.4, 0.3, 0.2] : [2.2, 1.8, 1.0]));
   }
@@ -161,7 +174,16 @@ export class Watching {
     if (slot !== D.slot || !live.some((p) => p.id === pick) || (recent && fresh !== pick)) { pick = fresh; D.slot = slot; }
     if (pick !== D.featured) { D.featured = pick; D.cut = t; }
     // (one of the eight found by whom is featured: a banner for 3 s; the switch: "BOB LEFT IT ON!")
-    for (const e of events) if (now - e.at < 3000 && (!D.banner || D.banner.key !== `${e.id}:${e.what}`)) { const p = players.find((q) => q.id === e.id); if (p) D.banner = { key: `${e.id}:${e.what}`, at: t, lines: e.what === 'switch' ? SCREEN.leftOn(p.name) : SCREEN.found(p.name, ABILITIES[e.what].name) }; }
+    for (const e of events) if (e.what !== 'switch' && now - e.at < 3000 && (!D.banner || D.banner.key !== `${e.id}:${e.what}`)) { const p = players.find((q) => q.id === e.id); if (p) D.banner = { key: `${e.id}:${e.what}`, at: t, lines: SCREEN.found(p.name, ABILITIES[e.what].name) }; }
+    const drawn = this._picture(ctx, players, live, distance, now, t, D);
+    // (somebody left it on: for a minute, whatever the screen shows — a banner the first 8 s, then a strip at its top)
+    const L = this.leftOn;
+    if (L) { D.panel = null; if (now - L.at < 8000) this._banner(ctx, SCREEN.leftOn(L.name)); else { ctx.fillStyle = 'rgba(10, 8, 14, 0.85)'; ctx.fillRect(0, 0, W, 11); text(ctx, `${L.name} LEFT IT ON!`, W / 2, 2, '#ffe45c', { align: 'center' }); } return true; }
+    return drawn;
+  }
+
+  /** The screen's picture under any banner: whom the director features, live — or, nobody down there, the loop. → whether it was drawn anew. */
+  _picture(ctx, players, live, distance, now, t, D) {
     const p = live.find((q) => q.id === D.featured);
     if (p) {
       D.panel = null; // (the canvas holds a live picture: an idle panel is drawn anew when it comes back)
@@ -169,7 +191,7 @@ export class Watching {
       if (!r) { this._snow(ctx); return true; }
       const others = [], lamps = r.lamp ? [r.lamp] : [];
       for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.7 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
-      drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps, lift: r.lift, riders: [r.robot] });
+      scene(ctx, r, others, lamps);
       for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
       if (r.s.pose === POSE.READ) text(ctx, SCREEN.reading(p.name), W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
       if (D.banner && t - D.banner.at < 3000) this._banner(ctx, D.banner.lines);
@@ -294,8 +316,7 @@ export class Watching {
     const M = this.under.marquee;
     if (!M) return;
     const p = players.find((q) => q.id === this.screen.featured && q.state === 'live') || players.find((q) => q.state === 'live');
-    const ev = this.ear.events().find((e) => e.what === 'switch' && worldClock() - e.at < 60000);
-    const done = ev ? players.find((q) => q.id === ev.id) : null;
+    const done = this.leftOn;
     const lines = done ? ['NOW SHOWING', `${done.name} LEFT IT ON!`, 'THE FAIR IS STILL ON'] : p ? ['NOW SHOWING', p.name, `${REGIONS[ROOMS[p.room]?.region]?.name || ''} · ${p.found} FOUND`] : ['NOW SHOWING: NOBODY', WORDS.marquee, 'TAKE THE LIFT'];
     const key = lines.join('|');
     if (M.text === key) return;
@@ -395,7 +416,7 @@ export class Watching {
     if (r.s.pose === POSE.UP || p.state === 'up') { w.upAt ??= t; r.robot.pose = POSE.UP; r.robot.up = Math.min(1, (t - w.upAt) / 800); r.robot.rope = true; }
     const others = [], lamps = r.lamp ? [r.lamp] : [];
     for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.6 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
-    drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps, lift: r.lift, riders: [r.robot] });
+    scene(ctx, r, others, lamps);
     for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
     if (w.upAt !== null) {
       const up = SCREEN.wentUp(p.name);

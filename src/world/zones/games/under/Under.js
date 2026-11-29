@@ -14,10 +14,11 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, originOf, newRun, advance, use, stripOf, bitsOf, gearOf, foundOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt } from './rules.js';
+import { ROOMS, ROOM_PX, originOf, newRun, advance, use, usable, backDown, stripOf, bitsOf, gearOf, foundOf, countOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt } from './rules.js';
 import { tellOf } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
+import { drawClimb, drawEndWords, drawRide, WAY_UP } from './end.js';
 import { Watching } from './Watching.js';
 import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
@@ -65,7 +66,7 @@ export class Under {
     const foot = ground(front - steps * run), rise = (padY - foot) / steps;
     this.stairs = { x0: L.x - 1.0, x1: L.x + 1.0, z0: front - (steps - 1) * run, z1: front, y0: foot, y1: padY, n: steps, rise, run };
     this.gate = { x: L.x, y: padY, z: front + 0.55, yaw: 0 };
-    const parts = new Parts(), matte = parts.get('matte'), paint = parts.get('paint'), wood = parts.get('woodDark'), glow = parts.get('glow');
+    const parts = new Parts(), matte = parts.get('matte'), paint = parts.get('paint'), wood = parts.get('woodDark'), legBulbs = [new MeshBuilder(), new MeshBuilder()]; // (the legs' bulbs: two sets, that chase when somebody left it on)
     matte.tint(0.55, 0.53, 0.5, 1).box(L.x - half, low - 0.6, L.z - half, L.x + half, padY - 0.1, L.z + half);
     matte.tint(0.74, 0.72, 0.67, 1).box(L.x - half - 0.05, padY - 0.1, L.z - half - 0.05, L.x + half + 0.05, padY, L.z + half + 0.05);
     for (let i = 1; i < steps; i++) { // (each step a block, its tread lighter than its riser)
@@ -91,7 +92,7 @@ export class Under {
     for (const [a, b] of legs) {
       const n = 8;
       for (let i = 0; i < n; i++) { const p0 = a.clone().lerp(b, i / n), p1 = a.clone().lerp(b, (i + 1) / n); paint.tint(...(i % 3 === 2 ? cream : red), 1).beam(p0, p1, 0.2, 0.2); }
-      for (let i = 1; i < 10; i++) { const p = a.clone().lerp(b, i / 10); glow.tint(2.6, 2.1, 1.2, 1).box(p.x - 0.05, p.y - 0.05, p.z - 0.16, p.x + 0.05, p.y + 0.05, p.z - 0.1); }
+      for (let i = 1; i < 10; i++) { const p = a.clone().lerp(b, i / 10); legBulbs[i % 2].box(p.x - 0.05, p.y - 0.05, p.z - 0.16, p.x + 0.05, p.y + 0.05, p.z - 0.1); }
     }
     for (const z of [L.z - 1.45, L.z + 1.45]) for (const t of [0.32, 0.6, 0.86]) { const xl = L.x - 2.05 + (2.05 - 0.28) * t, y = padY + 7.85 * t; paint.tint(...red, 1).beam(V(xl, y, z), V(2 * L.x - xl, y, z), 0.12, 0.14); }
     for (const s of [-1, 1]) for (const t of [0.3, 0.62]) { const x = L.x + s * (2.05 - (2.05 - 0.28) * t), y = padY + 7.85 * t; paint.tint(...red, 1).beam(V(x, y, L.z - 1.45), V(x, y + 1.6, L.z + 1.45), 0.08, 0.08); }
@@ -105,6 +106,7 @@ export class Under {
     paint.tint(0.3, 0.3, 0.32, 1).box(L.x + 0.7, padY, L.z + 0.6, L.x + 0.82, padY + 1.0, L.z + 0.72); paint.tint(1.0, 0.25, 0.2, 1).box(L.x + 0.66, padY + 0.98, L.z + 0.56, L.x + 0.86, padY + 1.1, L.z + 0.76);
     const mesh = parts.toMeshes(mats, { name: 'under-lift', layers: [LAYER.STATIC_CASTER] });
     this.group.add(mesh);
+    this.legBulbs = legBulbs.map((b) => { const m = new THREE.Mesh(b.build(), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.2), toneMapped: false })); m.name = 'under-bulbs'; this.group.add(m); return m.material; });
     // the sheave wheel (it turns while anybody is down there), its cable down to the cage and over to the winch
     const wb = new MeshBuilder(), R = 1.1;
     for (let i = 0; i < 24; i++) { const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2; wb.tint(1.7, 1.25, 0.3, 1).beam(V(Math.cos(a0) * R, Math.sin(a0) * R, 0), V(Math.cos(a1) * R, Math.sin(a1) * R, 0), 0.1, 0.12); }
@@ -240,6 +242,9 @@ export class Under {
   /** Every frame: what is watched (the screen, the marquee, the others); the wheel turns while anybody is down there; the lamp on the cage is red then. */
   update(dt = 0, time = 0, camera = null) {
     this.watching?.frame(dt, camera);
+    // (somebody left it on: for a minute the headframe's bulbs chase, one set then the other)
+    const chase = this.watching?.leftOn ? Math.floor(performance.now() / 150) % 2 : -1;
+    if (this.legBulbs && this._chase !== chase) { this._chase = chase; this.legBulbs.forEach((m, i) => m.color.setRGB(...(i === chase ? [0.4, 0.3, 0.2] : [2.6, 2.1, 1.2]))); }
     const busy = this.session ? 1 : this.below;
     if (busy) this.wheel.rotation.z -= dt * 0.6;
     const want = busy ? 'red' : 'white';
@@ -284,7 +289,9 @@ export class Under {
       else if (e.type === 'grown') io.play('boost', { volume: 0.3 });
       else if (e.type === 'lift') io.play(e.moving ? 'start' : 'land', { volume: 0.3 });
       else if (e.type === 'cage') io.play('teleport', { volume: 0.4 });
-      else if (e.type === 'end') { said.card = 'end'; ov.card({ kind: 'THE FAIR — MAIN SUPPLY', text: WORDS.heart, dark: true }, 7500); io.play('victory'); }
+      else if (e.type === 'end') { said.card = null; ov.card(null); ov.line(''); io.play('victory'); } // (the end: the rules walk the robot up to the handle — its words are drawn, _draw)
+      else if (e.type === 'mo') { said.card = 'read'; ov.card({ kind: WORDS.moKind, text: WORDS.mo, foot: on, dark: true }); io.play('pick'); }
+      else if (e.type === 'night') { said.night = performance.now(); said.endCard = false; ov.card(null); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
       else if (e.type === 'speak') { said.card = 'read'; ov.card({ kind: SPEAKERS[e.id]?.name || '', text: SPEAKERS[e.id]?.text || '', foot: on }); }
       else if (e.type === 'take') {
@@ -305,10 +312,13 @@ export class Under {
     // (✕ and the ladder out of A1: the session is over — plug lets the robot go; E and Esc: plug's own way out.
     // Either way everything found is kept. The score told on leaving is step 8 of the spec.)
     const leaveNow = () => { if (!session.over) { session.over = true; session.score = 0; session.ended = true; } };
+    /** "Back down", after the end: the night shut, on with the cave (the express cages are lit). */
+    const goDown = () => { backDown(run); said.endCard = false; ov.card(null); };
+    said.goDown = goDown; said.leave = () => leaveNow();
     ov.on = {
       leave: () => leaveNow(),
       esc: () => app.labGames?.under?.leave(false),
-      map: () => { if (!run.hurt) run.hold.map = !run.hold.map; },
+      map: () => { if (!run.hurt && !run.hold.end && !run.hold.night) run.hold.map = !run.hold.map; },
     };
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: run, auto: false,
@@ -327,6 +337,8 @@ export class Under {
         const inputOf = (r) => {
           if (session.auto) return bot.input(r);
           const inp = ov.input();
+          // (the way up, its card shown: ↑ or Space — back down into the cave)
+          if (r.hold.night) { if (said.endCard && (inp.pressUp || inp.pressJump)) goDown(); return inp; }
           // (↑ by something: read it, crank it, dig it, plant it… — on a ladder too: B3's floor hatch is cranked from D2's ladder under it)
           if (inp.pressUp && r.hold.read <= 0) use(r);
           return inp;
@@ -349,6 +361,9 @@ export class Under {
           if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); io.play('tick', { volume: g.dig ? 0.22 : 0.12, rate: g.dig ? 1.4 : 1 }); } }
           if (g?.dig && !said.digShown) { said.digShown = true; ov.line(touch ? '▲ Dig' : '↑ Dig', 1800); } else if (!g?.dig) said.digShown = false;
         } else said.geiger = null;
+        // by the switch, before the end: "↑ Switch the fair off?"
+        const ask = !run.save.ended && !run.hold.end && usable(run.b, run.p, gearOf(run.p)).some((a) => a.what === 'end');
+        if (ask && !said.asked) { said.asked = true; ov.line(`${touch ? '▲' : '↑'} ${WORDS.ask}`, 2600); } else if (!ask) said.asked = false;
         if (run.up) leaveNow();
         // the robot, held in the shaft under the cage
         pl.pos.set(L.x, this.padY - L.shaft, L.z); pl.vel?.set(0, 0, 0);
@@ -388,9 +403,24 @@ export class Under {
     return session;
   }
 
-  /** One's own picture: the room (sliding to the next), the robot, what it says, the cards. */
+  /** One's own picture: the room (sliding to the next), the robot, what it says, the cards; the end's way up; a cage's ride. */
   _draw(run, view, said, now) {
-    const ctx = this.overlay.ctx, app = this.app, t = performance.now();
+    const ctx = this.overlay.ctx, app = this.app, t = performance.now(), ov = this.overlay;
+    const frame = () => { const R = ROOMS[run.view], names = app.mates ? app.mates.names('under') : []; ov.frame({ room: R.name, also: names.length ? `with ${names.join(', ')}` : '', watch: this.watching ? this.watching.watchedOverlay(ctx) : '', gear: gearOf(run.p), count: `${foundOf(run.p)} OF ${TOTALS.all}` }); };
+    // the way up (§12): the view climbs out of the cave into the night over the valley; its words; then its card
+    if (run.hold.night) {
+      const k = (t - (said.night ?? t)) / 1000;
+      drawClimb(ctx, k / WAY_UP.climb, (n) => bitsOf(run.p, n), now, countOf(run.p, 'b'));
+      if (k > WAY_UP.words) text(ctx, WORDS.still, W / 2, 5, '#fff3c4', { align: 'center', k: 2, shadow: '#000000' });
+      if (k > WAY_UP.card && !said.endCard) {
+        said.endCard = true;
+        ov.card({ kind: WORDS.endKind, text: WORDS.endCard(foundOf(run.p), run.save.endTime || run.time, run.slips), foot: this.overlay.touch ? '' : `↑ or Space: ${WORDS.backDown.toLowerCase()} · E: ${WORDS.upLift.toLowerCase()}`, dark: true, low: true, acts: [{ label: WORDS.backDown, on: () => said.goDown() }, { label: WORDS.upLift, on: () => said.leave() }] });
+      }
+      frame();
+      return;
+    }
+    // an express cage's ride: 4 s in the dark, the rock sliding by
+    if (run.act?.what === 'cage' && run.hold.use > 0) { drawRide(ctx, now, ROOMS[run.room]?.id === 'G4', { color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear: gearOf(run.p), face: run.b.face, t: now, me: true }); frame(); return; }
     if (run.view !== view.room && run.view >= 0) {
       const a = ROOMS[view.room]?.cell, b = ROOMS[run.view].cell;
       view.from = view.room; view.room = run.view; view.at = t;
@@ -424,9 +454,11 @@ export class Under {
     view.met = met;
     const lamps = [...(gear & GEAR.lamp ? [{ x: me.x, y: me.y - 9 }] : []), ...others.lamps];
     if (k < 1 && view.from >= 0) {
-      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H, lift: run.lift.y });
-      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H, lift: run.lift.y });
-    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, lift: run.lift.y });
+      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H, lift: run.lift.y, done: !!run.save.ended });
+      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H, lift: run.lift.y, done: !!run.save.ended });
+    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, lift: run.lift.y, done: !!run.save.ended });
+    // the end (§12): the words in the middle of the picture, Mo's note fluttering down from the lever
+    if (run.hold.end) drawEndWords(ctx, run.hold.end, { x: 119, y: 110 }, me, WORDS.heartLines);
     // the counter's needle, top right, while it is held (§5: a needle in the frame shows its ticks too)
     if (gear & GEAR.geiger) geigerDial(ctx, W - 22, 3, said.geiger);
     for (const d of J.dust) { ctx.fillStyle = `rgba(196, 160, 120, ${Math.min(1, d.life * 4)})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1); }

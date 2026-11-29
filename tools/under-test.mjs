@@ -290,6 +290,69 @@ const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.origi
   check('a hazard\'s burst says what it was, for whoever watches too (the wire says only HURT): at every HURT sample of a robot caught in acid, on the live rail, on live coils, in glass, in water, in the steam wall, backing out of the dark, in a jet and under the crusher, what is read from where it is, the tiles and the clock is what hurt it', wrong.length === 0 && got.every((g) => !/:0×|×0$/.test(g)) && new Set(got.map((g) => g.split(':')[1].split('×')[0])).size === 7, { got: got.join(' '), wrong: wrong.slice(0, 4) });
 }
 
+// ------------------------------------------------------------------------------------------------------- the end
+{
+  // §12: ↑ at the switch, from either side — the robot walks up to the red handle, reaches for it and stops a pixel
+  // short of it (pose USE: its hand, 3 px from its middle, one empty pixel from the handle, which spans 118 … 121 of the
+  // Atom's room), steps back, stands: 8 s, whatever the keys say; then Mo's last note is read (a card, shut by ↑ or
+  // Space), then the way up holds the robot until "Back down" — after which the switch speaks
+  const all = '12345678'.split(''), o = R.originOf(ROOM.G4.n), out = [];
+  for (const [c, side] of [[14, -1], [16, 1]]) {
+    const run = runAt('G4', c * TS + 4, 15 * TS, all), seen = new Set(), xs = [];
+    const go = (inp, n = 1) => { for (let i = 0; i < n; i++) { R.advance(run, (run.k + 1.5) * U.step, () => ({ ...NOI(), ...inp })); for (const e of run.events) seen.add(e.type); } };
+    go({}, 2);
+    const used = R.use(run), k0 = run.k;
+    while (run.hold.end) { go({ dir: side, jump: run.k % 40 < 2, up: run.k % 50 < 2 }); if (run.pose === W.POSE.USE) xs.push(run.b.x - o.x); }
+    const held = (run.k - k0) * U.step, hand = side < 0 ? Math.round(xs[xs.length - 1]) + 3 : Math.round(xs[xs.length - 1]) - 4, back = Math.abs(run.b.x - o.x - xs[xs.length - 1]);
+    go({});
+    const note = run.pose === W.POSE.READ && run.hold.mo && seen.has('mo');
+    go({}, 30); go({ jump: true }); go({}, 2);
+    const night = run.hold.night && seen.has('night'), x0 = run.b.x;
+    go({ dir: -side, jump: true, up: true }, 240);
+    const stays = Math.abs(run.b.x - x0) < 1e-6 && R.use(run) === null;
+    R.backDown(run); go({}, 4);
+    const speaks = R.usable(run.b, run.p, run.env.gear).find((a) => a.what === 'speak')?.id;
+    out.push({ side, used, ended: run.save.ended && R.ended(run.p), held: +held.toFixed(2), reach: xs.length ? +xs[xs.length - 1].toFixed(2) : null, hand, back: +back.toFixed(1), note, night, stays, speaks, found: R.foundOf(run.p) });
+  }
+  check('the end (§12): ↑ at the switch, from either side, and the robot walks up to the red handle, reaches for it and stops a pixel short (its hand one empty pixel from it), steps back and stands — 8 s, whatever the keys say; then Mo\'s last note is read, shut by Space; then the way up holds it, the keys doing nothing, until "Back down" — after which ↑ by the switch reads its words', out.every((q) => q.used === 'end' && q.ended && q.found === 9 && Math.abs(q.held - 8) < 0.02 && q.back >= 6 && q.note && q.night && q.stays && q.speaks === 'switch') && out[0].hand === 116 && out[1].hand === 123, out);
+}
+{
+  // the express cages (§12): once the end is reached, ↑ at the Atom's cage is a ride of 4 s in the dark to the Lift
+  // Foot's, and back; before it, the cage is dark and ↑ there does nothing
+  const sw = THINGS.find((t) => t.kind === 'E'), ended = (s) => { s.rooms[sw.room] |= 1 << sw.k; s.ended = true; };
+  const ride = (room, c, end) => {
+    const run = runAt(room, c * TS + 4, 15 * TS, '12345678'.split(''), end ? ended : null);
+    stepRun(run, NOI(), 2);
+    const used = R.use(run);
+    let n = 0;
+    while (n < 120 * 6 && ROOMS[run.room].id === room) { stepRun(run, NOI(), 1); n++; }
+    const to = R.CAGES.find((q) => ROOMS[q.room].id !== room);
+    return { used, secs: +(n * U.step).toFixed(2), to: ROOMS[run.room].id, at: +(run.b.x - R.originOf(run.room).x).toFixed(1), standing: run.b.ground, rightCage: to && Math.abs(run.b.x - (to.tx * TS + TS / 2)) < 1 };
+  };
+  const up = ride('G4', 3, true), down = ride('A1', 11, true), shut = ride('G4', 3, false);
+  check('the express cages: once the end is reached, ↑ at the Atom\'s cage rides 4 s in the dark to the Lift Foot\'s, and back — out standing before the other cage; before the end, ↑ at the cage does nothing', up.used === 'cage' && down.used === 'cage' && Math.abs(up.secs - 4) < 0.05 && Math.abs(down.secs - 4) < 0.05 && up.to === 'A1' && down.to === 'G4' && up.rightCage && down.rightCage && up.standing && shut.used === null && shut.to === 'G4', { up, down, before: shut });
+}
+{
+  // "ALICE LEFT IT ON!" for a minute (§12): a player who reaches the switch, told as the game tells it (every 320 ms,
+  // the films played once a frame as the page plays them, so that old headers are let go) — who left it on is known
+  // within a second of the gesture, kept the whole minute though the ear has let go of the headers that brought it,
+  // and gone after it
+  const run = runAt('G4', 14 * TS + 4, 15 * TS, '12345678'.split('')), ear = new W.Ear();
+  let now = run.k * U.step * 1000, next = now, L = null, used = false;
+  const seen = [];
+  for (let f = 0; f < 75 * 60; f++) {
+    now += 1000 / 60;
+    if (!used && f === 60) { R.use(run); used = now; }
+    R.advance(run, now / 1000, () => (run.hold.night ? (R.backDown(run), NOI()) : run.hold.read > 0 ? { ...NOI(), jump: f % 20 === 0 } : NOI()));
+    if (now >= next) { next += 320; const strip = R.stripOf(run); ear.hear(7, W.tellOf(strip, R.bitsOf(run.p, strip.room), R.gearOf(run.p), R.foundOf(run.p), !!run.save.ended), now); }
+    for (const p of ear.players(now)) p.film.at(now, 1 / 60);
+    L = W.leftOnOf(L, ear.events(), now);
+    if (used && f % 60 === 0) seen.push({ s: Math.round((now - used) / 1000), left: !!L, inEar: ear.events().some((e) => e.what === 'switch') });
+  }
+  const first = seen.find((q) => q.left), lost = seen.find((q) => q.s > 2 && !q.inEar), kept = seen.filter((q) => q.s >= 2 && q.s <= 58).every((q) => q.left), gone = seen.filter((q) => q.s >= 62).every((q) => !q.left);
+  check('"ALICE LEFT IT ON!" for a minute: who reaches the switch, told as the game tells it, is known as having left it on within a second or two of the gesture, kept the whole minute — though the ear has let go of the headers that brought it after a few seconds — and forgotten after it', first && first.s <= 2 && lost && kept && gone, { first: first?.s, earLetGoAt: lost?.s, kept, gone });
+}
+
 // ------------------------------------------------------------------------------------------------ the search
 // §16.1.3: places × programs played through the game's own step, in rounds, from A1 with nothing (search.js). The keys
 // of §7 (what a thing needs beyond entering its room), and what each room takes to enter, as the spec's table has them.
@@ -695,6 +758,50 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       const bad = Object.entries(got).filter(([, v]) => !v.ok).map(([k, v]) => `${k} ${JSON.stringify(v)}`);
       check(how === 'keys' ? 'in the running game, each of the eight works with the keys: Space for a spring jump and, held, the umbrella rising over C2\'s grating; walking up to C1\'s photocell with the lamp; ↑ to crank A2\'s shutter and to ride the lift down; a jump into E2\'s iron and → along it; → into E4\'s water and ↑ to swim; ↑ to plant A3\'s soil and climb the vine; ↑ to dig A1\'s cog' : '…and the same with a phone\'s pads (the cross, JUMP)', bad.length === 0, bad.length ? bad : got);
     }
+    // ---- the end (§12), played with the keys and the card's buttons: a save beside the main switch, the eight held —
+    // ↑, and the rules walk the robot up to the red handle, a pixel short, and back ("You haven't the heart" in the
+    // middle of the picture); Mo's last note opens as a card; Space shuts it; the way up climbs into the night, then its
+    // card says what was found, with "Back down" and "Up the lift". "Back down": on with the cave, and ↑ at the express
+    // cage rides to the Lift Foot. From a fresh end, "Up the lift": back up the lift, the end kept
+    {
+      const ALL = '12345678'.split(''), waitFor = async (fn, ms) => { const t0 = Date.now(); for (;;) { const v = await page.evaluate(fn); if (v) return v; if (Date.now() - t0 > ms) return null; await page.waitForTimeout(150); } };
+      const card = () => page.evaluate(() => { const c = document.querySelector('.under-cave .uc-card'); return c && c.classList.contains('on') ? { kind: c.querySelector('b').textContent, text: c.querySelector('p').textContent, acts: [...c.querySelectorAll('.uc-acts button')].map((b) => b.textContent), low: c.classList.contains('low') } : null; });
+      const tap = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(100); await page.keyboard.up(k); };
+      const begin = async (save) => { await page.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, save); await frames(8); };
+      const toNight = async (pics) => {
+        const asked = await waitFor(() => /Switch the fair off\?/.test(document.querySelector('.under-cave .uc-line.on')?.textContent || '') || null, 3000);
+        await tap('ArrowUp');
+        const reach = await waitFor(() => { const r = window.__mmf.underRun()?.state; return r?.hold.end && r.pose === 9 ? { x: +(r.b.x % 256).toFixed(1), t: r.hold.end.t } : null; }, 4000);
+        if (pics) { await waitFor(() => (window.__mmf.underRun()?.state.hold.end?.t > 3.4 ? true : null), 5000); await shoot('e1-end-words'); }
+        const mo = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on'); return c && /Back in 5 minutes/.test(c.textContent) ? c.querySelector('b').textContent : null; }, 12000);
+        if (pics) await shoot('e2-end-mo');
+        await tap('Space');
+        if (pics) { await page.waitForTimeout(2400); await shoot('e3-end-climb'); }
+        const last = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on.acts'); return c ? c.querySelector('p').textContent : null; }, 12000);
+        if (pics) { await page.waitForTimeout(400); await shoot('e4-end-night'); }
+        return { asked: !!asked, reach, mo, last, card: await card() };
+      };
+      await begin(saveWith('G4', 14, 15, ALL));
+      const one = await toNight(!!PICS);
+      await page.click('.under-cave .uc-card .uc-acts button:first-child');
+      await frames(6);
+      const down = await page.evaluate(() => { const r = window.__mmf.underRun()?.state; return r ? { night: r.hold.night, card: document.querySelector('.under-cave .uc-card')?.classList.contains('on'), ended: r.save.ended, room: r.room } : null; });
+      // (on to the express cage, lit now, and ↑ there)
+      const cage = saveWith('G4', 3, 15, ALL), sw = THINGS.find((q) => q.kind === 'E');
+      cage.rooms[sw.room] |= 1 << sw.k; cage.ended = true;
+      await begin(cage);
+      await tap('ArrowUp');
+      if (PICS) { await page.waitForTimeout(1600); await shoot('e5-cage-ride'); }
+      const rode = await waitFor(() => { const r = window.__mmf.underRun()?.state; return r && r.room === 0 ? { x: +(r.b.x % 256).toFixed(1), ground: r.b.ground } : null; }, 7000);
+      if (PICS) { await page.waitForTimeout(500); await shoot('e6-cage-a1'); }
+      // (again from a fresh end: "Up the lift")
+      await begin(saveWith('G4', 16, 15, ALL));
+      const two = await toNight(false);
+      await page.click('.under-cave .uc-card .uc-acts button:last-child');
+      const gone = await waitFor(() => (!window.__mmf.underRun() && !document.querySelector('.under-cave.on') ? true : null), 4000);
+      const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mmf.under.save') || 'null'); return s ? { ended: s.ended, at: s.at?.room } : null; });
+      check('the end, played: by the switch "↑ Switch the fair off?"; ↑ — the robot stops a pixel short of the red handle and steps back, Mo\'s last note opens as a card, Space shuts it, the way up climbs into the night and its card says what was found ("You found 9 of 100 things…") with "Back down" and "Up the lift"; "Back down" goes on with the cave, the express cage then rides 4 s to the Lift Foot; "Up the lift" goes back up, the end kept in the save', one.asked && one.reach && one.mo === 'MO\'S LAST NOTE' && /^You found 9 of 100 things, in \d+ min, with 0 slips\. Mo's chair is empty/.test(one.last || '') && one.card?.acts.join() === 'Back down,Up the lift' && one.card.low && down && !down.night && !down.card && down.ended && rode && rode.ground && Math.abs(rode.x - 92) < 1 && two.reach && !!gone && kept?.ended === true && kept.at === 'G4', { one: { ...one, last: one.last?.slice(0, 44) }, down, rode, two: { reach: two.reach, mo: two.mo }, gone, kept });
+    }
     if (PICS) {
       // (pictures only: the lamp's disc in B4's dark, the jets of B1 and the crusher of D4 on the shared clock)
       await scene(saveWith('B4', 26, 14, ['1', '3']), 'keys', [['left', true], 260, ['left', false], 400, ['shot', 'u3-lamp-dark', () => true]]);
@@ -856,6 +963,20 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     // ---- the robots held in the shaft are hidden from the world: the robot and its name
     const hid = await A.evaluate((id) => { const p = window.__mmf.presence.peers.get(id); return p ? { hidden: !!p.hidden, y: p.y } : null; }, ids[1]);
     check('a robot held in the shaft under the cage is hidden in the others\' world (robot and name)', hid && hid.hidden, hid);
+    // ---- Alice reaches the main switch (a save beside it, the eight held; ↑): for a minute, for everyone near, the
+    // marquee says ALICE LEFT IT ON! and the headframe's bulbs chase — Bob's, though he is below himself; 20 s on, still
+    const endSave = R.freshSave();
+    for (const k of '12345678') { const t = THINGS.find((q) => q.kind === k); endSave.rooms[t.room] |= 1 << t.k; }
+    endSave.at = { room: 'G4', x: 14 * TS + 4, y: 15 * TS }; endSave.seen = (1 << 28) - 1;
+    await A.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, endSave);
+    await sleep(800);
+    await A.keyboard.down('ArrowUp'); await sleep(120); await A.keyboard.up('ArrowUp');
+    const t1 = Date.now(), leftOn = await until(() => B.evaluate(() => (/ALICE LEFT IT ON!/.test(window.__mmf.under.marquee.text || '') ? window.__mmf.under.watching.leftOn?.name : null)), 6000), knownIn = (Date.now() - t1) / 1000;
+    const chase1 = await B.evaluate(() => window.__mmf.under._chase);
+    await sleep(20000);
+    const still = await B.evaluate(() => ({ marquee: /ALICE LEFT IT ON!/.test(window.__mmf.under.marquee.text || ''), chase: window.__mmf.under._chase }));
+    const ended = await A.evaluate(() => !!window.__mmf.underRun()?.state.save.ended);
+    check('Alice reaches the main switch: within a few seconds Bob\'s marquee says "ALICE LEFT IT ON!" and the headframe\'s bulbs chase — still 20 s later', ended && leftOn === 'ALICE' && knownIn <= 4 && chase1 >= 0 && still.marquee && still.chase >= 0, { ended, leftOn, seconds: +knownIn.toFixed(1), chase1, still });
     await Promise.all([A, B].map((p) => p.keyboard.press('KeyE')));
     await sleep(800);
     check('nothing complained in either browser', logs.length === 0, logs.slice(0, 4).join(' | '));
