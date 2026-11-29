@@ -7,8 +7,11 @@
 // headframe on the bank by the valley path (−47, −17). Its rules, its rooms and its drawing:
 // src/world/zones/games/under/ (rules.js, rooms.js, draw.js, wire.js, overlay.js, Under.js, Watching.js); its checks:
 // tools/under-test.mjs. Built from the spec "Still Humming", step by step (its §17): the engine and the first
-// rooms (A1 to A4, the spring legs), and the watching — a drive-in screen by the lift that shows, live, whoever
-// is down there; E at it: "Watch Alice", full screen; those down there at once see each other — are here.
+// rooms (A1 to A4, the spring legs); the watching — a drive-in screen by the lift that shows, live, whoever is
+// down there; E at it: "Watch Alice", full screen; those down there at once see each other —; and all eight
+// abilities with the hazards on the shared clock, the search that proves the cave can be finished (search.js, run
+// by the checks alone) and the cave's own bot — are here. The regions' full dress, the end, the map's count page
+// and the board come next.
 import { plug } from './plug.js';
 import { Under } from '../world/zones/games/under/Under.js';
 import * as rules from '../world/zones/games/under/rules.js';

@@ -17,8 +17,9 @@
 // Then in the running game (a headless browser): with its switch off nothing of it is in the world; switched on,
 // the headframe stands by the valley path, its cage says "Take the lift down", a run starts, the bot plays the
 // first stretch, what it found is kept when it comes back up and down again, and the world is left as it was.
-// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--full] [--skew=4000] [--shots=<folder>]
+// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--full] [--skew=4000] [--shots=<folder>] [--pictures=<folder>]
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, done } from './lib/check.mjs';
@@ -551,6 +552,60 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     await frames(10);
     const left = await page.evaluate(() => ({ run: !!window.__mmf.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), note: document.querySelector('.note')?.textContent || '' }));
     check('E: back up the lift, "Back in the oasis. The cave keeps your place." — the world left as it was', !left.run && !left.overlay && !left.body && /keeps your place/.test(left.note), left);
+    await frames(4);
+    // ---- each of the eight in the running game, with the keys and then with a phone's pads — real key and pointer
+    // events through the cave's own listeners; a save puts the robot where the ability is wanted, holding it (and the
+    // rooms seen, so that no region's card covers the picture). With --pictures=<folder>, the cave's picture is kept at
+    // the moment of each use.
+    const PICS = opt.pictures ? path.resolve(String(opt.pictures)) : null;
+    if (PICS) fs.mkdirSync(PICS, { recursive: true });
+    const saveWith = (room, c, r, kinds) => { const s = R.freshSave(); for (const k of kinds) { const t = THINGS.find((q) => q.kind === k); s.rooms[t.room] |= 1 << t.k; } s.at = { room, x: c * TS + 4, y: r * TS }; s.seen = (1 << 28) - 1; return s; };
+    const KEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space' };
+    const press = async (how, k, down) => {
+      if (how === 'keys') await (down ? page.keyboard.down(KEY[k]) : page.keyboard.up(KEY[k]));
+      else await page.dispatchEvent(`.under-cave .uc-pad.${k}`, down ? 'pointerdown' : 'pointerup', { pointerId: 11 + Object.keys(KEY).indexOf(k), pointerType: 'touch', isPrimary: false });
+    };
+    const now = () => page.evaluate(() => { const r = window.__mmf.underRun(); if (!r) return null; const s = r.state, b = s.b; return { mode: b.mode, umb: b.umb, x: b.x, y: b.y, vx: b.vx, vy: b.vy, ground: b.ground, pose: s.pose, room: s.room, k: s.k, lift: s.lift.y, rooms: s.p.rooms.slice() }; });
+    const shoot = async (name, full = false) => { if (!PICS) return; const clip = full ? undefined : await page.evaluate(() => { const b = document.querySelector('.under-cave .uc-stage').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }); await page.screenshot({ path: path.join(PICS, `${name}.png`), clip }); };
+    /** Plays a stretch: steps are [key, down] pairs, waits (ms), and ['shot', name, test(state)] (kept when the test first holds, within 4 s). → the states seen, a frame each. */
+    const scene = async (save, how, steps) => {
+      await page.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); window.__ucLog = []; const tick = () => { const r = a.underRun(); if (!r) return; const s = r.state, b = s.b; window.__ucLog.push({ mode: b.mode, umb: b.umb, x: b.x, y: b.y, vx: b.vx, pose: s.pose, room: s.room, lift: s.lift.y, rooms: s.p.rooms.slice() }); requestAnimationFrame(tick); }; tick(); }, save);
+      await frames(8);
+      if (how === 'pads') await page.dispatchEvent('.under-cave', 'pointerdown', { pointerId: 99, pointerType: 'touch' }); // (a finger seen: the pads show)
+      for (const s of steps) {
+        if (typeof s === 'number') await page.waitForTimeout(s);
+        else if (s[0] === 'shot') { if (PICS) { const t0 = Date.now(); for (;;) { const q = await now(); if ((q && s[2](q)) || Date.now() - t0 > 4000) break; } await shoot(`${s[1]}${how === 'pads' ? '-pads' : ''}`, how === 'pads'); } }
+        else await press(how, s[0], s[1]);
+      }
+      for (const k of Object.keys(KEY)) await press(how, k, false);
+      return page.evaluate(() => window.__ucLog);
+    };
+    const bit = (rooms, room, kind) => R.has({ rooms }, ROOM[room].n, R.objectOfKind(ROOM[room].n, kind));
+    const lastOf = (L) => L[L.length - 1] || {};
+    const SCENES = {
+      'spring legs': [saveWith('A1', 8, 15, ['1']), [['jump', true], ['shot', 'u1-springs', (q) => !q.ground && q.vy > -30], 700, ['jump', false], 400], (L) => { const rise = L[0].y - Math.min(...L.map((q) => q.y)); return { ok: rise > 40, rise: +rise.toFixed(1) }; }],
+      'umbrella over the warm grating': [saveWith('C2', 26, 16, ['1', '2']), [['jump', true], ['shot', 'u2-umbrella-grating', (q) => q.umb && q.vy < -60], 1600, ['jump', false], 300], (L) => { const rise = L[0].y - Math.min(...L.map((q) => q.y)); return { ok: L.some((q) => q.umb) && rise > 80, rise: +rise.toFixed(1) }; }],
+      'head lamp: the photocell door': [saveWith('C1', 9, 11, ['1', '3']), [['right', true], 900, ['right', false], 200], (L) => ({ ok: bit(lastOf(L).rooms, 'C1', 'D'), x: +(lastOf(L).x % 256).toFixed(1) })],
+      'crank: the shutter': [saveWith('A2', 29, 14, ['1', '4']), [['up', true], ['shot', 'u4-crank-shutter', (q) => q.pose === W.POSE.USE], 150, ['up', false], 700], (L) => ({ ok: bit(lastOf(L).rooms, 'A2', 'h') && L.some((q) => q.pose === W.POSE.USE) })],
+      'crank: the lift': [saveWith('C3', 13, 14, ['1', '4']), [['up', true], 120, ['up', false], ['shot', 'u4-crank-lift', (q) => q.lift > R.LIFT.top + 60], 3400], (L) => ({ ok: lastOf(L).lift === R.LIFT.bottom && ROOMS[lastOf(L).room].id === 'C5', lift: lastOf(L).lift, room: ROOMS[lastOf(L).room]?.id })],
+      'magnet hands': [saveWith('E2', 9, 14, ['1', '5']), [['jump', true], 250, ['jump', false], 120, ['right', true], ['shot', 'u5-magnets', (q) => q.mode === 'hang' && q.vx > 0], 700, ['right', false]], (L) => { const h = L.filter((q) => q.mode === 'hang'); return { ok: h.length > 10 && h[h.length - 1].x - h[0].x > 20, along: h.length ? +(h[h.length - 1].x - h[0].x).toFixed(1) : 0 }; }],
+      'sealed casing': [saveWith('E4', 2, 12, ['1', '6']), [['right', true], 450, ['right', false], ['shot', 'u6-casing', (q) => q.mode === 'swim'], ['up', true], 400, ['up', false], 200], (L) => ({ ok: L.some((q) => q.mode === 'swim') && !L.some((q) => q.pose === W.POSE.HURT) })],
+      'bean seeds': [saveWith('A3', 10, 17, ['1', '7']), [['up', true], 100, ['up', false], 1300, ['up', true], ['shot', 'u7-seeds', (q) => q.mode === 'ladder' && q.y < (R.originOf(ROOM.A3.n).y + 17 * TS) - 30], 900, ['up', false]], (L) => ({ ok: bit(lastOf(L).rooms, 'A3', '*') && L.some((q) => q.mode === 'ladder') })],
+      'Geiger counter': [saveWith('A1', 9, 15, ['1', '8']), [['up', true], ['shot', 'u8-geiger', (q) => q.pose === W.POSE.USE], 120, ['up', false], 800], (L) => ({ ok: bit(lastOf(L).rooms, 'A1', '?') })],
+    };
+    for (const how of ['keys', 'pads']) {
+      const got = {};
+      for (const [name, [save, steps, judge]] of Object.entries(SCENES)) got[name] = judge(await scene(save, how, steps));
+      const bad = Object.entries(got).filter(([, v]) => !v.ok).map(([k, v]) => `${k} ${JSON.stringify(v)}`);
+      check(how === 'keys' ? 'in the running game, each of the eight works with the keys: Space for a spring jump and, held, the umbrella rising over C2\'s grating; walking up to C1\'s photocell with the lamp; ↑ to crank A2\'s shutter and to ride the lift down; a jump into E2\'s iron and → along it; → into E4\'s water and ↑ to swim; ↑ to plant A3\'s soil and climb the vine; ↑ to dig A1\'s cog' : '…and the same with a phone\'s pads (the cross, JUMP)', bad.length === 0, bad.length ? bad : got);
+    }
+    if (PICS) {
+      // (pictures only: the lamp's disc in B4's dark, the jets of B1 and the crusher of D4 on the shared clock)
+      await scene(saveWith('B4', 26, 14, ['1', '3']), 'keys', [['left', true], 260, ['left', false], 400, ['shot', 'u3-lamp-dark', () => true]]);
+      await scene(saveWith('B1', 17, 11, ['1']), 'keys', [400, ['shot', 'h-jets', (q) => R.JETS.filter((j) => ROOMS[j.room].id === 'B1').some((j) => R.jetOn(j, q.k * U.step + 0.1))]]);
+      await scene(saveWith('D4', 13, 15, ['1', '3']), 'keys', [300, ['shot', 'h-crusher', (q) => R.crusherTop(q.k * U.step + 0.1) > R.CRUSHER.top1 - 4]]);
+    }
+    await page.evaluate(() => { window.__mmf.labGames.under.leave(false); localStorage.removeItem('mmf.under.save'); });
     await frames(4);
     check('nothing complained', errors.length === 0, errors.slice(0, 3).join(' | '));
   } finally {

@@ -5,10 +5,12 @@
 // every browser draws the same room; text in 5 × 7 letters.
 //
 // What is here: the tiles of every room, plainly, each region in its colours (its full dress comes with its
-// region: steps 4 to 7 of the spec); the things; the robot — its body in its owner's colour, its hat, what it
-// wears of the eight —; the others, see-through, with their names; dark zones; the map of the cave.
+// region: steps 4 to 7 of the spec); the things; what the eight work — vines, gates opened, the photocells' eyes, the
+// lift's platform where it is —; what moves on the shared clock (the steam jets, the steam wall, the crusher); the
+// robot — its body in its owner's colour, its hat, what it wears of the eight, its umbrella open, hanging, swimming,
+// cranking —; the others, see-through, with their names; dark zones; the map of the cave.
 import { AVATAR_COLORS } from '../../../../player/Character.js';
-import { ROOMS, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR } from './rules.js';
+import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn } from './rules.js';
 import { lineWidth, wrap } from './rooms.js';
 
 const TS = 8, W = ROOM_PX.w, H = ROOM_PX.h;
@@ -120,6 +122,13 @@ function drawStill(ctx, room, bits) {
   }
   // what is still to be found (and what of the room is open, dug, grown — its bits)
   OBJECTS[room].forEach((o, k) => { if (!o.of) object(ctx, R, o, ((bits >>> k) & 1) === 1); });
+  // the vines grown (a ladder: a stem, leaves either side, seeded by the tile)
+  for (const [c, r, nth] of vineTilesIn(room, bits)) {
+    const x = c * TS, y = r * TS, q = rnd(n, c, r + 300);
+    ctx.fillStyle = '#3f6b2a'; ctx.fillRect(x + 3 + (nth & 1), y, 2, TS);
+    ctx.fillStyle = '#6bb04a'; ctx.fillRect(x + 1, y + 1 + Math.floor(q * 3), 3, 2); ctx.fillRect(x + 5, y + 5 - Math.floor(q * 3), 3, 2);
+    if (q > 0.6) { ctx.fillStyle = '#e0b84a'; ctx.fillRect(x + (nth & 1 ? 6 : 1), y + 3, 1, 1); } // (a bean flower, now and then)
+  }
 }
 /** One tile of a room, by its character. */
 function tile(ctx, R, P, rows, c, r, bits) {
@@ -155,7 +164,7 @@ function tile(ctx, R, P, rows, c, r, bits) {
     case 'h': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x + 1, y + 1, 6, 1); ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 3, y + 2, 2, 5); break;
     case 'D': ctx.fillStyle = '#7d868e'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#4a5157'; ctx.fillRect(x + 1, y, 1, TS); ctx.fillRect(x + 6, y, 1, TS); break;
     case 'L': ctx.fillStyle = '#56616b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + (c % 2 ? 0 : 4), y, 4, 2); break;
-    case '|': ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + (c % 3 === 0 ? 1 : c % 3 === 2 ? 6 : 3), y, 1, TS); break;
+    case '|': case 'L': ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + (c % 3 === 0 ? 1 : c % 3 === 2 ? 6 : 3), y, 1, TS); break; // (the lift's track: its platform is drawn where it is, drawScene)
     case 'v': ctx.fillStyle = '#5a554b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; for (let i = 1; i < 8; i += 2) ctx.fillRect(x + i, y + 1, 1, 6); break;
     case 's': case 'S': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; ctx.fillRect(x + 2, y, 4, 2); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 1, y + 2, 6, 1); break;
     case '~': case 'T': case 'B': case 'G': case 'P': {
@@ -178,7 +187,7 @@ function tile(ctx, R, P, rows, c, r, bits) {
       ctx.fillStyle = '#1a1414'; ctx.fillRect(x + 3, y + 1, 2, 2);
       break;
     }
-    case 'c': for (let i = 0; i < 2; i++) { ctx.fillStyle = INK.stripe; ctx.fillRect(x, y + i * 4, TS, 4); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + ((c + i) % 2) * 4, y + i * 4, 4, 4); } break;
+    case 'c': break; // (the crusher's head moves on the shared clock: drawScene draws it where it is)
     case '!': ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 3, y + 5, 1, 3); ctx.fillStyle = '#1f2b4d'; ctx.fillRect(x, y, TS, 5); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + 1, y + 1, 5, 1); ctx.fillRect(x + 1, y + 3, 4, 1); break;
     case 'C': ctx.fillStyle = '#3a2f22'; ctx.fillRect(x, y - 8, TS, 16); ctx.fillStyle = '#efe2c0'; for (let i = 0; i < 8; i += 2) ctx.fillRect(x + i, y - 8, 1, 16); ctx.fillRect(x, y - 8, TS, 1); break;
     case 'E': ctx.fillStyle = '#56616b'; ctx.fillRect(x + 1, y, 6, TS); ctx.fillStyle = '#c8322b'; ctx.fillRect(x + 2, y - 3, 1, 5); ctx.fillRect(x + 1, y - 4, 3, 2); ctx.fillStyle = '#f1e4c3'; ctx.fillRect(x + 4, y + 2, 2, 2); break;
@@ -194,7 +203,10 @@ function object(ctx, R, o, set) {
     case 'g': case 'G': if (!set) thing(ctx, 'g', x, y); break;
     case 'p': case 'P': if (!set) thing(ctx, 'p', x, y); break;
     case '?': if (!set) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + 7, 6, 1); } break; // (a hint of disturbed ground: what is buried is heard, not seen)
-    case 'h': case 'x': case 'D': if (set) for (const [c, r] of o.cells) { ctx.fillStyle = paletteOf(R).back; ctx.fillRect(c * TS, r * TS, TS, TS); } break;
+    case 'h': case 'x': case 'D':
+      if (set) for (const [c, r] of o.cells) { ctx.fillStyle = paletteOf(R).back; ctx.fillRect(c * TS, r * TS, TS, TS); }
+      if (o.kind === 'D') { ctx.fillStyle = '#2a2f35'; ctx.fillRect(x + 2, y + 1, 4, 4); ctx.fillStyle = set ? INK.eyeOpen : INK.eye; ctx.fillRect(x + 3, y + 2, 2, 2); } // (the photocell's eye, in its top cell)
+      break;
     default: if (o.kind >= '1' && o.kind <= '8' && !set) ability(ctx, +o.kind, x, y); break;
   }
 }
@@ -256,9 +268,13 @@ const FRAMES = {
 const POSE_FRAMES = (pose, x, t) => {
   switch (pose) {
     case POSE.RUN: return `run${Math.floor(x / 5) & 3}`; // (its frame from x: the same on every screen)
-    case POSE.RISE: case POSE.GLIDE: return 'rise';
-    case POSE.FALL: return 'fall';
-    case POSE.CLIMB: case POSE.HANG: case POSE.HANG_MOVE: return `climb${Math.floor(t * 6) & 1}`;
+    case POSE.RISE: return 'rise';
+    case POSE.FALL: case POSE.GLIDE: return 'fall'; // (gliding: the legs hang under the umbrella)
+    case POSE.CLIMB: return `climb${Math.floor(t * 6) & 1}`;
+    case POSE.HANG: return 'take'; // (both hands up on the iron)
+    case POSE.HANG_MOVE: return Math.floor(t * 6) & 1 ? 'take' : `climb${Math.floor(t * 3) & 1}`; // (hand over hand)
+    case POSE.SWIM: return Math.floor(t * 3) & 1 ? 'fall' : 'stand';
+    case POSE.USE: return Math.floor(t * 6) & 1 ? 'take' : 'stand'; // (the crank turned, the dig, the seed)
     case POSE.TAKE: case POSE.READ: return 'take';
     case POSE.HURT: return `hurt${Math.floor(t * 12) & 1}`;
     default: return 'stand';
@@ -341,6 +357,19 @@ export function drawRobot(ctx, r) {
   if (r.squash) { const sx = r.squash > 0 ? 1.25 : 0.8, sy = r.squash > 0 ? 0.78 : 1.2, fx = Math.round(r.x), fy = Math.round(r.y); ctx.drawImage(cv, Math.round(fx - 8 * sx), Math.round(fy - 19 * sy), Math.round(16 * sx), Math.round(24 * sy)); }
   else ctx.drawImage(cv, x, y);
   if (r.pose === POSE.HURT) { ctx.fillStyle = INK.spark; for (let i = 0; i < 4; i++) ctx.fillRect(x + 8 + Math.round(Math.cos(t * 9 + i * 1.6) * 7), y + 12 + Math.round(Math.sin(t * 9 + i * 1.6) * 6), 1, 1); }
+  if (r.pose === POSE.GLIDE) { // the umbrella, open over the hat, its handle down to the hand
+    const cx = x + 8, top = y - 1;
+    ctx.fillStyle = '#1a1a22'; ctx.fillRect(cx - 6, top + 1, 12, 2); ctx.fillRect(cx - 4, top, 8, 1); ctx.fillRect(cx - 2, top - 1, 4, 1);
+    ctx.fillStyle = '#3a3a48'; ctx.fillRect(cx - 6, top + 3, 1, 1); ctx.fillRect(cx - 2, top + 3, 1, 1); ctx.fillRect(cx + 1, top + 3, 1, 1); ctx.fillRect(cx + 5, top + 3, 1, 1);
+    ctx.fillStyle = '#c9d0d6'; ctx.fillRect(cx, top + 3, 1, 9);
+  }
+  if (r.pose === POSE.HANG || r.pose === POSE.HANG_MOVE) { // both arms up, the horseshoe hands on the iron (hand over hand as it goes)
+    const alt = r.pose === POSE.HANG_MOVE && (Math.floor(t * 6) & 1) ? 1 : 0, L = r.face < 0 ? 12 : 3, Rr = r.face < 0 ? 3 : 12;
+    ctx.fillStyle = '#3a3d48'; ctx.fillRect(x + L, y + 6 + alt, 1, 5); ctx.fillRect(x + Rr, y + 7 - alt, 1, 4);
+    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + L - 1, y + 5 + alt, 3, 1); ctx.fillRect(x + Rr - 1, y + 6 - alt, 3, 1);
+  }
+  if (r.pose === POSE.SWIM) { ctx.fillStyle = 'rgba(216, 244, 255, 0.85)'; for (let i = 0; i < 2; i++) { const k = (t * 1.3 + i * 0.5) % 1; ctx.fillRect(x + 9 + i * 2 + Math.round(Math.sin(t * 4 + i) * 1), y + 6 - Math.round(k * 10), 1, 1); } } // (bubbles)
+  if (r.pose === POSE.USE) { ctx.fillStyle = INK.spark; if (Math.floor(t * 8) & 1) ctx.fillRect(x + (r.face < 0 ? 3 : 12), y + 14, 1, 1); }
   if (r.pose === POSE.READ) { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + (r.face < 0 ? 2 : 9), y + 3, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + (r.face < 0 ? 3 : 10), y + 5, 3, 1); }
   if (r.pose === POSE.TAKE && r.held) thing(ctx, r.held, x + 4, y - 6);
   if (r.pose === POSE.MAP) { ctx.fillStyle = '#efe2c0'; ctx.fillRect(x + 5, y - 6, 6, 4); ctx.fillStyle = '#2b8a8c'; ctx.fillRect(x + 6, y - 5, 2, 2); }
@@ -352,6 +381,16 @@ export function drawRobot(ctx, r) {
   if (name) text(ctx, name, over(name), y - 9, r.nameColor || INK.text, { align: 'center', shadow: '#000000' });
   if (r.mark) text(ctx, r.mark, over(r.mark), y - (r.name ? 18 : 9), '#ffe45c', { align: 'center', shadow: '#000000' });
   if (r.dots) text(ctx, '…', Math.round(r.x), y - 8, INK.text, { align: 'center' });
+}
+
+/** The counter's needle (§5), its top-left at (x, y): 19 × 10 px — the needle swings with its ticks, a green light where ↑ digs. `g`: rules' geigerAt, or null (silent). */
+export function geigerDial(ctx, x, y, g) {
+  ctx.fillStyle = 'rgba(20, 16, 12, 0.85)'; ctx.fillRect(x, y, 19, 10);
+  ctx.fillStyle = '#d9b84a'; ctx.fillRect(x, y, 19, 1); ctx.fillRect(x, y + 9, 19, 1); ctx.fillRect(x, y, 1, 10); ctx.fillRect(x + 18, y, 1, 10);
+  ctx.fillStyle = '#7a6a3a'; for (let i = -3; i <= 3; i++) ctx.fillRect(x + 9 + i * 2, y + 2 + Math.abs(i) * (Math.abs(i) > 2 ? 1 : 0), 1, 1);
+  const a = -1.1 + 2.2 * Math.min(1, (g ? g.rate - 1 : 0) / 15), cx = x + 9, cy = y + 8;
+  ctx.fillStyle = '#f6e7b8'; for (let i = 1; i <= 6; i++) ctx.fillRect(Math.round(cx + Math.sin(a) * i), Math.round(cy - Math.cos(a) * i), 1, 1);
+  ctx.fillStyle = g && g.dig ? '#46d86a' : '#24382a'; ctx.fillRect(x + 15, y + 6, 2, 2);
 }
 
 /** A line over a robot's head, in a small bubble (what a gate says; a chat line; an emote). */
@@ -377,15 +416,75 @@ function stillOf(room, bits) {
   return cv;
 }
 let dark = null;
+const C3 = ROOM.C3.n, C5 = ROOM.C5.n;
+/**
+ * Where the lift's platform is drawn in a room (room px of its top), or null: `lift` the world px of its top when one
+ * knows it (one's own run); else where its bit says it rests — or, for whoever watches a rider, under the rider's feet.
+ */
+function platformAt(room, bits, lift, robots) {
+  if (room !== C3 && room !== C5) return null;
+  const oy = ROOMS[room].cell.r * RH * TS, x0 = LIFT.x0 - ROOMS[room].cell.c * RW * TS;
+  let y = lift ?? (room === C3 ? (LIFT.k >= 0 && (bits >>> LIFT.k) & 1 ? LIFT.bottom : LIFT.top) : LIFT.bottom);
+  if (lift === undefined || lift === null) for (const r of robots || []) if (r.x - 3 >= x0 && r.x + 3 <= x0 + LIFT.x1 - LIFT.x0 && r.y + oy > LIFT.top && r.y + oy < LIFT.bottom && (r.pose === POSE.STAND || r.pose === POSE.RUN || r.pose === POSE.USE)) y = r.y + oy;
+  const ry = y - oy;
+  return ry > -TS && ry < ROOM_PX.h ? { x: x0, y: ry, w: LIFT.x1 - LIFT.x0 } : null;
+}
+/** What moves by itself, at the shared time of the scene: a jet's steam, the steam wall, the crusher (room px). */
+function moving(ctx, m, t) {
+  if (m.kind === 'jet' || m.kind === 'wall') {
+    const on = m.kind === 'wall' || m.on, base = m.y + m.h;
+    if (!on && !m.warn) return;
+    const puffs = on ? 9 : 3;
+    for (let i = 0; i < puffs; i++) {
+      const k = (t * (on ? 2.2 : 1.2) + i / puffs) % 1, py = base - k * (on ? m.h : 10), r = on ? 2 + Math.round(k * 2) : 1;
+      const px = m.x + 4 + Math.round(Math.sin((t * 5 + i) * 1.7) * (1 + k * 2));
+      ctx.fillStyle = `rgba(238, 244, 247, ${on ? 0.9 - k * 0.5 : 0.6 - k * 0.4})`;
+      ctx.fillRect(px - r, Math.round(py) - r, r * 2, r * 2);
+    }
+    if (on) { ctx.fillStyle = 'rgba(238, 244, 247, 0.35)'; ctx.fillRect(m.x + 1, m.y, 6, m.h); }
+  } else if (m.kind === 'crusher') {
+    // its rod from the ceiling, its head striped yellow and black
+    ctx.fillStyle = '#56616b'; ctx.fillRect(m.x + 6, 0, 4, Math.max(0, Math.round(m.y)));
+    ctx.fillStyle = '#7f8a93'; ctx.fillRect(m.x + 7, 0, 1, Math.max(0, Math.round(m.y)));
+    const y = Math.round(m.y);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? INK.stripe2 : INK.stripe; ctx.fillRect(m.x + i * 4, y + j * 8, 4, 8); }
+    ctx.fillStyle = '#2a2623'; ctx.fillRect(m.x, y + 14, 16, 2);
+  }
+}
 /**
  * Draws a scene: { room, bits, t (shared s), robots: [as drawRobot], ox, oy (where the room is drawn: a slide),
- * lamps: [{ x, y }] (room px: the head lamps in the room — one's own and the others', §15.7) }.
+ * lamps: [{ x, y }] (room px: the head lamps in the room — one's own and the others', §15.7), lift (world px of the
+ * platform's top, when one knows it) }.
  */
 export function drawScene(ctx, s) {
   const ox = Math.round(s.ox || 0), oy = Math.round(s.oy || 0);
   ctx.drawImage(stillOf(s.room, s.bits >>> 0), ox, oy);
-  // what moves by itself, by the shared clock (nothing in the first rooms)
-  for (const m of movingAt(s.room, s.t, s.bits)) { ctx.fillStyle = m.color || INK.steam; ctx.fillRect(ox + m.x, oy + m.y, m.w || 2, m.h || 2); }
+  ctx.save();
+  ctx.translate(ox, oy);
+  // the lift's platform where it is
+  const plat = platformAt(s.room, s.bits >>> 0, s.lift, s.robots);
+  if (plat) {
+    const y = Math.round(plat.y);
+    ctx.fillStyle = '#56616b'; ctx.fillRect(plat.x, y, plat.w, TS);
+    for (let i = 0; i < plat.w; i += 4) { ctx.fillStyle = (i / 4) % 2 ? INK.stripe2 : INK.stripe; ctx.fillRect(plat.x + i, y, 4, 2); }
+    ctx.fillStyle = '#3a3f45'; ctx.fillRect(plat.x, y + TS - 1, plat.w, 1);
+    ctx.fillStyle = '#2a2623'; ctx.fillRect(plat.x + 3, y - 10, 1, 10); ctx.fillRect(plat.x + plat.w - 4, y - 10, 1, 10); ctx.fillRect(plat.x + 3, y - 10, plat.w - 6, 1); // (its rails, a bar to hold)
+  }
+  // what moves by itself, by the shared clock
+  for (const m of movingAt(s.room, s.t, s.bits)) moving(ctx, m, s.t);
+  // a warm grating breathes: white wisps rising over its slats (its updraft lifts an open umbrella)
+  const rows = ROOMS[s.room].rows;
+  for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) {
+    if (rows[r][c] !== 'v') continue;
+    for (let i = 0; i < 3; i++) { const k = (s.t * 0.7 + i / 3 + rnd(c, r, i) * 0.3) % 1, wy = r * TS - Math.round(k * 5 * TS), wx = c * TS + 2 + Math.round(Math.sin(s.t * 3 + i * 2 + c) * 2) + i; ctx.fillStyle = `rgba(246, 251, 255, ${0.55 * (1 - k)})`; ctx.fillRect(wx, wy, 1, 3); }
+  }
+  // rubble shimmers for a robot with the counter within 6 tiles of it
+  const counters = (s.robots || []).filter((r) => r.gear & GEAR.geiger);
+  if (counters.length) OBJECTS[s.room].forEach((o, k) => {
+    if (o.kind !== 'x' || ((s.bits >>> k) & 1)) return;
+    for (const [c, r] of o.cells) if (counters.some((q) => Math.hypot(q.x - c * TS - 4, q.y - 6 - r * TS - 4) <= 6 * TS)) for (let i = 0; i < 3; i++) { const q = rnd(c, r, Math.floor(s.t * 6) + i); ctx.fillStyle = 'rgba(214, 255, 160, 0.8)'; ctx.fillRect(c * TS + Math.floor(q * 7), r * TS + Math.floor(q * 53) % 7, 1, 1); }
+  });
+  ctx.restore();
   ctx.save();
   ctx.translate(ox, oy);
   // the others first, see-through; one's own last
@@ -402,7 +501,7 @@ export function drawScene(ctx, s) {
     for (const [c0, r0, c1, r1] of R.dark) d.fillRect(c0 * TS, r0 * TS, (c1 - c0 + 1) * TS, (r1 - r0 + 1) * TS);
     d.globalCompositeOperation = 'destination-out';
     for (const l of s.lamps || []) { const g = d.createRadialGradient(l.x, l.y, 4, l.x, l.y, 48); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.beginPath(); d.arc(l.x, l.y, 48, 0, 7); d.fill(); }
-    OBJECTS[s.room].forEach((o, k) => { if ((o.kind === 'b' || o.kind === 'B') && !((s.bits >>> k) & 1)) { d.fillStyle = 'rgba(0,0,0,0.85)'; d.beginPath(); d.arc(o.c * TS + 4, o.r * TS + 4, 6, 0, 7); d.fill(); } });
+    OBJECTS[s.room].forEach((o, k) => { if (((o.kind === 'b' || o.kind === 'B') && !((s.bits >>> k) & 1)) || o.kind === 'D') { d.fillStyle = 'rgba(0,0,0,0.85)'; d.beginPath(); d.arc(o.c * TS + 4, o.r * TS + 4, o.kind === 'D' ? 4 : 6, 0, 7); d.fill(); } }); // (what glows: bulbs, a photocell's eye)
     ctx.drawImage(dark, ox, oy);
   }
 }

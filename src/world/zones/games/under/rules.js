@@ -288,6 +288,26 @@ export function vinesOf(p, solid) {
 }
 
 /**
+ * The tiles of the vines grown in a room, from its bits alone (whoever watches draws them too): its own soils' and
+ * that of the room below whose vine grows up into it — [[c, r, n (the tile's rank up the vine)]] room-local.
+ */
+export function vineTilesIn(room, bits) {
+  const R = ROOMS[room], out = [], ox = R.cell.c * RW, oy = R.cell.r * RH;
+  const solidAt = (tx, ty) => {
+    const k = ch(tx, ty);
+    if (!SOLID.includes(k)) return false;
+    const o = objectAt(tx, ty);
+    return !(o && o.room === room && 'hxD'.includes(k) && ((bits >>> o.k) & 1)); // (a gate of this room, opened)
+  };
+  OBJECTS[room].forEach((o, k) => {
+    if (o.kind !== '*' || !((bits >>> k) & 1)) return;
+    const from = o.of ? ROOM[o.of] : R, tx = from.cell.c * RW + o.c, ty = from.cell.r * RH + o.r;
+    for (let y = ty - 1, n = 0; y >= 0 && n < U.vine.max && !solidAt(tx, y); y--, n++) if (roomOfTile(tx, y) === room) out.push([tx - ox, y - oy, n]);
+  });
+  return out;
+}
+
+/**
  * What every tile is for one who has `p` (a progress: gates opened, vines grown; the gear read from it):
  * { solid, ladder, oneWay, water, inVent, hazardAt, hurts, unsafe, gear, lift: { y } (the platform's top, world px),
  * t (the shared time the moving hazards are at: null in the search, which crosses them in their windows) }.
