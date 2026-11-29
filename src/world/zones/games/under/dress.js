@@ -208,6 +208,7 @@ export function tileDress(ctx, R, k, c, r, x, y) {
     else { f(ctx, '#b3352d', x, y, TS, TS); f(ctx, '#efe2c0', x, y, TS, 4); f(ctx, '#1f2b4d', x + 2, y + 1, 4, 2); } // (an end of the carriage: its window)
     return true;
   }
+  if (k === '=' && R.id === 'A3') { f(ctx, '#7a5a32', x, y + 1, TS, 6); f(ctx, '#c49a6a', x, y + 1, TS, 1); f(ctx, '#9c7650', x, y + 2, TS, 2); f(ctx, '#5e4129', x + Math.floor(q * 6), y + 5, 2, 2); return true; } // (the root ledge: a great root, lit on top — one stands on it)
   if (k === '=' && R.id === 'C4') { f(ctx, '#8a8d90', x, y, TS, TS); f(ctx, '#c9cbcc', x, y, TS, 2); f(ctx, '#56616b', x, y + 6, TS, 2); if (c % 3 === 0) f(ctx, '#6b7178', x + 3, y + 2, 2, 4); return true; } // (carriage 1's roof, its vents)
   if (k === '#' && R.region === 'B') { // cast concrete: a joint every 2 tiles, flecks
     f(ctx, '#8c8577', x, y, TS, TS);
@@ -242,7 +243,36 @@ export function tileDress(ctx, R, k, c, r, x, y) {
   return false;
 }
 
+// (roots hanging from a roof at y: [x, length] each, a pale tip; moss: a patch along a ledge or a wall)
+function roots(ctx, list, y) { for (const [x, l] of list) { f(ctx, '#5e4129', x, y, 1, l); f(ctx, '#9c7650', x + 1, y + l - 3, 1, 3); if (l > 9) f(ctx, '#5e4129', x - 1, y + (l >> 1), 1, 3); } }
+function moss(ctx, list) { for (const [x, y, w] of list) { f(ctx, '#3f6b2a', x, y, w, 2); for (let i = 0; i < w; i += 3) f(ctx, '#5b8a3c', x + i, y - (i % 2), 2, 1); } }
 const BACK = {
+  // ----------------------------------------------------------------------------------------------- the Way Down
+  A1(ctx) { cagedBulb(ctx, 60, 24); cagedBulb(ctx, 196, 24); roots(ctx, [[22, 9], [30, 5], [214, 12], [236, 7]], 24); }, // (the shaft's lamps; roots through the brick)
+  A2(ctx) {
+    // the wishing well: its little roof on two posts over the pool, the rope and the jar on it down in the water, coins
+    f(ctx, '#3a2a1c', 100, 66, 2, 46); f(ctx, '#3a2a1c', 136, 66, 2, 46); f(ctx, '#4a3420', 100, 72, 38, 2);
+    for (let i = 0; i < 5; i++) f(ctx, i % 2 ? '#6b3a2a' : '#5a3020', 96 + i * 3, 66 - i * 2, 46 - i * 6, 2);
+    f(ctx, '#c9b48a', 124, 74, 1, 46); f(ctx, '#dfeeee', 122, 120, 4, 5); f(ctx, '#9fc0d4', 123, 122, 2, 2);
+    for (const [x, y] of [[108, 134], [117, 133], [129, 135], [140, 132], [112, 131]]) f(ctx, '#e0b84a', x, y, 2, 1);
+    moss(ctx, [[40, 110, 14], [176, 110, 10], [8, 62, 6]]); roots(ctx, [[60, 6], [180, 10], [204, 5]], 8);
+  },
+  A3(ctx) {
+    // the roots: roots hanging from the roof, a crack of daylight in the root crown and its beam, moss
+    f(ctx, 'rgba(255, 228, 150, 0.12)', 80, 8, 10, 32); for (let y = 40; y < 136; y += 4) f(ctx, `rgba(255, 228, 150, ${0.12 - (y - 40) / 1400})`, 78 + ((y - 40) >> 3), y, 12, 4);
+    roots(ctx, [[14, 8], [36, 13], [58, 6], [104, 11], [118, 7], [150, 14], [172, 9], [188, 5], [222, 12], [244, 8]], 40);
+    moss(ctx, [[40, 134, 18], [150, 134, 22], [196, 110, 12], [1, 72, 5]]);
+  },
+  A4(ctx) {
+    // the Sinkhole: the wreck of the Hopping Cars — a car tipped over, its wheels up, its great spring broken; the ride's sign fallen
+    // (in the dull colours of what lies behind — they are not to be stood on)
+    f(ctx, '#3a1a16', 170, 106, 30, 14); f(ctx, '#6e2420', 171, 108, 28, 8); f(ctx, '#8a7a62', 171, 111, 28, 1); f(ctx, '#2a2623', 175, 117, 20, 3);
+    for (const x of [174, 192]) { f(ctx, '#151212', x, 100, 6, 6); f(ctx, '#3a3f45', x + 2, 102, 2, 2); }
+    for (let i = 0; i < 4; i++) { f(ctx, '#8a6a32', 196 + i * 2, 96 - i * 3, 6, 1); f(ctx, '#4a3a1a', 196 + i * 2, 97 - i * 3, 6, 1); }
+    f(ctx, '#2a1e16', 106, 100, 2, 20); f(ctx, '#2a1e16', 150, 104, 2, 16); f(ctx, '#3a1a16', 106, 98, 46, 11); f(ctx, '#6e2420', 107, 99, 44, 9); text(ctx, 'HOPPING', 129, 100, '#b8a888', { align: 'center' });
+    for (let i = 0; i < 6; i++) f(ctx, i % 2 ? '#5a4a2a' : '#8a7a4a', 108 + i * 8, 97, 2, 1);
+    roots(ctx, [[40, 10], [96, 7], [140, 12]], 8);
+  },
   // ---------------------------------------------------------------------------------------------- Shelter No. 4
   B1(ctx) {
     // the inside of the bolted door (the relic up top: "Back in 5 minutes"), c5–9: riveted steel, a hand wheel, its bolts shot
@@ -545,6 +575,7 @@ const BACK = {
 export function back(ctx, R, bits = 0) { const d = BACK[R.id]; if (d) d(ctx, R, bits); }
 
 const FRONT = {
+  A3(ctx) { f(ctx, 'rgba(255, 241, 196, 0.35)', 82, 4, 5, 5); f(ctx, '#fff1c4', 84, 0, 1, 8); }, // (the crack of daylight, in the rock over the root crown)
   B2(ctx) { // mattresses on the bunks (r8, r11) and on the floor: ticking, a pillow
     for (const y of [64, 88, 109]) { f(ctx, '#d8cfb4', 73, y - 3, 46, 3); for (let x = 75; x < 118; x += 4) f(ctx, '#9a4038', x, y - 3, 1, 3); f(ctx, '#f3ead2', 74, y - 5, 7, 2); }
   },
@@ -586,6 +617,14 @@ export function front(ctx, R, bits = 0) { if (R.region === 'F') frost(ctx, R); c
 const near = (robots, x, y, d) => (robots || []).some((r) => Math.abs(r.x - x) < d && Math.abs(r.y - 6 - y) < d);
 
 const LIVE = {
+  A3(ctx, s, at) { // bats under the roof, wrapped in their wings — they scatter when a robot comes near, and come back
+    if (at !== 'back') return;
+    for (let i = 0; i < 3; i++) {
+      const x = 70 + i * 62, y = 41;
+      if (near(s.robots, x, y + 6, 46)) { const k = (s.t * 1.7 + i * 0.37) % 1, fx = x + Math.round(k * 56) * (i % 2 ? 1 : -1), fy = y + 2 - Math.round(k * 26), up = Math.floor(s.t * 14 + i) & 1; f(ctx, '#1a1414', fx - 3, fy + up, 2, 1); f(ctx, '#1a1414', fx + 2, fy + up, 2, 1); f(ctx, '#1a1414', fx - 1, fy, 3, 2); continue; }
+      f(ctx, '#1a1414', x, y, 3, 5); f(ctx, '#2a2223', x - 1, y + 1, 5, 3); f(ctx, '#e3342c', x + 1, y + 4, 1, 1);
+    }
+  },
   B2(ctx, s) { // a slow fan on the ceiling (c13): two blades turning
     const a = Math.floor(s.t * 6) % 4, cx = 108, cy = 10;
     f(ctx, '#3a3d48', cx - 1, 8, 3, 3);
