@@ -257,7 +257,9 @@ export class Under {
 
   /** Every frame: what is watched (the screen, the marquee, the others); the wheel turns while anybody is down there; the lamp on the cage is red then. */
   update(dt = 0, time = 0, camera = null) {
-    this.watching?.frame(dt, camera);
+    // (what is watched is drawn from what the others tell — anybody's to forge: whatever comes, the world's own frame
+    // goes on; a fault there is said once)
+    try { this.watching?.frame(dt, camera); } catch (e) { if (!this._fault) { this._fault = true; console.error('Still Humming: the screen', e); } }
     // (somebody left it on: for a minute the headframe's bulbs chase, one set then the other)
     const chase = this.watching?.leftOn ? Math.floor(performance.now() / 150) % 2 : -1;
     if (this.legBulbs && this._chase !== chase) { this._chase = chase; this.legBulbs.forEach((m, i) => m.color.setRGB(...(i === chase ? [0.4, 0.3, 0.2] : [2.6, 2.1, 1.2]))); }
@@ -343,7 +345,9 @@ export class Under {
     // Either way everything found is kept.
     const scoreNow = () => { const found = foundOf(run.p); return found > (run.save.told || 0) ? scoreOf(found, run.lastFind) : 0; };
     const told = (score) => { if (score) { run.save.told = Math.floor(score / 1e6); write(); } return score; };
-    const leaveNow = () => { if (!session.over) { session.score = told(scoreNow()); session.over = true; session.ended = true; } };
+    const leaveNow = () => { if (!session.over && !held()) { session.score = told(scoreNow()); session.over = true; session.ended = true; } };
+    /** The end's 8 s, and Mo's last note after them: the keys do nothing meanwhile — no way up the lift either (✕, Esc, E). */
+    const held = () => !!(run.hold.end || run.hold.mo);
     /** "Back down", after the end: the night shut, on with the cave (the express cages are lit). */
     const goDown = () => { backDown(run); run.b.held = true; said.endCard = false; ov.card(null); }; // (the press that said so is not a jump as play goes on)
     said.goDown = goDown; said.leave = () => leaveNow();
@@ -388,8 +392,8 @@ export class Under {
     said.countPage = countPage;
     ov.on = {
       leave: () => leaveNow(),
-      esc: () => app.labGames?.under?.leave(false),
-      map: () => { if (!run.hurt && !run.hold.end && !run.hold.night) { run.hold.map = !run.hold.map; if (!run.hold.map) shut(); } },
+      esc: () => { if (!held()) app.labGames?.under?.leave(false); },
+      map: () => { if (!run.hurt && !held() && !run.hold.night) { run.hold.map = !run.hold.map; if (!run.hold.map) shut(); } },
       tab: (which) => { if (run.hold.map) { unread(); book.page = which; book.ask = null; } },
       read: (i) => { if (run.hold.map && book.reading < 0) press(i); },
       act: (i) => { if (run.hold.map) { unread(); press(pagesFound().length + i); } },
@@ -400,6 +404,7 @@ export class Under {
       instance: 0, // (the cave is one place for everybody: who is down there too is told "· with Ana")
       log: [],
       unseen: true, // (one's own robot is held in the shaft, out of one's own picture)
+      stay: held, // (true while the end holds the robot: the actions at hand say nothing then — Watching.sources)
       /** What the others are told: six numbers (wire.js). */
       tell: () => {
         const strip = stripOf(run);
@@ -446,8 +451,8 @@ export class Under {
           if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); snd.play('tick', g.dig ? 1 : 0.55); } }
           if (g?.dig && !said.digShown) { said.digShown = true; ov.line(touch ? '▲ Dig' : '↑ Dig', 1800); } else if (!g?.dig) said.digShown = false;
         } else said.geiger = null;
-        // by the switch, before the end: "↑ Switch the fair off?"
-        const ask = !run.save.ended && !run.hold.end && usable(run.b, run.p, gearOf(run.p)).some((a) => a.what === 'end');
+        // by the switch, before the end — or after it, its night never seen (the page shut meanwhile: ↑ plays it again): "↑ Switch the fair off?"
+        const ask = !held() && !run.hold.night && usable(run.b, run.p, gearOf(run.p)).some((a) => a.what === 'end' || (a.id === 'switch' && !run.save.night));
         if (ask && !said.asked) { said.asked = true; ov.line(`${touch ? '▲' : '↑'} ${WORDS.ask}`, 2600); } else if (!ask) said.asked = false;
         if (run.up) leaveNow();
         // the robot, held in the shaft under the cage

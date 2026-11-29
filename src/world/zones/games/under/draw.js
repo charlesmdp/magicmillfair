@@ -624,6 +624,7 @@ function useFx(ctx, R, r, t) {
  */
 export function drawScene(ctx, s) {
   const ox = Math.round(s.ox || 0), oy = Math.round(s.oy || 0);
+  if (!ROOMS[s.room]) { ctx.fillStyle = INK.dark; ctx.fillRect(ox, oy, W, H); return; } // (a room the cave has not — what a forged message would say —: the dark)
   ctx.drawImage(stillOf(s.room, s.bits >>> 0), ox, oy);
   ctx.save();
   ctx.translate(ox, oy);
@@ -715,8 +716,9 @@ export function drawMap(ctx, x0, y0, p, robots = [], t = 0, { lit = -1 } = {}) {
     }
   }
   for (const r of robots) {
-    if (r.room < 0 || (!blink && !r.steady)) continue;
-    const R = ROOMS[r.room], x = x0 + R.cell.c * (RW + 1) + Math.floor(r.x / TS), y = y0 + R.cell.r * (RH + 1) + Math.floor((r.y - 6) / TS);
+    const R = ROOMS[r.room];
+    if (!R || (!blink && !r.steady)) continue;
+    const x = x0 + R.cell.c * (RW + 1) + Math.floor(r.x / TS), y = y0 + R.cell.r * (RH + 1) + Math.floor((r.y - 6) / TS);
     ctx.fillStyle = hex(AVATAR_COLORS[r.color] ?? 0xffffff); ctx.fillRect(x - 1, y - 1, 3, 3);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1);
   }

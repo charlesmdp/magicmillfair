@@ -854,7 +854,7 @@ function tick1(run, inp) {
     run.pose = POSE.READ;
     if ((inp.jump && !b.held) || (inp.up && !h.readUp)) h.read = 0; // (closed by ↑ or Space, or after 6 s)
     h.readUp = inp.up; b.held = inp.jump;
-    if (h.read <= 0 && h.mo) { h.mo = false; h.night = true; ev.push({ type: 'night' }); } // (Mo's last note read: the way up)
+    if (h.read <= 0 && h.mo) { h.mo = false; h.night = true; run.save.night = true; ev.push({ type: 'night' }, { type: 'save' }); } // (Mo's last note read: the way up — seen, as the save keeps it)
     return;
   }
   if (h.end) { endStep(run, h.end); return; }
@@ -1015,14 +1015,15 @@ export function use(run) {
   if (run.hurt || run.hold.slide > 0 || run.hold.pause > 0 || run.hold.read > 0 || run.hold.use > 0 || run.hold.end || run.hold.night) return null;
   const b = run.b, room = ROOMS[run.room], gear = run.env.gear;
   if (!room) return null;
-  const list = usable(b, run.p, gear), a = list[0];
+  // (the end reached but its night never seen — the page shut meanwhile —: ↑ at the switch plays it again, nothing
+  // counted anew; once seen, the switch only speaks)
+  const list = usable(b, run.p, gear), again = run.save.ended && !run.save.night ? list.find((q) => q.id === 'switch') : null, a = again || list[0];
   if (!a) return null;
   const ev = run.events;
   if (a.what === 'sign') { ev.push({ type: 'sign', room: ROOMS[a.room].id }); run.hold.read = 6; run.hold.readUp = true; return 'sign'; }
-  if (a.what === 'speak') { ev.push({ type: 'speak', id: a.id }); run.hold.read = 6; run.hold.readUp = true; return 'speak'; }
-  if (a.what === 'end') {
-    take(run, SWITCH);
-    run.save.ended = true; run.save.endTime = run.time;
+  if (a.what === 'speak' && !again) { ev.push({ type: 'speak', id: a.id }); run.hold.read = 6; run.hold.readUp = true; return 'speak'; }
+  if (a.what === 'end' || again) {
+    if (!again) { take(run, SWITCH); run.save.ended = true; run.save.endTime = run.time; }
     // (the robot steps up to the red handle from the side it stands, reaches for it, stops a pixel short, and steps back: §12)
     const o = originOf(SWITCH.room), side = b.x < o.x + SWITCH.c * TS ? -1 : 1;
     run.hold.end = { t: 0, x: o.x + SWITCH.c * TS + side * END.spot, face: -side };
@@ -1075,7 +1076,7 @@ export function stripOf(run) {
 // ---------------------------------------------------------------------------------------------------- the save
 /** The key the browser keeps the cave under (localStorage). */
 export const SAVE_KEY = 'mmf.under.save';
-export const freshSave = (today = '') => ({ v: 1, rooms: new Array(ROOMS.length).fill(0), seen: 0, at: null, time: 0, lastFind: 0, slips: 0, ended: false, endTime: 0, told: 0, started: today });
+export const freshSave = (today = '') => ({ v: 1, rooms: new Array(ROOMS.length).fill(0), seen: 0, at: null, time: 0, lastFind: 0, slips: 0, ended: false, endTime: 0, night: false, told: 0, started: today });
 /** What the run has, as the browser keeps it: { v: 1, rooms, seen, at: { room, x, y } (the safe spot, room px), time, … }. */
 export function saveOf(run) {
   const s = run.save, r = roomAt(run.safe.x, run.safe.y - BH / 2), o = originOf(r >= 0 ? r : 0);
@@ -1095,7 +1096,7 @@ export function readSave(text, today = '') {
       if (!R || !num(s.at.x) || !num(s.at.y) || s.at.x >= ROOM_PX.w || s.at.y > ROOM_PX.h + BH) throw new Error('at');
       at = { room: R.id, x: s.at.x, y: s.at.y };
     }
-    return { save: { v: 1, rooms: s.rooms.map((v) => v >>> 0), seen: s.seen >>> 0, at, time: s.time, lastFind: s.lastFind, slips: Math.floor(s.slips), ended: !!s.ended, endTime: num(s.endTime) ? s.endTime : 0, told: Number.isInteger(s.told) && s.told >= 0 ? s.told : 0, started: typeof s.started === 'string' ? s.started.slice(0, 10) : today }, ok: true };
+    return { save: { v: 1, rooms: s.rooms.map((v) => v >>> 0), seen: s.seen >>> 0, at, time: s.time, lastFind: s.lastFind, slips: Math.floor(s.slips), ended: !!s.ended, endTime: num(s.endTime) ? s.endTime : 0, night: s.night === undefined ? !!s.ended : !!s.night, told: Number.isInteger(s.told) && s.told >= 0 ? s.told : 0, started: typeof s.started === 'string' ? s.started.slice(0, 10) : today }, ok: true };
   } catch { return { save: freshSave(today), ok: false }; }
 }
 

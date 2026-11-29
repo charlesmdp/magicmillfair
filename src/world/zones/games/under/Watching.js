@@ -35,7 +35,7 @@ export class Watching {
   constructor(app, under) {
     this.app = app;
     this.under = under;
-    this.ear = new Ear({ darkAt: darkAtRoom });
+    this.ear = new Ear({ darkAt: darkAtRoom, rooms: ROOMS.length, all: TOTALS.all }); // (a message that names a room the cave has not, or more found than it holds, is not heard)
     this.said = new Map(); // visitor → { text, at (ms, performance) }: a chat line or an emote, over its robot 4 s
     this.cheers = []; // [{ name, at }]: watchers who cheered me (performance ms)
     this.lines = []; // [{ text, at }]: what a watcher of mine said
@@ -341,13 +341,18 @@ export class Watching {
   sources() {
     const near = (p) => { const A = this.under.screen.watch; return (p.pos.x - A.x) ** 2 + (p.pos.z - A.z) ** 2 < A.r * A.r && !this.under.byLift(p.pos.x, p.pos.z); };
     const order = () => { const live = this.players().filter((p) => p.state === 'live'); const f = live.findIndex((p) => p.id === this.screen.featured); return f > 0 ? [...live.slice(f), ...live.slice(0, f)] : live; };
+    // (the end's 8 s and Mo's last note, down there: the keys do nothing — these two come before plug's "Back up the
+    // lift" and say nothing then, so that neither E nor L takes one up the lift in the middle of it)
+    const held = () => !!this.under.session?.stay?.(), HUSH = { label: '', run: () => {} };
     const first = (pl) => {
+      if (held()) return HUSH;
       if (this.watching) return { label: 'Stop watching', run: () => this.stop() };
       if (this.under.session || pl.driver || !near(pl)) return null;
       const list = order();
       return list.length ? { label: `Watch ${list[0].peer.name}`, run: () => this.watch(list[0].id) } : null;
     };
     const second = (pl) => {
+      if (held()) return HUSH;
       if (this.watching || this.under.session || pl.driver || !near(pl)) return null;
       const list = order();
       return list.length > 1 ? { label: `Watch ${list[1].peer.name}`, run: () => this.watch(list[1].id) } : null;

@@ -350,6 +350,24 @@ const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.origi
   check('the end (§12): ↑ at the switch, from either side, and the robot walks up to the red handle, reaches for it and stops a pixel short (its hand one empty pixel from it), steps back and stands — 8 s, whatever the keys say; then Mo\'s last note is read, shut by Space; then the way up holds it, the keys doing nothing, until "Back down" — after which ↑ by the switch reads its words', out.every((q) => q.used === 'end' && q.ended && q.found === 9 && Math.abs(q.held - 8) < 0.02 && q.back >= 6 && q.note && q.night && q.stays && q.speaks === 'switch') && out[0].hand === 116 && out[1].hand === 123, out);
 }
 {
+  // the end cut short: the page shut 2 s into the reach — its save says the switch is reached, not that its night was
+  // seen —; back down, ↑ at the switch plays it all again (the reach, Mo's note, the night), nothing counted anew; once
+  // the night is seen, the save says so, and ↑ there reads the switch's words
+  const run = runAt('G4', 14 * TS + 4, 15 * TS, '12345678'.split(''));
+  stepRun(run, NOI(), 2);
+  const first = R.use(run);
+  stepRun(run, NOI(), 240);
+  const cut = JSON.parse(JSON.stringify(R.saveOf(run))), back = R.newRun(R.readSave(JSON.stringify(cut)).save, 5000);
+  stepRun(back, NOI(), 2);
+  const again = R.use(back), reach = !!back.hold.end;
+  let n = 0, mo = false;
+  while (!back.hold.night && n++ < 120 * 30) { if (back.hold.mo) mo = true; stepRun(back, { ...NOI(), jump: back.hold.mo && n % 30 === 0 }); }
+  const seen = JSON.parse(JSON.stringify(R.saveOf(back))), later = R.newRun(R.readSave(JSON.stringify(seen)).save, 9000);
+  stepRun(later, NOI(), 2);
+  const after = R.use(later), old = R.readSave(JSON.stringify({ ...seen, night: undefined })).save.night; // (a save written before it was kept: its night counted as seen)
+  check('the end cut short (the page shut 2 s into the reach): the save says the switch is reached, not its night; back down, ↑ at the switch plays it all again — the reach, Mo\'s note, the night —, nothing counted anew; once the night is seen the save says so, and ↑ there reads the switch\'s words', first === 'end' && cut.ended && cut.night === false && again === 'end' && reach && mo && back.hold.night && R.foundOf(back.p) === 9 && back.save.endTime === cut.endTime && seen.night === true && after === 'speak' && old === true, { first, cut: { ended: cut.ended, night: cut.night, endTime: cut.endTime }, again, reach, mo, night: back.hold.night, found: R.foundOf(back.p), endTime: back.save.endTime, seen: seen.night, after, old });
+}
+{
   // the express cages (§12): once the end is reached, ↑ at the Atom's cage is a ride of 4 s in the dark to the Lift
   // Foot's, and back; before it, the cage is dark and ↑ there does nothing
   const sw = THINGS.find((t) => t.kind === 'E'), ended = (s) => { s.rooms[sw.room] |= 1 << sw.k; s.ended = true; };
@@ -499,6 +517,23 @@ if (opt.full) {
   check('the wire: 10,000 states (x 0 / 255.5, y 0 / 149.5, every pose, both faces, room 27, ten bits, eight bits, 100 found, tick 4095…), rounded as the relay rounds them, through JSON and back: identical; every number whole, in [0, 8 388 607]', bad === 0 && out === 0, { wrong: bad, outside: out });
   check('a watcher\'s beacon is read as a beacon, never as a player', W.readBeacon([37]) === 37 && W.readTold([37]) === null && W.readBeacon([0]) === null);
 }
+{
+  // a message is anybody's to forge, and every browser near draws what it says: every room the bits allow (0–31) with
+  // every count they allow (0–127) — what the cave has not (a room over 27, more than 100 found) is not heard, by the
+  // wire nor by the ear (no film, nobody on the screen), what it has is; the edges of every other field are heard; a
+  // tick far behind the shared clock leaves nothing to draw once played back: not live, never featured
+  const lim = { rooms: ROOMS.length, all: R.TOTALS.all }, s = (x, y) => W.packSample({ x, y, pose: 1, face: 1 }), now = (4096 * 1000 + 2000) * W.TICK;
+  const msg = (room, found, tick, { x = 120, y = 120, bits = 0, gear = 0 } = {}) => [s(x, y), s(x, y), s(x, y), s(x, y), W.packA(room, bits, gear), W.packB(tick, 0, found, true)];
+  let wrong = 0;
+  for (let room = 0; room < 32; room++) for (let found = 0; found < 128; found++) { const m = W.readTold(msg(room, found, 7), lim); if (!!m !== (room < 28 && found <= 100) || (m && (m.room !== room || m.found !== found))) wrong++; }
+  const ear = new W.Ear({ darkAt: R.darkAtRoom, ...lim }), tick = Math.floor(now / W.TICK) & 4095;
+  ear.hear(1, msg(30, 5, tick), now); ear.hear(2, msg(3, 127, tick), now); ear.hear(3, msg(31, 101, tick), now);
+  ear.hear(4, msg(27, 100, tick, { x: 255.5, y: 255.5, bits: 1023, gear: 255 }), now); // (every other field at its edge: heard)
+  ear.hear(5, [0, 0, 0, 0, 0, 0], now); // (all zeros: room 0, tick 0 — 2,000 ticks, 200 s, behind the shared clock)
+  for (const p of ear.players(now)) p.film.at(now, 0.1); // (played back, as the screen does every frame)
+  const list = ear.players(now).map((p) => [p.id, p.state, p.room, p.found]), live = list.filter((p) => p[1] === 'live').map((p) => p[0]);
+  check('a forged message is not heard when it names a room the cave has not (28–31) or more found than it holds (101–127) — every one of the 4,096 rooms × counts, by the wire and by the ear —, every other field at its edge is; a tick 200 s behind the shared clock leaves nothing to draw: not live, never featured', wrong === 0 && list.map((p) => p[0]).join() === '4,5' && live.join() === '4' && W.featured(ear.players(now), now, ear.events()) === 4, { wrong, players: list });
+}
 
 // ------------------------------------------------------------------------------------------------- the film
 /** The bot's run from shared time t0 (ms), recorded at 120 Hz, told every 320–400 ms (+ 0–200 ms on the way, a stall of 1.5 s at `stall`): { rec, deliveries }. */
@@ -629,6 +664,7 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
     while (mi < msgs.length && msgs[mi].at <= ms) batch.push(msgs[mi++]);
     for (const m of batch) ears[0].hear(m.id, m.d, ms);
     for (const m of batch.reverse()) ears[1].hear(m.id, m.d, ms);
+    for (const e of ears) for (const p of e.players(ms)) p.film.at(ms, 0.1); // (every film played back as the screen plays it, every frame: it forgets what is 5 s behind)
     if ((ms - T0) % 1000 === 0) {
       const f = ears.map((e) => W.featured(e.players(ms), ms, e.events()));
       picks[0].push([ms, f[0]]); picks[1].push([ms, f[1]]);
@@ -639,7 +675,7 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
   }
   check('the director: the same messages heard in two orders give the same featured player every second of two minutes (and each player has a turn)', same === seconds && who.size === 3, { seconds, same, featured: [...who] });
   const found = heard.find((e) => e.what === 1 && e.id === 12), during = picks[0].filter(([ms]) => found && ms >= found.at + 1000 && ms < found.at + 15000);
-  check('…and who has just found one of the eight (12, the spring legs) is featured for 15 s, while still down there', !!found && during.length >= 12 && during.every(([, id]) => id === found.id), { found, seconds: during.length, featured: [...new Set(during.map(([, id]) => id))] });
+  check('…and who has just found one of the eight (12, the spring legs) is featured for 15 s, while still down there — the films played back meanwhile, as the screen plays them',!!found && during.length >= 12 && during.every(([, id]) => id === found.id), { found, seconds: during.length, featured: [...new Set(during.map(([, id]) => id))] });
 }
 
 // ------------------------------------------------------------------------------------------------- the words
@@ -847,21 +883,27 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       const card = () => page.evaluate(() => { const c = document.querySelector('.under-cave .uc-card'); return c && c.classList.contains('on') ? { kind: c.querySelector('b').textContent, text: c.querySelector('p').textContent, acts: [...c.querySelectorAll('.uc-acts button')].map((b) => b.textContent), low: c.classList.contains('low') } : null; });
       const tap = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(100); await page.keyboard.up(k); };
       const begin = async (save) => { await page.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, save); await frames(8); };
-      const toNight = async (pics) => {
+      // (still there, in the middle of the end: the run on, its reach or Mo's note going on, no action offered)
+      const there = () => page.evaluate(() => { const r = window.__mmf.underRun()?.state; return { run: !!r, end: !!r?.hold.end, mo: !!r?.hold.mo, prompts: [...document.querySelectorAll('.prompt.on')].map((q) => q.textContent).join() }; });
+      const toNight = async (pics, out = false) => {
         const asked = await waitFor(() => /Switch the fair off\?/.test(document.querySelector('.under-cave .uc-line.on')?.textContent || '') || null, 3000);
         await tap('ArrowUp');
         const reach = await waitFor(() => { const r = window.__mmf.underRun()?.state; return r?.hold.end && r.pose === 9 ? { x: +(r.b.x % 256).toFixed(1), t: r.hold.end.t } : null; }, 4000);
+        // (the keys do nothing meanwhile — not even the way up the lift: Esc, E, L, ✕ —, during the reach and Mo's note)
+        let stayed = null;
+        if (out) { await tap('Escape'); await tap('KeyE'); await tap('KeyL'); await page.click('.under-cave .uc-out'); await frames(4); stayed = [await there()]; }
         if (pics) { await waitFor(() => (window.__mmf.underRun()?.state.hold.end?.t > 3.4 ? true : null), 5000); await shoot('e1-end-words'); }
         const mo = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on'); return c && /Back in 5 minutes/.test(c.textContent) ? c.querySelector('b').textContent : null; }, 12000);
         if (pics) await shoot('e2-end-mo');
+        if (out) { await tap('Escape'); await tap('KeyE'); await page.click('.under-cave .uc-out'); await frames(4); stayed.push(await there()); }
         await tap('Space');
         if (pics) { await page.waitForTimeout(2400); await shoot('e3-end-climb'); }
         const last = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on.acts'); return c ? c.querySelector('p').textContent : null; }, 12000);
         if (pics) { await page.waitForTimeout(400); await shoot('e4-end-night'); }
-        return { asked: !!asked, reach, mo, last, card: await card() };
+        return { asked: !!asked, reach, mo, last, card: await card(), stayed };
       };
       await begin(saveWith('G4', 14, 15, ALL));
-      const one = await toNight(!!PICS);
+      const one = await toNight(!!PICS, true);
       await page.click('.under-cave .uc-card .uc-acts button:first-child');
       await frames(6);
       const down = await page.evaluate(() => { const r = window.__mmf.underRun()?.state; return r ? { night: r.hold.night, card: document.querySelector('.under-cave .uc-card')?.classList.contains('on'), ended: r.save.ended, room: r.room } : null; });
@@ -879,7 +921,7 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       await page.click('.under-cave .uc-card .uc-acts button:last-child');
       const gone = await waitFor(() => (!window.__mmf.underRun() && !document.querySelector('.under-cave.on') ? true : null), 4000);
       const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mmf.under.save') || 'null'); return s ? { ended: s.ended, at: s.at?.room } : null; });
-      check('the end, played: by the switch "↑ Switch the fair off?"; ↑ — the robot stops a pixel short of the red handle and steps back, Mo\'s last note opens as a card, Space shuts it, the way up climbs into the night and its card says what was found ("You found 9 of 100 things…") with "Back down" and "Up the lift"; "Back down" goes on with the cave, the express cage then rides 4 s to the Lift Foot; "Up the lift" goes back up, the end kept in the save', one.asked && one.reach && one.mo === 'MO\'S LAST NOTE' && /^You found 9 of 100 things, in \d+ min, with 0 slips\. Mo's chair is empty/.test(one.last || '') && one.card?.acts.join() === 'Back down,Up the lift' && one.card.low && down && !down.night && !down.card && down.ended && rode && rode.ground && Math.abs(rode.x - 92) < 1 && two.reach && !!gone && kept?.ended === true && kept.at === 'G4', { one: { ...one, last: one.last?.slice(0, 44) }, down, rode, two: { reach: two.reach, mo: two.mo }, gone, kept });
+      check('the end, played: by the switch "↑ Switch the fair off?"; ↑ — the robot stops a pixel short of the red handle and steps back (Esc, E, L and ✕ doing nothing meanwhile, nor during Mo\'s note: no action offered), Mo\'s last note opens as a card, Space shuts it, the way up climbs into the night and its card says what was found ("You found 9 of 100 things…") with "Back down" and "Up the lift"; "Back down" goes on with the cave, the express cage then rides 4 s to the Lift Foot; "Up the lift" goes back up, the end kept in the save', one.asked && one.reach && one.stayed?.length === 2 && one.stayed[0].run && one.stayed[0].end && one.stayed[1].run && one.stayed[1].mo && one.stayed.every((q) => q.prompts === '') && one.mo === 'MO\'S LAST NOTE' && /^You found 9 of 100 things, in \d+ min, with 0 slips\. Mo's chair is empty/.test(one.last || '') && one.card?.acts.join() === 'Back down,Up the lift' && one.card.low && down && !down.night && !down.card && down.ended && rode && rode.ground && Math.abs(rode.x - 92) < 1 && two.reach && !!gone && kept?.ended === true && kept.at === 'G4', { one: { ...one, last: one.last?.slice(0, 44) }, down, rode, two: { reach: two.reach, mo: two.mo }, gone, kept });
     }
     if (PICS) {
       // (pictures only: the lamp's disc in B4's dark, the jets of B1 and the crusher of D4 on the shared clock)
