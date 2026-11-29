@@ -85,7 +85,7 @@ export async function createCheckout(cfg, what, device, site, fetcher = fetch, e
     const res = await fetcher(`${cfg.api}/v1/checkout/sessions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/x-www-form-urlencoded', ...(embed && { 'Stripe-Version': EMBED_VERSION }) },
-      body: f.toString(),
+      body: f.toString(), signal: AbortSignal.timeout(10_000),
     });
     const body = await res.json().catch(() => null);
     return { res, body, ok: res.ok && !!body && typeof (embed ? body.client_secret : body.url) === 'string' };
@@ -153,7 +153,7 @@ export async function sendInvoice(cfg, id, fetcher = fetch) {
  */
 export async function fetchCheckout(cfg, id, fetcher = fetch) {
   if (typeof id !== 'string' || !/^cs_[A-Za-z0-9_]{4,250}$/.test(id)) return null;
-  const res = await fetcher(`${cfg.api}/v1/checkout/sessions/${id}`, { headers: { Authorization: `Bearer ${cfg.key}` } });
+  const res = await fetcher(`${cfg.api}/v1/checkout/sessions/${id}`, { headers: { Authorization: `Bearer ${cfg.key}` }, signal: AbortSignal.timeout(10_000) });
   const body = await res.json().catch(() => null);
   return res.ok && body && body.id === id ? body : null;
 }
@@ -167,7 +167,7 @@ export async function createPortal(cfg, customer, site, fetcher = fetch) {
   const res = await fetcher(`${cfg.api}/v1/billing_portal/sessions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: form.toString(),
+    body: form.toString(), signal: AbortSignal.timeout(10_000),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || typeof body.url !== 'string') throw new Error(`Stripe: ${body?.error?.message || res.status}`);
@@ -226,7 +226,7 @@ export async function refundPayment(cfg, pay, why = '', fetcher = fetch, { invoi
       const res = await fetcher(`${cfg.api}/v1/credit_notes`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `credit-${pay || inv.id}${tail}` },
-        body: note.toString(),
+        body: note.toString(), signal: AbortSignal.timeout(10_000),
       });
       const body = await res.json().catch(() => null);
       if (res.ok && body && !body.error) return { id: String(body.id || ''), credited: true };
@@ -242,7 +242,7 @@ export async function refundPayment(cfg, pay, why = '', fetcher = fetch, { invoi
   const res = await fetcher(`${cfg.api}/v1/refunds`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `refund-${pay}${tail}` },
-    body: form.toString(),
+    body: form.toString(), signal: AbortSignal.timeout(10_000),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || body.error) throw refusal(res, body);
@@ -280,12 +280,12 @@ export async function endSubscription(cfg, sub, refund = false, fetcher = fetch)
   const headers = { Authorization: `Bearer ${cfg.key}` }, at = `${cfg.api}/v1/subscriptions/${encodeURIComponent(sub)}`;
   let pay = '', invoice = '';
   if (refund) {
-    const seen = await (await fetcher(`${at}?expand[]=latest_invoice.payment_intent`, { headers })).json().catch(() => null);
+    const seen = await (await fetcher(`${at}?expand[]=latest_invoice.payment_intent`, { headers, signal: AbortSignal.timeout(10_000) })).json().catch(() => null);
     const pi = seen?.latest_invoice?.payment_intent, inv = seen?.latest_invoice;
     pay = typeof pi === 'string' ? pi : typeof pi?.id === 'string' ? pi.id : '';
     invoice = typeof inv === 'string' ? inv : typeof inv?.id === 'string' ? inv.id : ''; // (its invoice: given back by a credit note on it)
   }
-  const res = await fetcher(at, { method: 'DELETE', headers });
+  const res = await fetcher(at, { method: 'DELETE', headers, signal: AbortSignal.timeout(10_000) });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || body.error) throw new Error(`Stripe: ${body?.error?.message || res.status}`);
   let refunded = false, uncredited = '';

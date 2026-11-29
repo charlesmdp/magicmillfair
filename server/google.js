@@ -99,7 +99,7 @@ export async function googleRoute(req, ctx, limited) {
   if (!code || code.length > 1024) return home('no');
   let token = null;
   try {
-    const res = await fetch(g.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: back, grant_type: 'authorization_code' }).toString() });
+    const res = await fetch(g.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: back, grant_type: 'authorization_code' }).toString(), signal: AbortSignal.timeout(10_000) });
     token = res.ok ? await res.json() : null;
     if (!res.ok) console.error('[google] the exchange was refused:', res.status);
   } catch (err) { console.error('[google]', String(err?.message || err).slice(0, 160)); }

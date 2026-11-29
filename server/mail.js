@@ -41,7 +41,7 @@ export function restMailer(env = {}, fetcher = fetch) {
     const res = await fetcher(`${api}/client/v4/accounts/${account}/email/sending/send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to, subject, text, html }),
+      body: JSON.stringify({ from, to, subject, text, html }), signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return;
     // (Cloudflare's own reason, with its number: 10101 a token it does not know, 10102 a token without the
