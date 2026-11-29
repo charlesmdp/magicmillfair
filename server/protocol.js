@@ -58,6 +58,9 @@
 //   `v` is a thing one steers: the relay looks at its shape and at nothing else (whole numbers in their bounds,
 //   finite numbers that are not huge — carried to the hundredth), hands on THING_RATE of them a second from
 //   one visitor at the most, keeps nothing of it, and tells nobody what a visitor kept out in silence steers.
+//   `e`, an emote, is handed on EMOTE_RATE times a second from one visitor at the most (EMOTE_BURST in a row).
+//   A `hello` under a new name waits for the host to say the name may be worn (io.named): NAME_BURST names in a
+//   row are looked up for one connection, then one every NAME_EVERY ms — the last one asked for.
 //   `now` is the relay clock (ms). `age` (ms) tells how long before `now` a state was received: clients rebuild
 //   smooth motion from `now - age`. A `join` for an id already known is a rename. `tick` is the batching period
 //   (clients need not send faster); `idle`, when present, is how often an unchanged state should be repeated
@@ -94,6 +97,8 @@ export const BLAST_EVERY = 15 * 60_000; // ms between two presses of the big red
 export const THING_MAX = 8, THING_LIMIT = 1e7; // a thing one steers ({t:'v'}): how many numbers it is told with, and how large one may be
 export const THING_RATE = 8, THING_BURST = 8; // …how many of them a second are handed on from one visitor (eight in a row at the most)
 export const THING_REACH = 160; // …and how far from who steers it (m)
+export const EMOTE_RATE = 4, EMOTE_BURST = 8; // emotes handed on from one visitor: four a second, eight in a row at the most (each goes to everybody around)
+export const NAME_BURST = 3, NAME_EVERY = 2000; // names looked up for one connection (io.named): three in a row, then one every two seconds
 const AREA_MS = 400, MAP_MS = 2000; // how often the circles and the map are worked out
 const KEY_TRIES = 5; // wrong administrator keys a connection may send
 const OUT_MS = 3600_000; // put out of a room by its owner: for this long
@@ -226,7 +231,8 @@ export class Room {
     const t = this.io.now();
     const p = {
       conn: connection, id: known ? known.id : this.io.id ? this.io.id() : this.nextId, name: 'Visitor', color: 0, kit: 0, joined: false,
-      alive: true, tokens: BURST, stamp: t, chat: CHAT_BURST, chatAt: t, things: THING_BURST, thingAt: t,
+      alive: true, tokens: BURST, stamp: t, chat: CHAT_BURST, chatAt: t, things: THING_BURST, thingAt: t, emotes: EMOTE_BURST, emoteAt: t,
+      names: NAME_BURST, nameAt: t, ask: null, asking: false, // (the names that may still be looked up; the hello that waits for its name to be, and whether one is)
       state: null, row: '', at: 0, dirty: false, rested: true, // last state, its serialised row, when it came, relay flags
       ver: 0, area: null, sent: null, gone: null, watched: undefined, // (a crowd) version of the state, who they are told about, what was sent
       ip: String((known || from)?.ip || '').slice(0, 64), ua: String((known || from)?.ua || '').slice(0, 220), dev: '', sid: '', build: '', admin: false, tries: 0, since: known?.since || t,
@@ -355,6 +361,11 @@ export class Room {
     else if (m.t === 's') this._state(p, m, t);
     else if (m.t === 'e' && Number.isInteger(m.e) && m.e >= 0 && m.e <= 31) {
       if (m.e === FIREWORK && !mayLight(this._wear(p))) return; // (a firework from a box nobody bought)
+      // (EMOTE_RATE a second, EMOTE_BURST in a row: a hand that waves faster is not dropped, only not relayed)
+      p.emotes = Math.min(EMOTE_BURST, p.emotes + ((t - p.emoteAt) * EMOTE_RATE) / 1000);
+      p.emoteAt = t;
+      if (p.emotes < 1) return;
+      p.emotes -= 1;
       const out = `{"t":"e","id":${p.id},"e":${m.e}}`;
       if (this.crowded) this.around(p, this.range, out); else this.broadcast(out, p);
     } else if (m.t === 'g' && typeof m.b === 'string' && /^[a-z]{2,8}$/.test(m.b)) {
@@ -539,25 +550,15 @@ export class Room {
       m = { ...m, name };
     }
     if (!p.dev) p.dev = cleanDevice(m.dev);
-    // (the name of an account is its owner's alone: the host is asked, once for each name a visitor takes.
-    // Meanwhile they are who they were; one who may not have that name is told, and keeps the one they had —
-    // or, arriving, is given a visitor's)
+    // (the name of an account is its owner's alone: the host is asked, once for each name a visitor takes — see
+    // _lookUp. Meanwhile they are who they were; one who may not have that name is told, and keeps the one they
+    // had — or, arriving, is given a visitor's)
     if (!asked && this.io.named && name !== p.named) {
-      const n = (p.naming = (p.naming || 0) + 1);
-      Promise.resolve().then(() => this.io.named(p.dev, name)).catch(() => true).then((mine) => {
-        if (this.players.get(p.conn) !== p || p.naming !== n) return; // (gone — or another name was asked for meanwhile)
-        if (mine !== false) p.named = name;
-        else {
-          const kept = p.joined ? p.name : `Visitor ${10 + (p.id % 90)}`;
-          p.named = kept;
-          this.io.send(p.conn, JSON.stringify({ t: 'name', taken: name, name: kept }));
-          m = { ...m, name: kept };
-        }
-        this._hello(p, m, true);
-        this.io.wake?.(); // (no message brought this: the host is told that something happened here)
-      });
+      p.ask = { m, name };
+      if (!p.asking) this._lookUp(p);
       return;
     }
+    if (!asked) p.ask = null; // (a hello under the name they have: a name that waited to be looked up is wanted no more)
     // (put out of this room by its owner — or by an administrator — less than an hour ago: not back yet)
     const out = !p.joined && this.outs && !p.admin ? (p.tdev && this.outs.get(p.tdev)) || (p.dev && this.outs.get(p.dev)) : null;
     if (out && out.until > this.io.now()) {
@@ -593,6 +594,41 @@ export class Room {
     }
     this.broadcast(this._card(p), p);
     this.io.save?.(p);
+  }
+
+  /**
+   * The name a visitor asked for last (p.ask, by its hello) is looked up: one lookup at a time for a connection,
+   * NAME_BURST in a row and then one every NAME_EVERY ms — a page that says hello under name after name has only
+   * the last one looked up, and the host (the notebook every room asks, on Cloudflare) is not asked at its pace.
+   */
+  _lookUp(p) {
+    const t = this.io.now();
+    p.names = Math.min(NAME_BURST, p.names + (t - p.nameAt) / NAME_EVERY);
+    p.nameAt = t;
+    p.asking = true;
+    if (p.names < 1) {
+      // (none may be looked up yet: in a moment — the name that is the last asked for then)
+      setTimeout(() => { p.asking = false; if (this.players.get(p.conn) === p && p.ask) this._lookUp(p); }, Math.min(NAME_EVERY, Math.ceil((1 - p.names) * NAME_EVERY)));
+      return;
+    }
+    p.names -= 1;
+    const { name } = p.ask;
+    Promise.resolve().then(() => this.io.named(p.dev, name)).catch(() => true).then((mine) => {
+      p.asking = false;
+      if (this.players.get(p.conn) !== p || !p.ask) return; // (gone — or a hello under the name they had came meanwhile)
+      if (p.ask.name !== name) return this._lookUp(p); // (another name was asked for meanwhile: that one, in its turn)
+      let { m } = p.ask;
+      p.ask = null;
+      if (mine !== false) p.named = name;
+      else {
+        const kept = p.joined ? p.name : `Visitor ${10 + (p.id % 90)}`;
+        p.named = kept;
+        this.io.send(p.conn, JSON.stringify({ t: 'name', taken: name, name: kept }));
+        m = { ...m, name: kept };
+      }
+      this._hello(p, m, true);
+      this.io.wake?.(); // (no message brought this: the host is told that something happened here)
+    });
   }
 
   _state(p, m, t) {
