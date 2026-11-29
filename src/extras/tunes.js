@@ -454,6 +454,28 @@ export const TUNES = {
     heat: (st) => sat(st?.heat ?? 0.3),
     level: (st) => sat(0.8 * (st?.inside ?? 0)),
   },
+
+  /**
+   * Still Humming (src/extras/under.js): quiet — a music box heard through the rock, over the hum. A waltz in D minor:
+   * from the first rung a standing low D (the hum's own note, under a low-pass) and the tune on a chime; then, as one
+   * finds the eight, a soft pad of strings, a celesta turning the chord, last a heartbeat on the kick. Its heat is the
+   * eight held (rules.js: heatOf) — at the main switch every part plays, and the last bar rests on D.
+   */
+  under: {
+    bpm: 78, beats: 3, room: 0.3,
+    chords: 'Dm Dm Bb A Dm Gm A Dm Dm Dm Bb A Dm Gm A Dm',
+    theme: 'a4:2 d5 | f5:2 e5 | d5 c5 bb4 | a4:3 | d5:2 f5 | bb5:2 a5 | g5 e5 c#5 | d5:3 | '
+      + 'a4:2 d5 | f5:2 g5 | a5 g5 f5 | e5:3 | d5:2 f5 | bb5:2 a5 | g5 e5 c#5 | d5:3',
+    parts: [
+      { line: Array(16).fill('d2:3').join(' | '), wave: 'bourdon', standing: true, lp: 420, vel: 0.07, gate: 1, attack: 0.4, release: 0.3 },
+      { line: 'theme', wave: 'chime', vel: 0.06, every: 8, gate: 0.7, attack: 0.003, sustain: 0.3, decay: 0.6, release: 0.3 },
+      { pattern: '1:3', root: 48, wave: 'strings', vel: 0.03, from: 0.25, gate: 0.96, attack: 0.5, release: 0.3 },
+      { pattern: 'c:3', root: 12, wave: 'chord', vel: 0.028, from: 0.25, gate: 0.96, attack: 0.5, release: 0.3 },
+      { pattern: '1:.5 5:.5 8:.5 10:.5 8:.5 5:.5', root: 60, wave: 'pianoHigh', vel: 0.03, from: 0.5, gate: 0.6, attack: 0.002, release: 0.15 },
+      { kit: 'kick', pattern: 'x:.5 o:.5 r:2', vel: 0.45, from: 0.85 },
+    ],
+    heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 1200),
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- the score

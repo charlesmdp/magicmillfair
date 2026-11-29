@@ -38,7 +38,6 @@ import { countVisit } from './net/Visits.js';
 import { callApi, checkAdminKey, hasApi, noApi, sharedNow } from './net/api.js';
 import { formatTime } from './world/zones/games/course.js';
 import { formatScore as golfScore } from './world/zones/games/golf/score.js';
-import { formatScore as underScore } from './world/zones/games/under/score.js';
 import { buildGameSignposts } from './world/zones/games/Signposts.js';
 import { RemoteAvatars } from './net/RemoteAvatars.js';
 import { Benchmark } from './app/Benchmark.js';
@@ -1648,6 +1647,10 @@ async function boot() {
   // arrive (the slide says itself where its board goes — the combs and the golf too). `deck`: the gate is on planks
   // over the sea — the board stands at their height, smaller, on piles; `level`: the gate is on the deck of the pier —
   // the board stands on it. `format`: how a score is written, when it is not a time.
+  // (Still Humming's score — things found × 1,000,000, then 999,999 less the seconds to the last find — as its board
+  // writes it: "87 of 100 · 2:14:05"; written here, as the cave's own score.js does, so that nothing of the cave is
+  // fetched while its switch is off)
+  const underScore = (s) => { const t = 999_999 - (s % 1_000_000); return `${Math.floor(s / 1_000_000)} of 100 · ${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   const LAB_BOARD = {
     slide: { title: 'BEST TIMES', sub: 'from the top of the cliffs to the sea · fastest down' },
     pond: { title: 'LONGEST RUNS', sub: 'three ponds · who held the longest', at: [5.0, -1.4, -0.35] },

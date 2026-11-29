@@ -1,5 +1,6 @@
-// Still Humming's score (§13 of its spec) — pure, and small: the game's board (src/main.js) writes it with this file
-// alone, whether the cave's switch is on or not. What is scored is how much was found, then the time it took: the
+// Still Humming's score (§13 of its spec) — pure: the session tells it, the checks read it (src/main.js writes it on
+// the board the same way, by itself, so that nothing of the cave is fetched while its switch is off; the back office
+// too, public/admin/admin.js). What is scored is how much was found, then the time it took: the
 // time spent below (summed over visits, counted only while the cave is open) at the moment of the last find — so
 // whoever stays on to look around loses nothing. The higher the better:
 //   score = found × 1 000 000 + (999 999 − min(999 999, seconds at the last find))

@@ -27,6 +27,9 @@ import { stubOutside } from './lib/outside.mjs';
 import * as R from '../src/world/zones/games/under/rules.js';
 import * as W from '../src/world/zones/games/under/wire.js';
 import * as SR from '../src/world/zones/games/under/search.js';
+import * as SC from '../src/world/zones/games/under/score.js';
+import { BOARDS as SERVER_BOARDS } from '../server/scores.js';
+import { BOARDS as NAMES } from '../server/catalog.js';
 import { PAGES, SIGNS, ABILITIES, REGIONS, SCREEN, MAP, lineWidth, LINE_PX } from '../src/world/zones/games/under/rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -442,9 +445,15 @@ if (opt.full) {
   const hms = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   let fastest = { pace: Infinity, k: 0, time: 0 };
   bot.finds.forEach((f, i) => { if (f.time / (i + 1) < fastest.pace) fastest = { pace: f.time / (i + 1), k: i + 1, time: f.time }; });
-  const last = bot.finds[bot.finds.length - 1], score = bot.finds.length * 1_000_000 + (999_999 - Math.min(999_999, Math.round(last.time)));
-  check(`the cave's own bot plays a fresh cave from A1 to the switch on the real rules — ${bot.finds.length} found, the switch at ${hms(bot.endTime ?? 0)} of the cave's clock, ${bot.slips} slips, ${bot.waits} waits for a jet's or the crusher's window; its fastest pace ${fastest.pace.toFixed(2)} s a find (find no. ${fastest.k} at ${fastest.time.toFixed(1)} s), its score within the board's bounds`, bot.ended && bot.endTime !== null && bot.finds.length >= 98 && score >= 1_000_000 && score <= 100_999_999, { found: bot.finds.length, switchAt: bot.endTime && hms(bot.endTime), lastFind: hms(last.time), slips: bot.slips, waits: bot.waits, missed: bot.missed, score, stopped: bot.stuck });
+  const last = bot.finds[bot.finds.length - 1], score = SC.scoreOf(bot.finds.length, last.time), B = SERVER_BOARDS.under;
+  check(`the cave's own bot plays a fresh cave from A1 to the switch on the real rules — ${bot.finds.length} found, the switch at ${hms(bot.endTime ?? 0)} of the cave's clock, ${bot.slips} slips, ${bot.waits} waits for a jet's or the crusher's window; its fastest pace ${fastest.pace.toFixed(2)} s a find (find no. ${fastest.k} at ${fastest.time.toFixed(1)} s), its score (${SC.formatScore(score)}) within the bounds of the board, as server/scores.js has it`, bot.ended && bot.endTime !== null && bot.finds.length >= 98 && B && score >= B.min && score <= B.max, { found: bot.finds.length, switchAt: bot.endTime && hms(bot.endTime), lastFind: hms(last.time), slips: bot.slips, waits: bot.waits, missed: bot.missed, score, stopped: bot.stuck });
   console.log(`      the bot's pace, for the server's line (spec §13, ⚑ not added): refuse secs < found × ${(fastest.pace / 2).toFixed(2)} (half its fastest pace, as §13 has it); over its whole route it took ${(last.time / bot.finds.length).toFixed(2)} s a find`);
+}
+{
+  // the score (§13, §16.1.10): packed and read back; the board's line as the server has it; its name in the catalog
+  const B = SERVER_BOARDS.under, s = SC.scoreOf(87, 2 * 3600 + 14 * 60 + 5), back = SC.readScore(s);
+  const round = [[1, 0], [100, 0], [100, 999_999], [100, 5_000_000], [42, 4352.7]].every(([f, secs]) => { const q = SC.readScore(SC.scoreOf(f, secs)); return q.found === f && q.secs === Math.min(999_999, Math.floor(secs)); });
+  check('the score: 87 found, the last at 2:14:05, is 87 991 954, read back as it was and written "87 of 100 · 2:14:05"; the board as the server has it — things found × 1,000,000, then 999,999 less the seconds; from one found to a hundred; the back office\'s unit "found"; behind the switch under —, its name "Still Humming"', s === 87_991_954 && back.found === 87 && back.secs === 8045 && SC.formatScore(s) === '87 of 100 · 2:14:05' && round && B && B.order === 'desc' && B.min === 1_000_000 && B.max === 100_999_999 && B.unit === 'found' && B.release === 'under' && SC.scoreOf(1, 999_999) >= B.min && SC.scoreOf(100, 0) <= B.max && NAMES.under === 'Still Humming', { s, back, board: B });
 }
 {
   // a clumsy bot: random programs, a long while, from five starts with more or less of the eight — the hazards send it back
@@ -679,15 +688,17 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     const sent = () => page.evaluate(() => (window.__sentUnder || []).length);
     await page.evaluate(() => { const p = window.__mmf.presence; if (p && !p.__spied) { p.__spied = true; const send = p.sendThing.bind(p); p.sendThing = (k, n, d) => { if (k === 15 || k === 11) (window.__sentUnder ||= []).push([k, n, d]); return send(k, n, d); }; } });
 
-    const off = await page.evaluate(() => ({ group: !!window.__mmf.world.scene.getObjectByName('under'), overlay: !!document.querySelector('.under-cave'), run: !!window.__mmf.underRun }));
+    const off = await page.evaluate(() => { const a = window.__mmf; return { group: !!a.world.scene.getObjectByName('under'), overlay: !!document.querySelector('.under-cave'), run: !!a.underRun, board: !!a.fair?.stands?.under, star: (a.hud.attractions || []).some((q) => q.id === 'under'), plank: (a.labSigns || []).some((q) => q.arms.some((r) => r.to === 'under')) }; });
     await frames(30);
     const fetchedOff = ours();
-    check('with its switch off — as the game is delivered — nothing of it is fetched, nothing is in the world, and nothing is sent', fetchedOff.length === 0 && !off.group && !off.overlay && !off.run && (await sent()) === 0, { ...off, fetched: fetchedOff.slice(0, 3) });
+    check('with its switch off — as the game is delivered — nothing of it is fetched, nothing is in the world (no board, no star, no plank), and nothing is sent', fetchedOff.length === 0 && !off.group && !off.overlay && !off.run && !off.board && !off.star && !off.plank && (await sent()) === 0, { ...off, fetched: fetchedOff.slice(0, 3) });
 
     await page.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { under: true })).then(() => window.__mmf.extrasBuilt()));
     await frames(6);
     const on = await page.evaluate(() => { const a = window.__mmf, g = a.world.scene.getObjectByName('under'); let tris = 0, meshes = 0; g?.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return { group: !!g, meshes, tris: Math.round(tris), gate: a.under?.gate, pad: a.under?.padY }; });
     check('switched on, the headframe and its cage stand by the valley path, the screen, the marquee and the winch house by them: one group, its still parts merged (about twenty meshes), a few thousand triangles', ours().length > 0 && on.group && on.meshes <= 24 && on.tris < 30000 && Math.abs(on.gate.x + 47) < 0.01 && on.gate.z > -20 && on.gate.z < -18, { ...on, fetched: ours().length });
+    const stand = await page.evaluate(() => { const a = window.__mmf; return { board: !!a.fair?.stands?.under, star: (a.hud.attractions || []).some((q) => q.id === 'under'), planks: (a.labSigns || []).filter((q) => q.arms.some((r) => r.to === 'under')).map((q) => q.id).sort() }; });
+    check('…its board of scores stands by them ("STILL HUMMING — MOST FOUND"), its star is on the map, and the signposts of the arrival and of the plaza have its plank', stand.board && stand.star && stand.planks.join() === 'games-arrival,games-plaza', stand);
     // ---- the cage: walked to by the game's own controller, up the steps from the path
     const walk = (from, points) => page.evaluate(([from, points]) => {
       const a = window.__mmf, { player, input } = a, dt = 1 / 60;
@@ -723,6 +734,8 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     const kept = save ? R.foundOf({ rooms: save.rooms }) : 0, gear = save ? R.gearOf({ rooms: save.rooms }) : 0;
     const out = await page.evaluate(() => { const a = window.__mmf, q = a.player.pos, c = a.engine.camera.position; return { run: !!a.underRun(), overlay: document.querySelector('.under-cave')?.classList.contains('on'), body: document.body.classList.contains('under-open'), covered: !!a.covered, driver: !!a.player.driver, at: [q.x, q.y, q.z], visible: a.me.root.visible, camera: [c.x, c.z].map((v) => +v.toFixed(2)) }; });
     check('the bot plays down to the spring legs in A4 and back up, and leaves by the ladder of A1: everything it found is kept in the browser', state?.left && kept >= 4 && gear === 1 && save.at?.room === 'A1', { found: kept, gear, at: save?.at, time: save?.time });
+    const board = await page.evaluate(() => JSON.parse(localStorage.getItem('mmf.scores.under') || '[]'));
+    check(`…and coming up it tells its score — ${SC.formatScore(SC.scoreOf(kept, save.lastFind))}, what it found and the time below at its last find — to the board (no server here: kept in this browser), and the save says what was told`, board.some((e) => e.name === 'Player' && e.score === SC.scoreOf(kept, save.lastFind)) && save.told === kept, { board: board.slice(-2), told: save.told, want: SC.scoreOf(kept, save.lastFind) });
     check('…and the robot steps out of the cage onto the collar: the screen gone, the game\'s buttons back, the robot seen — from the path side, the camera out of the cage', !out.run && !out.overlay && !out.body && !out.covered && !out.driver && out.visible && Math.abs(out.at[1] - on.pad) < 0.2 && Math.hypot(out.at[0] + 47, out.at[2] - on.gate.z) < 1.5 && out.camera[1] < out.at[2] - 2, out);
     const msgs = await page.evaluate(() => (window.__sentUnder || []).map(([k, n, d]) => [k, n, d.length, d[0]]));
     const idx = await page.evaluate(() => import('/src/extras/mates.js').then((m) => m.GAMES.indexOf('under')));
@@ -787,6 +800,42 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       for (const [name, [save, steps, judge]] of Object.entries(SCENES)) got[name] = judge(await scene(save, how, steps));
       const bad = Object.entries(got).filter(([, v]) => !v.ok).map(([k, v]) => `${k} ${JSON.stringify(v)}`);
       check(how === 'keys' ? 'in the running game, each of the eight works with the keys: Space for a spring jump and, held, the umbrella rising over C2\'s grating; walking up to C1\'s photocell with the lamp; ↑ to crank A2\'s shutter and to ride the lift down; a jump into E2\'s iron and → along it; → into E4\'s water and ↑ to swim; ↑ to plant A3\'s soil and climb the vine; ↑ to dig A1\'s cog' : '…and the same with a phone\'s pads (the cross, JUMP)', bad.length === 0, bad.length ? bad : got);
+    }
+    // ---- the map (M) and its count page (→, §10): what one found counted, the pages found read again, "Back to the
+    // lift" and "Start over" each asked twice — with the keys; with --pictures, both pages kept
+    {
+      const some = saveWith('C1', 20, 11, ['1', '2', '3']), mine = THINGS.filter((t) => (t.kind === 'p' && t.room < 12) || (t.kind === 't' && t.room < 9));
+      for (const t of mine) some.rooms[t.room] |= 1 << t.k;
+      some.time = 4352.4; some.lastFind = 4300;
+      const pages = mine.filter((t) => t.kind === 'p'), tins = mine.filter((t) => t.kind === 't').length;
+      const key = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(80); await page.keyboard.up(k); await frames(2); };
+      const look = () => page.evaluate(() => { const r = window.__mmf.underRun()?.state, b = document.querySelector('.under-cave .uc-book'); return r ? { map: r.hold.map, room: r.room, x: +(r.b.x % 256).toFixed(1), y: +(r.b.y % 144).toFixed(1), ground: r.b.ground, intro: r.hold.intro, tab: document.querySelector('.under-cave .uc-tabs.on button.on')?.textContent || '', book: b.classList.contains('on') ? b.querySelector('.uc-tally').textContent : '', pages: b.querySelectorAll('.uc-pages button').length, acts: [...b.querySelectorAll('.uc-do button')].map((q) => q.textContent), card: document.querySelector('.under-cave .uc-card.on b')?.textContent || '' } : null; });
+      const begin = async (save) => { await page.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, save); await frames(8); };
+      await begin(some);
+      await key('KeyM');
+      const map = await look();
+      if (PICS) await shoot('s8-map-page');
+      await key('ArrowRight');
+      const count = await look();
+      if (PICS) await shoot('s8-count-page');
+      await key('ArrowDown'); await key('Space');
+      const read = await look();
+      await key('Space');
+      for (let i = 0; i < pages.length + 2; i++) await key('ArrowDown');
+      await key('ArrowUp'); await key('Space');
+      const asked = await look();
+      await key('Space'); await frames(30);
+      const lifted = await look();
+      await begin(some); // (leaving as E and Esc do — plug's own way out: the score is told by the session itself)
+      const viaE = await page.evaluate(() => JSON.parse(localStorage.getItem('mmf.scores.under') || '[]'));
+      await key('KeyM'); await key('ArrowRight');
+      for (let i = 0; i < pages.length + 2; i++) await key('ArrowDown');
+      await key('Space'); await key('Space'); await frames(6);
+      const over = { ...(await look()), save: await page.evaluate(() => JSON.parse(localStorage.getItem('mmf.under.save') || 'null')) };
+      const second = PAGES.find((q) => q.at === ROOMS[pages[1].room].id && q.c === pages[1].c && q.r === pages[1].r)?.kind; // (↓ once: the second page found)
+      check(`the map (M): the valley over the cave; → its count page — "TINS ${tins}/20 · … · PAGES ${pages.length}/30", the ${pages.length} pages found, each read again with Space, and "Back to the lift", "Start over"; each of the two asked twice ("…? Press again"), then done: the robot at the foot of A1's ladder, everything kept — or the cave anew, the robot coming down the ladder`, map?.map && map.tab === 'MAP' && !map.book && count.tab === 'COUNT' && count.book.includes(`TINS ${tins}/20`) && count.book.includes(`PAGES ${pages.length}/30`) && count.pages === pages.length && count.acts.join() === 'Back to the lift,Start over' && read.card === second && asked.acts[0] === 'Back to the lift? Press again' && lifted && !lifted.map && lifted.room === 0 && lifted.x === 124 && lifted.y === 120 && lifted.ground && over.room === 0 && over.intro && over.save?.rooms.every((v) => v === 0) && over.save.told === 0, { map, count: { ...count, book: count.book.slice(0, 60) }, read: read.card, asked: asked.acts, lifted, over: { room: over.room, intro: over.intro, empty: over.save?.rooms.every((v) => v === 0) } });
+      const want = SC.scoreOf(R.foundOf({ rooms: some.rooms }), 4300);
+      check(`leaving by E or Esc (plug's own way out), the session tells its score itself: ${SC.formatScore(want)} on the board`, viaE.some((e) => e.name === 'Player' && e.score === want), { want, board: viaE.slice(-3) });
     }
     // ---- the end (§12), played with the keys and the card's buttons: a save beside the main switch, the eight held —
     // ↑, and the rules walk the robot up to the red handle, a pixel short, and back ("You haven't the heart" in the
@@ -973,6 +1022,12 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     const upAt = await until(() => B.evaluate(() => window.__upAt), 3000);
     const upIn = left && upAt ? (upAt - left) / 1000 : null;
     check('Alice leaves by the ladder of A1: within a second Bob sees her pulled up, "ALICE WENT BACK UP TO THE OASIS."', upIn !== null && upIn <= 1, { seconds: upIn === null ? null : +upIn.toFixed(2) });
+    // (her score, told as she came up, on the cave's board of the game's own server — and on Bob's, from it)
+    const aliceTold = await A.evaluate(() => JSON.parse(localStorage.getItem('mmf.under.save') || 'null'));
+    const onBoard = await until(async () => { try { const r = await (await fetch(`http://127.0.0.1:${PORT}/api/scores?board=under`)).json(); return Object.values(r.tops || {}).flat().find((e) => e.name === 'Alice') || null; } catch { return null; } }, 8000);
+    const bobSees = await B.evaluate(() => window.__mmf.fair.boards.under.tops().then((t) => Object.values(t.tops || t || {}).flat().find((e) => e?.name === 'Alice')?.score ?? null)).catch(() => null);
+    const wantA = aliceTold ? SC.scoreOf(R.foundOf({ rooms: aliceTold.rooms }), aliceTold.lastFind) : -1;
+    check(`…her score — ${SC.formatScore(Math.max(wantA, 0))}: what she found, and the time below at her last find — is on the cave's board, on the game's own server, and Bob's game reads it from there`, !!onBoard && onBoard.score === wantA && aliceTold.told === R.foundOf({ rooms: aliceTold.rooms }) && bobSees === wantA, { onBoard, want: wantA, bobSees, told: aliceTold?.told });
     await B.screenshot({ path: path.join(SHOTS, 'b-wentup.png') });
     const closed = await until(() => B.evaluate(() => !window.__mmf.under.watching.watching && !document.querySelector('.under-cave.on')), 6000);
     const mapAt = await until(() => B.evaluate(() => window.__mapAt), 8000);
@@ -1015,5 +1070,5 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     try { server.kill(); } catch { /* gone */ }
   }
 }
-console.log("      for the board of scores (step 8 of the spec): under: { order: 'desc', min: 1_000_000, max: 100_999_999, unit: 'found', release: 'under' }");
+console.log("      for the board of scores: under: { order: 'desc', min: 1_000_000, max: 100_999_999, unit: 'found', release: 'under' }");
 done();

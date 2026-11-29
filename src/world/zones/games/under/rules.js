@@ -188,8 +188,8 @@ export const bitsOf = (p, room) => (p.rooms[room] & 1023) | (room === LIFT_MIRRO
 /** How many of a kind are found ('t', 'b', 'g', 'p'). */
 export const countOf = (p, kind) => THINGS.reduce((n, t) => n + (t.kind === kind && hasThing(p, t) ? 1 : 0), 0);
 export const TOTALS = { t: 20, b: 20, g: 20, p: 30, o: 1, abilities: 8, E: 1, all: 100 };
-/** How far a run has come, 0 … 1, for its tune (tunes.js): the eight held, and how deep the room shown lies. */
-export const heatOf = (run) => { if (!run?.p) return 0; let n = 0; for (let g = gearOf(run.p); g; g >>= 1) n += g & 1; return Math.min(1, 0.6 * (n / 8) + 0.4 * ((ROOMS[run.view]?.cell.r ?? 0) / (GR - 1))); };
+/** How far a run has come, 0 … 1, for its tune (tunes.js): the eight held ÷ 8 (it only grows) — at the switch and on the way up, 1: every part plays. */
+export const heatOf = (run) => { if (!run?.p) return 0; if (run.hold?.end || run.hold?.night) return 1; let n = 0; for (let g = gearOf(run.p); g; g >>= 1) n += g & 1; return n / 8; };
 /** The sets one has completed (§8: said once, shown on the count page): 'tins' (the twenty and the opener), 'bulbs', 'cogs', 'pages', 'all'. */
 export const setsOf = (p) => [['tins', countOf(p, 't') === TOTALS.t && countOf(p, 'o') === TOTALS.o], ['bulbs', countOf(p, 'b') === TOTALS.b], ['cogs', countOf(p, 'g') === TOTALS.g], ['pages', countOf(p, 'p') === TOTALS.p], ['all', foundOf(p) === TOTALS.all]].filter(([, ok]) => ok).map(([k]) => k);
 

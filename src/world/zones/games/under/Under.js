@@ -14,13 +14,14 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, THINGS, originOf, newRun, advance, use, usable, backDown, toLift, stripOf, bitsOf, gearOf, foundOf, countOf, hasThing, saveOf, readSave, freshSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
+import { ROOMS, ROOM_PX, THINGS, originOf, movingAt, newRun, advance, use, usable, backDown, toLift, stripOf, bitsOf, gearOf, foundOf, countOf, hasThing, saveOf, readSave, freshSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
 import { tellOf } from './wire.js';
 import { scoreOf, hms } from './score.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { drawClimb, drawEndWords, drawRide, WAY_UP } from './end.js';
 import { Watching } from './Watching.js';
+import { CaveSound } from './sound.js';
 import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, OPENER, SETS, GATE_LINES, WORDS, KEYS, MAP as MAP_WORDS, fitLine } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
@@ -40,8 +41,10 @@ export const WINCH = { x: -43.5, z: -14 };
 export const BOARD = { x: -67, z: -17.5, yaw: Math.PI };
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
-/** What a hazard sounds like (its kind: rules' HAZARD): acid fizzes, a live rail sparks, water shorts, steam hisses, the crusher bangs. */
-const HURT_SOUND = { [HAZARD.acid]: 'splash', [HAZARD.shards]: 'fail', [HAZARD.water]: 'splash', [HAZARD.steam]: 'squirt', [HAZARD.dark]: 'miss', [HAZARD.jet]: 'squirt', [HAZARD.crusher]: 'bang' };
+/** What a hazard sounds like (its burst: draw.js's burstOf): acid fizzes, a live rail and water spark, glass shatters, steam puffs, the crusher bangs; out of the dark one backs. */
+const HURT_SOUND = { fizz: 'fizz', sparks: 'zap', shards: 'glass', puff: 'puff', flat: 'bang', dark: 'back' };
+/** What a thing taken sounds like: a tin's tonk, a bulb's ting, a cog's clink, a page's rustle (the opener: a clink). */
+const TAKE_SOUND = { t: 'tonk', b: 'ting', g: 'clink', p: 'rustle', o: 'clink' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** The thirty pages' things, in the order of PAGES (the map's count page lists those found, to be read again). */
 const PAGE_THINGS = PAGES.map((q) => THINGS.find((t) => t.kind === 'p' && ROOMS[t.room].id === q.at && t.c === q.c && t.r === q.r));
@@ -57,6 +60,7 @@ export class Under {
     this.session = null;
     this.below = 0; // how many are down there, as far as this browser knows (oneself included): the lamp, the wheel
     this.boardSpot = BOARD; // (main.js stands the board of scores there: "STILL HUMMING — MOST FOUND")
+    this.sound = new CaveSound(app); // (its nodes are made the first time something is to be heard)
   }
 
   // ----------------------------------------------------------------------------------------------- the gate
@@ -256,6 +260,8 @@ export class Under {
     if (busy) this.wheel.rotation.z -= dt * 0.6;
     const want = busy ? 'red' : 'white';
     if (this._lamp !== want) { this._lamp = want; this.lamp.material.color.setRGB(...(busy ? [2.2, 0.25, 0.15] : [1.6, 1.4, 1.0])); }
+    // (by the headframe, within 12 m, while anybody is below: the hum, faintly — out of the shaft, the thread one follows down)
+    if (!this.session) { const p = this.app.player?.pos, d = p ? Math.hypot(p.x - LIFT.x, p.z - LIFT.z) : 99, level = this.below && d < 12 ? 1 - d / 12 : 0; if (level || this._humd) { this.sound.world(level); this._humd = level > 0; } }
   }
 
   // ---------------------------------------------------------------------------------------------- the session
@@ -266,7 +272,7 @@ export class Under {
     try { stored = localStorage.getItem(SAVE_KEY); } catch { /* no storage: it plays all the same, and keeps nothing */ }
     const today = new Date().toISOString().slice(0, 10), { save, ok } = readSave(stored, today);
     const run = newRun(save, worldClock() / 1000);
-    const touch = ov.touch;
+    const touch = ov.touch, snd = this.sound; // (the cave's own sounds: sound.js)
     let bot = null, lastSave = 0, leaving = false;
     const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null, sets: setsOf(run.p), queue: [], queueAt: 0 };
     const view = { room: run.view, from: -1, at: -1, dx: 0, dy: 0 }; // (the room shown: the rules' view, which follows the robot's middle with 2 px of hysteresis)
@@ -290,18 +296,17 @@ export class Under {
       if (e.type === 'save') { const t = performance.now(); if (t - lastSave > 400) { lastSave = t; write(); } }
       else if (e.type === 'room') { said.room = performance.now(); said.first = !!e.first; if (e.region) { said.region = e.region; said.regionAt = performance.now(); } }
       else if (e.type === 'gate') { said.gate = GATE_LINES[e.line]; said.gateAt = performance.now(); }
-      else if (e.type === 'hurt') { io.play(HURT_SOUND[e.kind] || 'fail', { volume: 0.45 }); if (e.kind === HAZARD.water) ov.line(WORDS.short, 1500); } // (water, without the casing: "Short circuit!" with the sparks)
-      else if (e.type === 'use') io.play(e.what === 'dig' ? 'whack' : e.what === 'plant' ? 'gulp' : 'press', { volume: 0.35 }); // (the crank's ratchet, a dig, a seed)
-      else if (e.type === 'open') io.play(e.what === 'door' ? 'click' : 'checkpoint', { volume: 0.4 });
-      else if (e.type === 'grown') io.play('boost', { volume: 0.3 });
-      else if (e.type === 'lift') io.play(e.moving ? 'start' : 'land', { volume: 0.3 });
-      else if (e.type === 'cage') io.play('teleport', { volume: 0.4 });
-      else if (e.type === 'end') { // (the end: the rules walk the robot up to the handle — its words are drawn, _draw; the score is told at once, and a run note asked anew for a better one later)
-        said.card = null; ov.card(null); ov.line(''); io.play('victory');
+      else if (e.type === 'hurt') { snd.play(HURT_SOUND[burstOf(e.kind, run.room)] || 'zap', 0.9); if (e.kind === HAZARD.water) ov.line(WORDS.short, 1500); } // (water, without the casing: "Short circuit!" with the sparks)
+      else if (e.type === 'use') snd.play(e.what === 'dig' ? 'dig' : e.what === 'plant' ? 'grow' : e.what === 'cage' ? 'cage' : 'ratchet'); // (the crank's ratchet, a dig, a seed, the cage's ride)
+      else if (e.type === 'open') snd.play(e.what === 'door' ? 'click' : 'clunk');
+      else if (e.type === 'grown') snd.play('grow', 0.7);
+      else if (e.type === 'lift') snd.play(e.moving ? 'ratchet' : 'clunk', 0.8);
+      else if (e.type === 'end') { // (the end: the rules walk the robot up to the handle — its words are drawn, _draw; the hum swells, the tune plays every part; the score is told at once, and a run note asked anew for a better one later)
+        said.card = null; ov.card(null); ov.line('');
         const s = told(scoreNow());
         if (s) { app.underDone?.(s, run); app.fair?.boards?.under?.start?.(); }
       }
-      else if (e.type === 'mo') { said.card = 'read'; ov.card({ kind: WORDS.moKind, text: WORDS.mo, foot: on, dark: true }); io.play('pick'); }
+      else if (e.type === 'mo') { said.card = 'read'; ov.card({ kind: WORDS.moKind, text: WORDS.mo, foot: on, dark: true }); snd.play('rustle'); }
       else if (e.type === 'night') { said.night = performance.now(); said.endCard = false; ov.card(null); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
       else if (e.type === 'speak') { said.card = 'read'; ov.card({ kind: SPEAKERS[e.id]?.name || '', text: SPEAKERS[e.id]?.text || '', foot: on }); }
@@ -311,17 +316,16 @@ export class Under {
           const A = ABILITIES[+e.kind];
           said.card = 'ability';
           ov.card({ kind: `YOU FOUND THE ${A.name}`, text: A.card, foot: touch ? A.tap : A.how, dark: true }, 6500);
-          io.play('victory');
+          snd.play('phrase', 1, +e.kind); // (its own four notes)
         } else if (e.kind === 'p') {
           const page = PAGES.find((q) => q.at === ROOMS[e.thing.room].id && q.c === e.thing.c && q.r === e.thing.r);
           said.card = 'read';
           ov.card({ kind: page ? page.kind : 'A PAGE', text: page ? page.line : '', foot: on });
-          io.play('pick');
         } else if (e.kind === 'o') { // (the tin opener, dug up in the canteen: its card, read as a page's)
           said.card = 'read';
           ov.card({ kind: WORDS.openerKind, text: OPENER.replace(/^THE TIN OPENER\. /, ''), foot: on });
-          io.play('pick');
-        } else if (e.kind !== 'E') { ov.line(lineOf(e), 2400); io.play('pick', { volume: 0.7 }); }
+        } else if (e.kind !== 'E') ov.line(lineOf(e), 2400);
+        if (TAKE_SOUND[e.kind]) snd.play(TAKE_SOUND[e.kind]);
         // a set completed (§8): said once, after the thing's own line — the end's card says "Everything" itself
         const sets = setsOf(run.p), fresh = sets.filter((k) => !said.sets.includes(k) && !(k === 'all' && e.kind === 'E'));
         said.sets = sets;
@@ -420,17 +424,21 @@ export class Under {
         // (a page or a sign is read until ↑ or Space, or 6 s: then its card goes)
         if (said.card === 'read' && run.hold.read <= 0) { said.card = null; ov.card(null); }
         // (a set completed: its line, once, after the thing's own)
-        if (said.queue.length && performance.now() >= said.queueAt && !run.hold.end && !run.hold.night) { ov.line(said.queue.shift(), 3400); said.queueAt = performance.now() + 3600; io.play('checkpoint', { volume: 0.4 }); }
-        if (run.b.ground && !wasGround && wasVy > 120) io.play('land', { volume: 0.25 });
-        else if (!run.b.ground && wasGround && run.b.vy < -100) io.play('jump', { volume: 0.3 });
-        if (run.b.umb && !said.umb) io.play('flap', { volume: 0.3 }); // (the umbrella opens)
-        if (run.b.mode === 'hang' && said.mode !== 'hang') io.play('hit', { volume: 0.3 }); // (the magnets clank on the iron)
-        if (run.b.mode === 'swim' && said.mode !== 'swim' && said.mode) io.play('splash', { volume: 0.3 });
+        if (said.queue.length && performance.now() >= said.queueAt && !run.hold.end && !run.hold.night) { ov.line(said.queue.shift(), 3400); said.queueAt = performance.now() + 3600; snd.play('set'); }
+        // (what the robot does, in the cave's own sounds: a landing, a jump — a boing with the springs —, the umbrella
+        // opening, the magnets on the iron, a splash in and out)
+        if (run.b.ground && !wasGround && wasVy > 120) snd.play('land', 0.8);
+        else if (!run.b.ground && wasGround && run.b.vy < -100) snd.play(gearOf(run.p) & GEAR.springs ? 'boing' : 'jump', 0.8);
+        if (run.b.umb && !said.umb) snd.play('umbrella', 0.8);
+        if (run.b.mode === 'hang' && said.mode !== 'hang') snd.play('clank');
+        if ((run.b.mode === 'swim') !== (said.mode === 'swim') && said.mode) snd.play('splash', 0.7);
         said.umb = run.b.umb; said.mode = run.b.mode;
+        // (the hum by the depth, the region's bed, a jet that comes on hissing; muffled under water; at the end the hum in full)
+        snd.below(ROOMS[run.view], run.b.mode === 'swim', now, movingAt(run.view, now, bitsOf(run.p, run.view)).filter((m) => m.kind === 'jet'), !!(run.hold.end || run.hold.night));
         // the counter: it ticks 1 + 15·(1 − d/96)² a second for the nearest thing buried; within reach, "↑ Dig"
         if (gearOf(run.p) & GEAR.geiger) {
           const g = (said.geiger = geigerAt(run.b, run.p));
-          if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); io.play('tick', { volume: g.dig ? 0.22 : 0.12, rate: g.dig ? 1.4 : 1 }); } }
+          if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); snd.play('tick', g.dig ? 1 : 0.55); } }
           if (g?.dig && !said.digShown) { said.digShown = true; ov.line(touch ? '▲ Dig' : '↑ Dig', 1800); } else if (!g?.dig) said.digShown = false;
         } else said.geiger = null;
         // by the switch, before the end: "↑ Switch the fair off?"
@@ -464,6 +472,7 @@ export class Under {
         if (!session.over) { const s = told(scoreNow()); if (s) app.underDone?.(s, run); } // (E or Esc: the score told here — the visit's run note is still held)
         write();
         removeEventListener('pagehide', onHide);
+        snd.stop();
         pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0;
         // (out of the cage's door, turned to the cage: the camera, put behind the robot, is then on the path side and
         // sees it before the lift — turned to the path, the camera fell inside the cage's bars)
@@ -526,7 +535,7 @@ export class Under {
     const others = this.watching ? this.watching.othersIn(view.room) : { robots: [], lamps: [] };
     // (somebody comes into one's room: a soft chime, and its name blinks once)
     const met = new Map();
-    for (const r of others.robots) { const was = view.met?.get(r.id); met.set(r.id, was ?? t); if (was === undefined) this.app.audio?.play('tick', { volume: 0.3 }); const since = t - met.get(r.id); if (since < 900 && Math.floor(since / 150) % 2) r.name = null; }
+    for (const r of others.robots) { const was = view.met?.get(r.id); met.set(r.id, was ?? t); if (was === undefined) this.sound.play('ting', 0.45); const since = t - met.get(r.id); if (since < 900 && Math.floor(since / 150) % 2) r.name = null; }
     view.met = met;
     const lamps = [...(gear & GEAR.lamp ? [{ x: me.x, y: me.y - 9 }] : []), ...others.lamps];
     if (k < 1 && view.from >= 0) {
