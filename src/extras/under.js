@@ -15,7 +15,7 @@
 // The map's count page and the board, the tune and the sounds come next.
 import { plug } from './plug.js';
 import { Under } from '../world/zones/games/under/Under.js';
-import * as rules from '../world/zones/games/under/rules.js';
+import { SAVE_KEY, heatOf } from '../world/zones/games/under/rules.js';
 import { WORDS, KEYS } from '../world/zones/games/under/rooms.js';
 
 /** Builds the headframe and its cage by the valley path, and lets the robot go down. Returns the game. */
@@ -23,7 +23,7 @@ export function attach(app) {
   const under = new Under(app).build();
   app.world.bakeShadows?.(); // (the headframe was not there when the shadows of what never moves were drawn)
   const game = plug(app, under, {
-    id: 'under', rules, more: true,
+    id: 'under', rules: { heatOf }, more: true, // (what its tune reads of a run: not the whole of the rules, which the build then trims)
     label: () => (hasSave() ? WORDS.back : WORDS.down),
     leave: WORDS.leave,
     left: WORDS.left,
@@ -39,4 +39,4 @@ export function attach(app) {
 }
 
 /** Has this browser been down before (a save kept)? */
-function hasSave() { try { return !!localStorage.getItem(rules.SAVE_KEY); } catch { return false; } }
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } }
