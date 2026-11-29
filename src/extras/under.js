@@ -5,14 +5,14 @@
 // A side-view game of exploration in a great cave, one screen at a time, where the things one finds are the keys:
 // spring legs, an umbrella, a head lamp… each opens ways that were shut. Its gate: Service Lift No. 3, an old red
 // headframe on the bank by the valley path (−47, −17). Its rules, its rooms and its drawing:
-// src/world/zones/games/under/ (rules.js, rooms.js, draw.js, dress.js, end.js, wire.js, overlay.js, Under.js, Watching.js); its checks:
-// tools/under-test.mjs. Built from the spec "Still Humming", step by step (its §17): the engine and the first
-// rooms (A1 to A4, the spring legs); the watching — a drive-in screen by the lift that shows, live, whoever is
-// down there; E at it: "Watch Alice", full screen; those down there at once see each other —; and all eight
-// abilities with the hazards on the shared clock, the search that proves the cave can be finished (search.js, run
-// by the checks alone) and the cave's own bot; every region in its dress; the end — the switch one has not the heart
-// to throw, the way up into the night over the valley, the express cages, ALICE LEFT IT ON! by the lift — are here.
-// The map's count page and the board, the tune and the sounds come next.
+// src/world/zones/games/under/ (rules.js, rooms.js, draw.js, dress.js, end.js, wire.js, overlay.js, Under.js, Watching.js,
+// sound.js, score.js); its checks: tools/under-test.mjs. Built from the spec "Still Humming", step by step (its §17),
+// all nine steps: the engine and the first rooms (A1 to A4, the spring legs); the watching — a drive-in screen by the
+// lift that shows, live, whoever is down there; E at it: "Watch Alice", full screen; those down there at once see each
+// other —; all eight abilities with the hazards on the shared clock, the search that proves the cave can be finished
+// (search.js, run by the checks alone) and the cave's own bot; every region in its dress; the end — the switch one
+// has not the heart to throw, the way up into the night over the valley, the express cages, ALICE LEFT IT ON! by the
+// lift —; the map and its count page; the board of scores; the cave's own sounds and its tune.
 import { plug } from './plug.js';
 import { Under } from '../world/zones/games/under/Under.js';
 import { SAVE_KEY, heatOf } from '../world/zones/games/under/rules.js';

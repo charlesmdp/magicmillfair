@@ -251,14 +251,14 @@ export class Watching {
    */
   _idleMap(ctx, now) {
     const save = this._save(), touch = !!document.getElementById('ui')?.classList.contains('touch'), known = !!(save && save.seen);
-    const key = `map:${known ? Math.floor(now / 333) : 0}:${known ? save.rooms.join() + save.seen : ''}:${touch}`;
+    const key = `map:${known ? Math.floor(now / 333) : 0}:${known ? `${save.rooms.join()}:${save.seen}:${save.heard}` : ''}:${touch}`;
     if (this.screen.panel === key) return false;
     this.screen.panel = key;
     const you = known ? { found: foundOf({ rooms: save.rooms }), of8: bitsCount(gearOf({ rooms: save.rooms })) } : null;
     const lines = SCREEN.idle(you, touch), ink = [INK.text, '#cbbfa8', ...(you ? [INK.stripe] : []), '#ffe45c'], my = 15;
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, W, 160);
     drawSkyline(ctx, 30, my - 18, 197, now / 1000); // (its three top rows, plain sky, above the picture)
-    if (known) drawMap(ctx, 30, my, { rooms: save.rooms, seen: save.seen }, [], now / 1000);
+    if (known) drawMap(ctx, 30, my, { rooms: save.rooms, seen: save.seen, heard: save.heard }, [], now / 1000);
     else {
       // (a newcomer sees only the shaft going down into the dark, and a question mark)
       const x = 30 + 3 * 33 + 14;
@@ -445,7 +445,7 @@ export class Watching {
       this._mini = t;
       const m = ov.mini.getContext('2d'), save = this._save();
       m.fillStyle = '#0b0910'; m.fillRect(0, 0, 197, 113);
-      drawMap(m, 0, 0, save ? { rooms: save.rooms, seen: save.seen | (1 << r.s.room) } : { rooms: new Array(28).fill(0), seen: 1 << r.s.room }, [{ room: r.s.room, x: r.s.x, y: r.s.y, color: p.peer.color | 0, steady: true }], now / 1000, { lit: r.s.room });
+      drawMap(m, 0, 0, save ? { rooms: save.rooms, seen: save.seen | (1 << r.s.room), heard: save.heard } : { rooms: new Array(28).fill(0), seen: 1 << r.s.room }, [{ room: r.s.room, x: r.s.x, y: r.s.y, color: p.peer.color | 0, steady: true }], now / 1000, { lit: r.s.room });
     }
   }
 

@@ -692,9 +692,24 @@ export function drawScene(ctx, s) {
 const REGION_INK = { A: '#9c7650', B: '#cbbd96', C: '#ece8da', D: '#7fe6d2', E: '#8fd3c1', F: '#bfe5f4', G: '#e8952f' };
 const THING_INK = { t: '#c9d0d6', b: '#ffd88a', g: '#c99a3a', p: '#ffffff' };
 /**
+ * The gates of each room as the map shows them (§10): a hatch or a shutter, rubble, a photocell door, a steam wall (its
+ * valve and the steam over it, up to the rock) — [{ k, kind, cells }], and the set of their cells (r · 32 + c).
+ */
+const GATES = ROOMS.map((R) => OBJECTS[R.n].flatMap((o, k) => {
+  if (o.of || !'hxDS'.includes(o.kind)) return [];
+  const cells = o.cells.slice();
+  if (o.kind === 'S') for (let r = o.r - 1; r >= 0 && !solidAt(R.rows, o.c, r); r--) cells.push([o.c, r]);
+  return [{ k, kind: o.kind, cells }];
+}));
+const GATE_CELLS = GATES.map((list) => new Set(list.flatMap((g) => g.cells.map(([c, r]) => r * RW + c))));
+/** What each room hides, buried (the counter digs it). */
+const HIDDEN = ROOMS.map((R) => THINGS.filter((t) => t.room === R.n && t.buried));
+/**
  * The cave as one knows it, at one pixel per tile (its top-left at (x, y): 197 × 113 px): the rooms entered in their
  * region's colours, a room behind an exit one has seen as a dotted outline; the things seen and not taken blinking;
- * the robots blinking in their colours ({ room, x, y, color }). `p`: { rooms, seen } — what one has.
+ * its gates red while shut — opened, a hatch, rubble or a door is gone, a steam wall's valve takes the region's colour;
+ * a room visited holding the counter that still hides something buried, a small green cross in its corner, on its own
+ * dark (the counter heard it); the robots blinking in their colours ({ room, x, y, color }). `p`: { rooms, seen, heard } — what one has.
  */
 export function drawMap(ctx, x0, y0, p, robots = [], t = 0, { lit = -1 } = {}) {
   const seen = (n) => ((p.seen >>> n) & 1) === 1, blink = Math.floor(t * 3) & 1;
@@ -703,12 +718,20 @@ export function drawMap(ctx, x0, y0, p, robots = [], t = 0, { lit = -1 } = {}) {
     if (n < 0) continue;
     const R = ROOMS[n];
     if (seen(n)) {
-      ctx.fillStyle = n === lit ? '#3a3220' : '#15121a'; ctx.fillRect(x, y, RW, RH);
+      const bg = n === lit ? '#3a3220' : '#15121a';
+      ctx.fillStyle = bg; ctx.fillRect(x, y, RW, RH);
       ctx.fillStyle = REGION_INK[R.region];
-      for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if ('#=I*vsSxhDL'.includes(R.rows[r][c])) ctx.fillRect(x + c, y + r, 1, 1);
+      for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if ('#=I*vsSxhDL'.includes(R.rows[r][c]) && !GATE_CELLS[n].has(r * RW + c)) ctx.fillRect(x + c, y + r, 1, 1);
+      for (const g of GATES[n]) {
+        const open = has(p, n, g.k);
+        if (open && g.kind !== 'S') continue;
+        ctx.fillStyle = open ? REGION_INK[R.region] : INK.eye;
+        for (const [c, r] of open ? g.cells.slice(0, 1) : g.cells) ctx.fillRect(x + c, y + r, 1, 1);
+      }
       ctx.fillStyle = 'rgba(58, 124, 200, 0.8)';
       for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if ('~TBGP'.includes(R.rows[r][c])) ctx.fillRect(x + c, y + r, 1, 1);
       if (blink) for (const th of THINGS) if (th.room === n && !th.buried && !has(p, n, th.k) && THING_INK[th.kind]) { ctx.fillStyle = THING_INK[th.kind]; ctx.fillRect(x + th.c, y + th.r, 1, 1); }
+      if ((p.heard >>> n) & 1 && HIDDEN[n].some((th) => !has(p, n, th.k))) { ctx.fillStyle = bg; ctx.fillRect(x + RW - 6, y + 1, 5, 5); ctx.fillStyle = INK.eyeOpen; ctx.fillRect(x + RW - 5, y + 3, 3, 1); ctx.fillRect(x + RW - 4, y + 2, 1, 3); }
     } else if (neighbourSeen(n, seen)) {
       ctx.fillStyle = 'rgba(246, 231, 184, 0.35)';
       for (let i = 0; i < RW; i += 2) { ctx.fillRect(x + i, y, 1, 1); ctx.fillRect(x + i, y + RH - 1, 1, 1); }

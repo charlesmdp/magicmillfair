@@ -379,7 +379,7 @@ pages to read again, and "Back to the lift" and "Start over", each asked twice. 
 last find ("87 of 100 · 2:14:05"); the score is told on coming up with more than was told, and at the end.
 
 **Where.** Service Lift No. 3, an old red headframe on a concrete collar on the bank south of the valley path, its
-cage at (−47, −17), its door (the gate) at (−47, −19.4); the drive-in screen on the top of the bank at (−55.5, −10.5)
+cage at (−47, −17), its door (the gate) at (−47, −18.7); the drive-in screen on the top of the bank at (−55.5, −10.5)
 with three car seats before it; the marquee east of the collar (−42.3, −18.2); the winch house (−43.5, −14); the
 board of scores west of the seats (−67, −17.5). Its star on the map; its plank on the games' signposts of the arrival
 and of the plaza.

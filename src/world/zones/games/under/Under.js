@@ -289,7 +289,10 @@ export class Under {
     ov.open('play', touch ? '' : KEYS.hint);
     // (what the cave says on opening is said on its own picture: the game's notes stay under the cave's screen)
     if (!ok) ov.line(WORDS.lost, 5000);
-    if (run.first) { ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500); said.room = performance.now() + 1000; }
+    // (the first time: the card of the lift, then — as it shuts — the card of the region one stands in, THE WAY DOWN:
+    // under the valley path; the room one starts in counts as seen from the start, so that no room's entry shows it)
+    const arrive = () => { ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500); said.room = performance.now() + 1000; said.region = ROOMS[run.view].region; said.regionAt = performance.now() + 6500; };
+    if (run.first) arrive();
     else said.room = performance.now();
     try { if (touch && innerHeight > innerWidth && !localStorage.getItem('mmf.under.sideways')) { localStorage.setItem('mmf.under.sideways', '1'); ov.line(WORDS.sideways, 4500); } } catch { /* no storage */ }
     const lineOf = (e) => {
@@ -362,10 +365,10 @@ export class Under {
       const fresh = newRun(freshSave(today), worldClock() / 1000);
       for (const k of Object.keys(run)) delete run[k];
       Object.assign(run, fresh); // (the same run, anew: the session, the wire and the tune all read it)
-      Object.assign(said, { sets: [], queue: [], first: true, room: performance.now() + 1000, region: null, card: null, took: null, endCard: false });
+      Object.assign(said, { sets: [], queue: [], first: true, card: null, took: null, endCard: false });
       Object.assign(view, { room: run.view, from: -1, at: -1, juice: null });
       write();
-      ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500);
+      arrive();
       ov.line(MAP_WORDS.started, 4500);
     };
     const press = (i) => {
@@ -563,7 +566,8 @@ export class Under {
     if (run.hold.pause > 0 && said.took >= '1' && said.took <= '8') ability(ctx, +said.took, Math.round(me.x) - 4, Math.round(me.y) - 26);
     // the room's name at the top (1.5 s; 2.5 s the first time); a region's card the first time (3 s)
     const R = ROOMS[view.room], since = (t - said.room) / 1000;
-    if (said.region && (t - said.regionAt) / 1000 < 3) {
+    const rk = (t - said.regionAt) / 1000;
+    if (said.region && rk >= 0 && rk < 3) {
       const G = REGIONS[said.region];
       ctx.fillStyle = 'rgba(8, 6, 12, 0.82)'; ctx.fillRect(0, 6, W, 28); ctx.fillStyle = INK.stripe; ctx.fillRect(0, 6, W, 1); ctx.fillRect(0, 33, W, 1);
       text(ctx, G.name, W / 2, 10, INK.stripe, { align: 'center', shadow: '#000' });

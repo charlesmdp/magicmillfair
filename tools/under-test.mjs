@@ -154,8 +154,8 @@ const play = (room, x, y, p, drive, n = 600, stop = null) => {
   for (let i = 0; i < 120 * 16; i++) { t += 1 / 120; R.advance(run, t, (r) => bot.input(r)); }
   const s = R.saveOf(run), back = R.readSave(JSON.stringify(s));
   check('the save is read back as it was written (what was found, the rooms seen, where one was, the time)', back.ok && JSON.stringify(back.save) === JSON.stringify({ ...s, rooms: s.rooms.map((v) => v >>> 0) }) && R.foundOf({ rooms: back.save.rooms, seen: 0 }) === R.foundOf(run.p) && R.foundOf(run.p) >= 2, `${R.foundOf(run.p)} found, in ${s.at.room}`);
-  const bad = ['{', '{"v":2}', JSON.stringify({ ...s, rooms: [1, 2] }), JSON.stringify({ ...s, at: { room: 'Z9', x: 1, y: 1 } })].map((text) => R.readSave(text));
-  check('a save that cannot be read starts the cave anew (and says so); none at all starts it too', bad.every((r) => !r.ok && R.foundOf({ rooms: r.save.rooms }) === 0 && r.save.at === null) && R.readSave(null).ok);
+  const bad = ['{', '{"v":2}', JSON.stringify({ ...s, rooms: [1, 2] }), ...['Z9', 'constructor', '__proto__', 'toString'].map((room) => JSON.stringify({ ...s, at: { room, x: 1, y: 1 } }))].map((text) => R.readSave(text));
+  check('a save that cannot be read starts the cave anew (and says so) — a room that is none of its own ("constructor", "__proto__"…) too; none at all starts it too', bad.every((r) => !r.ok && R.foundOf({ rooms: r.save.rooms }) === 0 && r.save.at === null && R.newRun(r.save, 1).room === ROOM.A1.n) && R.readSave(null).ok);
   const again = R.newRun(back.save, 900);
   check('coming back, one starts at one\'s last safe spot', Math.abs(again.b.x - run.safe.x) < 0.01 && Math.abs(again.b.y - run.safe.y) < 0.01 && !again.first);
 }
@@ -761,6 +761,9 @@ if (!opt['no-browser'] && !opt['duo-only']) {
     const keysH = await helpBox();
     const noteZ = await page.evaluate(() => { window.__mmf.hud.note('A note of the game, said meanwhile', 2000); return getComputedStyle(document.querySelector('#ui .note')).zIndex; });
     check('down the lift, the keys are not laid over the picture (the line under it says them), H shows them in full; a note of the game stays under the cave\'s screen', !keysAt.box && keysAt.pill === 'block' && /A D or ← →: run/.test(keysH.box) && (noteZ === 'auto' || +noteZ < 15), { first: keysAt, withH: keysH.box.slice(0, 32), noteZ });
+    // (what a forged message would have the pictures draw — a room the cave has not —: drawn dark, left off the map)
+    const guarded = await page.evaluate(() => import('/src/world/zones/games/under/draw.js').then((D) => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const ctx = c.getContext('2d'); try { for (const room of [28, 29, 30, 31, -1, 99]) D.drawScene(ctx, { room, bits: 1023, t: 1, robots: [{ x: 10, y: 10, pose: 1, face: 1, color: 0, hat: 0, gear: 255 }], lamps: [{ x: 10, y: 1 }] }); D.drawMap(ctx, 0, 0, { rooms: new Array(28).fill(0), seen: -1 >>> 4, heard: -1 >>> 4 }, [{ room: 29, x: 5, y: 5, color: 0, steady: true }, { room: -1, x: 0, y: 0, steady: true }, { room: 99, x: 0, y: 0, steady: true }], 1); return 'ok'; } catch (e) { return String(e); } }));
+    check('the cave\'s pictures, asked for a room it has not (28–31, −1, 99) — what a forged message would say —: the scene drawn dark, the robot left off the map, nothing thrown', guarded === 'ok', guarded);
     const tell = await page.evaluate(() => window.__mmf.underRun().tell());
     check('what the others are told: six whole numbers under 2²³ (four samples, the room, the tick)', tell.length === 6 && tell.every((v) => Number.isInteger(v) && v >= 0 && v < 1 << 23), tell);
     const deadline = Date.now() + 120000;
@@ -1106,6 +1109,24 @@ if (!opt['no-browser'] && !opt['no-duo']) {
     check('Alice reaches the main switch: within a few seconds Bob\'s marquee says "ALICE LEFT IT ON!" and the headframe\'s bulbs chase — still 20 s later', ended && leftOn === 'ALICE' && knownIn <= 4 && chase1 >= 0 && still.marquee && still.chase >= 0, { ended, leftOn, seconds: +knownIn.toFixed(1), chase1, still });
     await Promise.all([A, B].map((p) => p.keyboard.press('KeyE')));
     await sleep(800);
+    // ---- a forged message — anybody can send one, and every browser near draws what it says —: Bob at the screen,
+    // Alice tells by hand, through the relay, a room the cave has not (30) with 127 found, a room it has with 127 found,
+    // and a tick 200 s behind the shared clock: Bob hears nobody live, and his frames go on as before
+    const { GAMES } = await import('../src/extras/mates.js');
+    await toScreen();
+    await sleep(1500);
+    const framesIn = async (ms) => { const f0 = await B.evaluate(() => window.__mmf.frames); await sleep(ms); return (await B.evaluate(() => window.__mmf.frames)) - f0; };
+    const calm = await framesIn(1500);
+    const forging = A.evaluate(async (idx) => {
+      const a = window.__mmf, s = (x, y) => (x * 2) | ((y * 2) << 9) | (1 << 18);
+      const told = (room, found, back) => { const tick = (Math.floor(a.worldClock() / 100) - back) & 4095; return [idx, s(120, 120), s(121, 120), s(122, 120), s(123, 120), room | (1 << 15), tick | (found << 14)]; };
+      for (let i = 0; i < 12; i++) { a.presence.sendThing(15, 0, [told(30, 127, 0), told(3, 127, 0), told(0, 5, 2000)][i % 3]); await new Promise((r) => setTimeout(r, 330)); }
+    }, GAMES.indexOf('under'));
+    await sleep(1000);
+    const forged = await framesIn(1500);
+    const heard = await B.evaluate(() => window.__mmf.under.watching.players().map((p) => ({ state: p.state, room: p.room, found: p.found })));
+    await forging;
+    check('a forged message sent through the relay by Alice — a room the cave has not (30) and 127 found, 127 found in a room it has, a tick 200 s behind the shared clock —: Bob, at the screen, hears nobody live, no room or count out of the cave, and his frames go on as before', heard.every((p) => p.state !== 'live' && p.room < 28 && p.found <= 100) && forged >= calm * 0.5 && forged > 0, { calm, forged, heard });
     check('nothing complained in either browser', logs.length === 0, logs.slice(0, 4).join(' | '));
   } finally {
     await browser.close();

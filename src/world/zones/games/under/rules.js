@@ -746,7 +746,7 @@ const startPoint = () => { const o = originOf(ROOM.A1.n); return { x: o.x + STAR
  * `now`: the shared clock (s). The first time, the robot comes down A1's ladder into view.
  */
 export function newRun(save, now = 0) {
-  const s = save || freshSave(), p = { rooms: s.rooms.slice(), seen: s.seen >>> 0 };
+  const s = save || freshSave(), p = { rooms: s.rooms.slice(), seen: s.seen >>> 0, heard: s.heard >>> 0 };
   const first = !s.at;
   const o = s.at ? originOf(ROOM[s.at.room].n) : null, st = startPoint();
   const b = first ? bodyAt(st.x, st.y - 10 * TS, 'ladder') : bodyAt(o.x + s.at.x, o.y + s.at.y);
@@ -774,7 +774,7 @@ function renew(run) { const lift = run.lift; run.env = envOf(run.p); run.env.lif
 export function forkRun(run) {
   const lift = { ...run.lift }, env = Object.assign(Object.create(Object.getPrototypeOf(run.env)), run.env, { lift });
   return {
-    ...run, b: { ...run.b }, p: { rooms: run.p.rooms.slice(), seen: run.p.seen }, env, lift, safe: { ...run.safe },
+    ...run, b: { ...run.b }, p: { rooms: run.p.rooms.slice(), seen: run.p.seen, heard: run.p.heard }, env, lift, safe: { ...run.safe },
     hold: { ...run.hold, end: run.hold.end ? { ...run.hold.end } : null }, hurt: run.hurt ? { ...run.hurt } : null, act: run.act ? { ...run.act } : null,
     touched: run.touched.slice(), strip: run.strip.slice(), said: new Set(run.said), events: [], save: { ...run.save },
   };
@@ -913,6 +913,8 @@ function tick1(run, inp) {
     run.said.clear(); // (a gate says its line once per visit of its room)
     ev.push({ type: 'room', room: r, first, region: newRegion ? region : null }, { type: 'save' });
   }
+  // ---- the rooms visited holding the counter (the map marks those that still hide something buried: §10)
+  if (run.env.gear & GEAR.geiger && !((run.p.heard >>> run.room) & 1)) run.p.heard = (run.p.heard | (1 << run.room)) >>> 0;
   run.pose = b.mode === 'ladder' ? POSE.CLIMB : b.mode === 'hang' ? (b.vx ? POSE.HANG_MOVE : POSE.HANG) : b.mode === 'swim' || wet ? POSE.SWIM : !b.ground ? (b.umb ? POSE.GLIDE : b.vy < 0 ? POSE.RISE : POSE.FALL) : Math.abs(b.vx) > 4 ? POSE.RUN : POSE.STAND;
   if (h.take > 0 && run.pose === POSE.STAND) run.pose = POSE.TAKE;
   if (h.use > 0) run.pose = POSE.USE;
@@ -1076,11 +1078,11 @@ export function stripOf(run) {
 // ---------------------------------------------------------------------------------------------------- the save
 /** The key the browser keeps the cave under (localStorage). */
 export const SAVE_KEY = 'mmf.under.save';
-export const freshSave = (today = '') => ({ v: 1, rooms: new Array(ROOMS.length).fill(0), seen: 0, at: null, time: 0, lastFind: 0, slips: 0, ended: false, endTime: 0, night: false, told: 0, started: today });
-/** What the run has, as the browser keeps it: { v: 1, rooms, seen, at: { room, x, y } (the safe spot, room px), time, … }. */
+export const freshSave = (today = '') => ({ v: 1, rooms: new Array(ROOMS.length).fill(0), seen: 0, heard: 0, at: null, time: 0, lastFind: 0, slips: 0, ended: false, endTime: 0, night: false, told: 0, started: today });
+/** What the run has, as the browser keeps it: { v: 1, rooms, seen, heard (the rooms visited holding the counter), at: { room, x, y } (the safe spot, room px), time, … }. */
 export function saveOf(run) {
   const s = run.save, r = roomAt(run.safe.x, run.safe.y - BH / 2), o = originOf(r >= 0 ? r : 0);
-  return { ...s, v: 1, rooms: run.p.rooms.slice(), seen: run.p.seen >>> 0, at: { room: ROOMS[r >= 0 ? r : 0].id, x: +(run.safe.x - o.x).toFixed(2), y: +(run.safe.y - o.y).toFixed(2) }, time: +run.time.toFixed(2), lastFind: +run.lastFind.toFixed(2), slips: run.slips };
+  return { ...s, v: 1, rooms: run.p.rooms.slice(), seen: run.p.seen >>> 0, heard: run.p.heard >>> 0, at: { room: ROOMS[r >= 0 ? r : 0].id, x: +(run.safe.x - o.x).toFixed(2), y: +(run.safe.y - o.y).toFixed(2) }, time: +run.time.toFixed(2), lastFind: +run.lastFind.toFixed(2), slips: run.slips };
 }
 /** A save read back: { save, ok } — `ok` false when it could not be read (the cave starts anew, and says so). Null text: a fresh one. */
 export function readSave(text, today = '') {
@@ -1092,11 +1094,11 @@ export function readSave(text, today = '') {
     if (!Number.isInteger(s.seen) || s.seen < 0 || !num(s.time) || !num(s.lastFind) || !num(s.slips)) throw new Error('numbers');
     let at = null;
     if (s.at) {
-      const R = ROOM[s.at.room];
+      const R = Object.hasOwn(ROOM, s.at.room) ? ROOM[s.at.room] : null; // (its own rooms only: "constructor" or "__proto__" is none of them)
       if (!R || !num(s.at.x) || !num(s.at.y) || s.at.x >= ROOM_PX.w || s.at.y > ROOM_PX.h + BH) throw new Error('at');
       at = { room: R.id, x: s.at.x, y: s.at.y };
     }
-    return { save: { v: 1, rooms: s.rooms.map((v) => v >>> 0), seen: s.seen >>> 0, at, time: s.time, lastFind: s.lastFind, slips: Math.floor(s.slips), ended: !!s.ended, endTime: num(s.endTime) ? s.endTime : 0, night: s.night === undefined ? !!s.ended : !!s.night, told: Number.isInteger(s.told) && s.told >= 0 ? s.told : 0, started: typeof s.started === 'string' ? s.started.slice(0, 10) : today }, ok: true };
+    return { save: { v: 1, rooms: s.rooms.map((v) => v >>> 0), seen: s.seen >>> 0, heard: Number.isInteger(s.heard) && s.heard >= 0 ? s.heard >>> 0 : 0, at, time: s.time, lastFind: s.lastFind, slips: Math.floor(s.slips), ended: !!s.ended, endTime: num(s.endTime) ? s.endTime : 0, night: s.night === undefined ? !!s.ended : !!s.night, told: Number.isInteger(s.told) && s.told >= 0 ? s.told : 0, started: typeof s.started === 'string' ? s.started.slice(0, 10) : today }, ok: true };
   } catch { return { save: freshSave(today), ok: false }; }
 }
 

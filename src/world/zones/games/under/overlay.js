@@ -56,7 +56,7 @@ const CSS = `
 .under-cave .uc-tabs button.on, .under-cave .uc-book button.sel { background: #f2c14e; color: #2a1d05; }
 .under-cave .uc-book { position: absolute; inset: 0; display: none; flex-direction: column; gap: 4px; padding: 8px 12px 9px; background: #0b0910; color: #f6e7b8; overflow: hidden; }
 .under-cave .uc-book.on { display: flex; }
-.under-cave .uc-book h3 { margin: 0; padding-right: 130px; font: 800 clamp(10px, 1.4vw, 13px)/1.2 'Courier New', monospace; letter-spacing: 0.12em; color: #f2c14e; }
+.under-cave .uc-book h3 { margin: 0; padding-right: 130px; min-height: 23px; display: flex; align-items: center; font: 800 clamp(10px, 1.4vw, 13px)/1.2 'Courier New', monospace; letter-spacing: 0.12em; color: #f2c14e; } /* (as tall as the tabs beside it: the tally starts under them) */
 .under-cave .uc-book .uc-tally { font: 700 clamp(10px, 1.4vw, 13px)/1.45 'Courier New', monospace; }
 .under-cave .uc-book .uc-sets { font: italic 500 clamp(10px, 1.4vw, 13px)/1.3 Georgia, serif; color: #ffd76a; }
 .under-cave .uc-book .uc-pages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
@@ -97,6 +97,9 @@ body.under-open #ui.touch .prompts { top: calc(54px + var(--safe-t, 0px)); botto
 @media (orientation: landscape) { body.under-open #ui.touch .prompts { left: calc(10px + var(--safe-l, 0px)); right: auto; align-items: flex-start; } } /* (held sideways the top right corner is the picture's: the column over the cross is free) */
 body.under-open #ui:not(.touch) .prompts { bottom: calc(26px + var(--safe-b, 0px)); }
 body.under-watch #ui .prompts { display: none !important; } /* (watching: the band has the same buttons) */
+body.under-open:not(.under-touch) > button[title="Show the keys of this game again"] { display: none !important; } /* (the game's button of the keys lay over the picture: on a computer the line under it and H say them) */
+@media (orientation: landscape) { body.under-open.under-touch > button[title="Show the keys of this game again"] { left: auto !important; right: calc(12px + var(--safe-r, 0px)) !important; transform: none !important; } } /* (on a phone, where it is the only way to them: held sideways, in the column over JUMP or the small map) */
+@media (orientation: portrait) { body.under-watch.under-touch > button[title="Show the keys of this game again"] { top: auto !important; bottom: calc(194px + var(--safe-b, 0px)) !important; } } /* (upright, watching: over the small map, under the picture — the top bar's second line and the chat are above it) */
 `;
 
 const PAD_KEYS = { left: '◀', right: '▶', up: '▲', down: '▼', jump: 'JUMP' };
@@ -148,7 +151,7 @@ export class Overlay {
       b.addEventListener('pointerdown', down);
       for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(kind, up);
     });
-    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !el.classList.contains('touch')) { el.classList.add('touch'); this.layout(); } });
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !el.classList.contains('touch')) { el.classList.add('touch'); document.body.classList.add('under-touch'); this.layout(); } });
     const click = (sel, what) => el.querySelector(sel).addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.on[what]?.(); e.currentTarget.blur(); });
     click('.uc-out', 'leave'); click('.uc-map', 'map'); click('.uc-prev', 'prev'); click('.uc-next', 'next'); click('.uc-cheer', 'cheer'); click('.uc-stop', 'stop');
     el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.on.tab?.(b.dataset.tab); b.blur(); }));
@@ -168,6 +171,7 @@ export class Overlay {
     this.el.classList.toggle('watch', mode === 'watch');
     document.body.classList.toggle('under-watch', mode === 'watch');
     this.el.classList.toggle('touch', this.touch || this.el.classList.contains('touch'));
+    document.body.classList.toggle('under-touch', this.el.classList.contains('touch'));
     this.q('.uc-keys').textContent = keys;
     for (const k in this.held) this.held[k] = false;
     for (const k in this.pressed) this.pressed[k] = false;
@@ -192,7 +196,7 @@ export class Overlay {
     window.removeEventListener('keyup', this._up, { capture: true });
     window.removeEventListener('blur', this._blur);
     window.removeEventListener('resize', this._resize);
-    document.body.classList.remove('under-open', 'under-watch');
+    document.body.classList.remove('under-open', 'under-watch', 'under-touch');
     this.app.covered = false;
     for (const k in this.held) this.held[k] = false;
     this.el.querySelectorAll('.uc-pad.held').forEach((b) => b.classList.remove('held'));
