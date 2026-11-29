@@ -32,7 +32,7 @@ export const UNDER = {
   geiger: { range: 96, dig: 0.5, near: 8 }, // px, s, px
   jets: { on: 1.2, off: 1.6, warn: 0.4, phase: 0.9, height: 4 }, // s, tiles
   crusher: { period: 3, up: 1.4, fall: 0.2, down: 0.6, rise: 0.8 }, // s
-  hurt: { freeze: 0.35, out: 0.15, in: 0.2 }, slide: 0.3,
+  hurt: { freeze: 0.35, out: 0.15, in: 0.2 }, slide: 0.3, edge: 2, // s; edge: the view's hysteresis at a room's edge (px)
 };
 const U = UNDER, TS = U.tile, BW = U.body.w, BH = U.body.h, DT = U.step;
 export const RW = U.room.w, RH = U.room.h, GC = U.grid.cols, GR = U.grid.rows, WX = GC * RW, WY = GR * RH;
@@ -60,6 +60,8 @@ for (const r of ROOMS) CELL[r.cell.r * GC + r.cell.c] = r.n;
 export const roomAtCell = (c, r) => (c < 0 || r < 0 || c >= GC || r >= GR ? -1 : CELL[r * GC + c]);
 /** The room whose cell holds the world point (x, y), or −1. */
 export const roomAt = (x, y) => roomAtCell(Math.floor(x / ROOM_PX.w), Math.floor(y / ROOM_PX.h));
+/** How far the world point (x, y) is inside its room's cell (px to the nearest edge). */
+export const insideCell = (x, y) => { const c = Math.floor(x / ROOM_PX.w), r = Math.floor(y / ROOM_PX.h); return Math.min(x - c * ROOM_PX.w, (c + 1) * ROOM_PX.w - x, y - r * ROOM_PX.h, (r + 1) * ROOM_PX.h - y); };
 /** The room of a world tile, or −1. */
 export const roomOfTile = (tx, ty) => roomAtCell(Math.floor(tx / RW), Math.floor(ty / RH));
 /** The world px of a room's top-left corner. */
@@ -344,7 +346,7 @@ export function envOf(p) {
         const b = BOX[h], bx0 = tx * TS + b[0], by0 = ty * TS + b[1], bx1 = tx * TS + b[2], by1 = ty * TS + b[3];
         if (x0 < bx1 && x1 > bx0 && y0 < by1 && y1 > by0) return h;
       }
-      return env.t === null ? 0 : clockHurts(x0, y0, x1, y1, env.t);
+      return this.t === null ? 0 : clockHurts(x0, y0, x1, y1, this.t);
     },
     /** Is a ground tile, or what the body stands in, too near a hazard to come back to? */
     unsafe: (tx, ty) => !at(tx, ty) || near[ty * WX + tx] === 1,
@@ -658,7 +660,7 @@ export function newRun(save, now = 0) {
     b, p, env, save: s, first,
     k, // the step of the shared clock the run is at: its time is k / 120 s
     lift: env.lift, // (where the lift's platform is and how it goes: { y, v } — the env reads the same)
-    room: roomAt(b.x, b.y - BH / 2), safe: first ? { x: st.x, y: st.y } : { x: b.x, y: b.y },
+    room: roomAt(b.x, b.y - BH / 2), view: roomAt(b.x, b.y - BH / 2), safe: first ? { x: st.x, y: st.y } : { x: b.x, y: b.y },
     hold: { slide: 0, pause: 0, read: 0, map: false, intro: first, take: 0, use: 0 }, hurt: null, act: null,
     touched: [], strip: [], said: new Set(), events: [], up: false, bumped: null,
     time: s.time || 0, lastFind: s.lastFind || 0, slips: s.slips || 0, sinceSave: 0, pose: POSE.STAND,
@@ -669,6 +671,18 @@ export function newRun(save, now = 0) {
 }
 /** The progress changed (a gate, a vine, an ability): what every tile is, anew — the lift where it is. */
 function renew(run) { const lift = run.lift; run.env = envOf(run.p); run.env.lift = lift; }
+/**
+ * A copy of a run that can be played on without touching the run (the bot tries a stretch ahead, on the real clock,
+ * before it plays it: a jet's window, the crusher's).
+ */
+export function forkRun(run) {
+  const lift = { ...run.lift }, env = Object.assign(Object.create(Object.getPrototypeOf(run.env)), run.env, { lift });
+  return {
+    ...run, b: { ...run.b }, p: { rooms: run.p.rooms.slice(), seen: run.p.seen }, env, lift, safe: { ...run.safe },
+    hold: { ...run.hold }, hurt: run.hurt ? { ...run.hurt } : null, act: run.act ? { ...run.act } : null,
+    touched: run.touched.slice(), strip: run.strip.slice(), said: new Set(run.said), events: [], save: { ...run.save },
+  };
+}
 
 /** The input of one step: { dir, jump, up, down }; `press` latches what was pressed between two steps (a tap is never lost). */
 export const noInput = () => ({ dir: 0, jump: false, up: false, down: false });
@@ -729,7 +743,8 @@ function tick1(run, inp) {
       H.moved = true;
       Object.assign(b, bodyAt(run.safe.x, run.safe.y), { face: b.face, held: b.held });
       const r = roomAt(b.x, b.y - BH / 2);
-      if (r !== run.room && r >= 0) { run.room = r; ev.push({ type: 'room', room: r, back: true }); }
+      if (r >= 0) run.room = r;
+      if (r !== run.view && r >= 0) { run.view = r; ev.push({ type: 'room', room: r, back: true }); }
       ev.push({ type: 'back' });
     }
     run.pose = H.t < back ? POSE.HURT : POSE.BACK;
@@ -786,11 +801,15 @@ function tick1(run, inp) {
       }
     }
   }
-  // ---- the room the centre is in
-  const r = roomAt(b.x, b.y - BH / 2);
-  if (r >= 0 && r !== run.room) {
+  // ---- the room the centre is in (what the others are told: the wire's room), and the room shown, which follows it
+  // once the middle is 2 px inside (§4's hysteresis: a robot on an edge does not flick the view to and fro — the
+  // search found 20 places of 1,779 within 2 px of an edge, and the view's back-and-forths within 0.3 s fall from 895
+  // to 225 over its 192,902 programs)
+  const cx = b.x, cy = b.y - BH / 2, r = roomAt(cx, cy);
+  if (r >= 0) run.room = r;
+  if (r >= 0 && r !== run.view && insideCell(cx, cy) >= U.edge) {
     const first = !((run.p.seen >>> r) & 1), region = ROOMS[r].region, newRegion = first && !ROOMS.some((q) => q.region === region && (run.p.seen >>> q.n) & 1);
-    run.room = r; run.p.seen |= 1 << r;
+    run.view = r; run.p.seen |= 1 << r;
     h.slide = U.slide;
     run.said.clear(); // (a gate says its line once per visit of its room)
     ev.push({ type: 'room', room: r, first, region: newRegion ? region : null }, { type: 'save' });
@@ -846,7 +865,8 @@ function act(run, a) {
     Object.assign(b, bodyAt(a.to.tx * TS + TS / 2, (a.to.ty + 1) * TS), { face: b.face, held: b.held });
     run.safe.x = b.x; run.safe.y = b.y;
     const r = roomAt(b.x, b.y - BH / 2);
-    if (r >= 0 && r !== run.room) { run.room = r; run.p.seen |= 1 << r; run.said.clear(); ev.push({ type: 'room', room: r, cage: true }); }
+    if (r >= 0) run.room = r;
+    if (r >= 0 && r !== run.view) { run.view = r; run.p.seen |= 1 << r; run.said.clear(); ev.push({ type: 'room', room: r, cage: true }); }
     ev.push({ type: 'cage', room: a.to.room }, { type: 'save' });
   }
 }

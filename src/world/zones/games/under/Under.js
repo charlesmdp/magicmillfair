@@ -255,7 +255,7 @@ export class Under {
     const touch = ov.touch;
     let bot = null, lastSave = 0, leaving = false;
     const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null };
-    const view = { room: run.room, from: -1, at: -1, dx: 0, dy: 0 };
+    const view = { room: run.view, from: -1, at: -1, dx: 0, dy: 0 }; // (the room shown: the rules' view, which follows the robot's middle with 2 px of hysteresis)
     const write = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveOf(run))); } catch { /* no storage */ } };
     const onHide = () => write();
     addEventListener('pagehide', onHide);
@@ -333,7 +333,7 @@ export class Under {
         // the robot, held in the shaft under the cage
         pl.pos.set(L.x, this.padY - L.shaft, L.z); pl.vel?.set(0, 0, 0);
         pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
-        const R = ROOMS[run.room];
+        const R = ROOMS[run.view];
         session.line = `${TITLE} · ${R ? R.name : ''} · ${foundOf(run.p)} of ${TOTALS.all}`;
         if (ov.mode === 'play') this._draw(run, view, said, now);
       },
@@ -371,9 +371,9 @@ export class Under {
   /** One's own picture: the room (sliding to the next), the robot, what it says, the cards. */
   _draw(run, view, said, now) {
     const ctx = this.overlay.ctx, app = this.app, t = performance.now();
-    if (run.room !== view.room && run.room >= 0) {
-      const a = ROOMS[view.room]?.cell, b = ROOMS[run.room].cell;
-      view.from = view.room; view.room = run.room; view.at = t;
+    if (run.view !== view.room && run.view >= 0) {
+      const a = ROOMS[view.room]?.cell, b = ROOMS[run.view].cell;
+      view.from = view.room; view.room = run.view; view.at = t;
       view.dx = a ? Math.sign(b.c - a.c) : 0; view.dy = a ? Math.sign(b.r - a.r) : 0;
       if (Math.abs(b.c - (a?.c ?? b.c)) + Math.abs(b.r - (a?.r ?? b.r)) !== 1) view.at = -1; // (put back in another room: no slide)
     }

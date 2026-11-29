@@ -20,7 +20,7 @@
 // the Service Shaft at its bottom stop once one has the crank (its wheels call it either way). The steam jets and the
 // crusher go by the clock: the search crosses them in their windows (a window of 1.2 s at least, checked apart), and
 // the bot waits for them.
-import { UNDER, ROOMS, ROOM, WX, WY, RW, RH, LIFT, GEAR, THINGS, OBJECTS, START, JETS, CRUSHER, bodyAt, envOf, step, usable, doorsLit, has, setObject, freshProgress, roomOfTile, ironAt, touching, ended } from './rules.js';
+import { UNDER, ROOMS, ROOM, WX, WY, RW, RH, LIFT, GEAR, THINGS, OBJECTS, START, JETS, CRUSHER, bodyAt, envOf, step, usable, doorsLit, has, setObject, freshProgress, roomOfTile, ironAt, touching, ended, newRun, advance, use, forkRun } from './rules.js';
 
 const U = UNDER, TS = U.tile, BW = U.body.w, BH = U.body.h;
 export const KIND = { S: 0, L: 1, H: 2, W: 3 };
@@ -323,3 +323,215 @@ export function campaign({ without = [], memo = null, log = null, start = START_
   return { rounds, p, ended: done, rooms: new Set(last.roomIds), graph: last.graph, st: last.st, found: THINGS.filter((t) => has(p, t.room, t.k)).map((t) => t.n) };
 }
 export { ABILITY };
+
+// ---------------------------------------------------------------------------------------------------- the bot
+// What of a room changes the tiles (a gate, a valve, a vine): the bot searches again when it changes, or the gear.
+const ENV_MASK = OBJECTS.map((list) => list.reduce((m, o, k) => ('hxDS*'.includes(o.kind) ? m | (1 << k) : m), 0));
+const DT = U.step;
+/** One step of a run with an input (↑ used first, as the game does on a press). */
+function stepOne(run, inp, useIt = false, finds = null) {
+  advance(run, (run.k + 1.5) * DT, (r) => { if (useIt) use(r); return inp; }); // (k + 1.5: (k + 1) · DT / DT may floor to k)
+  if (finds) for (const e of run.events) if (e.type === 'take') finds.push({ time: run.time, kind: e.kind, n: e.thing.n, k: run.k });
+}
+const busy = (r) => !!(r.hurt || r.hold.slide > 0 || r.hold.pause > 0 || r.hold.read > 0 || r.hold.use > 0 || r.hold.intro || r.lift.v);
+const NONE = () => ({ dir: 0, jump: false, up: false, down: false });
+/** Waits for the run's holds to pass (a card is read a moment, then shut) and for the robot to settle: true, or false (out, or never). */
+function settle(run, finds) {
+  for (let n = 0, read = 0; n < 3000; n++) {
+    if (run.up) return false;
+    if (run.hold.read > 0) { read++; stepOne(run, { ...NONE(), up: read % 24 === 12 }, false, finds); continue; }
+    read = 0;
+    const b = run.b;
+    if (!busy(run) && ((b.mode === 'free' && b.ground && Math.abs(b.vx) < 0.5) || b.mode === 'ladder' || b.mode === 'hang' || b.mode === 'swim')) return true;
+    stepOne(run, NONE(), false, finds);
+  }
+  return false;
+}
+/** The steering of a walk towards x (world px): the input of the step, or null once still there. */
+function walkInput(b, x) {
+  const d = x - b.x;
+  if (Math.abs(d) < 0.3 && Math.abs(b.vx) < 0.5) return null;
+  const stop = (b.vx * b.vx) / (2 * U.decG) + 0.2;
+  return { ...NONE(), dir: Math.abs(d) < 0.3 ? 0 : Math.sign(d) === Math.sign(b.vx) && Math.abs(d) <= stop ? 0 : Math.sign(d) };
+}
+/**
+ * Plays a stretch on a run: `steps` — [{ kind: 'walk', x } | { kind: 'climb', y, stand } | { kind: 'hang', x } |
+ * { kind: 'swim', x, y } | { kind: 'grab', up } | { kind: 'program', prog, mode0 } | { kind: 'use' } | { kind:
+ * 'ride' }]. → true if it went through without a hazard.
+ */
+function playSteps(run, steps, finds = null) {
+  for (const s of steps) {
+    let guard = 0;
+    if (s.kind === 'program') {
+      let i = 0, moved = false;
+      for (;;) {
+        if (guard++ > 4000 || run.up) return false;
+        const inp = decode(i < s.prog.len ? s.prog.at[i] : 1, NONE());
+        if (busy(run)) { if (run.hurt) return false; stepOne(run, inp, false, finds); continue; }
+        stepOne(run, inp, false, finds);
+        if (run.hurt) return false;
+        const b = run.b;
+        if (b.mode !== s.mode0 || (b.mode === 'free' && !b.ground) || (b.mode === 'swim' && Math.abs(b.vy) > 30)) moved = true;
+        const still = (b.mode === 'free' && b.ground) || b.mode === 'ladder' || b.mode === 'hang';
+        if (i >= s.prog.min && still && ((((moved || i >= s.prog.len) && b.mode !== s.mode0)) || (moved && b.mode === 'free') || i >= s.prog.len)) break;
+        if (b.mode === 'swim' && (i >= s.prog.len || (s.mode0 !== 'swim' && i > 2))) break;
+        i++;
+      }
+      run.landed = keyAt(settled(run.b, run.env), (run.env.gear & GEAR.crank) !== 0); // (where it ended, as the search has it — before it slides to a stop)
+    } else if (s.kind === 'use' || s.kind === 'ride') {
+      if (!settle(run, finds)) return false;
+      stepOne(run, NONE(), true, finds);
+      if (run.hurt) return false;
+    } else if (s.kind === 'grab') {
+      for (;;) {
+        if (guard++ > 60) return false;
+        stepOne(run, { ...NONE(), up: s.up, down: !s.up }, false, finds);
+        if (run.hurt) return false;
+        if (run.b.mode === 'ladder') break;
+      }
+    } else {
+      for (;;) {
+        if (guard++ > 4000 || run.up) return false;
+        if (busy(run)) { if (run.hurt) return false; stepOne(run, NONE(), false, finds); continue; }
+        const b = run.b;
+        let inp = null;
+        if (s.kind === 'walk') inp = b.mode === 'free' ? walkInput(b, s.x) : null;
+        else if (s.kind === 'climb') { if (b.mode === 'ladder' && (s.stand || Math.abs(b.y - s.y) > 0.21)) inp = { ...NONE(), up: s.stand ? s.y < b.y : b.y > s.y, down: s.stand ? s.y > b.y : b.y < s.y }; }
+        else if (s.kind === 'hang') { if (b.mode === 'hang' && Math.abs(b.x - s.x) > 0.21) inp = { ...NONE(), dir: Math.sign(s.x - b.x) }; }
+        else if (s.kind === 'swim') {
+          // (in the water — swimming, or standing on the floor of a pool —: towards the middle of the tile, braking in time)
+          const dx = s.x - b.x, dy = s.y - b.y, wet = b.mode === 'swim' || ((run.env.gear & GEAR.casing) && run.env.water(Math.floor(b.x / TS), Math.floor((b.y - BH / 2) / TS)));
+          const brake = (v, d) => Math.sign(d) === Math.sign(v) && Math.abs(d) <= (v * v) / (2 * U.swim.accel) + 0.5;
+          if (wet && (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5)) inp = { ...NONE(), dir: Math.abs(dx) > 1.5 && !brake(b.vx, dx) ? Math.sign(dx) : 0, up: dy < -1.5 && !brake(b.vy, dy), down: dy > 1.5 && !brake(b.vy, dy) };
+        }
+        if (!inp) break;
+        stepOne(run, inp, false, finds);
+        if (run.hurt) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * The cave's own player (§16.1.4), on a real run (rules.js: newRun, advance — the clock, the holds, the hazards):
+ * it asks the search for the shortest path to its next target — the nearest thing not yet found, interaction not
+ * yet done (a hatch, a wheel, a photocell, a dig, a vine), one of the eight; the switch when nothing else is left
+ * within reach —, walks to the middle of the tile of each edge and plays its program; before a stretch that crosses
+ * a jet's or the crusher's sweep it waits for the window on the shared clock, and a quarter of a second more (its
+ * reaction). It rides the lift from stop to stop, never off it on the way (the niche of the Service Shaft is left to
+ * players). → { run, finds: [{ time, kind, n }], slips, ended, endTime (s below when the switch was reached), pace
+ * (the fastest: time to the k-th find ÷ k), waits (how many times it waited for a window), stuck (why it stopped) }
+ */
+export function playCave({ now = 1000, memo = new Memo(), maxTime = 3 * 3600, log = null, save = null } = {}) {
+  const run = newRun(save, now), finds = [], fails = new Map();
+  let st = null, stKey = '', graph = null, waits = 0, stuck = '', endTime = null, ticks = 0, missed = 0;
+  const crank = () => (run.env.gear & GEAR.crank) !== 0;
+  const keyNow = () => keyAt(settled(run.b, run.env), crank());
+  const progOf = (pl, e) => ({ kind: 'program', prog: PROGRAMS[pl.kind][e.prog], mode0: ['free', 'ladder', 'hang', 'swim'][pl.kind] });
+  while (run.time < maxTime && ticks++ < 20000) {
+    if (!settle(run, finds)) { stuck = run.up ? 'out' : 'never settled'; break; }
+    if (endTime === null && run.save.ended) endTime = run.time;
+    const sk = `${run.env.gear}|${run.save.ended ? 1 : 0}|${run.p.rooms.map((v, i) => v & ENV_MASK[i]).join(',')}`;
+    if (sk !== stKey) { stKey = sk; st = stateOf({ rooms: run.p.rooms.slice(), seen: 0 }, memo); graph = null; }
+    st.p.rooms = run.p.rooms.slice(); st.ended = !!run.save.ended; // (what is taken changes nothing of the tiles: the state's progress follows the run's)
+    const here = keyNow();
+    if (here < 0) { stepOne(run, NONE(), false, finds); continue; }
+    if (!graph || !graph.has(here)) graph = explore(st, here, memo);
+    // ---- the nearest target, by Dijkstra over the search's edges (steps): a place where a thing is touched or
+    // something is to do, or an edge that touches a thing; the switch when nothing else is within reach
+    const untaken = (n) => !has(run.p, THINGS[n].room, THINGS[n].k);
+    const dist = new Map([[here, 0]]), prev = new Map(), heap = [[0, here]];
+    let best = null, bestCost = Infinity, sw = null;
+    const push = (d, k) => { heap.push([d, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    while (heap.length) {
+      const [d, k] = pop();
+      if (d > (dist.get(k) ?? Infinity) || d >= bestCost) continue;
+      const offers = offersAt(k, st).filter((a) => !((fails.get(`o${k}:${a.what}:${a.room}:${a.k}`) || 0) >= 3));
+      if (thingsAt(k, st).some(untaken) || offers.some((a) => a.what !== 'end')) { best = { node: k }; bestCost = d; break; }
+      if (!sw && offers.some((a) => a.what === 'end')) sw = { node: k, d };
+      const pl = placeOf(k);
+      for (const e of graph.get(k) || []) {
+        if (pl.lift && e.prog !== -2) continue; // (riding: on to a stop)
+        if ((fails.get(`e${k}>${e.to}:${e.prog}`) || 0) >= 3) continue;
+        if (e.touched && e.touched.some(untaken) && d + e.cost < bestCost) { best = { node: k, edge: e }; bestCost = d + e.cost; }
+        const nd = d + e.cost;
+        if (nd < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, nd); prev.set(e.to, [k, e]); push(nd, e.to); }
+      }
+    }
+    if (!best && sw) best = { node: sw.node };
+    if (!best) { stuck = 'nothing left within reach'; break; }
+    // ---- the path to it, and its first edge (merged with the walks after it along one floor of one room)
+    const path = [];
+    for (let k = best.node; k !== here;) { const [f, e] = prev.get(k); path.unshift([f, e]); k = f; }
+    if (best.edge) path.push([best.node, best.edge]);
+    if (!path.length) {
+      // (there: do what is to do — a door opens as the lamp comes near, a thing is taken on settling)
+      const offers = offersAt(here, st), a = offers.find((q) => q.what !== 'door' && q.what !== 'end') || offers.find((q) => q.what === 'end');
+      if (!a) { stepOne(run, NONE(), false, finds); continue; }
+      const was = run.p.rooms[a.room];
+      playSteps(run, [{ kind: 'use' }], finds);
+      settle(run, finds);
+      if (run.p.rooms[a.room] === was) { const fk = `o${here}:${a.what}:${a.room}:${a.k}`; fails.set(fk, (fails.get(fk) || 0) + 1); }
+      continue;
+    }
+    let n = 1;
+    const [from0, e0] = path[0], p0 = placeOf(from0), steps = [];
+    if (e0.prog === -1 && p0.kind === KIND.S && placeOf(e0.to).kind === KIND.S) {
+      // walks: on along the same floor, in the same room
+      let last = placeOf(e0.to);
+      while (n < path.length) { const [, e] = path[n], q = placeOf(e.to); if (e.prog !== -1 || q.kind !== KIND.S || q.y !== last.y || roomOfTile(q.x, q.y) !== roomOfTile(p0.x, p0.y)) break; last = q; n++; }
+      steps.push({ kind: 'walk', x: last.x * TS + TS / 2 });
+    } else if (e0.prog === -1) {
+      const q = placeOf(e0.to);
+      if (p0.kind === KIND.S && q.kind === KIND.L) { steps.push({ kind: 'walk', x: p0.x * TS + TS / 2 }, { kind: 'grab', up: q.y < p0.y }); if (q.y >= p0.y) steps.push({ kind: 'climb', y: q.y * TS + TS }); }
+      else if (p0.kind === KIND.L && q.kind === KIND.L) steps.push({ kind: 'climb', y: q.y * TS + TS });
+      else if (p0.kind === KIND.L && q.kind === KIND.S) steps.push({ kind: 'climb', y: q.y * TS, stand: true });
+      else if (p0.kind === KIND.H && q.kind === KIND.H) steps.push({ kind: 'hang', x: q.x * TS + TS / 2 });
+      else if (p0.kind === KIND.H && q.kind === KIND.L) steps.push({ kind: 'grab', up: true });
+      else if (p0.kind === KIND.W) steps.push({ kind: 'swim', x: q.x * TS + TS / 2, y: q.y * TS + TS });
+    } else if (e0.prog === -2) {
+      while (n < path.length && path[n][1].prog === -2) n++; // (riding: from a stop to the other)
+      steps.push({ kind: 'ride' });
+    } else if (e0.prog === -3) steps.push({ kind: 'use' });
+    else {
+      // a program: from the middle of its tile (or where the ladder, the iron put one), then played
+      if (p0.kind === KIND.S) steps.push({ kind: 'walk', x: p0.x * TS + TS / 2 });
+      else if (p0.kind === KIND.L) steps.push({ kind: 'climb', y: p0.y * TS + TS });
+      else if (p0.kind === KIND.H) steps.push({ kind: 'hang', x: p0.x * TS + TS / 2 });
+      else steps.push({ kind: 'swim', x: p0.x * TS + TS / 2, y: p0.y * TS + TS });
+      steps.push(progOf(p0, e0));
+    }
+    // ---- a stretch that crosses a jet's or the crusher's sweep: tried ahead on a copy of the run, on the real
+    // clock — it waits for the window, and a quarter of a second more
+    const walkSweeps = steps[0].kind === 'walk' && inSweep(Math.min(run.b.x, steps[0].x) - BW / 2, run.b.y - BH, Math.max(run.b.x, steps[0].x) + BW / 2, run.b.y);
+    let full = steps;
+    if (walkSweeps && n < path.length && path[n][1].prog >= 0) { full = [...steps, progOf(placeOf(path[n][0]), path[n][1])]; n++; } // (a walk that stops in a sweep: with the program after it)
+    if (walkSweeps || path.slice(0, n).some(([, e]) => e.sweep)) {
+      let wait = -1;
+      for (let d = Math.round(0.25 / DT); d < Math.round(0.25 / DT) + 900; d += 2) {
+        const f = forkRun(run);
+        let ok = true;
+        for (let i = 0; i < d && ok; i++) { stepOne(f, NONE()); if (f.hurt) ok = false; }
+        if (!ok) break;
+        if (playSteps(f, full) && f.slips === run.slips) { wait = d; break; }
+      }
+      if (wait > 0) { waits++; for (let i = 0; i < wait; i++) stepOne(run, NONE(), false, finds); }
+    }
+    const before = run.slips;
+    run.landed = null;
+    const ok = playSteps(run, full, finds), landed = run.landed;
+    settle(run, finds);
+    const want = path[n - 1][1].to, got = full[full.length - 1].kind === 'program' ? landed : keyNow();
+    if (!ok || run.slips > before || (got !== want && path[n - 1][1].prog !== -2)) {
+      missed++;
+      const [f, e] = path[0], fk = `e${f}>${e.to}:${e.prog}`;
+      fails.set(fk, (fails.get(fk) || 0) + 1);
+      log?.(`missed: ${nameOf(f)} → ${nameOf(e.to)} (${e.prog >= 0 ? PROGRAMS[placeOf(f).kind][e.prog].what : e.prog}) — at ${got >= 0 ? nameOf(got) : '?'}${run.slips > before ? ' (a slip)' : ''}`);
+    }
+  }
+  let pace = Infinity;
+  finds.forEach((f, i) => { pace = Math.min(pace, f.time / (i + 1)); });
+  return { run, finds, slips: run.slips, ended: !!run.save.ended, endTime, pace, waits, stuck, missed, time: run.time };
+}

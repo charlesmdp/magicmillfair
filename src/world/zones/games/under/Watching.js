@@ -257,7 +257,7 @@ export class Watching {
       while (D.run.k < target - 1 && !D.run.up) advance(D.run, (D.run.k + 1) * UNDER.step, (r) => D.bot.input(r));
     }
     advance(D.run, now / 1000, (r) => D.bot.input(r));
-    const run = D.run, room = run.room, o = { x: ROOMS[room].cell.c * W, y: ROOMS[room].cell.r * H };
+    const run = D.run, room = run.view, o = { x: ROOMS[room].cell.c * W, y: ROOMS[room].cell.r * H };
     const robot = { x: run.b.x - o.x, y: run.b.y - o.y, pose: run.pose, face: run.b.face, color: this.app.me?.colorIndex ?? 0, hat: this.app.look?.hat ?? 0, gear: gearOf(run.p), t: now / 1000, me: true };
     drawScene(ctx, { room, bits: run.p.rooms[room] & 1023, t: now / 1000, robots: [robot] });
     this.screen.panel = null;
