@@ -55,10 +55,15 @@ export class Film {
     this.lastPose = null;
   }
 
-  /** A message heard (readTold's), at shared time `now` (ms). */
+  /**
+   * A message heard (readTold's), at shared time `now` (ms) → whether it was taken. Not taken: one whose newest sample
+   * lies further behind than the playback keeps (a tick far from the shared clock — a forged one): it would be
+   * forgotten as it came, and leave a player with nothing to draw.
+   */
   push(m, now) {
-    if (!m) return;
+    if (!m) return false;
     const abs = tickNear(m.tick, now);
+    if (abs * TICK < now - this.delay - 5000) return false;
     this.heardAt = now; this.grew = false;
     for (let i = 0; i < 4; i++) {
       const tick = abs - 3 + i, s = m.samples[i];
@@ -80,6 +85,7 @@ export class Film {
     const j = this.heads.findIndex((h) => h.tick > at);
     if (j < 0) this.heads.push(head); else this.heads.splice(j, 0, head);
     this.lastPose = m.samples[3].pose;
+    return true;
   }
 
   /** The header in force at tick `k` (the latest at or before it; the first of all if none). */
@@ -191,8 +197,9 @@ export class Ear {
     const m = readTold(d, this.limits);
     if (!m) return null;
     let p = this.films.get(id);
-    if (!p) this.films.set(id, (p = { film: new Film(), lastMove: -Infinity, mapFrom: null, kept: new Map(), events: [] }));
-    p.film.push(m, now);
+    if (!p) p = { film: new Film(), lastMove: -Infinity, mapFrom: null, kept: new Map(), events: [] };
+    if (!p.film.push(m, now)) return null; // (too old to be drawn: not heard — nor its player, if it has nothing else)
+    this.films.set(id, p);
     // (what it does, from its samples in their order: when it last moved, since when it looks at its map)
     const ticks = [...p.film.samples.keys()].sort((a, b) => a - b);
     let prev = null;

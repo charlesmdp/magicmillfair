@@ -520,8 +520,8 @@ if (opt.full) {
 {
   // a message is anybody's to forge, and every browser near draws what it says: every room the bits allow (0–31) with
   // every count they allow (0–127) — what the cave has not (a room over 27, more than 100 found) is not heard, by the
-  // wire nor by the ear (no film, nobody on the screen), what it has is; the edges of every other field are heard; a
-  // tick far behind the shared clock leaves nothing to draw once played back: not live, never featured
+  // wire nor by the ear (no film, nobody on the screen), what it has is; the edges of every other field are heard; nor
+  // is a message whose tick lies far behind the shared clock (it would be forgotten as it came, nothing left to draw)
   const lim = { rooms: ROOMS.length, all: R.TOTALS.all }, s = (x, y) => W.packSample({ x, y, pose: 1, face: 1 }), now = (4096 * 1000 + 2000) * W.TICK;
   const msg = (room, found, tick, { x = 120, y = 120, bits = 0, gear = 0 } = {}) => [s(x, y), s(x, y), s(x, y), s(x, y), W.packA(room, bits, gear), W.packB(tick, 0, found, true)];
   let wrong = 0;
@@ -532,7 +532,7 @@ if (opt.full) {
   ear.hear(5, [0, 0, 0, 0, 0, 0], now); // (all zeros: room 0, tick 0 — 2,000 ticks, 200 s, behind the shared clock)
   for (const p of ear.players(now)) p.film.at(now, 0.1); // (played back, as the screen does every frame)
   const list = ear.players(now).map((p) => [p.id, p.state, p.room, p.found]), live = list.filter((p) => p[1] === 'live').map((p) => p[0]);
-  check('a forged message is not heard when it names a room the cave has not (28–31) or more found than it holds (101–127) — every one of the 4,096 rooms × counts, by the wire and by the ear —, every other field at its edge is; a tick 200 s behind the shared clock leaves nothing to draw: not live, never featured', wrong === 0 && list.map((p) => p[0]).join() === '4,5' && live.join() === '4' && W.featured(ear.players(now), now, ear.events()) === 4, { wrong, players: list });
+  check('a forged message is not heard when it names a room the cave has not (28–31) or more found than it holds (101–127) — every one of the 4,096 rooms × counts, by the wire and by the ear —, nor when its tick lies 200 s behind the shared clock; every other field at its edge is heard', wrong === 0 && list.map((p) => p[0]).join() === '4' && live.join() === '4' && W.featured(ear.players(now), now, ear.events()) === 4, { wrong, players: list });
 }
 
 // ------------------------------------------------------------------------------------------------- the film
@@ -875,6 +875,34 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       check(`the map (M): the valley over the cave; → its count page — "TINS ${tins}/20 · … · PAGES ${pages.length}/30", the ${pages.length} pages found, each read again with Space, and "Back to the lift", "Start over"; each of the two asked twice ("…? Press again"), then done: the robot at the foot of A1's ladder, everything kept — or the cave anew, the robot coming down the ladder`, map?.map && map.tab === 'MAP' && !map.book && count.tab === 'COUNT' && count.book.includes(`TINS ${tins}/20`) && count.book.includes(`PAGES ${pages.length}/30`) && count.pages === pages.length && count.acts.join() === 'Back to the lift,Start over' && read.card === second && asked.acts[0] === 'Back to the lift? Press again' && lifted && !lifted.map && lifted.room === 0 && lifted.x === 124 && lifted.y === 120 && lifted.ground && over.room === 0 && over.intro && over.save?.rooms.every((v) => v === 0) && over.save.told === 0, { map, count: { ...count, book: count.book.slice(0, 60) }, read: read.card, asked: asked.acts, lifted, over: { room: over.room, intro: over.intro, empty: over.save?.rooms.every((v) => v === 0) } });
       const want = SC.scoreOf(R.foundOf({ rooms: some.rooms }), 4300);
       check(`leaving by E or Esc (plug's own way out), the session tells its score itself: ${SC.formatScore(want)} on the board`, viaE.some((e) => e.name === 'Player' && e.score === want), { want, board: viaE.slice(-3) });
+    }
+    // ---- what lies over the picture: on the count page the MAP and COUNT tabs stand clear of its tally; the game's
+    // button of the keys is never over the cave's picture — on a computer there is none (the line under the picture and
+    // H say the keys), on a phone (a finger seen) it stands above the picture held upright, beside it held sideways
+    {
+      const key = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(80); await page.keyboard.up(k); await frames(2); };
+      const laid = () => page.evaluate(() => {
+        const r = (s) => document.querySelector(s)?.getBoundingClientRect(), apart = (a, b) => !!a && !!b && (a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+        const pill = document.querySelector('button[title="Show the keys of this game again"]'), shown = !!pill && getComputedStyle(pill).display !== 'none';
+        return { pill: shown, pillClear: !shown || apart(pill.getBoundingClientRect(), r('.under-cave .uc-stage')), tabsClear: apart(r('.under-cave .uc-tabs.on'), r('.under-cave .uc-book.on .uc-tally')) };
+      });
+      const look = {};
+      for (const [tag, size] of [['computer', { width: 1000, height: 640 }], ['upright', { width: 390, height: 844 }], ['sideways', { width: 844, height: 390 }]]) {
+        await page.setViewportSize(size);
+        await page.evaluate((computer) => { const a = window.__mmf; a.labGames.under.leave(false); if (computer) document.querySelector('.under-cave')?.classList.remove('touch'); }, tag === 'computer'); // (the pads' scenes showed this page a finger: a computer never has)
+        await page.evaluate((save) => { const a = window.__mmf; localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, saveWith('A2', 18, 15, ['1', '2', '3']));
+        await frames(8);
+        if (tag !== 'computer') await page.dispatchEvent('.under-cave', 'pointerdown', { pointerId: 98, pointerType: 'touch' }); // (a finger seen: a phone's cave)
+        await frames(4);
+        const play = await laid();
+        await key('KeyM'); await key('ArrowRight');
+        look[tag] = { ...play, tabsClear: (await laid()).tabsClear };
+        await key('KeyM');
+      }
+      await page.setViewportSize({ width: 1000, height: 640 });
+      await page.evaluate(() => window.__mmf.labGames.under.leave(false));
+      await frames(4);
+      check('what lies over the picture: on the count page the MAP and COUNT tabs stand clear of its tally, on a computer and on a phone upright and sideways; the game\'s button of the keys is never over the picture — none on a computer (the line under the picture and H say the keys), clear of it on a phone', Object.values(look).every((q) => q.tabsClear && q.pillClear) && !look.computer.pill && look.upright.pill && look.sideways.pill, look);
     }
     // ---- the end (§12), played with the keys and the card's buttons: a save beside the main switch, the eight held —
     // ↑, and the rules walk the robot up to the red handle, a pixel short, and back ("You haven't the heart" in the
