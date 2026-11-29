@@ -339,9 +339,12 @@ back plate (her key), and on the last roll her shell opens and a smaller robot s
 prompt, on a phone) by the stage throws a flower: she spins, the room cheers. At the counter a glass costs a flower:
 the robot raises it (a "cheer" emote, which the others see), says "hic!" now and then, and for a minute the world
 sways a little (2° at the most, after the third; not at all for who asked their device for less motion); three a night. Its tune
-(`TUNES.bar`: a slow swung cabaret in D minor, brushes, a walking bass, a muted horn once the curtain is up) is
-heard only in the cave, faintly behind the door. With the extra `caves` on, it is a safe place as every cave is
-("Nearby" chat).
+(`TUNES.bar`: electro-swing in D minor at 128 to the minute over the sixteen bars of a minor swing — a kick on every
+beat, the hat on the off-beats, the piano stabbing the chord on one and on the and of two, a hook of one note said
+again, on a clarinet between two numbers and on the brass during one, answered by two bleeps of a robot; once the
+shell is open, the brass an octave lower and a cymbal. Four standing players and the kit, three voices at once at the
+most) is heard only in the cave, faintly behind the door. With the extra `caves` on, it is a safe place as every cave
+is ("Nearby" chat).
 
 **How.** `src/extras/bar.js` plugs it in from outside: the cave is the game's own machinery used while the game
 runs — `buildCave` of Caves.js for the gallery, `collision.addArea` for where one walks, `terrain.setHoles` for the
@@ -356,7 +359,9 @@ Its checks: `node tools/bar-test.mjs` (24: the plan — the number and its steps
 the running game: off, nothing; on, the cave dug, its boulders cleared, a walk round the slab and under the ground to
 the door, the doorman refusing none and two flowers and taking three of six, a glass and its minute of sway, three
 glasses and no more, a flower on the stage, the curtain down keeping it, the number step by step, the tune and the
-"Nearby" chat inside, and everything stopped once out). Pictures (the free camera is kept over the ground: a shot
+"Nearby" chat inside, and everything stopped once out); `node tools/tunes-test.mjs` holds its tune (which standing
+players are struck between two numbers, during one and once the shell is open, and four voices at once at the most).
+Pictures (the free camera is kept over the ground: a shot
 lets it go under): `node tools/game-shots.mjs bar room=at:-65,193,180 'go=js:__mmf.free.groundAt=()=>-1e9'
 counter=-63.4,34.9,195.6,-90,8`.
 

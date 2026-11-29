@@ -425,34 +425,41 @@ export const TUNES = {
   },
 
   /**
-   * The Velvet Gasket (a place, not a game: src/extras/bar.js plays it for who is inside its cave): a slow, sly
-   * cabaret number in D minor, swung — brushes on the snare, the hat closing on two and four, a bass that walks,
-   * a piano that answers off the beat; and, once the curtain is up, a muted horn that takes its time. Nothing here
-   * is borrowed: the tune was written for this room. Its heat is the show (the band alone between two numbers,
-   * the horn during one, a cymbal on every fourth bar once the last piece is off); how loud it is, how far inside
-   * one stands — a murmur behind the door.
+   * The Velvet Gasket (a place, not a game: src/extras/bar.js plays it for who is inside its cave): electro-swing
+   * for a cabaret of robots, in D minor, at 128 to the minute and lightly swung — a kick on every beat, the hat on
+   * the off-beats, a backbeat, and a piano that stabs the chord on one and on the and of two, over the sixteen bars
+   * of a minor swing (the chord, the fourth, the fifth; the flat sixth before the last turn). The hook is one note
+   * said again — da-da DUM, da-da DUM — on the chord, then on the fourth and on the fifth above it, and two bleeps
+   * of a robot answer it every other bar. Its heat is the show: between two numbers, a bass that walks, the hook on
+   * a clarinet and a soft backbeat; during one, a bass that bounces in octaves, the hook on the brass, a fill into
+   * every eighth bar and the bleeps; once the shell is open, the brass an octave lower too and a cymbal every fourth
+   * bar. How loud it is, how far inside one stands — a murmur behind the door. Light: four standing players and the
+   * kit, three voices at once at the most. Nothing here is borrowed: the tune was written for this room.
    */
   bar: {
-    bpm: 104, beats: 4, swing: 0.66, room: 0.22,
-    chords: 'Dm Dm Gm Dm Bb A7 Dm A7 Dm Dm Gm Dm Gm A7 Dm Dm',
-    theme: 'r a4:.5 d5:.5 f5:2 | e5:.5 f5:.5 d5 r:2 | r g4:.5 bb4:.5 d5:1.5 c5:.5 | a4:3 r | '
-      + 'r bb4:.5 d5:.5 f5 g5 | e5:1.5 c#5:.5 a4:2 | r:.5 d5:.5 f5:.5 d5:.5 a4:2 | g#4:.5 a4:.5 c#5 e5 r | '
-      + 'r a4:.5 d5:.5 f5 a5 | ab5:.5 g5:.5 f5 d5 r | r g4:.5 bb4:.5 d5 g5 | f5:1.5 d5:.5 a4:2 | '
-      + 'bb4 d5:.5 c5:.5 bb4 g4 | a4 c#5:.5 e5:.5 g5:1.5 f5:.5 | e5:.5 d5:2.5 r | r a4:.5 c5:.5 d5:2',
+    bpm: 128, beats: 4, swing: 0.6, room: 0.12,
+    chords: 'Dm Dm Gm Gm A7 A7 Dm Dm Gm Gm Dm Dm Bb7 A7 Dm A7',
+    theme: 'd5:.5 d5:.5 f5 a5:.5 g5:.5 f5 | e5:.5 f5:.5 d5:2 r | g4:.5 g4:.5 bb4 d5:.5 c5:.5 bb4 | a4:.5 bb4:.5 g4:2 r | '
+      + 'e5:.5 e5:.5 g5 c#6:.5 b5:.5 a5 | g5:.5 f5:.5 e5 c#5 a4 | d5:.5 d5:.5 f5 a5:.5 g5:.5 f5 | e5:.5 c#5:.5 d5:2 r | '
+      + 'bb5:1.5 a5:.5 g5 d5 | g5:.5 a5:.5 bb5:.5 a5:.5 g5:2 | a5:1.5 g5:.5 f5 d5 | f5:.5 g5:.5 a5:.5 g5:.5 f5:2 | '
+      + 'd5:.5 d5:.5 f5 bb5:.5 ab5:.5 g5 | c#5:.5 e5:.5 g5 a5:.5 g5:.5 e5 | f5:.5 e5:.5 d5:2 a4 | c#5:.5 d5:.5 e5:.5 f5:.5 g5 a4',
     parts: [
-      {
-        line: 'd2 f2 a2 c3 | d3 c3 a2 f2 | g2 bb2 d3 c3 | a2 f2 d2 e2 | bb2 d3 f2 g2 | a2 c#3 e3 g2 | d2 f2 a2 d3 | a2 g2 e2 c#2 | '
-          + 'd2 f2 a2 c3 | d3 a2 f2 d2 | g2 bb2 d3 f3 | d3 c3 a2 f2 | g2 a2 bb2 b2 | c#3 a2 g2 e2 | d2 f2 a2 d3 | c3 a2 f2 e2',
-        wave: 'pianoLow', vel: 0.17, gate: 0.82, attack: 0.006, sustain: 0.45, decay: 0.22, release: 0.07,
-      },
-      { kit: 'snare', pattern: 'o o:.5 o:.5 o o:.5 o:.5', vel: 0.55 },
-      { kit: 'hat', pattern: 'r x r x', vel: 0.7 },
-      { pattern: 'r:1.5 c:.5 r:1.5 c:.5', root: 12, wave: 'chord', vel: 0.05, gate: 0.6, attack: 0.008, release: 0.09 },
-      { line: 'theme', wave: 'brass', standing: true, lp: 950, glide: 0.035, vel: 0.1, from: 0.5, every: 8, gate: 0.92, attack: 0.035, release: 0.1, cents: -5 },
-      { kit: 'cymbal', pattern: 'x:4', mod: [4, 0], vel: 0.6, from: 0.9 },
+      { kit: 'kick', pattern: 'x x x x', vel: 0.85 },
+      { kit: 'hat', pattern: 'r:.5 x:.5 r:.5 x:.5 r:.5 x:.5 r:.5 x:.5' },
+      { kit: 'snare', pattern: 'r o r o', vel: 0.8, to: 0.5 },
+      { kit: 'snare', pattern: 'r x r x', from: 0.5 },
+      { kit: 'snare', pattern: 'r:2 o:.5 o:.5 x:.5 x:.5', mod: [8, 7], vel: 0.8, from: 0.5 },
+      { pattern: '1 3 5 7', root: 36, wave: 'pianoLow', vel: 0.14, to: 0.5, gate: 0.8, attack: 0.006, sustain: 0.45, decay: 0.22, release: 0.07 },
+      { pattern: '1:.5 8:.5 1:.5 8:.5 1:.5 8:.5 5:.5 7:.5', root: 36, wave: 'pulse', standing: true, lp: 1200, vel: 0.13, from: 0.5, gate: 0.55, attack: 0.004, release: 0.04 },
+      { pattern: 'c:.5 r c:.5 r:2', root: 12, wave: 'chord', vel: 0.055, gate: 0.5, attack: 0.005, release: 0.06 },
+      { line: 'theme', wave: 'reed', standing: true, lp: 2600, glide: 0.012, vel: 0.09, to: 0.5, every: 8, gate: 0.8, attack: 0.012, release: 0.04, cents: -6 },
+      { line: 'theme', wave: 'brass', standing: true, lp: 2400, glide: 0.015, vel: 0.11, from: 0.5, every: 8, gate: 0.85, attack: 0.02, release: 0.05, cents: -5 },
+      { line: 'theme', shift: -12, wave: 'brass', standing: true, lp: 1600, vel: 0.06, from: 0.9, every: 4, gate: 0.85, attack: 0.025, release: 0.05, cents: 6 },
+      { pattern: 'r:3 5:.5 8:.5', root: 60, wave: 'chime', vel: 0.04, mod: [2, 1], from: 0.5, gate: 0.4, attack: 0.003, release: 0.08 },
+      { kit: 'cymbal', pattern: 'x:4', mod: [4, 0], vel: 0.55, from: 0.9 },
     ],
     heat: (st) => sat(st?.heat ?? 0.3),
-    level: (st) => sat(0.8 * (st?.inside ?? 0)),
+    level: (st) => sat(0.75 * (st?.inside ?? 0)),
   },
 
   /**

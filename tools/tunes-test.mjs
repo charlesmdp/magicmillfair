@@ -175,6 +175,30 @@ for (const id of ['hive', 'cars', 'golf', 'waves']) { // (tunes whose tempo does
     check(`${id}: stopped, what was made for its drums and its players is stopped and let go`, all.every((o) => o.stopped && o.gone), '');
     undo();
   }
+  // the tune of The Velvet Gasket follows its show (src/extras/bar.js: 0.3 between two numbers, 0.7 during one, 1 once
+  // the shell is open): in each, which of its standing players are struck, where the score says, the others silent —
+  // and it stays light, the music of a place that plays for as long as one sits in the room
+  {
+    const tune = TUNES.bar, sc = score(tune), spb = 60 / tune.bpm, standing = sc.parts.map((q, i) => (q.standing ? i : -1)).filter((i) => i >= 0);
+    const name = (i) => `${sc.parts[i].wave}${sc.parts[i].shift ? ` ${sc.parts[i].shift}` : ''}`;
+    for (const [heat, want] of [[0.3, 'reed'], [0.7, 'pulse brass'], [1, 'pulse brass brass -12']]) {
+      made.osc.length = 0;
+      const f = full(), p = tunePlayer(f.app), secs = 2 * sc.length * spb;
+      p.play('bar', { state: { heat, inside: 1 } });
+      let last = 0;
+      for (; f.ctx.currentTime < secs; f.ctx.currentTime += 1 / 60) { p.tick(); last = f.ctx.currentTime; }
+      const players = made.osc.filter((o) => o.wave), struck = players.map((o) => o.frequency.sets.length + o.frequency.targets.length);
+      const due = (i) => { const q = sc.parts[i]; let n = 0; if (heat >= (q.from || 0) && heat < (q.to ?? 2)) for (let k = 0; k < 3; k++) for (const e of sc.events) if (e.part === i && LEAD + (k * sc.length + e.beat) * spb < last + AHEAD - 1e-7) n++; return n; };
+      const heard = standing.filter((i, k) => struck[k] > 0).map(name).join(' ');
+      check(`bar at heat ${heat}: ${want} — struck where the score says, the other standing players silent`, players.length === standing.length && heard === want && standing.every((i, k) => struck[k] === due(i)), `${heard}: ${struck.join('/')} strikes`);
+      const marks = [];
+      for (const n of f.tones) { marks.push([n.t, 1]); marks.push([n.t + n.dur + n.release * 5, -1]); }
+      marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let now = 0, most = 0; for (const [, d] of marks) { now += d; most = Math.max(most, now); }
+      check(`bar at heat ${heat}: light — ${standing.length} standing players and the kit, no hall, ${most} notes at once at the most (four allowed)`, standing.length <= 4 && !tune.hall && most <= 4 && f.tones.length > 20, `${f.tones.length} notes in ${secs.toFixed(0)} s`);
+      p.stop();
+    }
+  }
   // the tune of the spiral is not kept from who keeps falling in the first turns
   const cold = spiral.startRun(0);
   check('spiral: who is still at the foot after a minute hears the theme all the same', TUNES.spiral.heat(cold, 60, spiral) >= 0.29 && TUNES.spiral.heat(cold, 2, spiral) < 0.05 && TUNES.spiral.parts.find((q) => q.line === 'theme').from <= 0.29, TUNES.spiral.heat(cold, 60, spiral).toFixed(2));
