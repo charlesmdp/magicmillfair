@@ -37,6 +37,7 @@ export const VILLAGE_PERKS = [
   'A link to your website. Clicks may occur.',
   'An address of your own to invite people',
   'Nearby chat stays private. Plot freely.',
+  'Your link on our public sponsors page', // (a page of the site that search engines read: server/pages.js)
 ];
 /** What the brochure says (the board of a village for sale, the list at the Sky Gate). */
 export const VILLAGE_PITCH = { title: 'A BRIGHTER TOMORROW!', sub: 'Mountain-top living for the discerning brand', foot: 'Pay for view™ — others sell pay-per-view. We sell the view.' };

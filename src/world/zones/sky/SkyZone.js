@@ -666,8 +666,10 @@ export class SkyZone {
     ctx.fillStyle = '#f6e7b8'; ctx.font = "700 44px Georgia, 'Times New Roman', serif"; ctx.fillText(VILLAGE_PITCH.title, S / 2, 46, S - 30);
     ctx.fillStyle = '#f2c14e'; ctx.font = '600 22px system-ui, sans-serif'; ctx.fillText(VILLAGE_PITCH.sub, S / 2, 92, S - 30);
     ctx.textAlign = 'left'; ctx.font = '600 25px system-ui, sans-serif';
+    // (the lines share the room between the banner and the foot: 47 px apart while six fit, closer when there are more)
+    const step = Math.min(47, 252 / Math.max(1, VILLAGE_PERKS.length - 1));
     VILLAGE_PERKS.forEach((line, k) => {
-      const ly = 166 + k * 47;
+      const ly = 166 + k * step;
       ctx.fillStyle = '#b3541e'; ctx.beginPath(); ctx.arc(40, ly, 8, 0, 7); ctx.fill();
       ctx.fillStyle = '#1b2a22'; ctx.fillText(line, 62, ly + 1, S - 84);
     });

@@ -162,6 +162,17 @@ const shown = (id, s) => ({ title: s.title || '', subtitle: s.subtitle || '', ur
 const draftOf = (id, s) => (s.draft ? { ...s.draft, logo: s.draft.logo > 0 ? logoUrl(id, s.draft.logo, true) : null, ...(s.draft.logo === -1 && { keep: true }) } : null);
 /** Which version of its picture a place shows to everybody now (what GET /api/logo serves), 0 for none: the Worker of Cloudflare keeps the picture in its cache under it. */
 export const liveLogo = async (ctx, id) => { const s = (await slotsOf(ctx))[id]; return s && s.state === 'live' && s.logo > 0 ? s.logo : 0; };
+/** What every place shows to a visitor who holds none of them, as GET /api/shop tells it — the places that show something, with what their sponsor pays: for the public page of the sponsors (pages.js). */
+export async function liveSlots(ctx) {
+  const slots = await slotsOf(ctx), hidden = await hiddenBy(ctx), now = ctx.now(), view = {};
+  for (const [id, s] of Object.entries(slots)) {
+    if (s.state !== 'live' || (await hidden(s))) continue;
+    view[id] = { state: 'live', ...shown(id, s) };
+    const pays = paysOf(id, s, now);
+    if (pays) view[id].pays = pays;
+  }
+  return view;
+}
 
 const MONTH = 30.4375 * 86_400_000;
 /**

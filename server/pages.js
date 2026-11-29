@@ -1,0 +1,178 @@
+// The pages the server writes itself, for everybody — people and search engines alike: the sponsors of the fair,
+// each with a link to their site (GET /sponsors), and the two files a search engine asks for first at the root
+// of a site (GET /robots.txt, GET /sitemap.xml). Both hosts answer them through route() (routes.js). On
+// Cloudflare the files of the site are served before the Worker runs: these paths are named in wrangler.jsonc
+// (`run_worker_first`), and the Worker keeps each answer in Cloudflare's cache for as long as it says, so that a
+// crawler that comes back does not wake the notebook.
+//
+// Why a page at all: everywhere else the sponsors' links are inside the game — painted in 3D, opened by a script —
+// or in its JSON API, and a search engine follows none of them. Here each is a plain <a href> in plain HTML. A
+// link that was paid for must say so — rel="sponsored": Google asks it of every paid link, and one that does not
+// say it risks a penalty for both sites —, so this page passes no vote of confidence on anybody: it lists who
+// pays for the fair, for anyone to read and follow.
+//
+// Who is on it: whoever the wall of thanks thanks, in its order (src/app/thanks.js, from what GET /api/shop shows
+// a visitor: liveSlots in shop.js) — the panels of the games, the backdrop, the gondolas, the beach huts, the sky
+// villages; not the plaques of the companions (they are for pets, by people). Nothing a sponsor wrote is trusted:
+// every word is escaped, and the page runs no script at all.
+import { liveSlots } from './shop.js';
+import { BOARDS as GAME_NAMES } from './catalog.js';
+import { rankSponsors } from '../src/app/thanks.js';
+
+/** The paths answered here (the hosts send them to route(); wrangler.jsonc names them in `run_worker_first`). */
+export const PUBLIC_PAGES = ['/sponsors', '/robots.txt', '/sitemap.xml'];
+/** How long a browser, or Cloudflare, may keep the page of the sponsors (s): a new sponsor shows within that. */
+export const PAGE_MAX_AGE = 300;
+const FILE_MAX_AGE = 3600; // (robots.txt and the sitemap: they change with a delivery only)
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const bytes = (text) => new TextEncoder().encode(text);
+/** The address of the site, as the request came — only when it looks like one (it goes in the page as it is). */
+const siteOf = (req) => (/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(req.site || '') ? req.site : '');
+
+/** The initials of a sponsor without a logo, on a colour drawn from its name (as the list at the foot of the wall: Hud.thanks). */
+function initials(name) {
+  let h = 0;
+  for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  // (the first letter of each of its first two words — a word without a letter or a figure, "&", is passed over)
+  const words = String(name).trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  return { hue: h % 360, letters: words.slice(0, 2).map((w) => /[\p{L}\p{N}]/u.exec(w)[0]).join('').toUpperCase() };
+}
+
+/**
+ * The page of the sponsors. `rows`: what rankSponsors() gives (the most generous first); `site`: the address of the
+ * site ('' when it is not known: the page then names nothing by its whole address).
+ */
+export function sponsorsHtml(rows, site = '') {
+  const n = rows.length, title = 'The sponsors of Atomic Oasis';
+  const line = n ? `${n === 1 ? 'One company keeps' : `${n} companies keep`} Atomic Oasis, a 3D fair at the end of the world, free to play for everybody. A link to each of their sites.` : 'Atomic Oasis, a 3D fair at the end of the world, is free to play for everybody. Its sponsors keep it that way.';
+  const item = (r, i) => {
+    const mark = r.logo
+      ? `<span class="mark"><img src="${esc(r.logo)}" alt="" width="56" height="56" loading="lazy" decoding="async"></span>`
+      : (() => { const m = initials(r.name); return `<span class="mark mono" style="background:hsl(${m.hue} 52% 40%)" aria-hidden="true">${esc(m.letters)}</span>`; })();
+    const name = r.url ? `<a class="name" href="${esc(r.url)}" rel="sponsored noopener" target="_blank">${esc(r.name)}</a>` : `<span class="name">${esc(r.name)}</span>`;
+    const meta = [r.where, r.site].filter(Boolean).map(esc).join(' · ');
+    return `<li${i < 3 ? ` class="top${i + 1}"` : ''}><span class="rank" aria-hidden="true">${i + 1}</span>${mark}<div class="who">${name}${r.tagline ? `<p class="line">${esc(r.tagline)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
+  };
+  const list = n
+    ? `<ol class="list" role="list">${rows.map(item).join('')}</ol>`
+    : '<p class="none">Nobody sponsors the fair yet. The first name on this page could be yours.</p>';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${esc(line)}">
+${site ? `<link rel="canonical" href="${esc(site)}/sponsors">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Atomic Oasis">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${esc(line)}">
+<meta property="og:url" content="${esc(site)}/sponsors">
+<meta property="og:image" content="${esc(site)}/share.jpg">
+` : ''}<meta name="theme-color" content="#1b1340">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: dark; --ink: #f6f1e4; --dim: rgba(246, 241, 228, 0.76); --line: rgba(246, 231, 200, 0.18); --gold: #f2c14e; --red: #c8102e; --cream: #f6e7c8; }
+* { box-sizing: border-box; }
+html { background: #150f38; }
+body { margin: 0; min-height: 100vh; color: var(--ink); font: 16px/1.5 'Avenir Next', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  background: radial-gradient(60% 34% at 50% 104%, rgba(242, 193, 78, 0.22), rgba(242, 193, 78, 0) 70%), linear-gradient(180deg, #150f38 0%, #241650 55%, #3b1d4e 100%); }
+.awning { height: 26px; background: repeating-linear-gradient(90deg, var(--red) 0 26px, var(--cream) 26px 52px); border-bottom: 4px solid var(--gold); }
+main { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; }
+header { padding: 30px 0 6px; text-align: center; }
+h1 { margin: 0; font: 700 clamp(30px, 6vw, 46px)/1.1 Georgia, 'Times New Roman', serif; color: var(--gold); text-shadow: 0 3px 0 #7a0a1c; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--cream); }
+.lead { margin: 12px auto 0; max-width: 36em; color: var(--dim); text-wrap: pretty; }
+.play { display: inline-block; margin-top: 18px; padding: 11px 22px; border-radius: 999px; background: var(--gold); color: #1b1340; font-weight: 800; text-decoration: none; }
+.play:hover { background: #ffd46b; }
+a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+.list { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; }
+.list li { display: grid; grid-template-columns: 28px 56px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px 12px 10px; border-radius: 14px; background: rgba(20, 14, 46, 0.72); border: 1px solid var(--line); }
+.list li.top1 { border-color: #f2c14e; } .list li.top2 { border-color: #c9d1dc; } .list li.top3 { border-color: #d6915a; }
+.rank { color: var(--dim); font: 800 15px/1 system-ui, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.top1 .rank { color: #f2c14e; } .top2 .rank { color: #c9d1dc; } .top3 .rank { color: #d6915a; }
+.mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: #fbf7ec; }
+.mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mark.mono { color: #fff; font: 800 20px/1 system-ui, sans-serif; letter-spacing: 0.02em; }
+.name { font-size: 18px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+a.name { text-decoration-color: rgba(242, 193, 78, 0.65); text-underline-offset: 3px; }
+a.name:hover { color: var(--gold); }
+a.name::after { content: ' \\2197' / ''; color: var(--gold); font-weight: 600; }
+.line { margin: 2px 0 0; color: var(--dim); overflow-wrap: anywhere; }
+.meta { margin: 3px 0 0; color: var(--dim); font-size: 13px; opacity: 0.88; overflow-wrap: anywhere; }
+.none { margin: 28px 0 0; padding: 18px; border-radius: 14px; border: 1px solid var(--line); text-align: center; color: var(--dim); }
+.join { margin: 30px 0 0; padding: 16px 18px; border-radius: 14px; border: 1px dashed rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.07); }
+.join h2 { margin: 0 0 6px; font: 700 20px/1.2 Georgia, 'Times New Roman', serif; color: var(--gold); }
+.join p { margin: 0; color: var(--dim); }
+footer { margin-top: 30px; color: var(--dim); font-size: 13px; text-align: center; }
+footer a { color: var(--gold); }
+@media (max-width: 480px) {
+  .list li { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding-left: 12px; }
+  .rank { display: none; }
+  .mark { width: 46px; height: 46px; }
+}
+</style>
+</head>
+<body>
+<div class="awning" aria-hidden="true"></div>
+<main>
+<header>
+<h1>Thanks to them, <em>Atomic Oasis</em> is free</h1>
+<p class="lead">${n ? `${n === 1 ? 'One company keeps' : `${n} companies keep`} the fair open to everybody, for nothing — the most generous first. Each name opens its site, in a new tab.` : 'The fair is open to everybody, for nothing: its sponsors keep it that way.'}</p>
+<a class="play" href="/">Play Atomic Oasis</a>
+</header>
+${list}
+<section class="join">
+<h2>Your brand here?</h2>
+<p>In the game, walk to the Trading Post at the foot of the pier: the panel of a game goes to the highest bid; a gondola of the big wheel, a beach hut and more are bought once and kept for good. Every sponsor is listed on this page, with a link to their site.</p>
+</section>
+<footer>
+<p>These are paid links: every company on this page pays for its place at the fair.</p>
+<p><a href="/">Atomic Oasis</a> · <a href="/opendata/">The game in figures</a></p>
+</footer>
+</main>
+</body>
+</html>
+`;
+}
+
+/** What a search engine may read: everything but the API and the back office — and where the sitemap is. */
+export const robotsTxt = (site = '') => `# Atomic Oasis: the game, the page of its sponsors and its figures are for everybody to read.
+User-agent: *
+Disallow: /api/
+Disallow: /admin
+Allow: /
+${site ? `\nSitemap: ${site}/sitemap.xml\n` : ''}`;
+
+/** The pages of the site worth listing: the game, its sponsors, its figures (a sitemap names them by their whole address). */
+export const sitemapXml = (site) => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${['/', '/sponsors', '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc></url>`).join('\n')}
+</urlset>
+`;
+
+/** Answers the pages above; returns nothing for any other path. */
+export async function pagesRoute(req, ctx) {
+  if (!PUBLIC_PAGES.includes(req.path)) return null;
+  if (req.method !== 'GET' && req.method !== 'HEAD') return { status: 405, body: { error: 'Method not allowed.' }, headers: { Allow: 'GET, HEAD' } };
+  const site = siteOf(req), plain = { 'X-Content-Type-Options': 'nosniff' };
+  if (req.path === '/robots.txt') return { status: 200, bytes: bytes(robotsTxt(site)), headers: { ...plain, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  if (req.path === '/sitemap.xml') {
+    // (a sitemap names whole addresses: without the site's own, there is nothing to list)
+    if (!site) return { status: 404, body: { error: 'Not found.' }, headers: {} };
+    return { status: 200, bytes: bytes(sitemapXml(site)), headers: { ...plain, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  }
+  const rows = rankSponsors(await liveSlots(ctx), GAME_NAMES);
+  return {
+    status: 200, bytes: bytes(sponsorsHtml(rows, site)),
+    headers: {
+      ...plain, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}`,
+      // (no script runs here, and nothing but the fair's own pictures is loaded; the page may not be framed. The
+      // sites it links to are told the visit came from the fair — the address of the site, never the page)
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
+    },
+  };
+}

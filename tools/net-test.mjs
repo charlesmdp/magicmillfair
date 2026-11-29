@@ -1791,6 +1791,56 @@ async function testShop({ port }) {
 // Accounts: nobody needs one; whoever signs in keeps what they bought, their days in a row and their look,
 // from one browser to the next.
 // ------------------------------------------------------------------------- what was said, kept a while (chatlog.js)
+// The page of the sponsors (server/pages.js), robots.txt and the sitemap: plain HTML that search engines read, a link to
+// each sponsor marked as paid, kept a few minutes — on Cloudflare answered by the Worker before the files.
+async function testPage({ port }) {
+  const post = (target, body, headers = {}) => request(port, target, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const admin = { authorization: `Bearer ${ADMIN_KEY}` }, here = `http://127.0.0.1:${port}`;
+  // three places filled by hand: a gondola with a logo and a site (said to have been paid $50), a beach hut with no site, a plaque
+  const filled = [
+    await post('/api/sponsors', { slot: 'gondola:18', set: { title: 'Tom & Jerry "Q" <Co>', subtitle: 'Cats & mice', url: 'https://tom.example/?a=1&b=2', logo: PNG, paid: 5000 } }, admin),
+    await post('/api/sponsors', { slot: 'hut:23', set: { title: 'Sandy Toes Page', subtitle: '', url: '' } }, admin),
+    await post('/api/sponsors', { slot: 'plaque:44', set: { title: 'Rexpage', subtitle: 'the best dog', url: '' } }, admin),
+  ];
+  try {
+    const page = await request(port, '/sponsors'), html = page.body.toString(), head = await request(port, '/sponsors', { method: 'HEAD' });
+    const again = await request(port, '/sponsors?utm=anything'), posted = await post('/sponsors', {});
+    const links = [...html.matchAll(/<a\s[^>]*>/g)].map((m) => m[0]), outward = links.filter((a) => /href="https?:/.test(a));
+    const logo = /<img src="(\/api\/logo\?slot=gondola%3A18&#38;v=\d+)"/.exec(html)?.[1]?.replace(/&#38;/g, '&'), picture = logo ? await request(port, logo) : null;
+    const tom = html.indexOf('Tom &#38; Jerry &#34;Q&#34; Co'), sandy = html.indexOf('<span class="name">Sandy Toes Page</span>');
+    check('page: /sponsors is plain HTML for everybody — every sponsor of the wall with its name, its line, where it is and its logo (the picture of its place, which loads), the most generous first; a sponsor with a site links to it, one without is named; no plaque; a link back to the game; every word escaped; no script',
+      filled.every((r) => r.status === 200) && page.status === 200 && /^text\/html; charset=utf-8$/.test(page.headers['content-type'] || '') && html.startsWith('<!doctype html>') && html.includes('<html lang="en">') && html.includes('<title>The sponsors of Atomic Oasis</title>')
+      && tom > 0 && sandy > tom && html.includes('<p class="line">Cats &#38; mice</p>') && /Gondola 18 · tom\.example/.test(html) && /Beach hut 23/.test(html) && !html.includes('Rexpage') && !html.includes('<Co>')
+      && picture?.status === 200 && picture.headers['content-type'] === 'image/png' && links.some((a) => a.includes('href="/"')) && !/<script/i.test(html) && html.includes(`<link rel="canonical" href="${here}/sponsors">`),
+      [filled.map((r) => r.status), page.status, page.headers['content-type'], tom, sandy, logo, picture?.status, html.slice(0, 200)]);
+    check('page: each link to a sponsor says it was paid for — rel="sponsored noopener", as search engines ask — and is a plain link a crawler follows (its address escaped)',
+      outward.length >= 1 && outward.every((a) => /rel="sponsored noopener"/.test(a)) && outward.some((a) => a.includes('href="https://tom.example/?a=1&#38;b=2"')), outward.slice(0, 4));
+    const policy = page.headers['content-security-policy'] || '';
+    check('page: kept a few minutes by browsers and by Cloudflare (public, max-age=300), whatever follows a "?"; a HEAD has the headers and no body; no script may run, nothing from elsewhere loads, it is never framed; anything but reading it is refused',
+      page.headers['cache-control'] === 'public, max-age=300' && /default-src 'none'/.test(policy) && /img-src 'self'/.test(policy) && !/script-src/.test(policy) && /frame-ancestors 'none'/.test(policy) && page.headers['x-content-type-options'] === 'nosniff'
+      && head.status === 200 && head.body.length === 0 && /^text\/html/.test(head.headers['content-type'] || '') && again.status === 200 && again.body.toString().includes('Sandy Toes Page') && posted.status === 405,
+      [page.headers['cache-control'], policy, head.status, head.body.length, again.status, posted.status]);
+    // (on Cloudflare the Worker answers from Cloudflare's cache while the page is fresh: a change shows within five
+    // minutes, and the notebook is not asked meanwhile; the Node server writes it each time)
+    await post('/api/sponsors', { slot: 'hut:23', set: { title: 'Sandy Toes Renamed', subtitle: '', url: '' } }, admin);
+    const later = (await request(port, '/sponsors')).body.toString();
+    check(`page: ${CF ? 'on Cloudflare, asked again while it is fresh, it comes from the cache — the notebook is not asked (a change shows within five minutes)' : 'on the Node server it is written again each time: a change shows at once'}`,
+      CF ? later.includes('Sandy Toes Page') && !later.includes('Renamed') : later.includes('Sandy Toes Renamed') && !later.includes('Sandy Toes Page'), later.match(/Sandy Toes \w+/g));
+    const robots = await request(port, '/robots.txt'), map = await request(port, '/sitemap.xml'), r = robots.body.toString(), m = map.body.toString();
+    check('page: robots.txt lets everything be read but the API and the back office, and says where the sitemap is; the sitemap lists the game, its sponsors and its figures by their whole address',
+      robots.status === 200 && /^text\/plain/.test(robots.headers['content-type'] || '') && /^User-agent: \*$/m.test(r) && /^Disallow: \/api\/$/m.test(r) && /^Disallow: \/admin$/m.test(r) && r.includes(`Sitemap: ${here}/sitemap.xml`) && /public, max-age=\d+/.test(robots.headers['cache-control'] || '')
+      && map.status === 200 && /^application\/xml/.test(map.headers['content-type'] || '') && m.startsWith('<?xml') && [`${here}/`, `${here}/sponsors`, `${here}/opendata/`].every((u) => m.includes(`<loc>${u}</loc>`)) && !/\/api|\/admin/.test(m),
+      [robots.status, robots.headers['content-type'], r, map.status, m.slice(0, 300)]);
+    // where it is linked from, so that a crawler finds it: the page of the game itself (it runs no game for a crawler); and on Cloudflare these paths reach the Worker
+    const game = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), jsonc = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
+    const first = JSON.parse(jsonc.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (x, str) => str || '')).assets.run_worker_first;
+    check('page: the page of the game links to it (a plain link, there before any script) — and Cloudflare sends the three paths to the Worker before the files',
+      /<a href="\/sponsors"/.test(game) && ['/sponsors', '/robots.txt', '/sitemap.xml'].every((p) => first.includes(p)), first);
+  } finally {
+    for (const slot of ['gondola:18', 'hut:23', 'plaque:44']) await request(port, `/api/sponsors?slot=${encodeURIComponent(slot)}`, { method: 'DELETE', headers: admin });
+  }
+}
+
 async function testChatLog({ port }) {
   const json = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
   const read = (query = '', key = ADMIN_KEY, method = 'GET') => request(port, `/api/chatlog${query}`, { method, headers: key ? { authorization: `Bearer ${key}` } : {} });
@@ -3581,6 +3631,7 @@ try {
     await section('presence', () => testPresence(server));
     await section('api', () => testApi(server));
     await section('shop', () => testShop(server));
+    await section('page', () => testPage(server));
     await section('paid', () => testPaid(server));
     await section('tax', () => testTax(server));
     await section('accounts', () => testAccounts(server));
@@ -3611,6 +3662,7 @@ try {
     await section('presence', () => testPresence(server));
     await section('api', () => testApi(server));
     await section('shop', () => testShop(server));
+    await section('page', () => testPage(server));
     await section('paid', () => testPaid(server));
     await section('tax', () => testTax(server));
     await section('accounts', () => testAccounts(server));

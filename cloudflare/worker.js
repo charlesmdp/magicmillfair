@@ -1,6 +1,7 @@
 // Atomic Oasis on Cloudflare: one Worker. The built site (dist/) is served by Cloudflare's static assets;
 // this script only answers /ws (multiplayer presence), /api/presence, /api/scores (the leaderboards),
-// /api/npc (the characters one can talk to) and /healthz.
+// /api/npc (the characters one can talk to), /healthz — and the pages it writes itself: /sponsors, /robots.txt,
+// /sitemap.xml (../server/pages.js; wrangler.jsonc sends them here before the files).
 //
 // What a stranger can send costs the game little (see "What a stranger can make the server do" in the README):
 // a body is read here, before anything is handed on, and no further than its path allows (readCapped); a
@@ -36,6 +37,7 @@ import { restMailer } from '../server/mail.js';
 import { googleConfig } from '../server/google.js';
 import { turnstileConfig } from '../server/turnstile.js';
 import { route, addBan } from '../server/routes.js';
+import { PUBLIC_PAGES } from '../server/pages.js';
 import { knock, roomRules, settle, wardrobeOf, newCrowd, noteCrowd } from '../server/door.js';
 import { mayBeNamed } from '../server/accounts.js';
 import { noteChat } from '../server/chatlog.js';
@@ -375,7 +377,7 @@ export class Room extends DurableObject {
   // Reached through the Worker below: a WebSocket handshake, a head count, or the notebook.
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/') || ['/limit', '/peek', '/logo-of', '/knock', '/ban', '/admin-key', '/promote', '/room', '/wardrobe', '/named', '/said'].includes(url.pathname)) return this.api(request, url);
+    if (url.pathname.startsWith('/api/') || PUBLIC_PAGES.includes(url.pathname) || ['/limit', '/peek', '/logo-of', '/knock', '/ban', '/admin-key', '/promote', '/room', '/wardrobe', '/named', '/said'].includes(url.pathname)) return this.api(request, url);
     if (url.pathname === '/hush') {
       // the notebook says who is kept out in silence from now on, or no longer (not reachable from outside)
       const w = (await request.json().catch(() => null)) || {};
@@ -514,6 +516,20 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(asked);
     }
     if (url.pathname === '/healthz') return new Response('ok');
+    if (PUBLIC_PAGES.includes(url.pathname)) {
+      // the pages for everybody — the sponsors, robots.txt, the sitemap (server/pages.js): written by the notebook,
+      // which keeps the sponsors, then kept in Cloudflare's cache for as long as they say (whatever follows a "?"):
+      // a crawler that comes back, or somebody who asks again and again, is answered from there
+      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed.\n', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      if (!env.ROOMS) return new Response('Not configured.\n', { status: 501 });
+      const key = new Request(`${url.origin}${url.pathname}`), cache = typeof caches !== 'undefined' ? caches.default : null;
+      let res = cache ? await cache.match(key) : null;
+      if (!res) {
+        res = await env.ROOMS.get(env.ROOMS.idFromName(NOTEBOOK)).fetch(new Request(key.url));
+        if (cache && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+      }
+      return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
+    }
     if (url.pathname === '/api/presence') {
       if (!env.ROOMS) return Response.json({ room: null, players: 0 });
       const room = cleanRoom(url.searchParams.get('room'));

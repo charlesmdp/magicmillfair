@@ -5,8 +5,9 @@
 // ALLOWED_ORIGINS (comma separated origins allowed to open the WebSocket; default: same host and localhost).
 // The relay itself (protocol, validation, batching) is in ./protocol.js, shared with the Cloudflare version.
 // It also answers the game's small API (./routes.js): the leaderboards, the visits… (kept in SCORES_FILE, by
-// default data/scores.json) and the characters one can talk to (/api/npc, when ANTHROPIC_API_KEY is set;
-// NPC_MODEL picks the model). ADMIN_KEY is the administrator's key (none: nobody is the administrator).
+// default data/scores.json), the page of the sponsors and what a search engine asks for first (./pages.js), and
+// the characters one can talk to (/api/npc, when ANTHROPIC_API_KEY is set; NPC_MODEL picks the model).
+// ADMIN_KEY is the administrator's key (none: nobody is the administrator).
 // The version online is read from dist/version.json (written by the build); BUILD_ID says it instead (tests).
 // FREE_ROOMS=1: the rooms by address (?room=a-name) are open where the owner decided nothing (tests, development).
 // ADDRESS_LIMITS=0: no limit on how many connections one address may have (tests that all come from one address).
@@ -25,6 +26,7 @@ import { restMailer } from './mail.js';
 import { googleConfig } from './google.js';
 import { turnstileConfig } from './turnstile.js';
 import { route, addBan } from './routes.js';
+import { PUBLIC_PAGES } from './pages.js';
 import { isUserRoom } from './urooms.js';
 import { knock, roomRules, settle, wardrobeOf } from './door.js';
 import { mayBeNamed } from './accounts.js';
@@ -296,6 +298,8 @@ async function onRequest(req, res) {
   if (pathname.startsWith('/api/') && pathname !== '/api/presence') return onApi(req, res, pathname, query);
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(req, res, 405, 'Method not allowed.\n', { Allow: 'GET, HEAD' });
   if (pathname === '/healthz') return reply(req, res, 200, 'ok');
+  // (the pages the server writes itself — the sponsors, robots.txt, the sitemap: pages.js — are answered as the API is)
+  if (PUBLIC_PAGES.includes(pathname)) return onApi(req, res, pathname, query);
   if (pathname === '/api/presence') {
     // ?room=x: head count of one room (the only form the Cloudflare version offers); otherwise the whole server
     const room = new URLSearchParams(query).get('room');

@@ -19,6 +19,14 @@ import { SPONSORS, sponsorId } from '../world/layout/sponsors.js';
 
 const DEMOS = new Set(SPONSORS.filter((s) => s.demo).map((s) => `village:${sponsorId(s)}`));
 
+// The same sponsors are listed on a page of the site, outside the game — plain HTML that search engines read, each
+// with a link to their site marked as paid (server/pages.js). What the game says of it to who is about to sponsor
+// something: that their link goes there too — and no more: being listed is not a promise of any ranking.
+/** Where the page of the sponsors is. */
+export const SPONSORS_PAGE = '/sponsors';
+/** The sentence the offers end with (a panel, a gondola, a beach hut, the backdrop). */
+export const ON_THE_PAGE = 'Your name and your link also go on the public page of the sponsors of the fair, on the web — a page search engines read too (the link is marked as sponsored, as they ask of paid links).';
+
 /** A sum in cents, as it is written: 2900 → "$29", 123456 → "$1,234.56". */
 export const dollars = (cents) => {
   const d = Math.floor(cents / 100), c = Math.round(cents % 100);
@@ -28,7 +36,7 @@ export const dollars = (cents) => {
 /** Where a place is, in a few words. games: { key → the name of the game }. '' for what is no sponsor's place. */
 export function placeWords(id, games = {}) {
   const [type, sub] = String(id).split(':');
-  if (type === 'board') return games[sub] || 'A game of the fair';
+  if (type === 'board') return games[sub] || games[String(sub).replace(/-\d+$/, '')] || 'A game of the fair'; // (board:sky-2 … -5: the other places of a big attraction)
   if (type === 'gondola') return `Gondola ${sub}`;
   if (type === 'hut') return `Beach hut ${sub}`;
   if (type === 'tarp') return `The backdrop of ${games[sub] || 'the shooting gallery'}`;

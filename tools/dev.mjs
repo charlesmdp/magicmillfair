@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { PUBLIC_PAGES } from '../server/pages.js'; // (the pages the server writes itself: the sponsors, robots.txt, the sitemap)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RELAY_PORT = process.env.RELAY_PORT || '8787';
@@ -16,7 +17,7 @@ relay.on('exit', (code) => { if (code) console.error(`The presence relay stopped
 
 const server = await createServer({
   root: ROOT,
-  server: { proxy: { '/ws': { target: `ws://127.0.0.1:${RELAY_PORT}`, ws: true }, '/api': `http://127.0.0.1:${RELAY_PORT}` } },
+  server: { proxy: { '/ws': { target: `ws://127.0.0.1:${RELAY_PORT}`, ws: true }, '/api': `http://127.0.0.1:${RELAY_PORT}`, ...Object.fromEntries(PUBLIC_PAGES.map((page) => [page, `http://127.0.0.1:${RELAY_PORT}`])) } },
 });
 await server.listen();
 server.printUrls();

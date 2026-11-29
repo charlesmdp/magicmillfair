@@ -335,6 +335,10 @@ html, body {
   #ui .help-orka-go { display: none; }
 }
 .version { margin-top: 12px; font-size: 11px; letter-spacing: 0.03em; color: var(--ink-soft); opacity: 0.65; font-variant-numeric: tabular-nums; }
+/* (under it, two links to the pages of the site that are not the game: its sponsors, its figures) */
+.gate-links { margin: 5px 0 0; font-size: 11px; color: var(--ink-soft); opacity: 0.8; }
+.gate-links a { color: inherit; text-underline-offset: 2px; }
+.gate-links a:hover, .gate-links a:focus-visible { color: var(--accent); }
 .keys { margin-top: 14px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.6; text-align: center; }
 kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); font: inherit; font-size: 11.5px; }
 
@@ -989,6 +993,7 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
   .card.ready .subtitle { display: none; }
   .card.ready .form { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
   .card.ready .version { grid-column: 1 / span 2; margin-top: 8px; text-align: center; }
+  .card.ready .gate-links { grid-column: 1 / span 2; margin-top: 2px; text-align: center; }
   .card.ready .tape { grid-column: 1 / span 2; margin-bottom: -12px; }
   .card.ready .form label { margin: 8px 0 5px; }
   .card.ready .form label:first-child { margin-top: 0; }

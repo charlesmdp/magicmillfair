@@ -23,6 +23,8 @@
 //   the shop and the sponsors: /api/shop, /api/checkout, /api/stripe/webhook, /api/sponsor(s), /api/logo (see shop.js)
 //   POST /api/sponsor/peek { url }            what a sponsor's own site says of itself: a name, a line, an icon (peek.js)
 //   GET  /api/villages, POST /api/villages/visit   how many people visited each sky village (villages.js)
+//   GET  /sponsors, /robots.txt, /sitemap.xml    pages for everybody, search engines included: every sponsor with a
+//                                             link to their site, and what a crawler asks for first (pages.js)
 //
 // req: { method, path, query (URLSearchParams), body (object | null), client (address), admin (boolean: the
 //        owner's key came with the request), bearer (the key that came, for those the owner has named),
@@ -60,6 +62,7 @@ import { BOARDS as GAME_NAMES, PRICES } from './catalog.js';
 import { uroomsRoute, memberOf, userRoom, userRoomsOn, isUserRoom } from './urooms.js';
 import { salesRoute } from './sales.js';
 import { villagesRoute } from './villages.js';
+import { pagesRoute } from './pages.js';
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
 
@@ -99,6 +102,9 @@ function newEra(ctx) {
 
 export async function route(req, ctx) {
   const { method, path, query, body, client } = req, now = ctx.now();
+  // (the pages for everybody — the sponsors, robots.txt, the sitemap: nobody's key is looked at for them — pages.js)
+  const page = await pagesRoute(req, ctx);
+  if (page) return page;
   // (every e-mail leaves by one door, whoever sends it: its switch, the owner's words, the list of what left — mails.js)
   mailDoor(ctx);
   const limited = (name) => !allowed(ctx.limiter, name, client, now);

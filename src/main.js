@@ -10,7 +10,7 @@ import { HATS } from './player/Cosmetics.js';
 import { ITEMS, PAINTS, TRAILS, itemOf, packKit, PASS, SIZES, SIZE, SIZE_SCALE, sizeOf, FREE_COLORS } from '../server/items.js';
 import { nameOk } from '../server/decency.js';
 import { BOARDS as GAME_NAMES } from '../server/catalog.js';
-import { rankSponsors, dollars, siteWords } from './app/thanks.js';
+import { rankSponsors, dollars, siteWords, SPONSORS_PAGE, ON_THE_PAGE } from './app/thanks.js';
 import { oasisPicture, OASIS_ROBOT } from './ui/OasisPicture.js';
 import { drawSponsor } from './world/zones/games/Boards.js';
 import { ShopView } from './ui/ShopView.js';
@@ -1118,7 +1118,7 @@ async function boot() {
     const rows = rankSponsors(shop.slots, GAME_NAMES);
     if (!rows.length) { hud.note('Nobody sponsors the fair yet. The Trading Post is at the foot of the pier: the first name cut here could be yours.', 7000); return; }
     // (a list one reads: each with its logo, its name and the line under it, where it is, what it put in — Hud.thanks)
-    hud.thanks('Thanks to them, the game is free', `${rows.length === 1 ? 'One sponsor keeps' : `${rows.length} sponsors keep`} Atomic Oasis free for everybody — the most generous first. Pick one to open its site: it is counted for them.`, rows)
+    hud.thanks('Thanks to them, the game is free', `${rows.length === 1 ? 'One sponsor keeps' : `${rows.length} sponsors keep`} Atomic Oasis free for everybody — the most generous first. Pick one to open its site: it is counted for them. They are on the web too: ${location.host}${SPONSORS_PAGE}`, rows)
       .then((i) => { if (i === null) return; const r = rows[i]; if (r.url) { visitSponsor(r.first, r.url); setTimeout(() => refreshShop(), 1500); } else hud.note(`${r.name} gave no site.`, 4000); });
   };
   world.actionSources.push((p) => { const w = world.games.thanks; return w && Math.abs(p.pos.y - data.heightAt(p.pos.x, p.pos.z)) < 1.5 && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < 13 * 13 ? { label: 'The sponsors and their sites', run: openThanks } : null; });
@@ -1284,7 +1284,7 @@ async function boot() {
    */
   const sponsorOffer = async (id, what, cents) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
-    const got = await hud.form(`Buy ${what}`, `${price(cents)}, once, and it is yours for good — nothing to renew, nothing to stop: your name, a line under it, your logo and a link, shown to every visitor. Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
+    const got = await hud.form(`Buy ${what}`, `${price(cents)}, once, and it is yours for good — nothing to renew, nothing to stop: your name, a line under it, your logo and a link, shown to every visitor. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
       sponsorFields(), `Go to payment · ${price(cents)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     hud.note('Opening the payment page…', 8000);
@@ -1300,7 +1300,7 @@ async function boot() {
     const place = places.get(id), view = shop.slots[id], least = shop.least(id);
     const shared = rot ? ` Up to ${rot.ids.length} sponsors: the highest bid has the panel over the board of scores, and all ${rot.ids.length} are on the board beside it — ${rot.ids.filter((k) => !shop.slots[k]).length} of the places are free.` : '';
     const got = await hud.form(`Sponsor ${GAME_NAMES[gameOf(id)] || place.what}`,
-      `${view ? `${rot ? 'Its five places are taken; the least paid for went for' : 'Its sponsor paid'} ${price(view.bid || 0)}: bid at least ${price(least)} and ${rot ? 'that place' : 'the panel'} is yours.` : `${rot ? 'A place is free' : 'Nobody sponsors it yet'}: the first bid is ${price(least)}.`}${shared} You pay once and keep the panel — your name, a line, your logo, a link — until somebody bids more. That day you are refunded in full, automatically, and they take your place. Say what it should show, then pay: it goes up the moment you are back.`,
+      `${view ? `${rot ? 'Its five places are taken; the least paid for went for' : 'Its sponsor paid'} ${price(view.bid || 0)}: bid at least ${price(least)} and ${rot ? 'that place' : 'the panel'} is yours.` : `${rot ? 'A place is free' : 'Nobody sponsors it yet'}: the first bid is ${price(least)}.`}${shared} You pay once and keep the panel — your name, a line, your logo, a link — until somebody bids more. That day you are refunded in full, automatically, and they take your place. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back.`,
       [...sponsorFields(), { key: 'bid', label: `Your bid, in US dollars (at least ${price(least)})`, value: String(least / 100), max: 9 }], 'Go to payment');
     if (!got) return;
     const bid = Math.round(Number(String(got.bid).replace(',', '.').replace(/[^0-9.]/g, '')) * 100);
@@ -1672,6 +1672,8 @@ async function boot() {
       const more = plateWall?.on ? plateWall.count : 0, taken = Array.from({ length: plaques.count + more }, (_, k) => `plaque:${k + 1}`).filter((id) => shop.slots[id]).length;
       extras.push({ title: 'A plaque for a companion', text: `For your companion — here with you, or missed. ${plaques.count} brass plates round the golden dog${more ? ` and ${more} more on the wall of the companions round it` : ''}, ${taken} of them taken${shop.open ? ` · ${price(shop.prices.plaque)}, once` : ''}. They are chosen on the spot: swim north along the cliffs to the Golden Cove, then climb.`, act: null });
     }
+    // (every sponsor is also on a page of the site, with a link to their site — one that search engines read: server/pages.js)
+    extras.push({ title: 'On the web, too', text: 'Every sponsor of the fair is listed on its public page of sponsors, with a link to their site: a plain web page that anybody can open, and search engines read.', act: { label: 'See the page', run: () => window.open(SPONSORS_PAGE, '_blank', 'noopener') } });
     sponsorsView.open({ cards, wheel: { cards: cars, of: gondolas.length }, beach: { cards: huts, of: hutList.length }, extras, note: shop.open ? '' : 'The shop is not open yet: sponsoring starts soon. Meanwhile, here is every game and who sponsors it.' });
     audio.play('pick');
   };

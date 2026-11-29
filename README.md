@@ -92,7 +92,8 @@ The same tab has a **Run workflow** button to deploy the current state without p
 password of sorts — anyone who has it can start builds: keep it in the secret, never in a file.
 
 What runs at Cloudflare: the files of the site are served directly; `cloudflare/worker.js` only answers the
-multiplayer and the small API of the game. Each room is a *Durable Object* running exactly the same relay as
+multiplayer, the small API of the game and three pages it writes itself (`/sponsors`, `/robots.txt`,
+`/sitemap.xml`: see *The page of the sponsors, on the web*). Each room is a *Durable Object* running exactly the same relay as
 the Node server (`server/protocol.js`), and it **goes to sleep as soon as nobody moves**: visitors stay
 connected, but the room no longer consumes anything. One more object of the same kind is the game's
 notebook: it keeps the leaderboards and how many days in a row each device has come back — all this game
@@ -865,6 +866,30 @@ page. The list at its foot ("The sponsors and their sites", `Hud.thanks`) is one
 sponsor, the most generous first — its rank (the first three in gold, silver and bronze), its logo or its
 initials on a colour of their own, its name and the line under it, where it is and its site, what it put in.
 
+**The page of the sponsors, on the web** (`/sponsors`: `server/pages.js`). *Does sponsoring something in the game
+give a company a backlink?* Before this page, no: the sponsors' links were all inside the game — painted in 3D,
+opened by a script — or in its JSON API, and a search engine follows none of those. Now every sponsor the wall
+thanks (the same list in the same order, from what `GET /api/shop` shows a visitor: `liveSlots` in
+`server/shop.js` — not the plaques, not a sponsor kept out in silence) is on a page the server writes in plain
+HTML: its logo (the picture of its place, `/api/logo`), its name as a link to its site, its line, where it is —
+and a link back to the game. **Every link there says it was paid for** — `rel="sponsored noopener"` —, as Google
+asks of paid links: a paid link that does not say so risks a penalty for both sites, the one that sells it and
+the one that buys it. So it is an honest backlink — a link from a public page that people follow and search
+engines read and crawl, which brings visits (the sites linked to are told the visit came from the fair: the
+address of the site, `Referrer-Policy: strict-origin-when-cross-origin`) and makes the sponsor's site known to
+them — not a vote that lifts it in their results, and the game promises none. Every offer says it: the panel of a
+game, a gondola, a beach hut, the backdrop end with "Your name and your link also go on the public page of the
+sponsors…" (`ON_THE_PAGE` in `src/app/thanks.js`), the board of a village for sale has a line of it
+(`VILLAGE_PERKS`), and the Trading Post a card, *On the web, too*, that opens the page. It is linked from the gate
+of the game (`index.html`: the one link a crawler sees there, with the figures), from the Trading Post and from
+the list at the foot of the wall of thanks. It runs no script, loads nothing but the fair's own pictures, and may
+be kept five minutes (`Cache-Control: public, max-age=300`: a new sponsor shows within that — on Cloudflare the
+Worker answers it from Cloudflare's cache meanwhile, whatever follows a `?`, so that a crawler that comes back
+does not wake the notebook). With it, at the root of the site: `robots.txt` (everything may be read but `/api/`
+and `/admin`) and `sitemap.xml` (the game, its sponsors, its figures, by their whole address). On Cloudflare the
+files of the site are served before the Worker: these three paths are named in `run_worker_first`
+(`wrangler.jsonc`), and `tools/dev.mjs` hands them to the local server.
+
 **Twenty-five relics** of the world before stand all over the valley (`Relics.js`; where: `RELICS` in `layout.js`
 — a wish, and the nearest free ground is taken: dry, level, off the paths, clear of the trees and of what is
 built; or `by` a path: so far along it, so many metres to its side): a road sign whose evacuation route
@@ -1235,6 +1260,7 @@ server/stats.js            the game in figures: sums only (the lab's)
 server/people.js           the owner's list of everybody who has an account, and what is known of who has none
 server/mail.js  mails.js   the e-mails: the words of each (a table the owner can change), and the one door they leave by — its
                            switches, the owner's words, the list of what left (the tab "E-mails" of the back office)
+server/pages.js            the pages for everybody, search engines included: the sponsors with a link each, robots.txt, the sitemap
 public/admin/              the back office: a page of plain files that asks everything of the API
 public/opendata/           the page of the figures (the lab's)
 lab/                       the lab: its pages, its notes (BRIEF.md, INTEGRATION.md), its own server
@@ -1950,8 +1976,8 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 |---|---|
 | `npm run bake` | bakes the world, the statue and the textures again |
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
-| `npm test` | 301 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a sky village bought and dressed with a logo — the demonstration filled in by the administrator — and the visits of the villages, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended; the check that one is a person, against a stand-in for Cloudflare's `siteverify`: no token, a bad one, one of another site or action, one used twice, Cloudflare out of reach), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
-| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (231 in all) |
+| `npm test` | 301 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a sky village bought and dressed with a logo — the demonstration filled in by the administrator — and the visits of the villages, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended; the check that one is a person, against a stand-in for Cloudflare's `siteverify`: no token, a bad one, one of another site or action, one used twice, Cloudflare out of reach), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed), the page of the sponsors (plain HTML, every link marked as paid, every word escaped, no plaque, kept five minutes; robots.txt, the sitemap) |
+| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache, the page of the sponsors answered from the cache (231 in all) |
 | `node tools/scores-test.mjs` | the boards of scores against a class, a script and a forger, without a server or a browser (the game's own `route()` over a store in memory, the real limiter, a clock moved by hand): thirty pupils behind one address get every game of an hour on the boards while one browser is held to its own budget; no claim for a score the server does not believe, and a claim or the note of a run good in its own browser alone; places six to ten played again; under each board's floor a score refused, better than its bots kept for the owner (Still Humming: the pace of its finds); then the page's side — a score the fair is too busy for sent again by itself and told, a page loaded again meanwhile included, a refusal with its reason, no board drawn from the browser's own lists (17 checks) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
 | `node tools/extras-test.mjs`, `node tools/slide-test.mjs`, `node tools/pond-test.mjs`, `node tools/boats-test.mjs`, `node tools/hill-test.mjs`, `node tools/crack-test.mjs`, `node tools/hollow-test.mjs`, `node tools/games-test.mjs` | the lab's own checks of its extras and of each of its games — the last one plays them in the running game, in a browser (see `lab/INTEGRATION.md`) |
