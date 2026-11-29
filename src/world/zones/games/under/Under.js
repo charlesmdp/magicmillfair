@@ -35,7 +35,12 @@ export const LIFT = { x: -47, z: -17, pad: 4.5, cage: 2.4, shaft: 3 };
 const TURN = (6 * Math.PI) / 180;
 export const SCREEN = { x: -55.5, z: -10.5, yaw: Math.atan2(-Math.sin(TURN), -Math.cos(TURN)), watch: { x: -55.5, z: -17, r: 9 } };
 export const SEATS = [[-59.5, -18.5], [-55.5, -19], [-51.5, -18.6]];
-export const MARQUEE = { x: -49.5, z: -13, yaw: Math.atan2(-Math.SQRT1_2, -Math.SQRT1_2) };
+/**
+ * The marquee: east of the collar, by its steps, before the winch house, facing north-north-west — to whoever stands at
+ * the cage's door and to the path from the arrival; read from the plaza's side too (both faces). (The spec had it at
+ * (−49.5, −13), behind the cage: from its door only a corner showed past the headframe's leg.)
+ */
+export const MARQUEE = { x: -42.3, z: -18.2, yaw: Math.atan2(-Math.sin(Math.PI / 8), -Math.cos(Math.PI / 8)) };
 export const WINCH = { x: -43.5, z: -14 };
 /** Its board of scores (§14: main.js stands it where the game says), its face to the path, west of the seats. */
 export const BOARD = { x: -67, z: -17.5, yaw: Math.PI };
