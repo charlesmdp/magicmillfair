@@ -6,10 +6,18 @@
 // of five can with them, the coyote time and the jump kept a moment; climbing; a hazard sends one back to the last
 // safe spot and what one touched goes back to its place; the save is read back as it was written, and one that
 // cannot be read starts the cave anew; the cave's own player goes down to the spring legs and back out of the cave.
+// The eight abilities, each in numbers and each gate with the line it says (§5, §16.1.2): the umbrella's glide and
+// the warm grating, the lamp's dark zones and photocells, the crank's shutter, valve and lift, hanging from iron,
+// swimming, a vine, the counter's ticks and digging; what moves on the clock, and the windows the jets and the
+// crusher leave. The search of §16.1.3 (search.js: the game's own step, places × programs, in rounds): check A — the
+// cave can be finished —, check B — each ability is needed, the things lost the judge's —, check C — no order of play
+// traps anyone. The cave's own bot plays a fresh cave to the switch (its time, its pace), and a clumsy one shows that
+// hazards end nothing and that no gate opens without its key. With --full, the ten runs of the search again without
+// its memo (every program played anew), which must give the very same rounds (some ten minutes more).
 // Then in the running game (a headless browser): with its switch off nothing of it is in the world; switched on,
 // the headframe stands by the valley path, its cage says "Take the lift down", a run starts, the bot plays the
 // first stretch, what it found is kept when it comes back up and down again, and the world is left as it was.
-// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--skew=4000] [--shots=<folder>]
+// usage: node tools/under-test.mjs [--no-browser] [--no-duo] [--duo-only] [--full] [--skew=4000] [--shots=<folder>]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,12 +25,13 @@ import { check, done } from './lib/check.mjs';
 import { stubOutside } from './lib/outside.mjs';
 import * as R from '../src/world/zones/games/under/rules.js';
 import * as W from '../src/world/zones/games/under/wire.js';
+import * as SR from '../src/world/zones/games/under/search.js';
 import { PAGES, SIGNS, ABILITIES, REGIONS, SCREEN, lineWidth, LINE_PX } from '../src/world/zones/games/under/rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const { UNDER: U, ROOMS, ROOM, OBJECTS, THINGS, RW, RH } = R;
-const TS = U.tile;
+const TS = U.tile, BH = U.body.h;
 
 // ------------------------------------------------------------------------------------------------- the rooms
 {
@@ -122,6 +131,189 @@ const play = (room, x, y, p, drive, n = 600, stop = null) => {
   for (let i = 0; i < 120 * 90 && !run.up; i++) { t += 1 / 120; for (const e of R.advance(run, t, (r) => bot.input(r))) if (e.type === 'take') found.push(e.kind); }
   const rooms = ROOMS.filter((r) => (run.p.seen >> r.n) & 1).map((r) => r.id).join(' ');
   check('the bot goes down A1 to A4, takes the spring legs, climbs the Sinkhole\'s three steps and its hole, and leaves by the ladder of A1 — without a slip', run.up && found.includes('1') && run.slips === 0 && rooms === 'A1 A2 A3 A4', { seconds: (t - 1000).toFixed(1), found: found.join(''), rooms, slips: run.slips });
+}
+
+// ------------------------------------------------------------------------------------------- the eight abilities
+// (§5 and §16.1.2: each in numbers, each with the line its gate says without it)
+const NOI = () => ({ dir: 0, jump: false, up: false, down: false });
+/** A run whose robot stands at room px (x, y) of a room, with some of the eight (their digits). */
+const runAt = (room, x, y, kinds = [], extra = null) => {
+  const save = R.freshSave();
+  for (const k of kinds) { const t = THINGS.find((q) => q.kind === k); save.rooms[t.room] |= 1 << t.k; }
+  extra?.(save);
+  save.at = { room, x, y };
+  return R.newRun(save, 3000);
+};
+/** Steps a run `n` times with an input (↑ used on the first, as the game does on a press): the events of these steps. */
+const stepRun = (run, inp, n = 1, useIt = false) => { const evs = []; for (let i = 0; i < n; i++) { R.advance(run, (run.k + 1.5) * U.step, (r) => { if (useIt && i === 0) r.used = R.use(r); return inp; }); evs.push(...run.events); } return evs; };
+const lines = (evs) => evs.filter((e) => e.type === 'gate').map((e) => e.line);
+const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.originOf(ROOM[room].n).y + r * TS });
+{
+  // the umbrella: held while falling, a glide of 28 px/s; over a warm grating, a rise of 110 px/s
+  const fall = (kinds) => { const o = at('A4', 12, 4), b = R.bodyAt(o.x + 4, o.y, 'free'), env = R.envOf(withGear(...kinds)); b.ground = false; for (let i = 0; i < 60; i++) R.step(b, { ...NOI(), jump: true }, env); return b; }; // (half a second: in the air yet)
+  const glide = fall(['1', '2']), plain = fall(['1']);
+  const vent = (kinds) => { const o = at('C2', 26, 14), b = R.bodyAt(o.x + 4, o.y, 'free'), env = R.envOf(withGear(...kinds)); b.ground = false; b.vy = 10; let low = 0; for (let i = 0; i < 80; i++) { R.step(b, { ...NOI(), jump: true }, env); low = Math.min(low, b.vy); } return low; };
+  check('the umbrella: held while falling it opens and brakes the fall to 28 px/s (without it: 200 px/s); over a warm grating (C2) it rises at 110 px/s', Math.abs(glide.vy - U.glide) < 1e-9 && glide.umb && plain.vy === U.maxFall && Math.abs(vent(['1', '2']) + U.ventRise) < 1e-9 && vent(['1']) >= 0, { glide: glide.vy, without: plain.vy, rise: vent(['1', '2']) });
+}
+{
+  // the head lamp: a dark zone turns one back without it ("Too dark…"), not with it; a photocell door opens for good within 40 px of it
+  const dark = (kinds) => { // (from its lit east end into the dark over its floor — the live coils start at column 22)
+    const run = runAt('B4', 26 * TS + 4, 14 * TS, kinds), o = R.originOf(ROOM.B4.n), evs = [];
+    for (let i = 0; i < 150; i++) evs.push(...stepRun(run, { ...NOI(), dir: run.b.x - o.x > 23 * TS + 4 ? -1 : 0 }));
+    return { hurt: evs.filter((e) => e.type === 'hurt').map((e) => e.kind), lines: lines(evs), x: run.b.x - o.x, dark: R.darkAtRoom(ROOM.B4.n, run.b.x - o.x, run.b.y - o.y) };
+  };
+  const no = dark(['1']), yes = dark(['1', '3']);
+  const door = (() => { const run = runAt('C1', 9 * TS + 4, 11 * TS, ['1', '3']), k = R.objectOfKind(ROOM.C1.n, 'D'); let opened = null; for (let i = 0; i < 200 && opened === null; i++) { const before = R.has(run.p, ROOM.C1.n, k); stepRun(run, { ...NOI(), dir: 1 }); if (!before && R.has(run.p, ROOM.C1.n, k)) opened = run.b.x - R.originOf(ROOM.C1.n).x; } return { opened, gap: opened === null ? null : 15 * TS - opened, solid: run.env.solid(R.originOf(ROOM.C1.n).x / TS + 15, R.originOf(ROOM.C1.n).y / TS + 9) }; })();
+  check('the head lamp: B4\'s dark half turns the robot back without it ("Too dark to go on…"), and lets it in with it; C1\'s photocell door opens for good as the lamp comes within 40 px of it', no.hurt[0] === R.HAZARD.dark && no.lines.includes('dark') && !yes.hurt.length && yes.dark && door.gap !== null && door.gap <= U.lamp.door && door.gap > U.lamp.door - 1 && !door.solid, { without: no, with: yes, door });
+}
+{
+  // the crank: A2's shutter (and its wheel), the valve of D2's steam wall, the lift — 18 tiles in 3 s, the rider carried
+  const shutter = (kinds) => { const run = runAt('A2', 29 * TS + 4, 14 * TS, kinds); const evs = stepRun(run, NOI(), 1, true); stepRun(run, NOI(), 70); return { used: run.used, lines: lines(evs), open: R.has(run.p, ROOM.A2.n, R.objectOfKind(ROOM.A2.n, 'h')) }; };
+  const s0 = shutter(['1']), s1 = shutter(['1', '4']);
+  const valve = (() => { const run = runAt('D2', 18 * TS + 4, 14 * TS, ['1', '3', '4']), o = R.originOf(ROOM.D2.n); const before = run.env.hazardAt(o.x / TS + 25, o.y / TS + 13); stepRun(run, NOI(), 1, true); stepRun(run, NOI(), 70); return { used: run.used, before, after: run.env.hazardAt(o.x / TS + 25, o.y / TS + 13) }; })();
+  const lift = (() => { const run = runAt('C3', 13 * TS + 4, 14 * TS, ['1', '4']); stepRun(run, NOI(), 2); const used = R.use(run); let n = 0; while (run.lift.v && n < 1000) { stepRun(run, NOI()); n++; } return { used, steps: n, y: run.lift.y, rider: run.b.y, ground: run.b.ground, room: ROOMS[run.room].id }; })();
+  check('the crank: without it A2\'s shutter says "A socket for a crank…"; with it ↑ opens its group for good; D2\'s wheel turns the valve and its steam wall stops', s0.used === 'need' && s0.lines.includes('crank') && !s0.open && s1.used === 'open' && s1.open && valve.used === 'valve' && valve.before === R.HAZARD.steam && valve.after === 0, { without: s0, with: s1, valve });
+  check('…and ↑ standing on the lift sends it to its other stop: 18 tiles in 3 s (360 steps), the rider carried down into the Service Shaft', lift.used === 'ride' && Math.abs(lift.steps - 360) <= 1 && lift.y === R.LIFT.bottom && Math.abs(lift.rider - R.LIFT.bottom) < 1e-6 && lift.ground && lift.room === 'C5' && R.LIFT.bottom - R.LIFT.top === 18 * TS, lift);
+}
+{
+  // the magnet hands: a head that hits riveted iron while rising hangs there (without them: "Riveted iron…"); along it at 48 px/s
+  const hit = (kinds) => { const run = runAt('E2', 9 * TS + 4, 14 * TS, kinds); const evs = stepRun(run, { ...NOI(), jump: true }, 30); return { mode: run.b.mode, lines: lines(evs) }; };
+  const m0 = hit(['1']), m1 = hit(['1', '5']);
+  const along = (() => { const o = at('E4', 10, 9), env = R.envOf(withGear('1', '5')), b = R.bodyAt(o.x + 4, o.y + BH, 'hang'); const x0 = b.x; for (let i = 0; i < 120; i++) R.step(b, { ...NOI(), dir: 1 }, env); return { moved: b.x - x0, mode: b.mode }; })();
+  check('the magnet hands: a jump into E2\'s test iron hangs from it with them, and bumps without ("Riveted iron. If only I could stick to it."); hanging, ← → go along it at 48 px/s (E4)', m1.mode === 'hang' && m0.mode !== 'hang' && m0.lines.includes('iron') && Math.abs(along.moved - U.hang) < 1e-6 && along.mode === 'hang', { without: m0, with: m1, along });
+}
+{
+  // the sealed casing: water shorts the robot without it ("Water and robots do not mix…"); with it, 56 px/s, a stroke −120
+  const dip = (kinds) => { const run = runAt('E4', 2 * TS + 4, 12 * TS, kinds); const evs = stepRun(run, { ...NOI(), dir: 1 }, 90); return { hurt: evs.filter((e) => e.type === 'hurt').map((e) => e.kind), lines: lines(evs), mode: run.b.mode }; };
+  const w0 = dip(['1']), w1 = dip(['1', '6']);
+  const o = at('E4', 12, 17), env = R.envOf(withGear('1', '6'));
+  const across = R.bodyAt(o.x + 4, o.y, 'swim'); across.ground = false; across.y -= 2;
+  for (let i = 0; i < 60; i++) R.step(across, { ...NOI(), dir: 1 }, env);
+  const up = R.bodyAt(o.x + 4, o.y - 2, 'swim'); up.ground = false;
+  for (let i = 0; i < 20; i++) R.step(up, { ...NOI(), up: true }, env);
+  const stroke = R.bodyAt(o.x + 4, o.y - 2, 'swim'); stroke.ground = false; R.step(stroke, { ...NOI(), jump: true }, env);
+  check('the sealed casing: E4\'s water shorts the robot without it ("Water and robots do not mix…"); with it one swims — 56 px/s across and up, a stroke of 120 px/s', w0.hurt[0] === R.HAZARD.water && w0.lines.includes('water') && !w1.hurt.length && w1.mode === 'swim' && Math.abs(across.vx - U.swim.speed) < 1e-9 && Math.abs(up.vy + U.swim.speed) < 1e-9 && Math.abs(stroke.vy + U.swim.stroke) < 1e-9, { without: w0, with: w1.mode, across: across.vx, up: up.vy, stroke: stroke.vy });
+}
+{
+  // the bean seeds: ↑ by soft soil — without them "Soft soil…"; with them a vine grows in 1 s, a ladder, 16 tiles at the most
+  const plant = (kinds) => { const run = runAt('A3', 10 * TS + 4, 17 * TS, kinds), o = R.originOf(ROOM.A3.n); const evs = stepRun(run, NOI(), 1, true); const at1 = run.env.ladder(o.x / TS + 10, o.y / TS + 16); stepRun(run, NOI(), 125); return { used: run.used, lines: lines(evs), before: at1, after: run.env.ladder(o.x / TS + 10, o.y / TS + 16), vine: run.env.vines.map((v) => v.ty - v.top) }; };
+  const v0 = plant(['1']), v1 = plant(['1', '7']);
+  const g2 = withGear('1', '7', '8'); R.setObject(g2, ROOM.G1.n, R.objectOfKind(ROOM.G1.n, 'x')); R.setObject(g2, ROOM.G2.n, R.objectOfKind(ROOM.G2.n, '*'));
+  const into = R.envOf(g2).vines.find((v) => v.room === ROOM.G2.n), top = into && { room: ROOMS[R.roomOfTile(into.tx, into.top)].id, row: into.top % RH, free: !R.envOf(g2).solid(into.tx, into.top - 1) };
+  check('the bean seeds: without them A3\'s soil says "Soft soil. Something could grow here."; with them ↑ grows a vine in 1 s, a ladder up to the roots\' crown — 16 tiles; G2\'s grows up into G1 and stops at 16 tiles though the shaft goes on', v0.used === 'need' && v0.lines.includes('soil') && v1.used === 'plant' && !v1.before && v1.after && v1.vine[0] === 16 && into && into.ty - into.top === U.vine.max && top.room === 'G1' && top.free, { without: v0, with: v1, g2: top });
+}
+{
+  // the Geiger counter: it ticks 1 + 15·(1 − d/96)² a second for what is buried within 96 px; ↑ digs it — without it "It sounds hollow."
+  const dig = (kinds) => { const run = runAt('A1', 9 * TS + 4, 15 * TS, kinds); const n0 = R.foundOf(run.p), evs = stepRun(run, NOI(), 1, true); stepRun(run, NOI(), 70); return { used: run.used, lines: lines(evs), found: R.foundOf(run.p) - n0 }; };
+  const d0 = dig(['1']), d1 = dig(['1', '8']);
+  const far = R.geigerAt(R.bodyAt(at('A1', 15, 15).x + 4, at('A1', 15, 15).y), withGear('8')), d = Math.hypot(6 * TS, 2), want = 1 + 15 * (1 - d / U.geiger.range) ** 2;
+  const none = R.geigerAt(R.bodyAt(at('A1', 26, 15).x + 4, at('A1', 26, 15).y - 30), withGear('8'));
+  check('the Geiger counter: within 96 px of A1\'s buried cog it ticks 1 + 15·(1 − d/96)² a second, silent beyond; ↑ by it digs it up in 0.5 s and it is taken — without it "It sounds hollow."', d0.used === 'need' && d0.lines.includes('hollow') && d0.found === 0 && d1.used === 'dig' && d1.found === 1 && far && Math.abs(far.d - d) < 1e-9 && Math.abs(far.rate - want) < 1e-9 && !far.dig && none === null, { without: d0, with: d1, ticks: far && +far.rate.toFixed(3) });
+}
+{
+  // the clock (§16.1.8): what moves by itself, twice, gives the same; a period later, the same; the jets' phases by their rank
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let ok = true;
+  for (let t = 1000; t < 1060; t += 0.37) { const D2 = ROOM.D2.n, D4 = ROOM.D4.n, B1 = ROOM.B1.n; if (!same(R.movingAt(D2, t), R.movingAt(D2, t)) || !same(R.movingAt(D2, t).map((m) => m.on), R.movingAt(D2, t + 2.8).map((m) => m.on)) || Math.abs(R.movingAt(D4, t).find((m) => m.kind === 'crusher').y - R.movingAt(D4, t + 3).find((m) => m.kind === 'crusher').y) > 1e-6 || !same(R.movingAt(B1, t).map((m) => m.on), R.movingAt(B1, t + 2.8).map((m) => m.on))) ok = false; }
+  const phases = R.JETS.map((j) => `${ROOMS[j.room].id}:${+j.phase.toFixed(2)}`).join(' ');
+  check('the clock: movingAt(room, t) twice gives the same, and the same a period later (the jets 2.8 s, the crusher 3 s); the jets\' phases are their rank × 0.9 s, B1\'s two then D2\'s three', ok && phases === 'B1:0 B1:0.9 D2:1.8 D2:2.7 D2:3.6', phases);
+  // the hazards on the clock (§16.1.3): every jet and the crusher leave a window of at least 1.2 s, and a safe tile within 3 tiles on each side
+  const all = withGear('1', '2', '3', '4', '5', '6', '7', '8'), env = R.envOf(all);
+  const standing = (tx, ty) => { if (!(env.solid(tx, ty) || env.oneWay(tx, ty))) return false; const x = tx * TS + 4, y = ty * TS; for (let r = Math.floor((y - 12) / TS); r <= Math.floor((y - 1e-6) / TS); r++) if (env.solid(tx, r)) return false; return !env.hurts(x - 3, y - 12, x + 3, y) && !SR.inSweep(x - 3, y - 12, x + 3, y); };
+  const windows = [];
+  const longest = (hurtAt, period) => { let best = 0, run = 0; const n = Math.round(period / U.step) * 2; for (let i = 0; i < n; i++) { if (hurtAt(i * U.step)) run = 0; else { run++; best = Math.max(best, run); } } return Math.min(best, n / 2) * U.step; };
+  for (const j of R.JETS) {
+    const x = j.tx * TS + 4, y = j.ty * TS;
+    const w = longest((t) => { env.t = t; return env.hurts(x - 3, y - 12, x + 3, y) !== 0; }, U.jets.on + U.jets.off);
+    const sides = [-1, 1].map((s) => [1, 2, 3].some((d) => standing(j.tx + s * d, j.ty)));
+    windows.push({ at: `${ROOMS[j.room].id} ${j.c},${j.r}`, window: +w.toFixed(3), safe: sides.every(Boolean) });
+  }
+  { const C = R.CRUSHER, f = C.top1 / TS + 2; for (const tx of [C.tx, C.tx + 1]) { const x = tx * TS + 4, y = f * TS; const w = longest((t) => { env.t = t; return env.hurts(x - 3, y - 12, x + 3, y) !== 0; }, U.crusher.period); const sides = [-1, 1].map((s) => [1, 2, 3].some((d) => standing((s < 0 ? C.tx : C.tx + 1) + s * d, f))); windows.push({ at: `${ROOMS[C.room].id} crusher ${tx % RW}`, window: +w.toFixed(3), safe: sides.every(Boolean) }); } }
+  env.t = null;
+  check('the hazards on the clock: each steam jet and the crusher leave a window of at least 1.2 s to pass, and a safe tile to wait on within 3 tiles on each side', windows.length === 7 && windows.every((w) => w.window >= 1.2 && w.safe), windows);
+}
+
+// ------------------------------------------------------------------------------------------------ the search
+// §16.1.3: places × programs played through the game's own step, in rounds, from A1 with nothing (search.js). The keys
+// of §7 (what a thing needs beyond entering its room), and what each room takes to enter, as the spec's table has them.
+const KEYS7 = { 'A1 2,5': 'S', 'A1 9,14': 'G', 'A2 29,5': 'S', 'A2 2,7': 'U', 'A2 8,13': 'G', 'A2 18,16': 'W', 'A3 8,3': 'V', 'A3 16,11': 'S', 'A3 1,16': 'L', 'A4 9,6': 'S', 'B1 3,10': 'G', 'B2 23,13': 'L', 'B3 13,2': 'V', 'B3 18,13': 'G', 'B4 12,3': 'L', 'B4 16,10': 'L+M', 'B4 6,13': 'L', 'C1 9,3': 'M', 'C1 18,10': 'L', 'C2 29,2': 'U', 'C3 3,13': 'G', 'C4 13,2': 'U', 'C4 25,13': 'M', 'C4 30,15': 'G', 'D1 22,2': 'V', 'D2 14,13': 'G', 'D2 29,13': 'K', 'D3 5,16': 'W', 'E1 29,13': 'G', 'E1 24,16': 'W', 'E2 17,12': 'M', 'E4 14,9': 'M or W', 'E4 30,14': 'W', 'E4 14,16': 'W', 'F3 28,5': 'U', 'F3 3,14': 'L', 'G1 21,2': 'V', 'G1 23,2': 'V', 'G1 10,9': 'S', 'G2 10,4': 'U+L', 'G2 28,11': 'L', 'G2 2,14': 'L+U', 'G3 24,4': 'M', 'G3 11,14': 'W' }; // (every other thing: —)
+const ENTER = { B1: 'S', B2: 'S', B3: 'S', B4: 'S', C1: 'S', C2: 'S', C3: 'S', C4: 'S', C5: 'K', D1: 'L', D2: 'S', D3: 'S', D4: 'S', E1: 'K', E2: 'K', E3: 'K', E4: 'K', F1: 'W', F2: 'W', F3: 'W+K', G2: 'G', G3: 'L+U', G4: 'M' }; // (D2–D4: S + (L or U))
+const LETTER = { S: 1, U: 2, L: 3, K: 4, M: 5, W: 6, V: 7, G: 8 };
+const needs = (key) => (!key || / or /.test(key) ? [] : key.split('+').map((k) => LETTER[k.trim()]));
+const JUDGE = { 1: 95, 2: 13, 3: 20, 4: 54, 5: 9, 6: 37, 7: 23, 8: 18 };
+const memo = new SR.Memo();
+const searchT0 = Date.now();
+const runs = [[], [1], [2], [3], [4], [5], [6], [7], [8], [3, 2]].map((without) => ({ without, res: SR.campaign({ without, memo }) }));
+const searchSecs = (Date.now() - searchT0) / 1000;
+{
+  const A = runs[0].res, last = A.rounds[A.rounds.length - 1], found = new Set(A.found);
+  const small = THINGS.filter((t) => 'tbgpo'.includes(t.kind)), eight = THINGS.filter((t) => t.kind >= '1' && t.kind <= '8');
+  for (const r of A.rounds) console.log(`      round ${String(r.round).padStart(2)}: ${String(r.places).padStart(4)} places, ${String(r.rooms).padStart(2)} rooms, holding [${r.abilities.join('')}] — then ${r.gained.join(', ') || 'nothing'}`);
+  check(`check A — the cave can be finished: from A1 with nothing, the search takes all eight abilities, all 91 small things (7 dug) and the switch, in all 28 rooms (${A.rounds.length} rounds, ${last.places} places; the ten runs of A, B and C in ${searchSecs.toFixed(0)} s on one core)`, A.ended && eight.every((t) => found.has(t.n)) && small.every((t) => found.has(t.n)) && small.length === 91 && A.rooms.size === 28 && found.size === 100, { found: found.size, rooms: A.rooms.size, places: A.rounds.map((r) => r.places).join(' ') });
+  const lost = {}, wrong = [];
+  for (const { without, res } of runs.slice(1, 9)) {
+    const n = without[0], got = new Set(res.found);
+    lost[n] = 100 - got.size;
+    for (const t of THINGS) { const key = KEYS7[`${ROOMS[t.room].id} ${t.c},${t.r}`], enter = ENTER[ROOMS[t.room].id]; if ((needs(key).includes(n) || needs(enter).includes(n)) && got.has(t.n)) wrong.push(`${n}: ${ROOMS[t.room].id} ${t.c},${t.r}`); }
+  }
+  const double = runs[9].res, crank = THINGS.find((t) => t.kind === '4');
+  check('check B — each ability is needed: with any one of the eight never picked up the switch is out of reach, and with the lamp and the umbrella withheld the crank is; the things lost are the judge\'s to the thing (springs 95, umbrella 13, lamp 20, crank 54, magnets 9, casing 37, seeds 23, Geiger 18), and among them every thing whose key (§7) — or whose room — needs that ability', runs.slice(1).every(({ res }) => !res.ended) && !double.found.includes(crank.n) && Object.entries(JUDGE).every(([n, v]) => lost[n] === v) && wrong.length === 0, { lost, wrong: wrong.slice(0, 6) });
+  const traps = [];
+  for (const { without, res } of runs) for (const r of res.rounds) for (const k of r.trapped) { const room = SR.nameOf(k).split(' ')[1]; if (!(without.length === 1 && without[0] === 1 && (room === 'A4' || room === 'G1'))) traps.push(`[${without.join(',')}] round ${r.round}: ${SR.nameOf(k)}`); }
+  const sink = runs[1].res.rounds[0].trapped.length;
+  check(`check C — no order of play traps anyone: in every round of these ten runs, every place reached can still reach the start or some progress by the moves of that round (counted before the round's gains) — but, without the springs, the ${sink} places of the sinkhole and of G1 beyond it, where they lie`, traps.length === 0 && sink > 0, traps.slice(0, 6));
+  // (the view's hysteresis at a room's edge, from the search's evidence: the places whose middle lies within 2 px of an edge)
+  let near = 0;
+  for (const k of A.graph.keys()) { const pl = SR.placeOf(k), b = SR.bodyOf(pl, SR.liftRowOf(pl, A.st.crank)); if (R.insideCell(b.x, b.y - BH / 2) <= U.edge + 1e-9) near++; }
+  console.log(`      (the view's hysteresis: ${near} of ${A.graph.size} places have their middle within ${U.edge} px of a room's edge — the top rungs of the ladders that cross one, the water column of F1, the lift's track)`);
+}
+if (opt.full) {
+  // --full: the same ten runs again without the memo, every program played anew: the very same rounds
+  const t0 = Date.now(), diff = [];
+  for (const { without, res } of runs) {
+    const again = SR.campaign({ without });
+    const a = res.rounds.map((r) => `${r.places}:${r.gained.join('|')}:${r.trapped.length}`).join(' '), b = again.rounds.map((r) => `${r.places}:${r.gained.join('|')}:${r.trapped.length}`).join(' ');
+    if (a !== b || again.found.join() !== res.found.join()) diff.push(without.join(','));
+  }
+  check(`--full: the ten runs played again without the memo, every program anew, give the very same rounds (${((Date.now() - t0) / 1000).toFixed(0)} s)`, diff.length === 0, diff);
+}
+
+// --------------------------------------------------------------------------------------------------- the bots
+{
+  // the cave's own bot (§16.1.4): a fresh cave from A1 to the switch, on the real rules and the real clock
+  const bot = SR.playCave({ memo });
+  const hms = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  let fastest = { pace: Infinity, k: 0, time: 0 };
+  bot.finds.forEach((f, i) => { if (f.time / (i + 1) < fastest.pace) fastest = { pace: f.time / (i + 1), k: i + 1, time: f.time }; });
+  const last = bot.finds[bot.finds.length - 1], score = bot.finds.length * 1_000_000 + (999_999 - Math.min(999_999, Math.round(last.time)));
+  check(`the cave's own bot plays a fresh cave from A1 to the switch on the real rules — ${bot.finds.length} found, the switch at ${hms(bot.endTime ?? 0)} of the cave's clock, ${bot.slips} slips, ${bot.waits} waits for a jet's or the crusher's window; its fastest pace ${fastest.pace.toFixed(2)} s a find (the ${fastest.k}th at ${fastest.time.toFixed(1)} s), its score within the board's bounds`, bot.ended && bot.endTime !== null && bot.finds.length >= 98 && score >= 1_000_000 && score <= 100_999_999, { found: bot.finds.length, switchAt: bot.endTime && hms(bot.endTime), lastFind: hms(last.time), slips: bot.slips, waits: bot.waits, missed: bot.missed, score, stopped: bot.stuck });
+  console.log(`      the bot's pace, for the server's line (spec §13, ⚑ not added): refuse secs < found × ${(fastest.pace / 2).toFixed(2)} (half its fastest pace)`);
+}
+{
+  // a clumsy bot: random programs, a long while, from five starts with more or less of the eight — the hazards send it back
+  // and end nothing; and however long it plays, it never stands in a room it lacks the key of (ENTER, with what it holds then)
+  const allowed = (room, gear) => { const id = ROOMS[room].id, need = ENTER[id]; if (!need) return true; if (['D2', 'D3', 'D4'].includes(id)) return (gear & 1) && (gear & (4 | 2)); return needs(need).every((n) => (gear >> (n - 1)) & 1); };
+  let seed = 99;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const starts = [[null, []], ['A4', ['1'], 15, 15], ['C2', ['1', '2', '3'], 20, 16], ['D3', ['1', '2', '3', '4', '5', '7', '8'], 12, 15], ['G3', ['1', '2', '3', '4', '6', '7', '8'], 3, 5]];
+  let slips = 0, backs = 0, badBacks = 0, ends = 0, outs = 0, minutes = 0;
+  const bad = [], rooms = new Set();
+  for (const [room, kinds, c, r] of starts) {
+    let run = room ? runAt(room, c * TS + 4, r * TS, kinds) : R.newRun(null, 3000);
+    let inp = NOI(), until = 0;
+    const steps = 10 * 60 * 120;
+    for (let i = 0; i < steps; i++) {
+      if (i >= until) { inp = { dir: [-1, 0, 1][Math.floor(rand() * 3)], jump: rand() < 0.45, up: rand() < 0.25, down: rand() < 0.12 }; until = i + 4 + Math.floor(rand() * 100); if (rand() < 0.2) R.use(run); }
+      R.advance(run, (run.k + 1.5) * U.step, () => inp);
+      for (const e of run.events) if (e.type === 'back') { backs++; if (Math.abs(run.b.x - run.safe.x) > 1e-6 || Math.abs(run.b.y - run.safe.y) > 1e-6 || !run.b.ground) badBacks++; }
+      if (run.save.ended) ends++;
+      if (run.up) { outs++; run = R.newRun(R.readSave(JSON.stringify(R.saveOf(run))).save, (run.k + 1) * U.step); } // (up A1's ladder and out: it comes back down where it was safe)
+      rooms.add(ROOMS[run.room].id);
+      if (!allowed(run.room, run.env.gear) && bad.length < 5) bad.push(`${ROOMS[run.room].id} with [${[...Array(8)].map((_, n) => ((run.env.gear >> n) & 1 ? n + 1 : '')).join('')}]`);
+    }
+    slips += run.slips; minutes += 10;
+  }
+  check(`a clumsy bot (random programs, ${minutes} minutes from five starts): ${slips} slips, each sending the robot back to its last safe spot in 0.7 s and ending nothing; however long it plays, it never stands in a room it lacks the key of`, slips > 20 && backs === slips && badBacks === 0 && ends === 0 && bad.length === 0, { slips, backs, badBacks, outs, rooms: [...rooms].sort().join(' '), bad });
 }
 
 // ------------------------------------------------------------------------------------------------- the wire
