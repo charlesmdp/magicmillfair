@@ -479,16 +479,21 @@ try {
     await frames(4);
     const offered = await prompt();
     await page.keyboard.press('KeyE');
-    await page.waitForSelector('.chooser.on', { timeout: 5000 });
-    const listed = await page.evaluate(() => [...document.querySelectorAll('.chooser .list button b')].map((b) => b.textContent));
-    await page.click('.chooser .list button:nth-child(8)');
+    await page.waitForSelector('.villages.on', { timeout: 5000 });
+    // (the window of the villages: a card each — its name, its price or that it is not for sale, its height, its visits, the way there)
+    const panel = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.villages .vl-card')];
+      return { cards: cards.length, tags: [...new Set(cards.map((c) => c.querySelector('.vl-tag').textContent))], prices: cards.map((c) => c.querySelector('.vl-price').textContent), go: cards.filter((c) => [...c.querySelectorAll('button')].some((b) => b.textContent === 'Go there')).length, visits: cards.filter((c) => /visits?$/.test(c.querySelector('.vl-stats').textContent)).length, steps: cards.every((c) => c.querySelectorAll('.vl-steps i').length === 10), demo: cards.find((c) => c.classList.contains('is-demo'))?.querySelector('h3').textContent };
+    });
+    const listed = await page.evaluate(() => [...document.querySelectorAll('.villages .vl-card h3')].map((b) => b.textContent));
+    await page.evaluate(() => [...document.querySelectorAll('.villages .vl-card')][7].querySelector('.vl-go').click());
     await frames(30);
     const there = await page.evaluate(() => {
       const m = window.__mmf, p = m.player.pos, v = m.sky.villageAt(p.x, p.z);
       // which way the camera looks: at the valley?
       const f = new m.THREE.Vector3(); m.engine.camera.getWorldDirection(f);
       const toValley = v ? Math.hypot(-60 - p.x, 10 - p.z) : 1;
-      return { village: v && v.name, y: p.y, want: v && v.y, grounded: m.player.grounded, zone: document.querySelector('.hud .zone').textContent, open: document.querySelector('.chooser').classList.contains('on'), facing: v ? (f.x * (-60 - p.x) + f.z * (10 - p.z)) / toValley : 0, walkable: m.world.collision.walkable(p.x, p.z) };
+      return { village: v && v.name, y: p.y, want: v && v.y, grounded: m.player.grounded, zone: document.querySelector('.hud .zone').textContent, open: document.querySelector('.villages').classList.contains('on'), facing: v ? (f.x * (-60 - p.x) + f.z * (10 - p.z)) / toValley : 0, walkable: m.world.collision.walkable(p.x, p.z) };
     });
     // the edge of the shelf holds; then back through the ring
     const back = await page.evaluate(() => {
@@ -513,7 +518,7 @@ try {
     await page.keyboard.press('KeyE');
     await frames(20);
     const home = await page.evaluate(() => { const m = window.__mmf, p = m.player.pos; return { d: Math.hypot(p.x - m.sky.gate.x, p.z - m.sky.gate.z), village: m.sky.villageAt(p.x, p.z), byId: m.sky.find('eagle-rest')?.name, byNumber: m.sky.find('50')?.name }; });
-    check('fifty villages: ten prices, five villages at each, the higher the dearer; twenty places to sit in each; the board of one for hire says what it costs — once, for good —, and so does its sign', g.n === 50 && g.tiers.join() === '129,349,699,1399,3499,6999,13999,27999,54999,69999' && g.each.every((k) => k === 5) && g.rising && g.seats >= 20 && g.hire === 49 && board.some((b) => b.startsWith(`Buy ${hire.name}`) && b.endsWith(', for good')) && /^For sale · \$[\d,]+, for good$/.test(hire.motto), JSON.stringify({ tiers: g.tiers, each: g.each, rising: g.rising, seats: g.seats, hire, board }));
+    check('fifty villages: ten prices, five villages at each, the higher the dearer; twenty places to sit in each; the board of one for hire says what it costs — once, for good —, and so does its sign', g.n === 50 && g.tiers.join() === '49,99,199,399,799,1599,3199,6399,12799,25599' && g.each.every((k) => k === 5) && g.rising && g.seats >= 20 && g.hire === 49 && board.some((b) => b.startsWith(`Buy ${hire.name}`) && b.endsWith(', for good')) && /^For sale · \$[\d,]+, for good$/.test(hire.motto), JSON.stringify({ tiers: g.tiers, each: g.each, rising: g.rising, seats: g.seats, hire, board }));
     // a village that has been taken (the demonstration one): its name and its emblem, its link at the sign and at its board
     const taken = await page.evaluate(() => {
       const m = window.__mmf, v = m.sky.find('orka');
@@ -530,7 +535,8 @@ try {
       taken && taken.name === 'orka.chat' && taken.url === 'https://orka.chat' && !taken.forHire && taken.emblem === 'orca' && taken.pitch >= 3 && taken.brand && atSign.includes('Visit orka.chat') && atBoard.includes('Visit orka.chat') && !atBoard.some((b) => b.startsWith('Buy')), JSON.stringify({ taken, atSign, atBoard }));
     await page.evaluate(() => { const m = window.__mmf; m.player.teleport(m.sky.gate.x + 2, m.sky.gate.z + 2, 0); });
     await frames(4);
-    check('the Sky Gate offers fifty villages; one is carried to the one chosen, facing the valley', offered.includes('Travel to a sky village') && g.n === 50 && listed.length === 50 && there.village === listed[7] && Math.abs(there.y - there.want) < 0.5 && there.grounded && there.zone === there.village && !there.open && there.facing > 0.5 && there.walkable, JSON.stringify({ offered, there }));
+    check('the Sky Gate offers fifty villages in a window — a card each, with its price ("$49, for good" and up) or the demonstration, its height, its visits, the way there —; one is carried to the one chosen, facing the valley', offered.includes('Travel to a sky village') && g.n === 50 && listed.length === 50 && there.village === listed[7] && Math.abs(there.y - there.want) < 0.5 && there.grounded && there.zone === there.village && !there.open && there.facing > 0.5 && there.walkable
+      && panel.cards === 50 && panel.go === 50 && panel.visits === 50 && panel.steps && panel.demo === 'orka.chat' && panel.tags.join() === 'For sale,Demo' && panel.prices.filter((t) => /^\$[\d,]+, for good$/.test(t)).length === 49 && panel.prices[0] === '$49, for good' && panel.prices.includes('A demonstration'), JSON.stringify({ offered, there, panel }));
     check('nobody walks off a village; its ring leads back to the valley', back.edge < 12.6 && Math.abs(back.y - back.vy) < 0.6 && ring.includes('Back to the valley') && ring.includes('Another village') && home.d < 4 && !home.village && home.byId === 'Eagle Rest' && home.byNumber === g.names[49], JSON.stringify({ back, ring, home }));
   }
 

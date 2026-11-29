@@ -1136,6 +1136,54 @@ button.pill.players { pointer-events: auto; }
   #ui .tp-who { min-height: 42px; padding: 6px 7px; }
   #ui .tp-logo { width: 32px; height: 32px; }
 }
+/* the window of the sky villages (ui/VillagesView.js): the frame of the Trading Post under a sky at dusk; a card
+   for each village — its mark, its name and line, its height and price, its visits and clicks, its buttons */
+#ui .trading.villages { background: radial-gradient(120% 90% at 18% 0%, #2f78c4 0%, #1b3f86 40%, #0b1636 100%); }
+#ui .villages .tp-head h2 em { color: #9fe0ff; }
+#ui .villages .tp-lead { color: #cfe2ff; }
+#ui .villages .tp-count { border-color: rgba(159, 224, 255, 0.45); }
+#ui .villages .tp-count b { color: #ffe14d; }
+#ui .villages .tp-also:first-child { margin-top: 6px; }
+#ui .vl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+#ui .vl-card { position: relative; display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 12px 12px 12px; border-radius: 10px; background: rgba(9, 18, 48, 0.78); border: 2px solid rgba(255, 255, 255, 0.14); border-top: 4px solid var(--vc, #888); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); transition: transform 0.12s ease, border-color 0.12s ease; }
+#ui .vl-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.4); border-top-color: var(--vc, #888); }
+#ui .vl-card.is-sold, #ui .vl-card.is-demo { background: rgba(32, 26, 70, 0.82); }
+#ui .vl-card.is-mine { border-color: rgba(110, 240, 140, 0.8); }
+#ui .vl-tag { position: absolute; right: 0; top: 10px; padding: 4px 9px 4px 12px; background: #2bd1b6; color: #05261f; font: 900 10px/1 system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%); }
+#ui .vl-card.is-sold .vl-tag { background: #ffd24a; color: #2b1c00; }
+#ui .vl-card.is-mine .vl-tag { background: #6ef08c; color: #062a10; }
+#ui .vl-card.is-taken .vl-tag { background: #c9c2e6; color: #1c1638; }
+#ui .vl-card.is-demo .vl-tag { background: #ff8fd0; color: #3a0626; }
+#ui .vl-card.is-here .vl-tag { background: #fff; color: #10204a; }
+#ui .vl-top { display: flex; align-items: center; gap: 11px; min-height: 64px; padding-right: 64px; }
+#ui .vl-mark { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); }
+#ui .vl-mark img, #ui .vl-mark canvas { width: 100%; height: 100%; object-fit: contain; display: block; padding: 5px; box-sizing: border-box; }
+#ui .vl-mark.peak svg { width: 100%; height: 100%; display: block; }
+#ui .vl-mark.mono span { font: 700 25px/1 Georgia, 'Times New Roman', serif; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+#ui .vl-words { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#ui .vl-words h3 { margin: 0; font: italic 900 16px/1.08 'Arial Black', Impact, Arial, sans-serif; text-transform: uppercase; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+#ui .vl-words i { font: 500 12.5px/1.3 system-ui, sans-serif; font-style: normal; color: #cfd9f5; overflow-wrap: anywhere; }
+#ui .vl-facts { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
+#ui .vl-price { font: 800 13.5px/1.1 system-ui, sans-serif; color: #ffe14d; }
+#ui .vl-card.is-sold .vl-price, #ui .vl-card.is-demo .vl-price, #ui .vl-card.is-taken .vl-price { color: #e8e2ff; }
+#ui .vl-level { display: flex; align-items: center; gap: 7px; font: 600 11.5px/1 system-ui, sans-serif; color: #bcd0f0; white-space: nowrap; }
+#ui .vl-steps { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+#ui .vl-steps i { width: 4px; border-radius: 1px; background: rgba(255, 255, 255, 0.2); }
+#ui .vl-steps i:nth-child(1) { height: 5px; } #ui .vl-steps i:nth-child(2) { height: 6px; } #ui .vl-steps i:nth-child(3) { height: 7px; } #ui .vl-steps i:nth-child(4) { height: 8px; } #ui .vl-steps i:nth-child(5) { height: 9px; }
+#ui .vl-steps i:nth-child(6) { height: 10px; } #ui .vl-steps i:nth-child(7) { height: 11px; } #ui .vl-steps i:nth-child(8) { height: 12px; } #ui .vl-steps i:nth-child(9) { height: 13px; } #ui .vl-steps i:nth-child(10) { height: 14px; }
+#ui .vl-steps i.on { background: #9fe0ff; }
+#ui .vl-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 12px/1.2 system-ui, sans-serif; color: #c4d2ee; }
+#ui .vl-stats b { font: 800 14px/1 system-ui, sans-serif; color: #fff; }
+#ui .vl-card .tp-acts { margin-top: auto; }
+#ui .vl-card .tp-acts button { flex: 1 1 calc(50% - 4px); }
+#ui .vl-go { padding: 8px 10px; border: 0; border-radius: 7px; background: linear-gradient(180deg, #bfeaff, #7cc8f2); color: #062140; font: 800 13px/1.15 system-ui, sans-serif; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); }
+#ui .vl-go:hover { filter: brightness(1.08); }
+@media (max-width: 700px) {
+  #ui .vl-grid { grid-template-columns: 1fr; gap: 9px; }
+  #ui .vl-card { padding: 10px; gap: 7px; }
+  #ui .vl-mark { width: 52px; height: 52px; }
+  #ui .vl-top { min-height: 52px; }
+}
 /* a room of one's own, in "Who is here": a line of words, then its buttons underneath */
 .roster .who.room.mine { flex-wrap: wrap; }
 .roster .who.room.mine small { white-space: normal; }

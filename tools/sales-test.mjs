@@ -513,7 +513,7 @@ async function testModes() {
 async function testGood() {
   const f = fair(), hal = dev('hal'), ivy = dev('ivy');
   const tarp = await f.buy({ item: 'tarp:shoot', device: hal, amount: 69900, life: true, email: 'hal@example.org' });
-  const village = await f.buy({ item: 'village:eagle-rest', device: ivy, amount: 139900, life: true, email: 'ivy@example.org' });
+  const village = await f.buy({ item: 'village:eagle-rest', device: ivy, amount: 39900, life: true, email: 'ivy@example.org' });
   const before = await f.buy({ item: 'village:upper-reach', device: ivy, amount: 9900, monthly: true, email: 'ivy@example.org' }); // (a payment page of before: by the month)
   await f.settle();
   const all = await f.sales(), by = (o) => all.sales.find((x) => x.id === o.id), held = f.mem.get('slots')['tarp:shoot'];

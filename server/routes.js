@@ -22,6 +22,7 @@
 //
 //   the shop and the sponsors: /api/shop, /api/checkout, /api/stripe/webhook, /api/sponsor(s), /api/logo (see shop.js)
 //   POST /api/sponsor/peek { url }            what a sponsor's own site says of itself: a name, a line, an icon (peek.js)
+//   GET  /api/villages, POST /api/villages/visit   how many people visited each sky village (villages.js)
 //
 // req: { method, path, query (URLSearchParams), body (object | null), client (address), admin (boolean: the
 //        owner's key came with the request), bearer (the key that came, for those the owner has named),
@@ -58,6 +59,7 @@ import { statsRoute } from './stats.js';
 import { BOARDS as GAME_NAMES, PRICES } from './catalog.js';
 import { uroomsRoute, memberOf, userRoom, userRoomsOn, isUserRoom } from './urooms.js';
 import { salesRoute } from './sales.js';
+import { villagesRoute } from './villages.js';
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
 
@@ -369,6 +371,9 @@ export async function route(req, ctx) {
   if (path === '/api/sponsor/peek') return peekRoute(req, ctx);
   const shop = await shopRoute(req, ctx);
   if (shop) return shop;
+  // (how many people visited each sky village: villages.js)
+  const villages = await villagesRoute(req, ctx, limited);
+  if (villages) return villages;
 
   return out(404, { error: 'Not found.' });
 }

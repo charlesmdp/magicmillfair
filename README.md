@@ -497,8 +497,11 @@ eleventh medallion: the **mushroom cloud**, of light too, for those who found ev
   administrator — whose key the server checks — and on a development page. The large map writes the names
   of the villages, and their prices only if `mapPrices` says so)*: step up to the Sky Gate — the
   stone ring in the meadow of cornflowers west of the arrival, turned towards its banner — and choose one of fifty villages perched on
-  the mountains: you are carried there, facing the valley. The ring of each village leads back, or on to another village. A village that nobody has taken
-  yet says so on its sign, with its price; step up to its board to hire it (see *Sky villages for hire*).
+  the mountains, in the window of the villages (a card each: its logo, or a mountain in its colours while it
+  is for sale; its name and its line; its height and its price — or that it is sold —; how many people visited
+  it and how many times its site was opened; *Go there*, *Buy it*, *Visit* its site): you are carried there,
+  facing the valley. The ring of each village leads back, or on to another village. A village that nobody has taken
+  yet says so on its sign, with its price; step up to its board to buy it (see *Sky villages for hire*).
 - **Listening**: every place has its sound — the surf on the beach and the water lapping under the pier, the
   wind in the leaves round the mill and the ponds, the roar of the waterfall, brooks, birds, a colder wind up
   in the mountains, drips in the caves — and its music: a fairground waltz on the pier, something quiet
@@ -528,7 +531,7 @@ fireworks: the item shop says so and lets everything be put on. With a key, the 
 | The panel on the roof of a beach hut by the pier (twenty-six, numbered from the north) | $99.50, once, for good (half what a gondola costs) | on the sand by the hut itself: "Buy beach hut 5 for good · $99.50, once" — or the Trading Post: "Choose a beach hut" |
 | A plaque for a companion, round the plinth of the golden dog (seventy-two) | $20, once, for good | step up to a bare plate: "The upper plate, for your companion · $20" |
 | A plaque on the wall of the companions, in the cliff round the dog (324 more, no. 73 to 396 — while the switch `plaqueWall` is on) | $20, once, for good | climb the library stair to a gallery and step up to a bare plate, as round the plinth |
-| A sky village (fifty) | $129 to $69,999, once, for good | at the sign or the board of the village: "Buy … · $1,399, for good" |
+| A sky village (fifty) | $49 to $25,599, once, for good | at the sign or the board of the village — "Buy … · $399, for good" — or *Buy it* in the window of the villages: what it will show is asked first (a name, a line, a site, a logo — "Fill it in from my site" reads them), then the payment |
 
 **Everything is sold for good but the Game Pass.** The backdrop, the gondolas, the beach huts, the sky villages
 and a room of one's own were sold by the month once: they are paid once and kept now (`forLife` in
@@ -542,8 +545,8 @@ Stripe says the subscription ended the place is free again (a room falls asleep)
 for good while it runs (the place is theirs: *Somebody already has it*; *You already have a room*); once it has
 ended — a room asleep — it is bought, or woken, for good. The prices for good are the owner's to change:
 `PRICES` in `server/catalog.js` (`tarpLife` $699, `gondolaLife` $199, `hutLife` $99.50, `roomLife` $199) and
-`VILLAGE_LIFE_PRICES` in `src/world/layout/sponsors.js` for the villages — $129, $349, $699, $1,399, $3,499,
-$6,999, $13,999, $27,999, $54,999 and $69,999, from the lowest shelves to the highest. (The prices of a month that
+`VILLAGE_LIFE_PRICES` in `src/world/layout/sponsors.js` for the villages — $49, $99, $199, $399, $799,
+$1,599, $3,199, $6,399, $12,799 and $25,599, from the lowest shelves to the highest. (The prices of a month that
 sit beside them — `tarp`, `gondola`, `hut`, `room`, `VILLAGE_PRICES` — are what a place held by the month since
 before is counted at: they sell nothing.) A place bought for good keeps its payment: taken down from the back
 office, it can be given back from there (*Take down and refund*), or later from the list of refunds.
@@ -963,20 +966,40 @@ give a thing again (a present), or fill a sponsored place in again by hand.
 ### Sky villages for hire
 
 There are fifty villages and there will never be more. Each is sold for good, paid once, at one of ten prices —
-$129, $349, $699, $1,399, $3,499, $6,999, $13,999, $27,999, $54,999 and $69,999 — five villages at each: the five
-lowest shelves are the cheapest, the five highest the dearest (the order is worked out from the altitudes when the
-game starts; the prices are `VILLAGE_LIFE_PRICES` in `src/world/layout/sponsors.js` — and `VILLAGE_PRICES` beside
-them, what a village cost a month when they were hired that way: one held so since before is counted at it). A
-village for hire carries a made-up name, its price on its sign ("For sale · $1,399, for good"), and a board that
-says what hiring it brings (`VILLAGE_PERKS`, same
-file): one of only fifty; your name on the sign and on the Mega map; roofs and flag in your colours; a link
-to your website at the sign; an address of your own to invite people (`?village=its-name`); and a place to
-meet where the nearby chat stays between those who are there.
+$49, $99, $199, $399, $799, $1,599, $3,199, $6,399, $12,799 and $25,599: twice as much at each height, a dollar
+under a round figure — five villages at each: the five lowest shelves are the cheapest, the five highest the
+dearest (the order is worked out from the altitudes when the game starts; the prices are `VILLAGE_LIFE_PRICES` in
+`src/world/layout/sponsors.js` — and `VILLAGE_PRICES` beside them, what a village cost a month when they were hired
+that way: one held so since before is counted at it). A village for hire carries a made-up name, its price on its
+sign ("For sale · $399, for good"), and a board that says what buying it brings (`VILLAGE_PERKS`, same file): one
+of only fifty; your name on the sign and on the Mega map; your logo on its sign and its board; a link to your
+website at the sign; an address of your own to invite people (`?village=its-name`); and a place to meet where the
+nearby chat stays between those who are there.
 
-A village is bought through the shop (see above) — once the sky is open: before that the server sells
-none, and it never sells one that is not for hire (one given to a company in `sponsors.js`, the one dressed as an
-example). Its holder then names it, at its sign, and it is shown at once. Without the shop, a village is given to a company by editing its line in
-`src/world/layout/sponsors.js` (name, motto, colours, web address): it then stops being for hire.
+**Bought like any place of the fair.** At its sign or its board ("Buy … · $49, for good"), or *Buy it* in the
+window of the villages: the form asks first what it will show — its name (22 letters: the sign), a line under it
+(34), the site, the logo; *Fill it in from my site* reads the name, a line and the icon of the site —, keeps it in
+the browser while the buyer is at Stripe's, and puts it up the moment the village is theirs. Shown at once, like
+the panels (the administrator takes down what should not be there); the server cuts the name and the line to the
+sign. The village then wears it: the name on its sign, over the Mega map and in the welcome on arriving, the line
+under it, **the logo on its sign and on its board** (where the "for sale" board stood), its site at both ("Visit
+…", each opening counted for it as at any place). Its holder changes it at its sign (*Set up your village*) or
+from the window of the villages; the administrator fills in any village by hand there (*Fill this place in*), as
+any place. A village is sold once the sky is open — before that the server sells none —, and never one that is not
+for hire (one given to a company in `sponsors.js`, the one dressed as an example). Without the shop, a village is
+given to a company by editing its line in `src/world/layout/sponsors.js` (name, motto, colours, web address): it
+then stops being for hire. (Its roofs and its flag keep the colours of its line in `sponsors.js`: a buyer's
+colours are put there by hand.)
+
+**The window of the villages** (the Sky Gate: *Travel to a sky village*; the ring of each village: *Another
+village*; `src/ui/VillagesView.js`): the villages that are yours first, then those for sale — the cheapest first —,
+then those that are taken. Each card: its mark (the holder's logo; the demonstration's emblem; a mountain in its
+colours while it is for sale), its name and its line, its price or *Sold*, its height (a little staircase of ten
+steps, and its altitude), how many people visited it and, for one with a site, how many times the site was
+opened; *Go there*, *Buy it*, *Visit* its site. The head says how many are for sale and how many times the list
+was looked at. **Visits** (`server/villages.js`): somebody arriving in a village — from the window, by its address —
+is counted for it (`POST /api/villages/visit`), the same address once every ten minutes, for every village, sold
+or not, in one record; so is the window opened. `GET /api/villages` tells the counts to anybody.
 
 **A demonstration.** One village is dressed as an example of what a brand can do with one: the lowest of
 the south-east, over the beach, taken by *orka.chat* (`?village=orka` goes straight there). Besides the
@@ -985,7 +1008,12 @@ village an **emblem** (drawn on its sign and on its board: shapes kept in `zones
 **pitch** (up to four lines, on a board of its own where the "for sale" board stood, with the link offered
 there too) and a **centre** (what stands in the middle of its cushions instead of the incense burner: here
 a fountain with an orca leaping out of it). The emblem of the demonstration — an orca in a speech bubble —
-was drawn for this game: it is not the company's own logo, which this project does not have.
+was drawn for this game. **Its real logo** is put there as any place is filled in: the administrator walks up to
+its sign (or opens the window of the villages: *Fill it in (administrator)* on its card), types the address of
+the site in the form and presses *Fill it in from my site* — on the real server it reads the site's name, a line
+and its icon —, then *Save*: the name, the line, the link and the logo of that record take the place of its
+dressing (its pitch stays on its board, and "A demonstration village" under it); taken down from the back office,
+it is dressed as before. It is still not for sale, and not on the wall of thanks (nobody pays for it).
 
 ## The world
 
@@ -1130,7 +1158,11 @@ games, the fifty villages — costs some 25 draw calls on average: each place is
 material and hidden with distance; a cave is three draw calls, an animal of light two, all the rings on the
 water one, the 162 Sky Stones five. Of the fifty villages only the halls and the rings are drawn from afar
 (one mesh per sixth of the horizon, 41,000 triangles in all); the furniture of a village (2,500 triangles)
-is only drawn for those who stand in it.
+is only drawn for those who stand in it. The fifty signs are one sheet (2000 × 2000) and one draw; a village that
+changes hands paints its cell again, and the sheet goes to the GPU at most twice a second. The board of a village
+that says something of itself — one a company holds, the demonstration — is a draw of its own (two triangles)
+and a picture of its own (512 × 512), painted only when somebody comes within 150 m and thrown away past 220 m:
+nothing of it is drawn, or kept on the GPU, from the valley.
 
 (These tables date from before the booths of the pier, the fifty temple villages and the woods of the
 mountains. They were not measured again; the quick test that walks from the arrival towards the mill counted
@@ -1918,7 +1950,7 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 |---|---|
 | `npm run bake` | bakes the world, the statue and the textures again |
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
-| `npm test` | 301 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended; the check that one is a person, against a stand-in for Cloudflare's `siteverify`: no token, a bad one, one of another site or action, one used twice, Cloudflare out of reach), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
+| `npm test` | 301 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a sky village bought and dressed with a logo — the demonstration filled in by the administrator — and the visits of the villages, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended; the check that one is a person, against a stand-in for Cloudflare's `siteverify`: no token, a bad one, one of another site or action, one used twice, Cloudflare out of reach), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
 | `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (231 in all) |
 | `node tools/scores-test.mjs` | the boards of scores against a class, a script and a forger, without a server or a browser (the game's own `route()` over a store in memory, the real limiter, a clock moved by hand): thirty pupils behind one address get every game of an hour on the boards while one browser is held to its own budget; no claim for a score the server does not believe, and a claim or the note of a run good in its own browser alone; places six to ten played again; under each board's floor a score refused, better than its bots kept for the owner (Still Humming: the pace of its finds); then the page's side — a score the fair is too busy for sent again by itself and told, a page loaded again meanwhile included, a refusal with its reason, no board drawn from the browser's own lists (17 checks) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
@@ -2038,9 +2070,10 @@ Game and multiplayer
   to make — and the form inside the game (step 5 of *The shop*) even more so: its test plays Stripe's
   script with a stand-in, so try it with test keys before giving it the live one. There are no invoices in the game (Stripe's dashboard has them); the only refunds the game makes
   itself are those of the auctions; a subscription is ended on Stripe's page, which the game opens.
-- **Sky villages**: all fifty are built and reachable; they carry made-up names until `sponsors.js` is
-  edited. A village is a sign, a flag and roofs in the company's colours — no logo image yet, and the temple
-  is the same fifty times. They are small dots from the valley.
+- **Sky villages**: all fifty are built and reachable; they carry made-up names until one is bought (or
+  `sponsors.js` is edited). A bought village shows its holder's name, line, logo and link on its sign and its
+  board; its roofs and flag keep the colours of `sponsors.js` (a buyer's colours are set there by hand), and the
+  temple is the same fifty times. They are small dots from the valley.
 - **The alligator** speaks from a short list of lines until the host is given an API key. With a key, what
   visitors type to him is sent to the model's provider (Anthropic) to get the answer; the game keeps none of
   it. He runs on the cheapest model: the "strange true fact" of an answer will now and then be wrong. That path was written from the official SDK's documentation but **has not been run against the real

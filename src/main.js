@@ -20,6 +20,7 @@ import { PayView } from './ui/PayView.js';
 import { LegalView } from './ui/LegalView.js';
 import { HelpView } from './ui/HelpView.js';
 import { SponsorsView, Photographer } from './ui/SponsorsView.js';
+import { VillagesView } from './ui/VillagesView.js';
 import { deviceId } from './net/device.js';
 import { Previewer } from './ui/Preview.js';
 import { Sparks } from './world/effects/Sparks.js';
@@ -81,6 +82,7 @@ const payView = new PayView(ui); // (the payment form, when it can be shown insi
 const legalView = new LegalView(ui, { device: deviceId }); // (the terms of use and the privacy policy, opened from the settings)
 const helpView = new HelpView(ui); // (help and support: the form of Orka, opened from the settings)
 const sponsorsView = new SponsorsView(ui); // (the window of the Trading Post: the games and their sponsors)
+const villagesView = new VillagesView(ui); // (the window of the sky villages: the fifty, their sponsors, the way there)
 if (SHOT && !params.has('ui')) ui.style.display = 'none';
 
 // The view the welcome screen floats over: a slow arc above the mill and its pond.
@@ -999,14 +1001,55 @@ async function boot() {
   };
   // (what the large map writes by a village: its name — and what it costs, where the map shows prices)
   const villageLabel = (v) => (FEATURES.mapPrices && v.forHire ? money(v.life) : v.name);
-  const chooseVillage = () => {
-    const here = sky.villageAt(player.pos.x, player.pos.z);
-    // (the cheapest first; each is the only one of its kind)
-    const list = sky.villages.filter((v) => v !== here).sort((a, b) => a.life - b.life || a.name.localeCompare(b.name));
-    hud.choose('The sky villages — pay for view', 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each, the cheapest first. Pick one and you are carried there — looking is free.',
-      list.map((v) => ({ label: v.name, note: v.forHire ? `For sale · ${money(v.life)}, for good · 1 left` : `Sold · ${v.motto || 'somebody lives here'}`, color: v.color })))
-      .then((i) => { if (i !== null && state.mode === 'walk' && !player.dead) travel(list[i], `Welcome to ${list[i].name}`); });
+  // How many people have visited each village, and looked at their list (server/villages.js): asked when the
+  // list opens — which is counted —, and counted for a village when somebody arrives in it (goVillage).
+  let villageCounts = { visits: {}, list: 0 };
+  const counted = (got) => { if (got) { villageCounts = got; villagesView.counts(got); } };
+  /** Carried to a village, welcomed by what it says of itself — and counted there. */
+  const goVillage = (v) => {
+    travel(v, `Welcome to ${v.name}${v.held && v.motto ? ` — ${v.motto}` : ''}`);
+    shop.villages({ village: v.id }).then(counted);
   };
+  // (may this village be bought? Not one sponsors.js gave a company or dressed as an example, nor one somebody holds)
+  const forSale = (v) => v.own.forHire && !shop.slots[`village:${v.id}`];
+  /**
+   * The list of the villages (ui/VillagesView.js), at the Sky Gate and at the ring of each village: each with its
+   * mark, its name and line, its height and price — or that it is sold —, its visits and the clicks on its site;
+   * go there, buy it, open its site (the administrator: fill it in). Its own first, then those for sale, the
+   * cheapest first — each is the only one of its kind —, then those that are taken, from the lowest.
+   */
+  const chooseVillage = () => {
+    if (villagesView.isOpen || fair.session) return;
+    hud.closeAll();
+    input.exitLock();
+    input.keys.clear(); // (nothing stays pressed behind the window)
+    const here = sky.villageAt(player.pos.x, player.pos.z);
+    const card = (v, k) => {
+      const id = `village:${v.id}`, slot = shop.slots[id], sale = forSale(v), live = slot?.state === 'live';
+      const held = slot?.mine ? 'mine' : sale ? 'sale' : v.demo ? 'demo' : slot && !live ? 'taken' : 'sold';
+      const acts = [];
+      if (v !== here) acts.push({ label: 'Go there', kind: 'go', run: () => { if (state.mode === 'walk' && !player.dead) goVillage(v); } });
+      if (sale) acts.push({ label: `Buy it · ${money(v.life)}`, kind: 'buy', run: () => hireVillage(v) });
+      if (slot?.mine || (who.admin && shop.open)) acts.push({ label: slot?.mine ? 'Set up your village' : 'Fill it in (administrator)', kind: 'own', run: () => fillPlace(id) });
+      if (v.url) acts.push({ label: `Visit ${siteWords(v.url) || v.name}`, kind: 'site', run: () => visitSponsor(id, v.url) });
+      return {
+        // (one for sale says, each in turn, what it brings)
+        id: v.id, name: v.name, line: sale ? VILLAGE_PERKS[k % VILLAGE_PERKS.length] : v.taken ? 'Its new owner moves in soon' : v.motto, state: held, here: v === here,
+        logo: live && slot.logo ? slot.logo : null, emblem: v.held ? null : v.emblem, color: v.color, level: v.tier + 1, height: v.y,
+        price: sale ? `${money(v.life)}, for good` : v.demo ? 'A demonstration' : 'Sold', visits: villageCounts.visits[v.id] || 0, clicks: live && slot.url ? slot.clicks || 0 : null, acts,
+      };
+    };
+    const all = sky.villages.slice().sort((a, b) => a.life - b.life || a.y - b.y), cards = all.map(card);
+    const of = (st) => cards.filter((c) => st.includes(c.state));
+    villagesView.open({
+      sections: [{ title: 'Yours', cards: of(['mine']) }, { title: 'For sale', cards: of(['sale']) }, { title: 'Taken', cards: of(['sold', 'demo', 'taken']) }],
+      count: { sale: of(['sale']).length, of: cards.length, list: villageCounts.list },
+      note: shop.open ? '' : 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. They are not for sale just yet: looking is free.',
+    });
+    audio.play('pick');
+    shop.villages({ list: true }).then(counted);
+  };
+  villagesView.on('close', () => { document.getElementById('view')?.focus({ preventScroll: true }); });
   const near = (p, q, r) => (p.pos.x - q[0]) ** 2 + (p.pos.z - q[1]) ** 2 < r * r;
   // ---------- the shop and the sponsors
   /** Offers something for sale, paid once (a plaque); on yes, off to the payment page. */
@@ -1051,7 +1094,9 @@ async function boot() {
   for (const sl of world.sponsorSlots || []) addPlace(sl);
   for (let n = 1; n <= (world.pier.gondolas || 0); n++) places.set(`gondola:${n}`, { what: `gondola ${n} of the big wheel`, set: (sp) => world.pier.setGondola(n, sp) });
   for (let n = 1; n <= (world.pier.huts || 0); n++) places.set(`hut:${n}`, { what: `beach hut ${n}`, set: (sp) => world.pier.setHut(n, sp) });
-  for (const v of sky.villages) places.set(`village:${v.id}`, { what: `the sky village ${v.name}`, village: v, set: (sp) => { if (sp) sky.setSponsor(v.index, { name: sp.title, motto: sp.subtitle, url: sp.url }); } });
+  // (a sky village shows what its holder gave — its logo on its sign and its board —, or that it is taken and its
+  // holder has not said yet; nothing: as sponsors.js dresses it)
+  for (const v of sky.villages) places.set(`village:${v.id}`, { what: `the sky village ${v.name}`, village: v, set: (sp) => sky.setSponsor(v.index, sp ? { name: sp.title, motto: sp.subtitle, url: sp.url, logo: sp.logo } : shop.slots[`village:${v.id}`] ? { taken: true } : null) });
   const plaques = world.places.plaques; // (the plaques of the companions, round the plinth of the golden dog: places paid once)
   for (let n = 1; n <= (plaques?.count || 0); n++) places.set(`plaque:${n}`, { what: 'a plaque round the golden dog', plaque: n, set: (sp) => plaques.set(n, sp) });
   const shown = new Map(); // what is painted where: id → the address of its picture + its words
@@ -1084,7 +1129,7 @@ async function boot() {
       // (what awaits approval is painted where it would go for the administrator, who has to see it to say yes
       // or no — and for the holder of a plaque, who sees theirs as it will be)
       const d = (who.admin && !place.village && pending[id]?.draft) || (place.plaque && view?.mine && view.draft) || null;
-      const key = d ? `?${d.title}|${d.subtitle}|${d.logo}|${d.keep ? 1 : 0}` : live ? `${view.title}|${view.subtitle}|${view.logo}|${view.bg || ''}|${view.url ? view.clicks || 0 : ''}` : view && place.plaque ? `taken${view.mine ? '!' : ''}` : '';
+      const key = d ? `?${d.title}|${d.subtitle}|${d.logo}|${d.keep ? 1 : 0}` : live ? `${view.title}|${view.subtitle}|${view.logo}|${view.bg || ''}|${view.url ? view.clicks || 0 : ''}` : view && (place.plaque || place.village) ? `taken${view.mine ? '!' : ''}` : '';
       if ((shown.get(id) || '') === key) continue;
       shown.set(id, key);
       if (d) place.set({ title: d.title, subtitle: d.subtitle, url: d.url, bg: view?.bg || '', pending: true, logo: d.logo ? await loadImage(who.admin ? d.logo : ownDraft(d.logo), who.admin ? who.key : '') : d.keep && live ? await loadImage(view.logo) : null });
@@ -1162,12 +1207,14 @@ async function boot() {
   const fillPlace = async (id) => {
     const place = places.get(id), view = shop.slots[id] || {}, was = view.draft || view, isVillage = !!place.village, isPlaque = !!place.plaque;
     const byHand = who.admin && !view.mine; // (the administrator fills a place in for a sponsor: shown at once)
-    const got = await hud.form(isPlaque ? (byHand ? 'This plaque' : 'Their plaque') : isVillage ? 'Your village' : byHand ? 'This panel' : 'Your panel',
-      isPlaque ? (byHand ? 'What you save is engraved at once, for everyone to read.' : 'For your companion — here with you, or missed: their name, a few words — and their picture, if you have one you like. It is engraved once the fair has looked at it.') : byHand ? 'What you save is shown to everyone at once. The colour behind it is yours to choose.' : 'It is shown at once, to everyone. Keep it short — it is painted on a sign — and fit for a fair: what is not is taken down.', [
+    const got = await hud.form(isPlaque ? (byHand ? 'This plaque' : 'Their plaque') : isVillage ? (byHand ? `The village ${place.village.name}` : 'Your village') : byHand ? 'This panel' : 'Your panel',
+      isPlaque ? (byHand ? 'What you save is engraved at once, for everyone to read.' : 'For your companion — here with you, or missed: their name, a few words — and their picture, if you have one you like. It is engraved once the fair has looked at it.')
+        : isVillage ? `${byHand ? 'What you save is shown to everyone at once' : 'It is shown at once, to everyone'}: the name on its sign and over the map, the line under it, the logo on its sign and its board, the site at the sign. Keep it short — it is painted on a sign — and fit for a fair: what is not is taken down.`
+          : byHand ? 'What you save is shown to everyone at once. The colour behind it is yours to choose.' : 'It is shown at once, to everyone. Keep it short — it is painted on a sign — and fit for a fair: what is not is taken down.', [
         { key: 'title', label: isPlaque ? 'Their name (22 letters at most)' : isVillage ? 'Its name (22 letters at most)' : 'Your name (28 letters at most)', value: was.title || '', max: isVillage || isPlaque ? 22 : 28 },
         { key: 'subtitle', label: isPlaque ? 'A few words (40 letters at most) — "Still steals socks", or "2009–2024, he loved the sea"' : isVillage ? 'A line under it (34 letters at most)' : 'A line under it (40 letters at most)', value: was.subtitle || '', max: isVillage ? 34 : 40 },
-        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40, logo: !isVillage }) }]),
-        ...(isVillage ? [] : [{ key: 'logo', label: isPlaque ? 'Their picture (PNG, JPEG or WebP) — leave empty to keep the one you sent' : 'Your logo (PNG, JPEG or WebP) — leave empty to keep the one you sent', type: 'file' }]),
+        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40 }) }]),
+        { key: 'logo', label: isPlaque ? 'Their picture (PNG, JPEG or WebP) — leave empty to keep the one you sent' : 'Your logo (PNG, JPEG or WebP) — leave empty to keep the one you sent', type: 'file' },
         ...(byHand && !isVillage && !isPlaque ? [{ key: 'bg', label: 'The colour of the panel behind it', type: 'color', value: view.bg || '#fbf7ec' }] : []),
         // (a sponsor who paid some other way: what they paid ranks them on the wall of thanks)
         ...(byHand && !isPlaque && !view.pays?.monthly && !view.bid ? [{ key: 'paid', label: 'What they paid, in dollars — for the wall of thanks (empty: not said)', value: pending[id]?.paid ? String(pending[id].paid / 100) : '', max: 9 }] : []),
@@ -1216,8 +1263,8 @@ async function boot() {
   const sponsorFields = (village = false) => [
     { key: 'title', label: village ? 'Its name (22 letters at most)' : 'Your name — a company, a site, yourself (28 letters at most)', value: '', max: village ? 22 : 28 },
     { key: 'subtitle', label: village ? 'A line under it (34 letters at most)' : 'A line under it (40 letters at most)', value: '', max: village ? 34 : 40 },
-    { key: 'url', label: 'Your website (https://…) — optional: visitors open it from your place', value: '', max: 200, hint: 'https://', fill: fromSite({ name: village ? 22 : 28, line: village ? 34 : 40, logo: !village, enter: true }) },
-    ...(village ? [] : [{ key: 'logo', label: 'Your logo (PNG, JPEG or WebP) — it can also be added later', type: 'file' }]),
+    { key: 'url', label: 'Your website (https://…) — optional: visitors open it from your place', value: '', max: 200, hint: 'https://', fill: fromSite({ name: village ? 22 : 28, line: village ? 34 : 40, enter: true }) },
+    { key: 'logo', label: `Your logo (PNG, JPEG or WebP)${village ? ', for its sign and its board' : ''} — it can also be added later`, type: 'file' },
   ];
   /** Keeps what the form of a sponsor brought back, for after the payment. False when something is wrong (and said). */
   const keepSponsor = async (id, got) => {
@@ -1233,7 +1280,7 @@ async function boot() {
   const keptSponsor = (id) => { try { const d = JSON.parse(store.get(SPONSOR_DRAFT)); return d && d.id === id && Date.now() - d.at < 86_400_000 ? d : null; } catch { return null; } };
   /**
    * A place bought for good and paid once — a gondola, a beach hut, the backdrop (the way they are sold; a village
-   * has its own card: hireVillage): what it will show, then off to the payment page.
+   * has its own words: hireVillage): what it will show, then off to the payment page.
    */
   const sponsorOffer = async (id, what, cents) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
@@ -1294,7 +1341,7 @@ async function boot() {
       else if (!view && shop.open) out.push({ label: `The ${row} plate, for your companion · ${price(cents)}`, run: () => offer(id, 'A plaque for a companion', `For your companion — here with you, or missed: the plates are an ode to life. ${price(cents)}, once, and this plate is theirs for as long as the fair stands: their name, a few words and their picture if you like, ${place.wall ? 'on the wall of the companions, round the best dog ever' : 'at the feet of the best dog ever'}. You write it right after paying; it is engraved as soon as the fair has looked at it.`, cents, false) });
       return out;
     }
-    if (view?.mine || (who.admin && shop.open)) out.push({ label: view?.mine ? (view.draft ? 'Change what you sent' : 'Set up your panel') : 'Fill this place in (administrator)', run: () => fillPlace(id) });
+    if (view?.mine || (who.admin && shop.open)) out.push({ label: view?.mine ? (view.draft ? 'Change what you sent' : place.village ? 'Set up your village' : 'Set up your panel') : 'Fill this place in (administrator)', run: () => fillPlace(id) });
     // (a place held by the month since before: its subscription, looked after — or stopped — on Stripe's page)
     if (view?.mine && view.manage && out.length < 2) out.push({ label: 'Look after it, or stop it (Stripe)', run: async () => { hud.note('Opening the page of your subscription…', 8000); const wrong = await shop.portal(id); if (wrong) hud.note(wrong, 7000); } });
     if (view?.state === 'live' && view.url) out.push({ label: `Visit ${view.title}`, run: () => visitSponsor(id, view.url) });
@@ -1305,7 +1352,7 @@ async function boot() {
       // a place nobody holds: bought for good, paid once — the only way it is sold. (The administrator may pay for
       // one like anybody: only "fill it in" was offered to them once, and the owner of the fair could not buy a
       // gondola of their own wheel.)
-      const life = shop.lifeCost(id, place.village?.tier);
+      const life = place.village ? 0 : shop.lifeCost(id); // (a village: villageActions — and only while it is for sale)
       if (life) out.push({ label: `Buy ${place.what} for good · ${price(life)}, once`, run: () => sponsorOffer(id, place.what, life) });
     }
     return out;
@@ -1738,7 +1785,7 @@ async function boot() {
   Object.assign(app, { extrasBuilt });
   // (never in the middle of a game, a race, a timed climb, a ride, a payment, a form or a sentence — a message to the
   // fair's help included: the frame of its form has the keys, and a reload would lose what is being written)
-  const busyNow = () => !!fair.session || world.games.run.state === 'running' || labBusy() || player.riding || shopView.isOpen || payView.isOpen || accountView.isOpen || sponsorsView.isOpen || helpView.isOpen
+  const busyNow = () => !!fair.session || world.games.run.state === 'running' || labBusy() || player.riding || shopView.isOpen || payView.isOpen || accountView.isOpen || sponsorsView.isOpen || villagesView.isOpen || helpView.isOpen
     || hud.chatOpen || !!hud.chatInput?.value || !!document.querySelector('.chooser.on, .pitch.on') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   const updates = new Updates(ui, {
     build: typeof __BUILD__ !== 'undefined' ? __BUILD__.commit || '' : '',
@@ -1789,11 +1836,33 @@ async function boot() {
     const [title, format] = GAMES[r.board] || [GAME_NAMES[r.board] || r.board, String];
     toldScore(r.board, `${title}: ${format(r.score)}`, r, () => hud.note(`${title}: ${format(r.score)} — sent after all: ${whereOf(r)}`, 8000));
   });
-  // a village for hire: what it brings, what it costs — once, for good — and the way to take it
-  const hireVillage = (v) => {
+  // A village for hire: what it brings, what it costs — once, for good —, then what it will show — a name, a line,
+  // a site, a logo, read from the site if they like —, as any place of the fair is sponsored: kept while they are
+  // at the payment page, put up the moment it is theirs (arrived()).
+  const hireVillage = async (v) => {
     if (!shop.open) { hud.note('Hiring opens soon. Come back shortly!', 5200); return; }
-    hud.choose(`${v.name} is for sale`, `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — the only ${v.name} there will ever be. ${VILLAGE_PERKS.join(' ')} ${VILLAGE_PITCH.foot}`, [{ label: `Take it · ${money(v.life)}, for good`, note: 'Your name, your colours, your link', color: v.color }, { label: 'Not now', note: 'My accountant is watching' }])
-      .then(async (i) => { if (i !== 0) return; hud.note('Opening the payment page…', 8000); const wrong = await shop.buy(`village:${v.id}`, 0, true); if (wrong) hud.note(wrong, 7000); });
+    const id = `village:${v.id}`;
+    if (!forSale(v)) { hud.note(`${v.name} is not for sale.`, 5000); return; }
+    const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`,
+      `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — one of only fifty, named after you: your name on its sign and over the map, your logo on its sign and its board, a link to your site, an address of your own to invite people. Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
+      sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
+    if (!got || !(await keepSponsor(id, got))) return;
+    hud.note('Opening the payment page…', 8000);
+    const wrong = await shop.buy(id, 0, true);
+    if (wrong) { hud.note(wrong, 7000); refreshShop(); }
+  };
+  /**
+   * What can be done at the sign or the board of the village one stands in: its holder sets it up there, the
+   * administrator fills it in (or approves) there; its site is opened there; while nobody holds it, it is bought
+   * there. [{ label, run }], the first two offered.
+   */
+  const villageActions = (p) => {
+    const v = sky.villageAt(p.pos.x, p.pos.z);
+    if (!v || near(p, v.ring, 3.2) || !(near(p, v.sign, 3.4) || near(p, v.board, 3.2))) return [];
+    const id = `village:${v.id}`, view = shop.slots[id], out = view?.mine || who.admin ? placeActions(id) : [];
+    if (v.url && !out.some((a) => a.label.startsWith('Visit '))) out.push({ label: `Visit ${v.name}`, run: () => visitSponsor(id, v.url) });
+    if (forSale(v)) out.splice(who.admin && out.length ? 1 : 0, 0, { label: `Buy ${v.name} · ${money(v.life)}, for good`, run: () => hireVillage(v) });
+    return out;
   };
   world.actionSources.push((p) => {
     if (!sky.gate.hidden && near(p, [sky.gate.x, sky.gate.z], 3.6)) return sky.gate.closed ? { label: 'The Sky Gate', run: () => { hud.note('Soon, the sky will open. Not yet — but look up now and then.', 5200); audio.play('pick'); } } : { label: 'Travel to a sky village', run: chooseVillage };
@@ -1804,15 +1873,10 @@ async function boot() {
     const v = sky.villageAt(p.pos.x, p.pos.z);
     if (!v) return null;
     if (near(p, v.ring, 3.2)) return { label: 'Another village', run: chooseVillage };
-    if (near(p, v.board, 3.0) || near(p, v.sign, 3.0)) {
-      // (its holder sets it up there; the administrator approves there; anybody else may hire it while it is free)
-      const id = `village:${v.id}`, view = shop.slots[id];
-      if (view?.mine || (who.admin && (pending[id]?.draft || view))) { const acts = placeActions(id); if (acts.length) return acts[0]; }
-      if (v.forHire && !view) return { label: `Buy ${v.name} · ${money(v.life)}, for good`, run: () => hireVillage(v) };
-    }
-    return v.url && (near(p, v.sign, 3.4) || (!v.forHire && near(p, v.board, 3.2))) ? { label: `Visit ${v.name}`, run: () => visitSponsor(`village:${v.id}`, v.url) } : null;
+    return villageActions(p)[0] || null;
   });
-  Object.assign(app, { travel, sky });
+  world.actionSources.push((p) => villageActions(p)[1] || null);
+  Object.assign(app, { travel, sky, chooseVillage, villagesView, goVillage });
   // ---------- the item shop: everything that is sold, on one screen (ui/ShopView.js)
   const WEARABLE = ['hat', 'paint', 'trail', 'jetpack', 'jetlite'];
   const previewer = new Previewer(engine, factory);
@@ -2279,12 +2343,16 @@ async function boot() {
         audio.play('victory');
         const plate = paid.startsWith('plaque:') && shop.slots[paid]?.mine;
         const place = !plate && shop.slots[paid]?.mine, kept = place ? keptSponsor(paid) : null;
+        // (a sky village: set up at its sign — and it has an address of its own, to invite people there)
+        const village = place && paid.startsWith('village:') ? sky.find(paid.slice(8)) : null;
+        const setUp = village ? 'walk up to its sign, "Set up your village" (or the list of the villages)' : 'walk up to your place, "Set up your panel"';
+        const invite = village ? ` Its address, to invite people: ${location.origin}${location.pathname}?village=${village.id}` : '';
         if (kept) {
           // (what they said their place should show, before paying: sent now that it is theirs)
           const wrong = await shop.fill(paid, { title: kept.title, subtitle: kept.subtitle, url: kept.url, logo: kept.logo });
           store.del(SPONSOR_DRAFT);
           await refreshShop();
-          tell(wrong ? `The place is yours — thank you! What it should show could not be sent (${wrong}): walk up to it, "Set up your panel".` : `Paid, and up: "${shop.slots[paid]?.title || kept.title}" is shown to every visitor. Thank you — the fair stays free thanks to you! To change it: walk up to your place, "Set up your panel".`, 12000);
+          tell(wrong ? `The place is yours — thank you! What it should show could not be sent (${wrong}): ${setUp}.` : `Paid, and up: "${shop.slots[paid]?.title || kept.title}" is shown to every visitor. Thank you — the fair stays free thanks to you! To change it: ${setUp}.${invite}`, 12000);
         } else tell(paid === PASS.id ? `The ${PASS.name} is yours. Thank you — it keeps the lights on! Pick a size and a colour in the settings.` : plate ? 'The plate is theirs, for good. Thank you!' : place ? 'It is yours — thank you! Say what it shows: your name, your link, your logo.' : 'It is yours. Thank you!', 9000);
         // (a place whose words were not given before paying: they are asked for right away)
         if (place && !kept && !shop.slots[paid].draft && shop.slots[paid].state !== 'live') { const ask = () => { if (state.mode === 'walk') fillPlace(paid); else setTimeout(ask, 900); }; ask(); }
@@ -2488,7 +2556,7 @@ async function boot() {
   input.on('drop', () => { if (look.bouquet) { look.bouquet = false; look.kinds = undefined; } });
   input.on('chat', () => { if (state.mode === 'walk' || state.mode === 'free') hud.toggleChat(true, talking ? talking.brain.ask || `Say something to ${talking.name}…` : undefined); });
   input.on('respawn', () => { if (state.mode === 'walk') { endGame(); spawn(); hud.note('Back to the mill'); } });
-  input.on('menu', () => { accountView.close(); payView.close(); legalView.close(); helpView.close(); sponsorsView.close(); if (fair.session && (!fair.session.over || fair.kind === 'arcade')) { endGame(); hud.note('Game left.'); } hud.panel.classList.remove('on'); hud.emotes.classList.remove('on'); hud.toggleBigMap(false); hud.toggleChat(false); hud.closeChoice(); hud.closeRoster(); });
+  input.on('menu', () => { accountView.close(); payView.close(); legalView.close(); helpView.close(); sponsorsView.close(); villagesView.close(); if (fair.session && (!fair.session.over || fair.kind === 'arcade')) { endGame(); hud.note('Game left.'); } hud.panel.classList.remove('on'); hud.emotes.classList.remove('on'); hud.toggleBigMap(false); hud.toggleChat(false); hud.closeChoice(); hud.closeRoster(); });
   input.on('map', () => { if (state.mode === 'walk' || state.mode === 'free') hud.toggleBigMap(); });
   hud.setMap(data.meta.map, PLACES);
   hud.setVillages(world.sky.villages, data.meta.size, villageLabel);
@@ -2790,7 +2858,7 @@ async function boot() {
   }
   // an address may lead straight to a sky village: ?village=its-name (or its number)
   const invited = params.get('village') ? sky.find(params.get('village')) : null;
-  if (invited) travel(invited, `Welcome to ${invited.name}`);
+  if (invited) goVillage(invited);
   input.enabled = true;
   startBlend(2.4);
   rig._first = true;

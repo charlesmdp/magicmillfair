@@ -111,6 +111,16 @@ export class Shop {
   }
 
   /**
+   * How many people visited each sky village, and looked at the list of them (server/villages.js): resolves to
+   * { visits: { <village>: n }, list: n }, or null when the server cannot be asked. `what`: { village: id } —
+   * somebody has just arrived there — or { list: true } — the list is opened —, counted first; nothing: only asked.
+   */
+  async villages(what = null) {
+    const res = what ? await ask('api/villages/visit', { method: 'POST', body: what }) : await ask('api/villages');
+    return res.ok && res.body?.visits && typeof res.body.visits === 'object' ? { visits: res.body.visits, list: Number(res.body.list) || 0 } : null;
+  }
+
+  /**
    * Back from the payment page with the name Stripe gave it: the server asks Stripe whether it was paid, and
    * gives what was bought at once (without waiting for Stripe to say so by itself). Resolves to
    * { ok, paid, given, item } — or null when it could not be asked.

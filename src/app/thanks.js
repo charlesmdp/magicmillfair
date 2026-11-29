@@ -2,7 +2,8 @@
 //
 // Who counts as a sponsor: whoever shows something on the panel of a game, on a gondola of the big wheel, on
 // the roof of a beach hut, on the backdrop of the shooting gallery or on a sky village. Not the plaques of the companions round the golden
-// dog: those are for pets, and put there by people.
+// dog: those are for pets, and put there by people. Nor the village dressed as an example (sponsors.js: `demo`),
+// even once the administrator has filled it in: nobody pays for it.
 //
 // The order: what each has put in so far, the most first. A bid counts for what was bid; a place held by the
 // month counts every month begun since it was taken (the server works it out: `pays.total`, see server/shop.js).
@@ -13,6 +14,10 @@
 //
 // Nothing here is private: a name, a line and a picture are what the sponsor chose to show, and the amounts
 // are those of the auction (already told to everybody who bids) and of the price list.
+
+import { SPONSORS, sponsorId } from '../world/layout/sponsors.js';
+
+const DEMOS = new Set(SPONSORS.filter((s) => s.demo).map((s) => `village:${sponsorId(s)}`));
 
 /** A sum in cents, as it is written: 2900 → "$29", 123456 → "$1,234.56". */
 export const dollars = (cents) => {
@@ -45,7 +50,7 @@ export function rankSponsors(slots, games = {}) {
   const byName = new Map();
   for (const [id, s] of Object.entries(slots || {})) {
     const words = placeWords(id, games);
-    if (!words || !s || s.state !== 'live' || !s.title) continue;
+    if (!words || DEMOS.has(id) || !s || s.state !== 'live' || !s.title) continue;
     const key = String(s.title).trim().toLowerCase();
     if (!byName.has(key)) byName.set(key, { name: String(s.title).trim(), tagline: '', url: '', logo: null, places: [], once: 0, monthly: 0, total: 0, clicks: 0, first: id });
     const r = byName.get(key), p = s.pays;

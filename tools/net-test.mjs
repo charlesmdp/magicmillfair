@@ -1333,7 +1333,7 @@ async function testShop({ port }) {
   const sky = (body) => request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from: '127.0.0.69' });
   const byMonth = await sky({ item: 'village:eagle-rest', device: bob }), demo = await sky({ item: 'village:orka', device: bob, life: true }), demoMonth = await sky({ item: 'village:orka', device: bob });
   check('shop: a village is sold for good — one payment at the price of its height, no subscription — once the sky is open, not before; asked for by the month (a page of before) it says to load the page again; the village dressed as an example is not for hire; what is not sold is refused',
-    shutSky.status === 400 && res.status === 200 && sub?.get('mode') === 'payment' && sub.get('line_items[0][price_data][recurring][interval]') === null && sub.get('line_items[0][price_data][unit_amount]') === '139900' && sub.get('metadata[item]') === 'village:eagle-rest' && sub.get('metadata[life]') === '1' && sub.get('subscription_data[metadata][item]') === null && /the sky village Eagle Rest, for good$/.test(sub.get('line_items[0][price_data][product_data][name]') || '')
+    shutSky.status === 400 && /not open yet/.test(json(shutSky)?.error || '') && res.status === 200 && sub?.get('mode') === 'payment' && sub.get('line_items[0][price_data][recurring][interval]') === null && sub.get('line_items[0][price_data][unit_amount]') === '39900' && sub.get('metadata[item]') === 'village:eagle-rest' && sub.get('metadata[life]') === '1' && sub.get('subscription_data[metadata][item]') === null && /the sky village Eagle Rest, for good$/.test(sub.get('line_items[0][price_data][product_data][name]') || '')
     && byMonth.status === 409 && json(byMonth)?.reload === true && /load the page again/.test(json(byMonth)?.error || '') && demo.status === 400 && demoMonth.status === 400 && nothing.status === 400 && nobody.status === 400,
     [res.status, sub?.toString().slice(0, 300), byMonth.status, json(byMonth), demo.status, demoMonth.status, nothing.status, nobody.status]);
   // (the panel over the board of a game of the lab is for sale once its game is switched on — its board waits for it too)
@@ -1754,6 +1754,38 @@ async function testShop({ port }) {
       && !after['hut:4'] && after['hut:12']?.state === 'live',
       [month?.status, month && json(month), once?.status, lifeForm && Object.fromEntries(lifeForm), nowhere?.status, taken?.status, held, portal.status, stripe.portals[0], mine, all.slots['hut:4']?.pays, all.slots['hut:12']?.pays, sand, sandals, after['hut:4'], after['hut:12']?.state]);
     await request(port, '/api/sponsors?slot=hut:12', { method: 'DELETE', headers: admin });
+  }
+  // ---- a sky village: bought for good at the price of its height — $49 for the five lowest —; what its holder says it
+  // shows (as any place: asked before the payment, sent once it is theirs) is cut to its sign — a name of 22 letters, a
+  // line of 34 — and shown with its logo; the village dressed as an example takes what the administrator fills in for it,
+  // its logo too, and is still never sold; the visits of each village, and the looks at their list, are counted — the
+  // same address once in ten minutes — and told to anybody
+  {
+    const ivy = randomId(16), low = SPONSORS.map((v) => `village:${sponsorId(v)}`).find((id) => describeItem(id)?.forHire && forLife(describeItem(id))?.amount === 4900);
+    const ask = (target, body, from) => request(port, target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from });
+    stripe.asked.length = 0;
+    const page = await ask('/api/checkout', { item: low, device: ivy, life: true }, '127.0.0.70'), form = stripe.asked[0]?.form;
+    await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_village_low', payment_status: 'paid', subscription: null, customer: 'cus_village_low', amount_total: 4900, metadata: { item: low, device: ivy, life: '1' } } } });
+    const sent = await ask('/api/sponsor', { slot: low, device: ivy, title: 'Acme Rocket Company of the North', subtitle: 'Friendly rockets for the whole family, since 1999', url: 'https://acme.example/', logo: PNG }, '127.0.0.70');
+    const mine = json(await request(port, `/api/shop?device=${ivy}`)).slots[low], picture = mine?.logo ? await request(port, mine.logo) : null;
+    const demoSet = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat — the customer support suite', subtitle: 'Live chat · Help center · AI agent', url: 'https://orka.chat', logo: PNG } }, admin);
+    const demo = json(await request(port, '/api/shop')).slots['village:orka'], demoPicture = demo?.logo ? await request(port, demo.logo) : null, demoSold = await ask('/api/checkout', { item: 'village:orka', device: ivy, life: true }, '127.0.0.70');
+    const visit = (body, from) => ask('/api/villages/visit', body, from).then((res) => ({ status: res.status, ...json(res) }));
+    const before = json(await request(port, '/api/villages')), was = (id) => before?.visits?.[id] || 0; // (what an earlier run may have left)
+    const v1 = await visit({ village: 'eagle-rest' }, '127.0.0.72'), v2 = await visit({ village: 'eagle-rest' }, '127.0.0.72'), v3 = await visit({ village: 'eagle-rest' }, '127.0.0.73'), v4 = await visit({ village: 'orka' }, '127.0.0.72');
+    const l1 = await visit({ list: true }, '127.0.0.72'), l2 = await visit({ list: true }, '127.0.0.72'), l3 = await visit({ list: true }, '127.0.0.73');
+    const nowhere = await visit({ village: 'nowhere-at-all' }, '127.0.0.72'), star = await visit({ village: '*' }, '127.0.0.72'), after = json(await request(port, '/api/villages'));
+    const read = await request(port, '/api/villages/visit');
+    check('shop: a sky village bought for good — $49 for one of the five lowest —; what its holder sends is cut to its sign (a name of 22 letters, a line of 34) and shown at once, with its site and its logo; the village dressed as an example shows what the administrator fills in for it — its logo too — and is still not for sale; the visits of each village and the looks at their list are counted, the same address once in ten minutes, and told to anybody',
+      !!low && page.status === 200 && form?.get('line_items[0][price_data][unit_amount]') === '4900' && form.get('metadata[life]') === '1' && form.get('line_items[0][price_data][recurring][interval]') === null
+      && sent.status === 200 && mine?.state === 'live' && mine.mine === true && mine.title === 'Acme Rocket Company of' && mine.title.length <= 22 && mine.subtitle === 'Friendly rockets for the whole fam' && mine.subtitle.length <= 34 && mine.url === 'https://acme.example/' && picture?.status === 200 && picture.headers['content-type'] === 'image/png'
+      && demoSet.status === 200 && demo?.state === 'live' && demo.title === 'orka.chat — the custom' && demo.url === 'https://orka.chat/' && demoPicture?.status === 200 && demoSold.status === 400
+      && v1.status === 200 && v1.visits['eagle-rest'] === was('eagle-rest') + 1 && v2.visits['eagle-rest'] === was('eagle-rest') + 1 && v3.visits['eagle-rest'] === was('eagle-rest') + 2 && v4.visits.orka === was('orka') + 1
+      && l1.list === before.list + 1 && l2.list === before.list + 1 && l3.list === before.list + 2 && nowhere.status === 404 && star.status === 404
+      && after.visits['eagle-rest'] === was('eagle-rest') + 2 && after.visits.orka === was('orka') + 1 && after.list === before.list + 2 && !('*' in after.visits) && read.status === 405,
+      [low, page.status, form && Object.fromEntries(form), sent.status, mine, picture?.status, demoSet.status, demo, demoSold.status, before, v1, v2, v3, v4, l1, l2, l3, nowhere.status, star.status, after, read.status]);
+    await request(port, `/api/sponsors?slot=${low}`, { method: 'DELETE', headers: admin });
+    await request(port, '/api/sponsors?slot=village:orka', { method: 'DELETE', headers: admin });
   }
 }
 // Accounts: nobody needs one; whoever signs in keeps what they bought, their days in a row and their look,
@@ -2489,9 +2521,9 @@ async function testShopLogic() {
     const tiered = villages.every((id) => { const d = describeItem(id), k = VILLAGE_PRICES.indexOf(d.amount / 100); return k >= 0 && life(id)?.amount === VILLAGE_LIFE_PRICES[k] * 100 && life(id).monthly === false; });
     const p = publicPrices(), refused = [];
     for (const id of ['tarp:shoot', 'gondola:3', 'room']) { try { await createCheckout({ api: 'http://127.0.0.1:1', key: 'sk_test_x' }, { ...describeItem(id), currency: 'usd' }, 'a-device-of-sixteen', 'https://fair.example', async () => { throw new Error('asked'); }); } catch (err) { refused.push(err.message); } }
-    check('shop logic: everything that was sold by the month is sold for good — the backdrop $699, a gondola $199, a beach hut $99.50, a room $199, a village at the price of its height ($129 to $69,999) —; the Game Pass alone is sold by the month (and has no such version), and no payment page by the month is asked of Stripe for anything else',
+    check('shop logic: everything that was sold by the month is sold for good — the backdrop $699, a gondola $199, a beach hut $99.50, a room $199, a village at the price of its height ($49, then twice as much at each height and a dollar less than a round figure, to $25,599) —; the Game Pass alone is sold by the month (and has no such version), and no payment page by the month is asked of Stripe for anything else',
       ids.every((id) => life(id)?.life === true && life(id).monthly === false && life(id).item === id && / for good$/.test(life(id).name)) && life('tarp:shoot').amount === 69900 && life('gondola:9').amount === 19900 && life('hut:9').amount === 9950 && life('room').amount === 19900 && tiered
-      && VILLAGE_LIFE_PRICES[0] === 129 && VILLAGE_LIFE_PRICES[9] === 69999 && monthly.every((id) => id === 'pass' || !!life(id)) && life('pass') === null && life('hat:crown') === null && life('board:sky') === null && life('plaque:1') === null
+      && VILLAGE_LIFE_PRICES.join() === '49,99,199,399,799,1599,3199,6399,12799,25599' && VILLAGE_LIFE_PRICES.every((d, k) => !k || d === VILLAGE_LIFE_PRICES[k - 1] * 2 + 1) && monthly.every((id) => id === 'pass' || !!life(id)) && life('pass') === null && life('hat:crown') === null && life('board:sky') === null && life('plaque:1') === null
       && p.tarpLife === 69900 && p.villageLife.join() === VILLAGE_LIFE_PRICES.map((v) => v * 100).join() && p.village.length === 10 && refused.length === 3 && refused.every((m) => /Only the Game Pass is sold by the month/.test(m))
       && describeItem('village:orka')?.forHire === false && describeItem('village:eagle-rest')?.forHire === true,
       [ids.filter((id) => !life(id)), monthly, refused, p.tarpLife, p.villageLife]);

@@ -2,7 +2,8 @@
 // layout/sponsors.js) — and the Sky Gate in the valley, from which one is carried up to them. Nobody walks
 // there. Each village: a hall under two roofs in its colours, two open pavilions with cushions round a table,
 // more cushions round an incense burner, benches that look down on the valley, lanterns, a flag, its sign
-// (and, while it is for hire, a board that says what hiring it brings), and a ring to go back through.
+// (and, while it is for hire, a board that says what hiring it brings — once it is taken, a board of its
+// holder's: their logo, their name, their line, their site), and a ring to go back through.
 // The higher a village stands, the dearer it is to hire.
 import * as THREE from 'three';
 import { Parts } from '../../props/MeshBuilder.js';
@@ -23,6 +24,17 @@ const RED = [0.62, 0.1, 0.07], DARK_RED = [0.4, 0.07, 0.06], GOLD = [1.35, 0.95,
 const CUSHIONS = [[0.5, 0.08, 0.07], [0.95, 0.5, 0.06], [0.6, 0.12, 0.3], [0.9, 0.72, 0.2]];
 const CUSHION_SEAT = 0.235; // how high one sits on a cushion
 const RING = 1.4; // radius of the rings one goes through
+const BOARD_NEAR = 150, BOARD_FAR = 220; // (the board of a village that says something of itself: painted and drawn within, thrown away beyond)
+let BLANK = null; // (the picture of such a board before it is painted: one pixel, shared)
+
+/** Draws a picture (a sponsor's logo) whole, fitted into a square of `size` px centred on (cx, cy). False if it has no size. */
+function drawLogo(ctx, img, cx, cy, size) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  if (!(w > 0 && h > 0)) return false;
+  const k = size / Math.max(w, h);
+  ctx.drawImage(img, cx - (w * k) / 2, cy - (h * k) / 2, w * k, h * k);
+  return true;
+}
 
 /**
  * A pagoda roof (as on the temple, with fewer tiles), in the frame of the builder `b`: hipped, its slopes
@@ -148,7 +160,8 @@ export class SkyZone {
     this._portals = []; // quads to merge: [centre, right, up]
     this._signs = [];
     this._perks = [];
-    this._brands = []; // the boards of the villages that have something to say of themselves (see sponsors.js: pitch)
+    this._spots = new Map(); // village → where its board stands, on the right of the sign (every village for hire has one, and the one dressed as an example)
+    this._boards = new Map(); // village → the board of one that says something of itself (see _board)
   }
 
   build() {
@@ -175,13 +188,16 @@ export class SkyZone {
     if (open) {
       this._buildSigns();
       this._buildPerks();
-      this._buildBrands();
+      // (the boards of the villages dressed in sponsors.js — the one dressed as an example —; those of the
+      // villages a sponsor takes are made as they are taken: setSponsor)
+      for (const i of this._spots.keys()) { const v = this.villages[i]; if (!v.forHire && (v.pitch || v.emblem)) this._board(i); }
       this._torrents();
     } else this._soon();
     this.group.updateMatrixWorld(true);
     this.group.traverse((o) => { if (o.isMesh) o.layers.disable(LAYER.REFLECT); });
     const k = this.world.engine.tier.phone ? 0.6 : 1;
-    this._cull = distanceCuller(this.group, [[/^sky\d:matte$/, 1300], [/^sky\d:/, 420 * k], [/^skyv\d+:/, 150], [/^skygate:/, 600 * k], [/^sky-(portals|signs|perks|torrents)$/, Infinity], [/^sky-brand$/, 260], [/^skygate-soon$/, 320]]);
+    // (the boards of the villages that say something of themselves are shown — and painted — by update())
+    this._cull = distanceCuller(this.group, [[/^sky\d:matte$/, 1300], [/^sky\d:/, 420 * k], [/^skyv\d+:/, 150], [/^skygate:/, 600 * k], [/^sky-(portals|signs|perks|torrents)$/, Infinity], [/^skygate-soon$/, 320]]);
     return this;
   }
 
@@ -319,8 +335,10 @@ export class SkyZone {
       return { i, centre: V(bx + sn * 0.03, y + foot + h / 2, bz + ca * 0.03), right: V(ca, 0, -sn), w, h };
     };
     this._signs.push(board(-5.6, 5.6, 0.75, 3.0, 1.5, 1.1));
-    if (who.forHire) this._perks.push(board(5.6, 5.6, -0.75, 2.3, 2.3, 0.7));
-    else if (who.pitch || who.emblem) this._brands.push(board(5.6, 5.6, -0.75, 2.3, 2.3, 0.7));
+    // (the board on the right: what hiring it brings, while it is for hire — the same spot then takes the board of
+    // whoever holds it; a village dressed in sponsors.js has its own board there if it has something to say)
+    if (who.forHire || who.pitch || who.emblem) this._spots.set(i, board(5.6, 5.6, -0.75, 2.3, 2.3, 0.7));
+    if (who.forHire) this._perks.push(this._spots.get(i));
     for (const b of all) b.pop();
 
     // the ring one arrives through, its back to the hall
@@ -334,10 +352,13 @@ export class SkyZone {
     // (a village is sold for good, paid once: its sign says for how much — "For sale · $69,999, for good" fits the 34
     // characters of a motto)
     const life = VILLAGE_LIFE_PRICES[tier];
+    // (`own`: how sponsors.js dresses it — what it shows while nobody holds it, and again if its holder goes)
+    const own = { name: who.name, motto: who.forHire ? `For sale · ${money(life)}, for good` : who.motto || '', url: /^https:\/\//.test(who.url || '') ? who.url : null, forHire: !!who.forHire };
     this.villages.push({
-      index: i, id: sponsorId(who), name: who.name, motto: who.forHire ? `For sale · ${money(life)}, for good` : who.motto || '', url: /^https:\/\//.test(who.url || '') ? who.url : null, color: col,
-      forHire: !!who.forHire, tier, life, x, y, z, yaw, arrive: [ax, az, yaw], ring: [rx, rz], sign: [gx, gz], board: [px, pz], // (one arrives looking at the valley)
+      index: i, id: sponsorId(who), ...own, color: col,
+      tier, life, x, y, z, yaw, arrive: [ax, az, yaw], ring: [rx, rz], sign: [gx, gz], board: [px, pz], // (one arrives looking at the valley)
       emblem: who.emblem || null, pitch: who.pitch || null, demo: !!who.demo,
+      own, held: false, taken: false, logo: null, // (held: it shows what a sponsor gave — with their logo, a picture; taken: bought, and nothing said yet)
     });
     // six sectors round the valley, so that what is behind the camera is not drawn
     const sector = Math.floor(((Math.atan2(z, x + 60) + Math.PI) / (2 * Math.PI)) * 6) % 6;
@@ -418,8 +439,9 @@ export class SkyZone {
       const rgb = v.color.map((q) => Math.round(Math.min(1, q * 1.15) * 255));
       ctx.fillStyle = '#f6f1e4'; ctx.fillRect(cx, cy, CW, CH);
       ctx.fillStyle = `rgb(${rgb})`; ctx.fillRect(cx, cy, CW, 30); ctx.fillRect(cx, cy + CH - 12, CW, 12);
-      // (an emblem takes the left of the sign; the name and the line under it share what is left)
-      const mark = v.emblem && !v.forHire && drawEmblem(ctx, v.emblem, cx + 70, cy + 104, 116, `rgb(${rgb})`), mid = cx + (mark ? 264 : CW / 2), room = mark ? CW - 150 : CW - 36;
+      // (a logo — its holder's — or an emblem takes the left of the sign; the name and the line under it share what is left)
+      const mark = v.logo ? drawLogo(ctx, v.logo, cx + 72, cy + 106, 118) : v.emblem && !v.forHire && !v.held && drawEmblem(ctx, v.emblem, cx + 70, cy + 104, 116, `rgb(${rgb})`);
+      const mid = cx + (mark ? 264 : CW / 2), room = mark ? CW - 150 : CW - 36;
       ctx.fillStyle = '#1b2a22'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       let size = 62;
       do { ctx.font = `700 ${size}px Georgia, 'Times New Roman', serif`; size -= 2; } while (ctx.measureText(v.name).width > room && size > 20);
@@ -444,7 +466,10 @@ export class SkyZone {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    this._paintSign = (index) => { const k = this._signs.findIndex((sg) => sg.i === index); if (k >= 0) { paint(k); tex.needsUpdate = true; } };
+    // (a sign painted again is sent to the GPU with the next frame — the whole sheet, 2000 × 2000: when the shop
+    // says what fifty villages show, one after the other, that is done twice a second at the most: update())
+    this._paintSign = (index) => { const k = this._signs.findIndex((sg) => sg.i === index); if (k >= 0) { paint(k); this._signsDirty = true; } };
+    this._signsTex = tex;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -456,16 +481,28 @@ export class SkyZone {
   }
 
   /**
-   * A village is taken (or its holder changed what it says): its sign is painted again, the board that offered
-   * it goes. `who`: { name, motto, url }.
+   * What a village shows, as the shop says it (main.js): `who` = { name, motto, url, logo (a picture, or null) }
+   * — what its holder gave, or what the administrator filled in for it —, or { taken: true } — bought, and its
+   * holder has not said yet what it shows —, or null: as sponsors.js dresses it (nobody holds it, or nobody
+   * any more). Its sign is painted again; the board that offered it goes (or comes back), and a board of its
+   * holder's takes its place. Nothing is painted again when nothing changed.
    */
   setSponsor(index, who) {
     const v = this.villages[index];
-    if (!v || !who || !who.name) return;
-    Object.assign(v, { name: String(who.name).slice(0, 22), motto: String(who.motto || '').slice(0, 34), url: /^https:\/\//.test(who.url || '') ? who.url : null, forHire: false });
+    if (!v) return;
+    const own = v.own, logo = who?.name && who.logo && (who.logo.naturalWidth || who.logo.width) ? who.logo : null;
+    const next = who?.name ? { name: String(who.name).slice(0, 22), motto: String(who.motto || '').slice(0, 34), url: /^https:\/\//.test(who.url || '') ? who.url : null, forHire: false, held: true, taken: false, logo }
+      : who?.taken ? { name: own.name, motto: 'Taken · its new owner moves in soon', url: null, forHire: false, held: false, taken: true, logo: null }
+        : { ...own, held: false, taken: false, logo: null };
+    const key = JSON.stringify([next.name, next.motto, next.url, next.forHire, next.held, next.taken, logo?.src || '']);
+    if (key === (v.shown || JSON.stringify([own.name, own.motto, own.url, own.forHire, false, false, '']))) return;
+    v.shown = key;
+    Object.assign(v, next);
     this._paintSign?.(index);
-    const perks = this.group.getObjectByName('sky-perks'), k = this._perks.findIndex((p) => p.i === index);
-    if (perks && k >= 0) { const pos = perks.geometry.attributes.position; for (let q = 0; q < 4; q++) pos.setXYZ(k * 4 + q, 0, -1000, 0); pos.needsUpdate = true; }
+    this._perksShown(index, v.forHire);
+    // (a board of its own: a company's, or the one dressed in sponsors.js; none while it is for hire, or taken and not said yet)
+    if (v.held || (!v.forHire && !v.taken && (v.pitch || v.emblem))) this._board(index);
+    else this._dropBoard(index, true);
   }
 
   // White water on the mountains, to be seen from the villages: near one village in two a torrent comes down a
@@ -534,48 +571,87 @@ export class SkyZone {
     this.torrents = idx.length / 6;
   }
 
-  // The boards of the villages for hire: the same face for all (one small sheet, one mesh)
-  // The boards of the villages that say something of themselves: their emblem, their name, a few lines.
-  // One sheet each (there are few of them), all in one mesh per board.
-  _buildBrands() {
-    const up = V(0, 1, 0);
-    for (const sg of this._brands) {
-      const v = this.villages[sg.i], S = 512, canvas = document.createElement('canvas');
-      canvas.width = S; canvas.height = S;
-      const ctx = canvas.getContext('2d'), rgb = `rgb(${v.color.map((q) => Math.round(Math.min(1, q * 1.15) * 255))})`;
-      ctx.fillStyle = '#f8f5ec'; ctx.fillRect(0, 0, S, S);
-      ctx.fillStyle = rgb; ctx.fillRect(0, 0, S, 16); ctx.fillRect(0, S - 62, S, 62);
-      const lines = v.pitch || [], top = v.emblem && drawEmblem(ctx, v.emblem, S / 2, 112, 176, rgb) ? 214 : 40;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#101a2c';
-      let size = 60;
-      do { ctx.font = `800 ${size}px system-ui, sans-serif`; size -= 2; } while (ctx.measureText(v.name).width > S - 60 && size > 24);
-      ctx.fillText(v.name, S / 2, top + 30);
-      ctx.fillStyle = rgb; ctx.fillRect(S / 2 - 40, top + 66, 80, 5);
-      lines.slice(0, 4).forEach((line, k) => {
-        ctx.fillStyle = k ? '#39445a' : '#101a2c'; ctx.font = `${k ? 500 : 700} ${k ? 24 : 27}px system-ui, sans-serif`;
-        ctx.fillText(line, S / 2, top + 100 + k * 36, S - 44);
-      });
-      ctx.fillStyle = '#ffffff'; ctx.font = '700 23px system-ui, sans-serif';
-      ctx.fillText(v.url ? `${v.url.replace(/^https:\/\//, '')} — step up to visit` : v.name, S / 2, S - 40, S - 30);
-      if (v.demo) { ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '500 15px system-ui, sans-serif'; ctx.fillText('A demonstration village: yours could look like this', S / 2, S - 15, S - 30); }
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      const pos = new Float32Array(12), uv = new Float32Array(8);
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], q) => {
-        const p = sg.centre.clone().addScaledVector(sg.right, (a * sg.w) / 2).addScaledVector(up, (b * sg.h) / 2);
+  // The boards of the villages that say something of themselves — one a company holds, or the one dressed as an
+  // example: a logo (or its emblem, or the initials of its name), its name, its line and its site — or the few
+  // lines of its own of sponsors.js (`pitch`). A sheet each (512 × 512), painted only while somebody is near it
+  // and thrown away once they have gone far (update()): one texture per such village at the most, none for those
+  // afar. One mesh each (two triangles).
+  _board(i) {
+    const sg = this._spots.get(i);
+    if (!sg) return null;
+    let b = this._boards.get(i);
+    if (!b) {
+      const pos = new Float32Array(12), uv = new Float32Array(8), up = V(0, 1, 0);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, c], q) => {
+        const p = sg.centre.clone().addScaledVector(sg.right, (a * sg.w) / 2).addScaledVector(up, (c * sg.h) / 2);
         pos.set([p.x, p.y, p.z], q * 3);
-        uv.set([(a + 1) / 2, (b + 1) / 2], q * 2);
+        uv.set([(a + 1) / 2, (c + 1) / 2], q * 2);
       });
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex([0, 1, 2, 0, 2, 3]);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      // (a blank picture until it is painted: the material is made for one from the start, and never compiled again)
+      BLANK ||= Object.assign(new THREE.DataTexture(new Uint8Array([246, 241, 228, 255]), 1, 1), { colorSpace: THREE.SRGBColorSpace, needsUpdate: true });
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: BLANK, toneMapped: false }));
       mesh.name = 'sky-brand';
+      mesh.visible = false;
+      mesh.layers.disable(LAYER.REFLECT);
       this.group.add(mesh);
+      b = { i, mesh, tex: null, canvas: null, at: sg.centre.clone() };
+      this._boards.set(i, b);
     }
+    b.gone = false;
+    b.stale = true; // (painted again the next time it is to be drawn)
+    return b;
+  }
+
+  /** The board of village `i` thrown away: its picture (`all`: and the board itself, until it is needed again). */
+  _dropBoard(i, all = false) {
+    const b = this._boards.get(i);
+    if (!b) return;
+    if (b.tex) { b.tex.dispose(); b.tex = null; b.canvas = null; b.mesh.material.map = BLANK; }
+    b.mesh.visible = false;
+    if (all) b.gone = true;
+  }
+
+  _paintBoard(b) {
+    const v = this.villages[b.i], S = 512, canvas = (b.canvas ||= Object.assign(document.createElement('canvas'), { width: S, height: S }));
+    const ctx = canvas.getContext('2d'), rgb = `rgb(${v.color.map((q) => Math.round(Math.min(1, q * 1.15) * 255))})`;
+    // (a few lines of its own — sponsors.js: `pitch`; the one dressed as an example keeps them —, or its holder's
+    // line under a larger mark)
+    const pitched = !!v.pitch && (v.demo || !v.held), lines = pitched ? v.pitch.slice(0, 4) : [v.motto].filter(Boolean);
+    const mark = pitched ? 176 : 204, my = pitched ? 112 : 128, top = pitched ? 214 : 250;
+    const site = v.url ? v.url.replace(/^https:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '') : '';
+    ctx.fillStyle = '#f8f5ec'; ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = rgb; ctx.fillRect(0, 0, S, 16); ctx.fillRect(0, S - 62, S, 62);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // (its mark: its holder's logo; or, dressed in sponsors.js, its emblem; or the initials of its name on its colour)
+    if (!(v.logo && drawLogo(ctx, v.logo, S / 2, my + 2, mark - 4)) && !(v.emblem && !v.held && drawEmblem(ctx, v.emblem, S / 2, my, mark, rgb))) {
+      ctx.fillStyle = rgb; ctx.beginPath(); ctx.arc(S / 2, my, mark * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = `700 ${Math.round(mark * 0.4)}px Georgia, 'Times New Roman', serif`;
+      ctx.fillText(v.name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase(), S / 2, my + 4, mark * 0.8);
+    }
+    ctx.fillStyle = '#101a2c';
+    let size = 60;
+    do { ctx.font = `800 ${size}px system-ui, sans-serif`; size -= 2; } while (ctx.measureText(v.name).width > S - 60 && size > 24);
+    ctx.fillText(v.name, S / 2, top + 30);
+    ctx.fillStyle = rgb; ctx.fillRect(S / 2 - 40, top + 66, 80, 5);
+    lines.forEach((line, k) => {
+      ctx.fillStyle = k ? '#39445a' : '#101a2c'; ctx.font = `${k ? 500 : 700} ${k ? 24 : 27}px system-ui, sans-serif`;
+      ctx.fillText(line, S / 2, top + 100 + k * 36, S - 44);
+    });
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 23px system-ui, sans-serif';
+    ctx.fillText(v.url ? `${site} — step up to visit` : v.name, S / 2, S - 40, S - 30);
+    if (v.demo) { ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '500 15px system-ui, sans-serif'; ctx.fillText('A demonstration village: yours could look like this', S / 2, S - 15, S - 30); }
+    if (b.tex) b.tex.needsUpdate = true;
+    else {
+      b.tex = new THREE.CanvasTexture(canvas);
+      b.tex.colorSpace = THREE.SRGBColorSpace;
+      b.tex.anisotropy = 4;
+      b.mesh.material.map = b.tex;
+    }
+    b.stale = false;
   }
 
   _buildPerks() {
@@ -607,6 +683,7 @@ export class SkyZone {
       });
       idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
     });
+    this._perksAt = pos.slice(); // (where each board stands: one that was taken away is put back from here)
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -618,6 +695,16 @@ export class SkyZone {
     mesh.name = 'sky-perks';
     mesh.frustumCulled = false;
     this.group.add(mesh);
+  }
+
+  /** The board "for sale" of village `index`, shown or taken away (its four corners sent far under the mountain). */
+  _perksShown(index, on) {
+    const perks = this.group.getObjectByName('sky-perks'), k = this._perks.findIndex((p) => p.i === index);
+    if (!perks || k < 0) return;
+    const pos = perks.geometry.attributes.position, was = pos.getY(k * 4) > -999;
+    if (was === on) return;
+    for (let q = 0; q < 4; q++) { const j = (k * 4 + q) * 3; if (on) pos.setXYZ(k * 4 + q, this._perksAt[j], this._perksAt[j + 1], this._perksAt[j + 2]); else pos.setXYZ(k * 4 + q, 0, -1000, 0); }
+    pos.needsUpdate = true;
   }
 
   /** The village one stands in, or null. */
@@ -633,6 +720,18 @@ export class SkyZone {
   }
 
   update(dt, time, camera) {
-    if (camera) this._cull(camera.position);
+    if (!camera) return;
+    const c = camera.position;
+    this._cull(c);
+    if (this._signsDirty && !(time - this._signsAt < 0.5)) { this._signsDirty = false; this._signsAt = time; this._signsTex.needsUpdate = true; }
+    // (the boards of the villages that say something of themselves: painted when one comes within 150 m, drawn
+    // while one is there, their picture thrown away past 220 m — fifty distances a frame at the most)
+    for (const b of this._boards.values()) {
+      if (b.gone) continue;
+      const d = c.distanceToSquared(b.at);
+      if (d < BOARD_NEAR * BOARD_NEAR) { if (b.stale || !b.tex) this._paintBoard(b); b.mesh.visible = true; }
+      else if (d > BOARD_FAR * BOARD_FAR) this._dropBoard(b.i);
+      else b.mesh.visible = false;
+    }
   }
 }

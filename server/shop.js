@@ -88,6 +88,8 @@ const SIDE_MAX = 1024;
 
 /** Text someone typed, made fit to show: one line, no markup, at most `max` characters. */
 export const cleanText = (text, max) => String(text ?? '').normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/** How many characters the name and the line of a place hold: a panel 28 and 40; the sign of a sky village 22 and 34. */
+const textRoom = (id) => (String(id).startsWith('village:') ? [22, 34] : [28, 40]);
 
 /** A colour someone chose, as #rrggbb; '' otherwise. */
 export const cleanColor = (text) => { const t = String(text ?? '').trim().toLowerCase(); return /^#[0-9a-f]{6}$/.test(t) ? t : ''; };
@@ -680,8 +682,10 @@ export async function shopRoute(req, ctx) {
     const named = describe(body?.item), device = body?.device, none = out(400, { error: 'Nothing of that name is sold.' });
     if (!named || !DEVICE.test(device || '') || itemOf(named.item)?.retired) return none; // (what is retired is no longer sold)
     // (a sky village is only for hire once the sky is open — the owner's switch —, and while it is for hire: not one a
-    // company was given in sponsors.js, nor the one dressed as an example)
-    if (named.item.startsWith('village:') && (!named.forHire || (await readRelease(ctx)).release.sky !== 'open')) return none;
+    // company was given in sponsors.js, nor the one dressed as an example. The administrator looks ahead with ?sky=1:
+    // told why, rather than that nothing of that name is sold)
+    if (named.item.startsWith('village:') && !named.forHire) return none;
+    if (named.item.startsWith('village:') && (await readRelease(ctx)).release.sky !== 'open') return out(400, { error: 'The sky villages are not open yet: nothing is sold there until the switch "The sky villages" of the back office says Open.' });
     if (named.wall && !(await readRelease(ctx)).release.plaqueWall) return none; // (the wall of the companions, while its switch is off)
     // (…and the panel of a game that waits for its switch, once that game is on: its board does not exist before)
     if (named.item.startsWith('board:')) { const sw = SCORE_BOARDS[named.game || named.item.slice(6)]?.release; if (sw && !(await readRelease(ctx)).release[sw]) return none; }
@@ -821,7 +825,8 @@ export async function shopRoute(req, ctx) {
     if (!s || !(req.admin || (DEVICE.test(body.device || '') && (await selves(ctx, body.device)).has(s.by)))) return out(403, { error: 'This place is not yours.' });
     const plaque = !!describe(id)?.plaque; // (a plaque for a companion: a name, a few words, a picture — never a link)
     // (what is shown at once to everybody holds none of the words the chat hides: decency.js)
-    const draft = { title: maskWords(cleanText(body.title, 28)), subtitle: maskWords(cleanText(body.subtitle, 40)), url: plaque ? '' : cleanUrl(body.url), logo: 0 };
+    const [nameRoom, lineRoom] = textRoom(id);
+    const draft = { title: maskWords(cleanText(body.title, nameRoom)), subtitle: maskWords(cleanText(body.subtitle, lineRoom)), url: plaque ? '' : cleanUrl(body.url), logo: 0 };
     if (!draft.title) return out(400, { error: 'A name is needed.' });
     if (!plaque && body.url && !draft.url) return out(400, { error: 'The link must start with https://' });
     if (body.logo) {
@@ -909,7 +914,7 @@ export async function shopRoute(req, ctx) {
       if (body.set) {
         // the administrator fills a place by hand (a sponsor who paid some other way) — or changes what a sponsor
         // shows (the back office: `was`, the place as it was when the administrator opened it — what they changed)
-        const title = cleanText(body.set.title, 28);
+        const title = cleanText(body.set.title, textRoom(id)[0]);
         if (!title) return out(400, { error: 'A name is needed.' });
         const url = describe(id).plaque ? '' : cleanUrl(body.set.url);
         if (!url && typeof body.set.url === 'string' && body.set.url.trim() && !describe(id).plaque) return out(400, { error: 'The link must start with https://' });
@@ -921,7 +926,7 @@ export async function shopRoute(req, ctx) {
           if (!same(cur.by, was.by) || cur.at !== was.at || !same(cur.title, was.title) || !same(cur.subtitle, was.subtitle) || !same(cur.url, was.url) || (was.logo !== undefined && !same(shown(id, cur).logo, was.logo))) return out(409, { error: 'This place has changed since you opened it: look at it again, then change it.' });
         }
         const s = (slots[id] ||= { by: 'admin', sub: null, at: now, logo: 0 });
-        Object.assign(s, { state: 'live', title, subtitle: cleanText(body.set.subtitle, 40), url, ...(!was && { draft: null }) }); // (an edit leaves what awaits approval as it is)
+        Object.assign(s, { state: 'live', title, subtitle: cleanText(body.set.subtitle, textRoom(id)[1]), url, ...(!was && { draft: null }) }); // (an edit leaves what awaits approval as it is)
         if (body.set.bg !== undefined) s.bg = cleanColor(body.set.bg); // (the colour behind it: the administrator's choice, never the sponsor's)
         // (what a sponsor who paid some other way has paid, for the wall of thanks: the administrator's word)
         if (body.set.paid !== undefined) { const paid = Math.round(Number(body.set.paid)); if (paid > 0 && paid <= 100_000_000) s.paid = paid; else delete s.paid; }
