@@ -1,5 +1,5 @@
-// Checks of the two tabs of the back office that are the owner's alone — "People" (server/people.js) and "E-mails"
-// (server/mails.js, and the words of server/mail.js) — without a browser:
+// Checks of the tabs of the back office that are the owner's alone — "People" (server/people.js), "E-mails" and "Sent
+// e-mails" (server/mails.js, and the words of server/mail.js) — without a browser:
 //   · the words: every e-mail of the fair that was there before its words could be changed, built in ten thousand
 //     ways, still says byte for byte what it said (tools/lib/mail-before.mjs is what it said) — and the one that came
 //     after, the Game Pass stopped, says what it is to say in each of its cases; a sentence the owner types changes
@@ -8,6 +8,9 @@
 //   · the door every message leaves by, with a store in memory: a kind switched off does not leave, and the list
 //     says so; the two that are always sent cannot be switched off; the owner's words go into what leaves; a
 //     failure is noted with its reason; the list keeps two hundred messages and never an address but the owner's;
+//   · the list of the year (the tab "Sent e-mails"): every message, in records of a hundred lines month by month, with its
+//     subject and never an address; pages of fifty, newest first; by kind, by what became of it, by the name of an
+//     account; this month and the twelve before it, no more; begun once from the list of what left;
 //   · the accounts read a few hundred at a time, on a store that pages and on one that does not;
 //   · the two paths on the game's own server (Node; each message written to MAIL_FILE instead of leaving): the
 //     list, its filters, its pages, what is looked for, the table for a spreadsheet — for the owner, and for nobody else.
@@ -22,7 +25,7 @@ import * as before from './lib/mail-before.mjs';
 import * as mail from '../server/mail.js';
 import { mailCases, builderOf, firstDifference } from './lib/mail-cases.mjs';
 import { MAILS, buildMail, checkWords, mailLater } from '../server/mail.js';
-import { ABOUT, LOCKED, MAIL_LOG } from '../server/mails.js';
+import { ABOUT, LOCKED, MAIL_LOG, SENT_MONTHS, SENT_PART, SENT_PAGE } from '../server/mails.js';
 import { peopleCsv } from '../server/people.js';
 import { route } from '../server/routes.js';
 import { Limiter } from '../server/api.js';
@@ -297,6 +300,75 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
   check('the back office: on a server that sends no e-mail the messages can still be read and their words changed — it says that none leaves, and sends no test', none.status === 200 && none.body.mail === false && none.body.kinds.length === 9 && cannot.status === 501 && look.status === 200 && look.body.html.includes('Welcome, Robin!'), [none.status, none.body.mail, cannot.status, look.status]);
 }
 
+// ------------------------------------------------------------------------------------------ the list of the year
+{
+  const w = world(), { kept, ctx, call, clock } = w;
+  kept.set('acct:ada', account('Ada', { hash: 'h', email: 'ada@example.org' }));
+  kept.set('notify', { email: 'owner@example.org', site: SITE });
+  // (what the list of what left held before the list of the year was: it begins the year — the line of more than a year ago aside)
+  kept.set('mails:log', [{ at: Date.UTC(2025, 9, 3), kind: 'welcome', state: 'sent', acct: 'Gone' }, { at: Date.UTC(2026, 9, 30, 8), kind: 'welcome', state: 'sent', acct: 'Ada' }, { at: Date.UTC(2026, 10, 2, 8), kind: 'ownerSale', form: 'test', state: 'sent', to: 'owner@example.org', test: 1 }]);
+  await call('/api/status');
+  const year = async (q = '', who) => (await call(`/api/mails/sent${q}`, who)).body;
+  const begun = await year();
+  // one of each: handed to the mailer (an account, a buyer without one, the owner), switched off, held back, refused
+  await ctx.mail({ to: 'ada@example.org', ...mail.welcomeMail(SITE, 'Ada') });
+  await ctx.mail({ to: 'buyer@example.org', ...mail.passMail(SITE, '', { perks: ['Every hat'], cents: 1900 }) });
+  await ctx.mail({ to: 'owner@example.org', ...mail.ownerSaleMail(SITE, { place: 'beach hut 7 by the pier, for good', cents: 9950, life: true }) });
+  await call('/api/mails', { method: 'POST', body: { kind: 'welcome', off: true } });
+  await ctx.mail({ to: 'ada@example.org', ...mail.welcomeMail(SITE, 'Ada') });
+  await call('/api/mails', { method: 'POST', body: { kind: 'welcome', off: false } });
+  for (let i = 0; i < 3; i++) await ctx.mail({ to: 'ada@example.org', ...mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30) });
+  await ctx.mail({ to: 'refused@example.org', ...mail.welcomeMail(SITE, 'Ada') }).catch(() => {});
+  const one = await year();
+  const at = (k) => one.mails.find((m) => m.kind === k);
+  check('the list of the year: begun once from the list of what left (its lines of the year, without subjects), then every message that leaves — or does not: switched off, held back, refused — the newest first, with when, its kind, its subject, to whom (an account by its name, a buyer without an account, the owner) and what became of it',
+    begun.total === 2 && begun.mails.map((m) => m.kind).join() === 'ownerSale,welcome' && begun.mails[0].whom.you === true && begun.mails[0].subject === ''
+    && one.total === 2 + 8 && one.mails[0].state === 'failed' && /an address/.test(one.mails[0].error) && one.mails[1].kind === 'code' && one.mails[1].state === 'held' && one.mails.filter((m) => m.kind === 'code').map((m) => m.state).join() === 'held,sent,sent'
+    && one.mails.some((m) => m.kind === 'welcome' && m.state === 'off' && m.subject === 'Welcome to Atomic Oasis, Ada') && at('pass').whom.guest === true && at('pass').subject === 'Your Game Pass is on — thank you'
+    && at('ownerSale').whom.you === true && /^New sponsor — beach hut 7/.test(at('ownerSale').subject) && one.mails.find((m) => m.kind === 'welcome' && m.state === 'sent').whom.account === 'Ada' && one.mails.every((m, i, a) => !i || a[i - 1].at >= m.at)
+    && one.counts['code|held'] === 1 && one.counts['welcome|sent'] === 2 && one.sorts.length === Object.keys(ABOUT).length + 2 && one.months === SENT_MONTHS && one.mailbox === 3,
+    [begun.total, begun.mails, one.total, one.mails.slice(0, 3), one.counts]);
+  const stored = JSON.stringify([...kept].filter(([k]) => k.startsWith('mails:sent')));
+  check('the list of the year keeps no address — not even the owner\'s own —, no code and no link', stored.length > 200 && !stored.includes('@') && !stored.includes('AAAA') && !/\?pw=/.test(stored), stored.slice(0, 300));
+
+  // a busy month: 230 more — pages of fifty; records of a hundred lines at the most, however many leave
+  clock.t = Date.UTC(2026, 10, 29, 9);
+  for (let i = 0; i < 230; i++) await ctx.mail({ to: `p${i}@new.example`, ...mail.welcomeMail(SITE, i % 3 ? '' : 'Ada') });
+  const first = await year(), third = await year('?page=3'), past = await year('?page=99');
+  const parts = [...kept.keys()].filter((k) => /^mails:sent:2026-11:\d+$/.test(k)).map((k) => kept.get(k).length);
+  check(`the list of the year: in records of ${SENT_PART} lines at the most, month by month (never one past what the storage takes); ${SENT_PAGE} to a page, the newest first; a page past the last is the last`,
+    SENT_PAGE === 50 && first.total === 240 && first.pages === 5 && first.mails.length === 50 && third.page === 3 && third.mails.length === 50 && past.page === 5 && past.mails.length === 40 && past.mails.at(-1).kind === 'welcome' && past.mails.at(-1).at === Date.UTC(2026, 9, 30, 8)
+    && parts.length === 3 && Math.max(...parts) <= SENT_PART && parts.reduce((a, b) => a + b, 0) === kept.get('mails:sent:2026-11').n && kept.get('mails:sent:2026-10').n === 1 && third.mails[0].at <= first.mails.at(-1).at,
+    [first.total, first.pages, third.mails.length, past.page, past.mails.length, parts]);
+
+  // by kind, by what became of it, by the name of an account
+  const welcomes = await year('?kind=welcome'), held = await year('?state=held'), offWelcome = await year('?kind=welcome&state=off'), ada = await year('?q=ADA'), adaTwo = await year('?q=ada&page=2'), odd = await year('?kind=nonsense&state=lost');
+  check('the list of the year: by kind (with how many of each), by what became of it, by the name of an account (in any case) — each with its pages; what is not a kind or a state is no filter',
+    welcomes.matched === 1 + 2 + 1 + 230 && welcomes.mails.every((m) => m.kind === 'welcome') && welcomes.pages === 5 && held.matched === 1 && held.mails[0].kind === 'code' && offWelcome.matched === 1 && offWelcome.mails[0].state === 'off'
+    && ada.matched === 1 + 1 + 1 + 3 + 1 + 77 && ada.mails.every((m) => m.whom.account === 'Ada') && ada.pages === 2 && adaTwo.mails.length === ada.matched - 50 && ada.q === 'ada' && odd.kind === '' && odd.state === '' && odd.matched === 240,
+    [welcomes.matched, held.matched, offWelcome.matched, ada.matched, ada.pages, adaTwo.mails.length, odd.matched]);
+
+  // a year, and no more: this month and the twelve before it — the first message of a month deletes the month that fell out
+  const keys = () => [...kept.keys()].filter((k) => k.startsWith('mails:sent:')).map((k) => k.slice(11)).filter((k) => !k.includes(':')).sort().join();
+  clock.t = Date.UTC(2027, 9, 15, 9); // (October 2027: the year runs from October 2026)
+  await ctx.mail({ to: 'ada@example.org', ...mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30) });
+  const october = await year(), octoberKeys = keys();
+  clock.t = Date.UTC(2027, 10, 1, 9); // (November 2027: October 2026 falls out)
+  await ctx.mail({ to: 'ada@example.org', ...mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30) });
+  const november = await year(), novemberKeys = keys();
+  clock.t = Date.UTC(2027, 11, 1, 0, 0, 1); // (December 2027: November 2026 falls out, its three records with it)
+  await ctx.mail({ to: 'ada@example.org', ...mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30) });
+  const december = await year(), left = [...kept.keys()].filter((k) => k.startsWith('mails:sent:')).sort();
+  check('the list of the year: this month and the twelve before it — a line sent twelve months and a half ago is still there; the first message of a month deletes the month that fell out of the year, with all its records',
+    october.total === 241 && octoberKeys === '2026-10,2026-11,2027-10' && november.total === 241 && novemberKeys === '2026-11,2027-10,2027-11'
+    && december.total === 3 && december.mails.every((m) => m.kind === 'code') && left.join() === 'mails:sent:2027-10,mails:sent:2027-10:0,mails:sent:2027-11,mails:sent:2027-11:0,mails:sent:2027-12,mails:sent:2027-12:0'
+    && kept.get('mails:sent').from === '2026-12' && new Date(december.since).toISOString().startsWith('2026-12-01'),
+    [october.total, octoberKeys, november.total, novemberKeys, december.total, left]);
+  kept.set('admins', { abc: { hash: 'never-this', name: 'Somebody', by: 'owner', at: 1 } });
+  const stranger = await call('/api/mails/sent', { owner: false }), named = await call('/api/mails/sent', { owner: false, admin: true });
+  check('the list of the year: the owner\'s alone — neither a stranger nor an administrator is shown it', stranger.status === 403 && named.status === 403 && !stranger.body.mails && !named.body.mails, [stranger.status, named.status]);
+}
+
 // ----------------------------------------------------------------------------- the accounts, a few hundred at a time
 {
   const fill = (w, n) => { for (let i = 0; i < n; i++) w.kept.set(`acct:player ${String(i).padStart(4, '0')}`, account(`Player ${String(i).padStart(4, '0')}`, { created: Date.UTC(2026, 0, 1) + i * 60_000, ...(i % 3 === 0 ? { hash: 'h' } : i % 3 === 1 ? { hash: 'h', email: `p${i}@example.org` } : { google: `g${i}`, email: `p${i}@gmail.example` }), devices: [`dev${String(i).padStart(5, '0')}-xxxxxxxxxxxx`] })); };
@@ -473,6 +545,9 @@ try {
     meSaved.status === 200 && test.status === 200 && test.body.to === 'boss@example.org' && tested?.subject === '[Test] A refund failed — the board of Mostly Up' && /too old to be refunded/.test(tested.text) && (await ask('/api/mails')).body.me === 'boss@example.org' && test.body.log[0].test === true, [meSaved.status, test.status, tested?.subject]);
 
   const kept = fs.readFileSync(storeFile, 'utf8'), logKept = JSON.stringify(JSON.parse(kept)['mails:log']);
+  const sentList = await ask('/api/mails/sent'), sentOff = await ask('/api/mails/sent', { key: NAMED });
+  check('Sent e-mails: on the game\'s own server, every message that left, with its subject, the newest first — for the owner, and for nobody else',
+    sentList.status === 200 && sentList.body.total >= 6 && sentList.body.mails[0].subject === '[Test] A refund failed — the board of Mostly Up' && sentList.body.mails.some((m) => m.subject === 'Bienvenue à Atomic Oasis, Rose' && m.whom.account === 'Rose') && sentOff.status === 403 && !/@/.test(sentList.text), [sentList.status, sentList.body?.total, sentList.body?.mails?.slice(0, 2), sentOff.status]);
   check('E-mails: what is kept — the owner\'s words, which kinds are off, the owner\'s own address; and a list of what left that holds no address of anybody else, no link and no code',
     /"mails:set"/.test(kept) && /Bienvenue à Atomic Oasis/.test(kept) && /boss@example\.org/.test(logKept) && !/nina@|pia@|quin@|rose@|\?pw=/.test(logKept) && JSON.parse(kept)['mails:log'].length === 6, logKept.slice(0, 400));
 } catch (err) {

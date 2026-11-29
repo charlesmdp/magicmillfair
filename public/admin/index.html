@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/admin/admin.css" />
 <link rel="stylesheet" href="/admin/people.css" />
 <link rel="stylesheet" href="/admin/mails.css" />
+<link rel="stylesheet" href="/admin/sent.css" />
 </head>
 <body>
 <!-- The back office of the fair: what is released, the rooms, the boards of scores, the sponsors and the plaques,
@@ -273,6 +274,21 @@
       <div id="mails-log" class="list"></div>
     </section>
 
+    <!-- Every message of the year: the owner's alone. Its script is sent.js (it names its own tab). -->
+    <section class="card" data-tab="sent" data-owner>
+      <h2>Sent e-mails</h2>
+      <p class="hint">Every e-mail the fair sent this month and the twelve before it, the newest first — and those it did not send: switched off, held back, refused by the mail service. No address is kept here: who it went to is the name of their account, “a buyer without an account”, or you. To read a message as it leaves, or change its words, see “E-mails”.</p>
+      <div class="pfilters" id="sent-kinds" role="tablist" aria-label="Which kind of message"></div>
+      <div class="row wrap">
+        <select id="sent-state" aria-label="What became of them"></select>
+        <input type="search" id="sent-find" maxlength="40" placeholder="Find an account by its name…" aria-label="Find an account by its name" />
+        <button type="button" class="ghost small" id="sent-fresh">Read again</button>
+      </div>
+      <p class="hint" id="sent-note"></p>
+      <div id="sent" class="swrap"></div>
+      <div class="row wrap" id="sent-pages"></div>
+    </section>
+
     <section class="card" data-tab="figures">
       <h2>Figures</h2>
       <p class="hint">The page everybody can read: <a href="/opendata/" target="_blank" rel="noopener">The game in figures</a>. The counting starts the day it is switched on: set here what was before.</p>
@@ -297,6 +313,7 @@
 <div class="toast" id="toast" role="status"></div>
 <script src="/admin/people.js" defer></script>
 <script src="/admin/mails.js" defer></script>
+<script src="/admin/sent.js" defer></script>
 <script src="/admin/admin.js" defer></script>
 <script src="/admin/sales.js" defer></script><!-- (the tab Sales: it works loaded after admin.js, as here, or before it) -->
 </body>

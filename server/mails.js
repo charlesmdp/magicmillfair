@@ -16,6 +16,13 @@
 //   POST /api/mails { send: { kind, form, words } }   that message, with made-up values, to the owner's own address
 //   POST /api/mails { me }                            the owner's own address, for those tests ('' forgets it: they then
 //                                                        go where the owner is told of new sponsors, if anywhere)
+//   GET  /api/mails/sent?kind=&state=&q=&page=1&size=50   every message of this month and the twelve before it (the tab
+//                                                        "Sent e-mails"), the newest first → { months, since, total,
+//                                                        counts: { '<kind>|<state>': n }, sorts, kind, state, q, matched,
+//                                                        page, pages, size, at, mails: [{ at, kind, name, form?, subject,
+//                                                        state, error?, test?, whom }] } — kind: one of `sorts` (the kinds
+//                                                        of ABOUT, 'alert', 'other'); state: 'sent' | 'off' | 'held' |
+//                                                        'failed'; q: part of the name of an account
 //
 // THE DOOR. Whoever sends a message calls ctx.mail (or mailLater, which does): mailDoor(ctx) — called by route()
 // for every request — stands there once and for all, in front of the mailer the host gave. A message that comes
@@ -44,6 +51,16 @@
 // owner's own address) | acct (the name of an account; paid: at the address given at the payment, not at the
 // account's) | guest }]; `mails:to:<mailbox>` → { at: [when, in the last day] } — the mailbox by an HMAC of it with
 // the secret of the deployment, never the address; `mails:day` → { day, n, told } (the UNASKED of the day, UTC).
+//
+// THE LIST OF THE YEAR. Every line of the list of what left is also kept for the month it was written in (UTC) and
+// the twelve after — with the subject of the message, and not even the owner's own address (`you` stands for it) —
+// in records that stay small however many messages leave (a hundred lines weigh a few kilobytes, ninety at the very
+// most: under the 128 KB a value may weigh on Cloudflare): `mails:sent:<YYYY-MM>` → { n (how many lines that month),
+// c: { '<kind>|<state>': how many } } and its lines, the oldest first, SENT_PART to a record: `mails:sent:<YYYY-MM>:
+// <part>` (0, 1, …); `mails:sent` → { from: the oldest month that may still be kept }. The first line of a month
+// deletes the months that fell out of the year. A page of the list reads the counts of the thirteen months, then
+// only the records it shows — except when a name is looked for, which reads them all. It was begun, once, with what
+// the list of what left held (seedSent).
 // (None begins with "mail:" — those are the addresses of the accounts: accounts.js. And all have a colon in
 // their name: the Node server takes a list kept under a name without one for a board of scores of its first
 // version, and puts it away as such the next time it starts — server/index.js, `store.load`.)
@@ -56,6 +73,9 @@ const out = (status, body, headers = {}) => ({ status, body, headers });
 const SET = 'mails:set', LOG = 'mails:log';
 /** How many messages the list of what left remembers. */
 export const MAIL_LOG = 200;
+/** The list of the year (see the top of this file): how many months it holds (this one and the twelve before), how many lines a record, how many a page. */
+export const SENT_MONTHS = 13, SENT_PART = 100, SENT_PAGE = 50;
+const SENT = 'mails:sent';
 /** The kinds that are always sent, and why (said to the owner, in the place of their switch). */
 export const LOCKED = {
   code: 'Always sent: it is how somebody who forgot their password gets back into their account.',
@@ -74,12 +94,125 @@ const settingsOf = async (store) => {
 };
 const said = (err) => String(err?.message || err).replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '(an address)').slice(0, 160);
 
-/** A line is added to the list of what left (one at a time: two messages leaving together both get theirs). Never throws. */
-function noteMail(ctx, entry) {
-  const write = async () => {
+/**
+ * A line is added to the list of what left — and to the list of the year, with the subject of the message (one at a
+ * time: two messages leaving together both get theirs). Never throws.
+ */
+function noteMail(ctx, entry, subject = '') {
+  return inTurn(ctx, async () => {
+    // (the very first time, what the list of what left holds goes into the list of the year — before this line joins it)
+    try { await seedSent(ctx.store, entry.at); } catch (err) { console.error('[mail] the list of the year, begun', said(err)); }
     try { await ctx.store.put(LOG, [...((await ctx.store.get(LOG)) || []), entry].slice(-MAIL_LOG)); } catch (err) { console.error('[mail] the list of what left', said(err)); }
-  };
-  return (ctx.mailNoted = (ctx.mailNoted || Promise.resolve()).then(write));
+    try { await keepSent(ctx.store, sentLine(entry, subject)); } catch (err) { console.error('[mail] the list of the year', said(err)); }
+  });
+}
+/** One thing at a time on the lists: `work` waits for what was asked of them before (and what it throws stops nothing after it). */
+function inTurn(ctx, work) {
+  const turn = (ctx.mailNoted || Promise.resolve()).then(work);
+  ctx.mailNoted = turn.catch(() => {});
+  return turn;
+}
+
+// ---- the list of the year (see the top of this file) ----------------------------------------------------------
+/** A subject as the list keeps it: one line, no address (one could only be in words the owner typed), cut short. */
+const cleanSubject = (text) => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '(an address)').replace(/\s+/g, ' ').trim().slice(0, 160);
+/** A line of the list of the year: the line of the list of what left, without even the owner's own address, with its subject. */
+const sentLine = ({ to, ...line }, subject) => ({ ...line, ...(to !== undefined && { you: 1 }), ...(cleanSubject(subject) && { subject: cleanSubject(subject) }) });
+/** What a line is filed under: its kind — or, for a message that does not say it, the warning to the owner ('alert') or 'other'. */
+const sortOf = (line) => line.kind || (line.alert ? 'alert' : 'other');
+const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
+/** The months of the list, the newest first: the month of `ms` and the twelve before it ('2026-11', '2026-10', …). */
+const monthsTo = (ms) => { const d = new Date(ms); return Array.from({ length: SENT_MONTHS }, (_, i) => monthOf(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1))); };
+const nextMonth = (month) => { const [y, m] = month.split('-').map(Number); return monthOf(Date.UTC(y, m, 1)); };
+const partOf = (month, part) => `${SENT}:${month}:${part}`;
+
+/**
+ * Once, before anything else: the list of what left goes into the list of the year — the lines of the year it holds,
+ * without a subject (it never kept one). The list of the year is begun from then on (`mails:sent` is there).
+ */
+async function seedSent(store, now) {
+  if (await store.get(SENT)) return;
+  const months = monthsTo(now), byMonth = new Map();
+  for (const line of (await store.get(LOG)) || []) {
+    if (!line || typeof line !== 'object' || !Number.isFinite(line.at) || !months.includes(monthOf(line.at))) continue;
+    if (!byMonth.has(monthOf(line.at))) byMonth.set(monthOf(line.at), []);
+    byMonth.get(monthOf(line.at)).push(sentLine(line, ''));
+  }
+  for (const [month, lines] of byMonth) {
+    if (await store.get(`${SENT}:${month}`)) continue;
+    lines.sort((a, b) => a.at - b.at);
+    const c = {};
+    for (const line of lines) c[`${sortOf(line)}|${line.state}`] = (c[`${sortOf(line)}|${line.state}`] || 0) + 1;
+    for (let part = 0; part * SENT_PART < lines.length; part++) await store.put(partOf(month, part), lines.slice(part * SENT_PART, (part + 1) * SENT_PART));
+    await store.put(`${SENT}:${month}`, { n: lines.length, c });
+  }
+  await store.put(SENT, { from: months.at(-1) });
+}
+/** A line goes to the record of its month (a new record every SENT_PART lines); the first of a month deletes the months that fell out of the year. */
+async function keepSent(store, line) {
+  const month = monthOf(line.at), key = `${SENT}:${month}`, was = (await store.get(key)) || {}, n = Number(was.n) || 0, c = was.c && typeof was.c === 'object' ? was.c : {};
+  const part = Math.floor(n / SENT_PART), lines = n % SENT_PART ? (await store.get(partOf(month, part))) || [] : [];
+  await store.put(partOf(month, part), [...lines, line]);
+  const sort = `${sortOf(line)}|${line.state}`;
+  await store.put(key, { n: n + 1, c: { ...c, [sort]: (c[sort] || 0) + 1 } });
+  if (!n) await forgetSent(store, line.at);
+}
+/** The months before the year that ends with the month of `now` go, with their records (twelve years at the most are looked at). */
+async function forgetSent(store, now) {
+  const oldest = monthsTo(now).at(-1), mark = (await store.get(SENT)) || {};
+  let month = typeof mark.from === 'string' && /^\d{4}-\d{2}$/.test(mark.from) && mark.from < oldest ? mark.from : oldest;
+  for (let k = 0; month < oldest && k < 144; k++, month = nextMonth(month)) {
+    const rec = await store.get(`${SENT}:${month}`);
+    if (!rec) continue;
+    for (let part = 0; part <= Math.ceil((Number(rec.n) || 0) / SENT_PART); part++) await store.delete(partOf(month, part));
+    await store.delete(`${SENT}:${month}`);
+  }
+  await store.put(SENT, { from: oldest });
+}
+
+/** What the list of the year can be filtered by: the kinds of message (and the two that are no kind — ABOUT is further down), what became of them. */
+const sortsOf = () => [...Object.keys(ABOUT), 'alert', 'other'];
+const STATES = ['sent', 'off', 'held', 'failed'];
+
+/**
+ * A page of the list of the year, the newest first: { total, counts, matched, page, pages, size, lines }. Without a
+ * name to look for, how many lines match is known from the counts of each month, and only the records of the page
+ * are read; with one, every record of the year is.
+ */
+async function readSent(store, now, { kind = '', state = '', q = '', page = 1, size = SENT_PAGE } = {}) {
+  const months = [];
+  for (const month of monthsTo(now)) { const rec = await store.get(`${SENT}:${month}`); if (rec && Number(rec.n) > 0) months.push([month, rec]); }
+  const counts = {};
+  for (const [, rec] of months) for (const [k, n] of Object.entries(rec.c || {})) counts[k] = (counts[k] || 0) + (Number(n) || 0);
+  const total = months.reduce((sum, [, rec]) => sum + Number(rec.n), 0);
+  const fits = (k) => { const [sort, st] = k.split('|'); return (!kind || sort === kind) && (!state || st === state); };
+  const ofMonth = (rec) => Object.entries(rec.c || {}).reduce((sum, [k, n]) => sum + (fits(k) ? Number(n) || 0 : 0), 0);
+  const wanted = (line) => !!line && (!kind || sortOf(line) === kind) && (!state || line.state === state) && (!q || String(line.acct || '').toLowerCase().includes(q));
+  const pagesOf = (n) => Math.max(1, Math.ceil(n / size));
+  let matched = q ? 0 : months.reduce((sum, [, rec]) => sum + ofMonth(rec), 0);
+  if (!q) page = Math.min(page, pagesOf(matched));
+  let skip = (page - 1) * size;
+  const lines = [];
+  for (const [month, rec] of months) {
+    if (!q) {
+      if (lines.length >= size) break;
+      const here = ofMonth(rec);
+      if (skip >= here) { skip -= here; continue; } // (a month before the page: not read)
+    }
+    for (let part = Math.ceil(Number(rec.n) / SENT_PART) - 1; part >= 0 && (q || lines.length < size); part--) {
+      const kept = await store.get(partOf(month, part));
+      for (let i = (Array.isArray(kept) ? kept.length : 0) - 1; i >= 0; i--) {
+        if (!wanted(kept[i])) continue;
+        if (q) matched++;
+        if (skip > 0) skip--;
+        else if (lines.length < size) lines.push(kept[i]);
+        else if (!q) break;
+      }
+    }
+  }
+  // (looked for by a name, past the last page: the last page)
+  if (q && !lines.length && matched && page > pagesOf(matched)) return readSent(store, now, { kind, state, q, page: pagesOf(matched), size });
+  return { total, counts, matched, page, pages: pagesOf(matched), size, lines };
 }
 
 /** To whom a message goes, as the list keeps it: never the address of anybody but the owner (see the top of this file). */
@@ -98,7 +231,7 @@ async function leave(ctx, send, message) {
   // (a store that cannot be read stops no message: it leaves as its builder wrote it)
   const set = await settingsOf(ctx.store).catch(() => ({ off: {}, words: {}, me: '' }));
   const whom = await whomOf(ctx, kind, args, mail.to, test, alert).catch(() => ({}));
-  const note = (state, more) => noteMail(ctx, { at: ctx.now(), kind, ...(form && { form }), ...whom, state, ...(test && { test: 1 }), ...(alert && { alert: 1 }), ...more });
+  const note = (state, more, subject = mail.subject) => noteMail(ctx, { at: ctx.now(), kind, ...(form && { form }), ...whom, state, ...(test && { test: 1 }), ...(alert && { alert: 1 }), ...more }, subject);
   if (kind && !test && set.off[kind] && !Object.hasOwn(LOCKED, kind)) {
     await note('off');
     // (the owner trying the address of the new sponsors, under "Sponsors": told why nothing comes)
@@ -111,8 +244,8 @@ async function leave(ctx, send, message) {
   if (words && typeof words === 'object' && Object.keys(words).length) {
     try { const made = buildMail(kind, args, words); leaving = { ...mail, subject: made.subject, text: made.text, html: made.html }; } catch (err) { console.error('[mail] the words of the owner', said(err)); }
   }
-  try { await send(leaving); } catch (err) { await note('failed', { error: said(err) }); throw err; }
-  await note('sent');
+  try { await send(leaving); } catch (err) { await note('failed', { error: said(err) }, leaving.subject); throw err; }
+  await note('sent', {}, leaving.subject);
   return 'sent';
 }
 
@@ -334,8 +467,35 @@ async function readLog(ctx) {
   }));
 }
 
-/** Answers /api/mails (the owner alone); returns nothing for any other path. */
+/** What a sort of line is called in the back office (the name of its kind). */
+const nameOf = (sort) => ABOUT[sort]?.name || (sort === 'alert' ? 'To you: many messages today' : 'Another message');
+/** A line of the list of the year, as the owner reads it (no address: there is none to show). */
+const shownSent = (e) => ({
+  at: e.at, kind: sortOf(e), name: nameOf(sortOf(e)), ...(CASES[e.kind]?.[e.form] && { form: CASES[e.kind][e.form] }), subject: e.subject || '', state: e.state,
+  ...(e.error && { error: e.error }), ...(e.test && { test: true }),
+  whom: e.you ? { you: true } : e.acct ? { account: e.acct, ...(e.paid && { paid: true }) } : e.guest ? { guest: true } : {},
+});
+
+/** Answers /api/mails/sent (the owner alone): a page of the list of the year (see the top of this file). */
+async function sentRoute(req, ctx) {
+  if (!req.owner) return out(403, { error: 'Only the owner.' });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
+  const q = req.query, sorts = sortsOf(), now = ctx.now();
+  const kind = sorts.includes(q.get('kind') || '') ? q.get('kind') : '', state = STATES.includes(q.get('state') || '') ? q.get('state') : '';
+  const find = (q.get('q') || '').trim().toLowerCase().slice(0, 40);
+  const size = Math.min(200, Math.max(1, Math.floor(Number(q.get('size')) || SENT_PAGE))), page = Math.max(1, Math.floor(Number(q.get('page')) || 1));
+  await inTurn(ctx, () => seedSent(ctx.store, now)).catch((err) => console.error('[mail] the list of the year, begun', said(err)));
+  const got = await readSent(ctx.store, now, { kind, state, q: find, page, size });
+  const [y, m] = monthsTo(now).at(-1).split('-').map(Number);
+  return out(200, {
+    months: SENT_MONTHS, since: Date.UTC(y, m - 1, 1), total: got.total, counts: got.counts, sorts: sorts.map((id) => ({ id, name: nameOf(id) })),
+    kind, state, q: find, matched: got.matched, page: got.page, pages: got.pages, size, at: now, mailbox: MAILBOX_DAY, mails: got.lines.map(shownSent),
+  });
+}
+
+/** Answers /api/mails and /api/mails/sent (the owner alone); returns nothing for any other path. */
 export async function mailsRoute(req, ctx) {
+  if (req.path === '/api/mails/sent') return sentRoute(req, ctx);
   if (req.path !== '/api/mails') return null;
   if (!req.owner) return out(403, { error: 'Only the owner.' });
   const { method, body } = req, store = ctx.store, site = req.site || '', set = await settingsOf(store);

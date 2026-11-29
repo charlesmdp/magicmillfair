@@ -269,7 +269,7 @@
   // ---- what left lately
   function drawLog() {
     const box = $('mails-log'), log = data.log || [];
-    $('mails-log-said').textContent = `The last ${data.keeps} messages at the most, the newest first. The list keeps no address: for an account it keeps its name, and the address shown is the one that account has now; for a buyer without an account — whose address is asked of Stripe for one message and kept nowhere — it keeps nothing of who it was. “Handed to the mailer” means the mail service took it — not that it was read.`;
+    $('mails-log-said').textContent = `The last ${data.keeps} messages at the most, the newest first. The list keeps no address: for an account it keeps its name, and the address shown is the one that account has now; for a buyer without an account — whose address is asked of Stripe for one message and kept nowhere — it keeps nothing of who it was. “Handed to the mailer” means the mail service took it — not that it was read. Every message of the year, with its subject: the tab “Sent e-mails”.`;
     if (!log.length) return T.empty(box, data.mail ? 'No message has left since this list is kept.' : 'No message has left: this server sends none.');
     box.textContent = '';
     for (const l of log) {

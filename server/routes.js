@@ -16,6 +16,7 @@
 //   GET  /api/people                          the owner alone: everybody who has an account (people.js)
 //   GET | POST /api/mails                     the owner alone: the e-mails the fair sends — their words, their switches,
 //                                             what left lately (mails.js, which is also the door every e-mail leaves by)
+//   GET  /api/mails/sent                      the owner alone: every message of this month and the twelve before (mails.js)
 //   GET | POST | DELETE /api/bans             the administrator's list of who is kept out (see below)
 //   GET | POST /api/account                   an account to keep what was bought and earned (accounts.js)
 //   GET | POST /api/sales                     the owner alone: everything that was bought, and a payment given back (sales.js)

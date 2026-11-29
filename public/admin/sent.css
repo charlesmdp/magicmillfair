@@ -1,0 +1,33 @@
+/* The tab "Sent e-mails" of the back office (public/admin/sent.js): every message of the year as a table, a card each
+   on a phone. Its row of kinds is the one of "People" (.pfilters, people.css). */
+#sent-find { flex: 1 1 240px; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: #110d30; color: var(--ink); }
+#sent-find::placeholder { color: var(--dim); }
+#sent-pages .hint { margin: 0; }
+.swrap { overflow-x: auto; }
+.stable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.stable th { padding: 7px 9px; border-bottom: 1px solid var(--line); color: var(--dim); font: 700 11px/1.2 system-ui, sans-serif; letter-spacing: 0.07em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+.stable td { padding: 8px 9px; border-bottom: 1px solid rgba(47, 40, 112, 0.6); vertical-align: top; }
+.stable tbody tr:hover { background: rgba(255, 255, 255, 0.04); }
+.stable td.when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stable td.what { font-weight: 700; }
+.stable td.what .tag { margin-left: 6px; }
+.stable td.subject { width: 34%; overflow-wrap: anywhere; }
+.stable td.subject.none, .stable td.whom:empty { color: var(--dim); font-style: italic; }
+/* (what became of it: what did not leave is said in a softer voice, what was refused in red) */
+.stable td.state.sent { color: var(--green); }
+.stable td.state.off, .stable td.state.held { color: var(--dim); }
+.stable td.state.failed { color: var(--red); }
+.stable tr.is-off td, .stable tr.is-held td { border-bottom-style: dashed; }
+@media (max-width: 760px) {
+  .stable, .stable tbody { display: block; }
+  .stable thead { display: none; }
+  .stable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 12px; margin-bottom: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.22); }
+  .stable tr.is-failed { border-color: var(--red); }
+  .stable td { padding: 0; border: 0; min-width: 0; }
+  .stable td::before { content: attr(data-label); display: block; margin-bottom: 1px; color: var(--dim); font: 700 10.5px/1.3 system-ui, sans-serif; letter-spacing: 0.07em; text-transform: uppercase; font-style: normal; }
+  /* (a card: what it was and when, side by side; its subject across; then to whom and what became of it) */
+  .stable td.what { grid-row: 1; grid-column: 1; }
+  .stable td.when { grid-row: 1; grid-column: 2; text-align: right; white-space: normal; }
+  .stable td.what::before, .stable td.when::before { display: none; }
+  .stable td.subject { grid-column: 1 / -1; }
+}
