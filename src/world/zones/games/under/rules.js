@@ -641,8 +641,9 @@ export function hurtKindAt(room, x, y, gear, bits, t) {
  * by a tile on every side, the floor under it included): a sign; the switch; a hatch or a shutter (the crank opens
  * its group), a wheel (it works its room's: A2 the shutter, F2 the vault door, D2 the valve, C3 / C5 the lift, called
  * to this stop); what is buried, rubble (the counter digs it); and, standing on or beside it, soft soil (the seeds:
- * a vine); standing on the lift, the lift (the crank sends it to the other stop). In that order; without what it
- * takes, the line the gate says. [{ what, room, k, … }]
+ * a vine); standing on the lift, the lift (the crank sends it to the other stop). ↑ does the first: the switch, then a
+ * dig, then a sign, decor that speaks or a cage, the lift, a hatch or a wheel, soil; without what it takes, the line the
+ * gate says, last. [{ what, room, k, … }]
  */
 export function usable(b, p, gear) {
   const out = [], seen = new Set(), standing = b.mode === 'free' && b.ground;
@@ -678,7 +679,9 @@ export function usable(b, p, gear) {
     const rf = Math.round(b.y / TS), [a, c] = colsOf(b.x);
     for (let tx = a - 1; tx <= c + 1; tx++) if (ch(tx, rf) === '*') { const o = objectAt(tx, rf); if (o && !has(p, o.room, o.k)) add(gear & GEAR.seeds ? { what: 'plant', room: o.room, k: o.k } : { what: 'need', line: 'soil', room: o.room, k: o.k }); }
   }
-  const rank = { sign: 0, speak: 0, end: 1, cage: 1, ride: 2, open: 3, valve: 3, call: 3, dig: 4, plant: 5, need: 9 };
+  // (a dig comes first but for the switch: what the counter hears within reach is what ↑ does — "↑ Dig" was shown in
+  // A1 by the express cage, after the end, and in A2 by the well's sign, while ↑ rode the cage or read the sign)
+  const rank = { end: 0, dig: 1, sign: 2, speak: 2, cage: 2, ride: 3, open: 4, valve: 4, call: 4, plant: 5, need: 9 };
   return out.sort((x, y) => rank[x.what] - rank[y.what]);
 }
 
@@ -721,7 +724,7 @@ export function geigerAt(b, p) {
     });
   }
   if (!best) return null;
-  const dig = usable(b, p, GEAR.geiger).some((a) => a.what === 'dig');
+  const dig = usable(b, p, gearOf(p) | GEAR.geiger)[0]?.what === 'dig'; // (what ↑ would do now: use() does the first)
   return { d: best.d, rate: 1 + 15 * (1 - best.d / U.geiger.range) ** 2, dig };
 }
 

@@ -243,6 +243,36 @@ const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.origi
   check('the Geiger counter: within 96 px of A1\'s buried cog it ticks 1 + 15·(1 − d/96)² a second, silent beyond; ↑ by it digs it up in 0.5 s and it is taken — without it "It sounds hollow."', d0.used === 'need' && d0.lines.includes('hollow') && d0.found === 0 && d1.used === 'dig' && d1.found === 1 && far && Math.abs(far.d - d) < 1e-9 && Math.abs(far.rate - want) < 1e-9 && !far.dig && none === null, { without: d0, with: d1, ticks: far && +far.rate.toFixed(3) });
 }
 {
+  // "↑ Dig" says what ↑ does: at every place one can stand on, in every room, at every half pixel across — with the
+  // eight, before the end and after it (the express cages lit) — wherever the counter says "↑ Dig", ↑ digs there and
+  // what was buried is dug (A1 by the cage and A2 by the well's sign said it while ↑ rode the cage or read the sign)
+  const ALL8 = (save, done) => { for (const k of '12345678') { const t = THINGS.find((q) => q.kind === k); save.rooms[t.room] |= 1 << t.k; } if (done) { const t = THINGS.find((q) => q.kind === 'E'); save.rooms[t.room] |= 1 << t.k; save.ended = true; } };
+  let shown = 0, other = 0;
+  const wrong = [], rooms = new Set();
+  for (const done of [false, true]) {
+    const p = R.freshProgress(); ALL8(p, done);
+    const env = R.envOf(p);
+    for (const Rm of ROOMS) for (let r = 1; r < RH; r++) for (let x = 3; x <= 253; x += 0.5) {
+      const wx = Rm.cell.c * RW * TS + x, wy = Rm.cell.r * RH * TS + r * TS, c0 = Math.floor((wx - 3) / TS), c1 = Math.floor((wx + 3 - 1e-6) / TS), ty = Math.floor(wy / TS);
+      if (![c0, c1].some((c) => env.solid(c, ty) || env.oneWay(c, ty))) continue; // (something under the feet)
+      let free = true;
+      for (let yy = Math.floor((wy - BH) / TS); yy <= Math.floor((wy - 1e-6) / TS); yy++) for (const c of [c0, c1]) if (env.solid(c, yy)) free = false;
+      if (!free) continue;
+      const b = R.bodyAt(wx, wy), g = R.geigerAt(b, p);
+      if (!g?.dig) { if (R.usable(b, p, R.gearOf(p)).some((a) => a.what === 'dig')) other++; continue; }
+      shown++; rooms.add(Rm.id);
+      const run = runAt(Rm.id, x, r * TS, [], (s) => ALL8(s, done));
+      stepRun(run, NOI(), 2);
+      const k = R.usable(run.b, run.p, R.gearOf(run.p))[0]?.k, before = run.p.rooms[Rm.n];
+      stepRun(run, NOI(), 1, true);
+      const used = run.used;
+      stepRun(run, NOI(), 75);
+      if (used !== 'dig' || run.p.rooms[Rm.n] === before || !R.has(run.p, Rm.n, k)) wrong.push(`${done ? 'after' : 'before'} the end, ${Rm.id} x ${x} r${r}: ↑ did ${used}`);
+    }
+  }
+  check(`"↑ Dig" says what ↑ does: at each of the ${shown} places where one stands and the counter says it (${[...rooms].sort().join(' ')}, before and after the end), ↑ digs there and what was buried is dug; nowhere is a dig within reach that the counter keeps quiet about`, shown > 100 && rooms.size >= 7 && wrong.length === 0 && other === 0, { shown, other, wrong: wrong.slice(0, 4) });
+}
+{
   // the clock (§16.1.8): what moves by itself, twice, gives the same; a period later, the same; the jets' phases by their rank
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   let ok = true;
