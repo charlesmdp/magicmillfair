@@ -373,7 +373,8 @@ legs, an umbrella (a glide, and a lift over warm gratings), a head lamp (dark ga
 (hatches, wheels, a lift), magnet hands (hanging under iron), a sealed casing (swimming), bean seeds (a vine is a
 ladder) and a Geiger counter (it ticks for what is buried; ↑ digs). A hundred things in all — 20 tins, 20 bulbs, 20
 cogs, 30 pages of the world before, the tin opener, the eight and the switch —; hazards send one back to the last
-safe spot, never end anything. The map (M, Tab, ▦) fills in as one goes; its count page lists what is found, the
+safe spot, never end anything. The map (M, Tab, ▦) fills in as one goes — its gates red while shut, a small green
+cross on a room where the counter heard something still buried —; its count page lists what is found, the
 pages to read again, and "Back to the lift" and "Start over", each asked twice. Everything is kept in the browser
 (`mmf.under.save`). Its board, "STILL HUMMING — MOST FOUND", ranks the most found, then the least time below at the
 last find ("87 of 100 · 2:14:05"); the score is told on coming up with more than was told, and at the end.
@@ -400,13 +401,14 @@ cave's own bot), `search.js` (the proof that it can be finished, read by the che
 a bed for each region), `score.js`; its tune `TUNES.under` (a waltz in D minor heard through the rock). Outside it,
 a line or two each: `src/extras/index.js`, `src/app/config.js`, `src/main.js` (`EXTRA`, `LAB_GAMES`, `LAB_BOARD`, the
 world drawn one frame in four behind the cave), `public/admin/admin.js`, `server/scores.js`, `server/catalog.js`,
-`src/extras/mates.js`, `src/extras/tunes.js`, `src/world/layout/layout.js`. Its chunk: about 205 KB (71 KB packed).
+`src/extras/mates.js`, `src/extras/tunes.js`, `src/world/layout/layout.js`. Its chunk: about 210 KB (73 KB packed).
 
 Its checks: `node tools/under-test.mjs` — without a browser: the rooms hold together, the rules (a jump, the
 springs, each of the eight in numbers), the search (from the lift with nothing, all eight, the 91 small things and
 the switch; with any one of the eight withheld, never the switch; no order of play traps anyone), the cave's own bot
-to the switch, the save, the wire, the film, the director, the score; in the running game: off and on, the cage, a
+to the switch, the save, the wire (a forged message — a room the cave has not, more than 100 found — is not heard),
+the film, the director, the score; in the running game: off and on, the cage, a
 run by the bot kept and told to the board, each of the eight with the keys and a phone's pads, the map and its count
 page, the end; with two browsers on the game's own server (and Bob's clock four seconds off): the screen, "Watch",
-cheers, both below, the score on the server's board, ALICE LEFT IT ON!. `--full` plays the search again without its
+cheers, both below, the score on the server's board, ALICE LEFT IT ON!, a forged message sent through the relay. `--full` plays the search again without its
 memo; `--pictures=<folder>` keeps the cave's picture at each moment.
