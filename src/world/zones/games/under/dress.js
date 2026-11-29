@@ -15,8 +15,9 @@
 //   glowsOf(R)            what glows in the dark (a hole in the black of a dark zone): fungi, a caged bulb
 //
 // Everything still is drawn once into the room's canvas (draw.js keeps the last six); what lives is drawn each frame.
-import { text } from './draw.js';
-import { SPEAKERS_AT } from './rules.js';
+import { text, hatAt } from './draw.js';
+import { SPEAKERS_AT, objectOfKind } from './rules.js';
+import { AVATAR_COLORS } from '../../../../player/Character.js';
 
 const TS = 8, W = 256, H = 144;
 const f = (ctx, color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
@@ -28,6 +29,7 @@ const solidIn = (R, c, r) => c < 0 || r < 0 || c >= 32 || r >= 18 || SOLID.inclu
 const FLOORS = {
   B1: [[0, 31, 11]], B2: [[0, 24, 14], [25, 31, 11]], B3: [[0, 31, 14]], B4: [[0, 31, 14]],
   C1: [[0, 31, 11]], C2: [[0, 10, 6], [1, 30, 16]], C3: [[0, 31, 14]],
+  E1: [[0, 31, 14]], E2: [[0, 31, 14]], E3: [[0, 31, 12]], E4: [[0, 31, 12]],
 };
 /** How many tiles over a floor of its room (c, r) is — 1 for the tile just over it —, or 0. */
 const overFloor = (R, c, r) => { for (const [c0, c1, F] of FLOORS[R.id] || []) if (c >= c0 && c <= c1 && r < F && F - r <= 4) return F - r; return 0; };
@@ -37,6 +39,7 @@ const WALL = {
   B: { wall: '#7e755d', seam: '#6d654f', dado: '#46664f', line: '#2f4a39', dadoHi: '#527459' },
   C: { tile: '#9d998b', grout: '#7f7b6f', band: '#1f6f71', bandHi: '#2b8a8c', dark: '#3b3832', tunnel: '#2a2622', tunnelJoint: '#211e1a' },
   D: { rock: '#1b2424', rock2: '#222d2d', wet: '#2c3a3a', glint: '#4f6a68' },
+  E: { tile: '#7f8d8c', grout: '#6c7a79', band: '#4f8f82', bandHi: '#8fd3c1', trim: '#2f3d40', rust: 'rgba(138, 75, 42, 0.45)' },
 };
 /** The far wall of a room of Shelter No. 4, Pier Road or the Glow Grotto; false for the others (draw.js draws theirs). */
 export function wall(ctx, R) {
@@ -88,6 +91,54 @@ export function wall(ctx, R) {
       if (q < 0.35) f(ctx, P.rock2, x + Math.floor(q * 21) % 6, y + Math.floor(q * 43) % 6, 3, 2);
       if (q > 0.95) f(ctx, P.wet, x + 3, y + 1, 1, 3);
       if (q > 0.6 && q < 0.63) f(ctx, P.glint, x + Math.floor(q * 97) % 7, y + Math.floor(q * 131) % 7, 1, 1);
+    }
+    return true;
+  }
+  if (R.region === 'E') {
+    const P = WALL.E, wet = R.id === 'E4';
+    f(ctx, P.tile, 0, 0, W, H);
+    for (let r = 0; r < 18; r++) for (let c = 0; c < 32; c++) {
+      if (solidIn(R, c, r) && !'hxD'.includes(R.rows[r][c])) continue;
+      const x = c * TS, y = r * TS, d = overFloor(R, c, r), q = rnd(n, c, r);
+      // large glazed tiles, dull (the far wall); the mint band over every floor and a dark skirting under it; rust run
+      // down from the ceiling; in the Flooded Wing, stained where the sea stood, weed under the water
+      f(ctx, P.grout, x, y + 7, TS, 1); f(ctx, P.grout, x + 7, y, 1, TS);
+      if (q < 0.05) f(ctx, '#768483', x, y, 7, 7);
+      if (d === 2) { f(ctx, P.band, x, y + 2, TS, 3); f(ctx, P.bandHi, x, y + 2, TS, 1); }
+      if (d === 1) f(ctx, P.trim, x, y + 6, TS, 2);
+      if (solidIn(R, c, r - 1) && q > 0.7) f(ctx, P.rust, x + 1 + (Math.floor(q * 50) % 6), y, 1, 2 + (Math.floor(q * 37) % 7));
+      if (wet && r >= 10) f(ctx, r >= 12 ? 'rgba(40, 90, 60, 0.35)' : 'rgba(90, 80, 50, 0.18)', x, y, TS, TS);
+    }
+    return true;
+  }
+  if (R.region === 'F') {
+    f(ctx, '#1b2838', 0, 0, W, H);
+    for (let r = 0; r < 18; r++) for (let c = 0; c < 32; c++) {
+      if (solidIn(R, c, r) && !'hxD'.includes(R.rows[r][c])) continue;
+      const x = c * TS, y = r * TS, q = rnd(n, c, r);
+      // the cold dark of the vault: blocks of ice in the rock, a glint; frost creeping out from what is solid
+      if (q < 0.3) f(ctx, '#22344a', x + (Math.floor(q * 31) % 5), y + (Math.floor(q * 57) % 5), 4, 3);
+      if (q > 0.93) f(ctx, '#3a5670', x + (Math.floor(q * 91) % 7), y + (Math.floor(q * 37) % 7), 1, 1);
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0]]) if (solidIn(R, c + dx, r + dy) && rnd(n, c + dx * 3, r + dy * 5) > 0.45) f(ctx, '#2f4a63', dx < 0 ? x : dx > 0 ? x + 6 : x + (Math.floor(q * 13) % 6), dy < 0 ? y : y + (Math.floor(q * 19) % 6), dx ? 2 : 3, dy ? 2 : 3);
+    }
+    return true;
+  }
+  if (R.region === 'G') {
+    const earth = R.id === 'G1';
+    f(ctx, earth ? '#1f160f' : '#25272a', 0, 0, W, H);
+    for (let r = 0; r < 18; r++) for (let c = 0; c < 32; c++) {
+      if (solidIn(R, c, r) && !'hxD'.includes(R.rows[r][c])) continue;
+      const x = c * TS, y = r * TS, q = rnd(n, c, r);
+      if (earth) { // the root shaft: earth, specks, roots hanging from its roof
+        if (q < 0.4) f(ctx, '#2a1e14', x + (Math.floor(q * 23) % 6), y + (Math.floor(q * 47) % 6), 2, 1);
+        if (solidIn(R, c, r - 1) && q > 0.45) { const l = 3 + (Math.floor(q * 41) % 9), rx = x + (Math.floor(q * 17) % 6); f(ctx, '#5e4129', rx, y, 1, l); f(ctx, '#5e4129', rx + 1, y + l - 1, 1, 2); }
+        continue;
+      }
+      // cast concrete in panels (a seam every 4 tiles across, every 3 up), stains, a drip of rust
+      if (c % 4 === 0) f(ctx, '#2e3033', x, y, 1, TS);
+      if (r % 3 === 0) f(ctx, '#2e3033', x, y, TS, 1);
+      if (q < 0.06) f(ctx, '#2c2a26', x + 1, y + 2, 5, 4);
+      if (q > 0.97) f(ctx, 'rgba(138, 75, 42, 0.4)', x + 3, y, 1, 6);
     }
     return true;
   }
@@ -159,6 +210,23 @@ export function tileDress(ctx, R, k, c, r, x, y) {
     if (r % 2 === 1) f(ctx, '#77705f', x, y + 7, TS, 1);
     if ((c + (r >> 1) * 2) % 4 === 3) f(ctx, '#77705f', x + 7, y, 1, TS);
     f(ctx, '#7e7768', x + Math.floor(q * 7), y + Math.floor(q * 31) % 7, 1, 1); f(ctx, '#9a9384', x + Math.floor(q * 53) % 7, y + Math.floor(q * 97) % 7, 1, 1);
+    return true;
+  }
+  if (k === '#' && R.region === 'E') { // white glazed tile, a grout grid, a rust stain now and then
+    f(ctx, '#c3cecd', x, y, TS, TS); f(ctx, '#98a5a5', x, y + 7, TS, 1); f(ctx, '#98a5a5', x + 7, y, 1, TS);
+    if (q > 0.9) f(ctx, 'rgba(138, 75, 42, 0.3)', x + 2, y + 1, 2, 5);
+    return true;
+  }
+  if (R.region === 'G' && (k === '#' || k === '=')) {
+    if (R.id === 'G1') {
+      if (k === '=' && r < 6) { f(ctx, '#8a6a44', x, y, TS, 3); f(ctx, '#b08a5a', x, y, TS, 1); f(ctx, '#5a4128', x, y + 3, TS, 1); f(ctx, '#5a4128', x + (c % 2 ? 1 : 5), y + 4, 1, 3); return true; } // (the survey desk's planks)
+      if (k === '=') { f(ctx, '#7a5a32', x, y + 1, TS, 6); f(ctx, '#9c7650', x, y + 1, TS, 2); f(ctx, '#5e4129', x + Math.floor(q * 6), y + 5, 2, 2); return true; } // (a great root)
+      f(ctx, '#3d2a1c', x, y, TS, TS); f(ctx, '#5e4129', x + Math.floor(q * 7), y + (Math.floor(q * 31) % 7), 1, 1); f(ctx, '#5e4129', x + (Math.floor(q * 53) % 7), y + (Math.floor(q * 97) % 7), 1, 1);
+      if (q > 0.88) { f(ctx, '#9c7650', x, y + 3, TS, 1); f(ctx, '#9c7650', x + 3, y + 4, 1, 2); }
+      return true;
+    }
+    if (k === '=') { f(ctx, '#56616b', x, y, TS, TS); for (let i = 1; i < 8; i += 2) f(ctx, '#2a2f35', x + i, y + 2, 1, 4); f(ctx, '#3a3f45', x, y + 7, TS, 1); return true; } // (a steel grating)
+    f(ctx, '#6b665c', x, y, TS, TS); if (r % 2) f(ctx, '#58534a', x, y + 7, TS, 1); if ((c + (r >> 1)) % 3 === 0) f(ctx, '#58534a', x + 7, y, 1, TS); f(ctx, '#7a7468', x + Math.floor(q * 7), y + (Math.floor(q * 29) % 7), 1, 1);
     return true;
   }
   if (k === '#' && R.region === 'D') { // wet rock: specks, a wet glint now and then
@@ -316,9 +384,150 @@ const BACK = {
     f(ctx, '#3a3f45', 126, 8, 2, 112); f(ctx, '#3a3f45', 144, 8, 2, 112);
     for (const [x, y, k] of FUNGI.D4) fungi(ctx, x, y, R.n, k);
   },
+  // ------------------------------------------------------------------------------------------- the Flooded Laboratory
+  E1(ctx) {
+    tube(ctx, 36, 24); tube(ctx, 160, 24); tube(ctx, 208, 24);
+    // PROJECT LIFEBOAT on a mint plate; the blueprint of Robot No. 1 — one mind, one body, one hat
+    f(ctx, '#2f3d40', 14, 33, 101, 13); f(ctx, '#8fd3c1', 15, 34, 99, 11); text(ctx, 'PROJECT LIFEBOAT', 64, 36, '#2f3d40', { align: 'center' });
+    f(ctx, '#e5eceb', 21, 55, 32, 36); f(ctx, '#2c4f7c', 22, 56, 30, 34);
+    const B = '#cfe3ff';
+    f(ctx, B, 31, 63, 12, 1); f(ctx, B, 31, 63, 1, 8); f(ctx, B, 42, 63, 1, 8); f(ctx, B, 31, 70, 12, 1); f(ctx, B, 33, 65, 8, 3); // (its head, its visor)
+    f(ctx, B, 30, 59, 13, 1); f(ctx, B, 32, 60, 9, 3); f(ctx, B, 42, 62, 3, 1); // (its hat)
+    f(ctx, B, 32, 72, 10, 1); f(ctx, B, 32, 72, 1, 9); f(ctx, B, 41, 72, 1, 9); f(ctx, B, 32, 80, 10, 1); f(ctx, B, 29, 74, 3, 1); f(ctx, B, 42, 74, 3, 1); f(ctx, B, 34, 81, 1, 5); f(ctx, B, 39, 81, 1, 5);
+    f(ctx, '#7fa8d8', 24, 86, 26, 1); f(ctx, '#7fa8d8', 46, 58, 4, 1); f(ctx, '#7fa8d8', 46, 60, 3, 1);
+    // shelves of robot shells, one in each of the thirty-two colours (no legs yet, no eyes)
+    for (let s = 0; s < 3; s++) { const y = 46 + s * 18; f(ctx, '#b7c3c7', 150, y, 98, 2); f(ctx, '#56616b', 150, y + 2, 98, 1); for (let i = 0; i < 11 && s * 11 + i < 32; i++) shell(ctx, 154 + i * 8, y, AVATAR_COLORS[s * 11 + i]); }
+    f(ctx, '#56616b', 151, 40, 1, 52); f(ctx, '#56616b', 246, 40, 1, 52);
+    // the bench's legs, its glassware; TEST TANK over the tank
+    f(ctx, '#56616b', 65, 91, 2, 21); f(ctx, '#56616b', 101, 91, 2, 21); f(ctx, '#56616b', 65, 103, 38, 1);
+    flask(ctx, 68, 88, '#8fd3c1'); flask(ctx, 96, 88, '#8fe03a'); f(ctx, '#b7c3c7', 89, 84, 1, 4); f(ctx, '#2f3d40', 87, 83, 5, 1);
+    f(ctx, '#2f3d40', 171, 92, 58, 11); text(ctx, 'TEST TANK', 200, 94, '#8fd3c1', { align: 'center' });
+  },
+  E2(ctx) {
+    tube(ctx, 28, 24); tube(ctx, 206, 24);
+    // the great electromagnet over the test iron: its cables, its housing, the horseshoe in red wound with copper, its poles
+    f(ctx, '#1a1414', 132, 24, 2, 8); f(ctx, '#1a1414', 146, 24, 2, 8); f(ctx, '#56616b', 118, 30, 44, 7); f(ctx, '#7f8a93', 118, 30, 44, 1);
+    f(ctx, '#8a1f1a', 122, 37, 36, 6); f(ctx, '#c8322b', 122, 37, 36, 4); f(ctx, '#8a1f1a', 122, 37, 9, 29); f(ctx, '#8a1f1a', 149, 37, 9, 29); f(ctx, '#c8322b', 122, 37, 7, 29); f(ctx, '#c8322b', 149, 37, 7, 29);
+    for (let y = 45; y < 60; y += 3) { f(ctx, '#c87a3a', 121, y, 11, 2); f(ctx, '#c87a3a', 148, y, 11, 2); f(ctx, '#e8a860', 121, y, 11, 1); f(ctx, '#e8a860', 148, y, 11, 1); }
+    f(ctx, '#c9d0d6', 122, 66, 9, 3); f(ctx, '#c9d0d6', 149, 66, 9, 3);
+    // the rods the test iron hangs from; DANGER — MAGNETS; the bench of the magnet hands; a desk of dials
+    f(ctx, '#3a3f45', 74, 24, 1, 64); f(ctx, '#3a3f45', 205, 24, 1, 64);
+    f(ctx, '#1a1414', 30, 46, 52, 20); f(ctx, '#f2c14e', 31, 47, 50, 18); text(ctx, 'DANGER', 56, 48, '#1a1414', { align: 'center' }); text(ctx, 'MAGNETS', 56, 57, '#1a1414', { align: 'center' });
+    f(ctx, '#8a949c', 12, 100, 48, 2); f(ctx, '#56616b', 14, 102, 2, 10); f(ctx, '#56616b', 56, 102, 2, 10); f(ctx, '#56616b', 14, 107, 44, 1);
+    f(ctx, '#3a3f45', 220, 72, 28, 40); f(ctx, '#56616b', 222, 74, 24, 36); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { f(ctx, '#f3ead2', 225 + i * 11, 78 + j * 12, 7, 7); f(ctx, '#c8322b', 228 + i * 11, 80 + j * 12, 1, 3); }
+  },
+  E3(ctx) {
+    tube(ctx, 92, 24); tube(ctx, 190, 24);
+    // the hat stand of the works: one of each hat, on two rails of pegs
+    for (const y of [36, 48]) f(ctx, '#5a4128', 64, y, 134, 2);
+    for (let i = 0; i < 18; i++) { const x = 67 + (i % 9) * 15, y = i < 9 ? 36 : 48; f(ctx, '#2a2118', x + 3, y - 1, 2, 2); hatAt(ctx, i + 1, x, y - 2); }
+    // the lockers (c8–25): mint doors, vents, handles; one stands open — MODEL W, its hook empty
+    for (let i = 0; i < 13; i++) {
+      const x = 60 + i * 11;
+      f(ctx, '#2f3d40', x - 1, 54, 11, 42);
+      if (i === 9) { f(ctx, '#141c1e', x, 55, 9, 41); f(ctx, '#c9d0d6', x + 4, 59, 1, 3); f(ctx, '#c9d0d6', x + 4, 61, 2, 1); f(ctx, '#7cc0ae', x + 9, 55, 3, 41); f(ctx, '#5aa08f', x + 11, 57, 1, 37); text(ctx, 'W', x + 2, 75, '#8fd3c1'); continue; }
+      f(ctx, '#7cc0ae', x, 55, 9, 41); f(ctx, '#9fdccb', x, 55, 9, 1);
+      for (let v = 0; v < 3; v++) f(ctx, '#3c6e63', x + 2, 59 + v * 2, 5, 1);
+      f(ctx, '#e5eceb', x + 3, 66, 3, 2); f(ctx, '#2f3d40', x + 7, 74, 1, 4);
+    }
+    f(ctx, '#8a6a44', 64, 88, 92, 2); f(ctx, '#5a4128', 66, 90, 1, 6); f(ctx, '#5a4128', 153, 90, 1, 6); // (the bench before them)
+    // the tin of the west wall, hung from a nail in a string bag; the high shelf's brackets
+    f(ctx, '#c9b48a', 20, 25, 1, 17); f(ctx, '#c9b48a', 18, 41, 5, 1);
+    f(ctx, '#5a5d66', 210, 64, 1, 5); f(ctx, '#5a5d66', 229, 64, 1, 5); f(ctx, '#5a5d66', 210, 68, 3, 1); f(ctx, '#5a5d66', 227, 68, 3, 1);
+  },
+  E4(ctx) {
+    // the high-water mark the sea left; drowned in the pool: a door to the wing, a filing cabinet, a bench on its side, a robot shell
+    f(ctx, 'rgba(70, 52, 30, 0.55)', 0, 80, 216, 1);
+    f(ctx, '#2f3d40', 92, 98, 26, 38); f(ctx, '#56616b', 94, 100, 22, 36); f(ctx, '#3a3f45', 104, 100, 1, 36); text(ctx, 'B', 102, 104, '#8fd3c1');
+    f(ctx, '#3a3f45', 50, 112, 14, 24); f(ctx, '#56616b', 51, 113, 12, 22); for (let y = 118; y < 136; y += 6) f(ctx, '#2a2f35', 54, y, 6, 1);
+    f(ctx, '#5a4128', 150, 128, 30, 3); f(ctx, '#5a4128', 152, 120, 2, 8); f(ctx, '#5a4128', 176, 124, 2, 6);
+    shell(ctx, 204, 136, AVATAR_COLORS[9]);
+  },
+  // ------------------------------------------------------------------------------------------------- the Long Larder
+  F1(ctx) {
+    // the vault's first hall: steel shelves of jars, one of everything that grows
+    jars(ctx, 102, 16, 40, 3, 1); jars(ctx, 180, 16, 64, 3, 2);
+  },
+  F2(ctx, R, bits) {
+    // KEEP CLOSED · KEEP COOL · KEEP CALM; a thermostat at −18; the vault door's hinge, and when its wheel is cranked
+    // the round door stands up on it, its face to the hall, the shaft open under it
+    ['KEEP CLOSED', 'KEEP COOL', 'KEEP CALM'].forEach((w, i) => text(ctx, w, 16, 28 + i * 10, '#4a6a88'));
+    f(ctx, '#56616b', 92, 38, 13, 13); f(ctx, '#dff4ff', 93, 39, 11, 11); f(ctx, '#1b2838', 98, 40, 1, 5); f(ctx, '#c8322b', 95, 42, 4, 1); text(ctx, '-18', 99, 53, '#6f8fa8', { align: 'center' });
+    f(ctx, '#3a3f45', 137, 64, 9, 8); f(ctx, '#7f8a93', 138, 65, 7, 2);
+    if ((bits >>> objectOfKind(R.n, 'h')) & 1) {
+      const cx = 165, cy = 45;
+      disc(ctx, cx, cy, 25, '#3a3f45'); disc(ctx, cx, cy, 23, '#8a9aa6'); disc(ctx, cx, cy, 17, '#6b7d8a');
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; f(ctx, '#c99a3a', Math.round(cx + Math.cos(a) * 20) - 1, Math.round(cy + Math.sin(a) * 20) - 1, 2, 2); }
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; for (let d = 3; d < 15; d++) f(ctx, '#3a3f45', Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d), 2, 2); }
+      f(ctx, '#c99a3a', cx - 3, cy - 3, 7, 7); f(ctx, '#1a1414', cx - 1, cy - 1, 3, 3);
+      f(ctx, '#3a3f45', 136, 66, 6, 6); f(ctx, '#3a3f45', 138, 62, 6, 8); // (its hinge arm, down to the rim of the shaft)
+    }
+  },
+  F3(ctx) {
+    // drawers of seeds to the ceiling — every third row a shelf of jars; the sunflower's jar, opened; the beans' jar;
+    // in the dark side room a card index; a thermostat by the ladder
+    for (let y = 16; y < 112; y += 8) {
+      if ((y / 8) % 3 === 1) { jars(ctx, 72, y - 2, 176, 1, 3 + y); continue; }
+      for (let x = 72; x < 248; x += 8) { f(ctx, '#3a4a58', x, y, 8, 8); f(ctx, '#6b7d8a', x + 1, y + 1, 6, 6); f(ctx, '#dff4ff', x + 2, y + 2, 4, 1); f(ctx, '#c99a3a', x + 3, y + 5, 2, 1); }
+    }
+    f(ctx, '#dff4ff', 236, 30, 9, 11); f(ctx, '#bfe5f4', 237, 31, 7, 9); f(ctx, '#e0b84a', 238, 33, 5, 5); f(ctx, '#7a5a32', 240, 35, 1, 1); f(ctx, '#6b7d8a', 246, 38, 6, 2); // (opened; its lid beside it)
+    f(ctx, '#dff4ff', 174, 98, 10, 14); f(ctx, '#56616b', 174, 97, 10, 2); for (let i = 0; i < 8; i++) f(ctx, i % 2 ? '#6bb04a' : '#e0b84a', 176 + (i * 3) % 7, 101 + Math.floor(i / 2) * 3, 2, 1);
+    f(ctx, '#3a4a58', 30, 92, 28, 20); for (let y = 94; y < 110; y += 5) for (let x = 32; x < 56; x += 8) { f(ctx, '#6b7d8a', x, y, 7, 4); f(ctx, '#dff4ff', x + 2, y + 1, 3, 1); }
+    f(ctx, '#56616b', 132, 60, 10, 10); f(ctx, '#dff4ff', 133, 61, 8, 8); f(ctx, '#c8322b', 136, 63, 3, 1); f(ctx, '#1b2838', 137, 63, 1, 4);
+  },
+  // ------------------------------------------------------------------------------------------------------- the Hum
+  G1(ctx) {
+    // survey lines stretched across the shaft, flags on them; the survey desk's braces into the east wall; on the desk
+    // a theodolite on its tripod, a coil of rope, a lantern; stakes with tags along the floor
+    line(ctx, 58, 36, 144, 26); line(ctx, 58, 74, 206, 60);
+    for (const [a, b] of [[176, 32], [198, 32]]) for (let i = 0; i < 10; i++) f(ctx, '#5a4128', a + Math.round(i * (207 - a) / 10), b + i * 2, 2, 2);
+    f(ctx, '#8a6a44', 148, 17, 1, 7); f(ctx, '#8a6a44', 156, 17, 1, 7); f(ctx, '#8a6a44', 152, 17, 1, 7); f(ctx, '#c99a3a', 149, 12, 7, 5); f(ctx, '#3a3d48', 155, 13, 3, 2);
+    f(ctx, '#c9b48a', 185, 20, 7, 4); f(ctx, '#8a7650', 186, 21, 5, 2);
+    f(ctx, '#3a3d48', 195, 16, 5, 8); f(ctx, '#ffd88a', 196, 18, 3, 4); f(ctx, 'rgba(255, 216, 138, 0.15)', 190, 12, 15, 12);
+    for (const x of [72, 104, 132, 196]) { f(ctx, '#8a6a44', x, 112, 1, 8); f(ctx, '#e8952f', x + 1, 112, 3, 2); }
+  },
+  G2(ctx) {
+    // the drop's pipes down its walls (their amber lamps shine in the dark: live); the survey line's frayed end, forty
+    // metres of rope and the hole was longer; a work lamp hung over the landing
+    for (const [x, y1] of [[12, 120], [238, 120]]) { f(ctx, '#3a3f45', x, 8, 4, y1 - 8); f(ctx, '#56616b', x + 1, 8, 1, y1 - 8); for (let y = 20; y < y1; y += 24) f(ctx, '#2a2f35', x - 1, y, 6, 2); }
+    f(ctx, '#c9b48a', 180, 0, 1, 15); f(ctx, '#c9b48a', 179, 15, 1, 2); f(ctx, '#c9b48a', 181, 15, 1, 3);
+    f(ctx, '#2a2623', 196, 8, 1, 34); f(ctx, '#3a3d48', 192, 42, 9, 3); f(ctx, '#ffd88a', 194, 45, 5, 2);
+    f(ctx, 'rgba(255, 216, 138, 0.07)', 186, 47, 21, 17);
+  },
+  G3(ctx) {
+    // the empty frame of the great window the glass fell from, its last shards; a pipe with a lamp
+    f(ctx, '#3a3f45', 158, 25, 52, 2); f(ctx, '#3a3f45', 158, 25, 2, 21); f(ctx, '#3a3f45', 208, 25, 2, 21); f(ctx, '#3a3f45', 183, 25, 2, 21);
+    for (const [x, y, h] of [[161, 27, 5], [165, 27, 3], [186, 27, 4], [200, 27, 6], [205, 27, 2]]) f(ctx, '#9fc6d8', x, y, 1, h);
+    f(ctx, '#3a3f45', 8, 8, 4, 32); f(ctx, '#56616b', 9, 8, 1, 32);
+  },
+  G4(ctx) {
+    // THE FRIENDLY ATOM: a small, tired reactor painted like a carousel — its pipe up through the roof to the fair, a
+    // striped canopy with gold bulbs round its rim, a drum striped red and cream with a round window on its heart, a
+    // plinth; before it the panel of the main supply (THE FAIR · MAIN SUPPLY · ON / the OFF painted over with a daisy)
+    text(ctx, 'THE FRIENDLY ATOM', 246, 10, '#c99a3a', { align: 'right' });
+    f(ctx, '#3a3f45', 122, 0, 12, 24); f(ctx, '#56616b', 124, 0, 3, 24); f(ctx, '#c99a3a', 122, 6, 12, 2); f(ctx, '#c99a3a', 122, 16, 12, 2);
+    f(ctx, '#2a2623', 104, 0, 1, 34); f(ctx, '#2a2623', 152, 0, 1, 34);
+    for (let y = 22; y < 46; y++) { const w = 8 + Math.round(((y - 22) * 36) / 24); for (let x = -w; x < w; x++) f(ctx, Math.floor(((x + w) / (2 * w)) * 10) % 2 ? '#f1e4c3' : '#c8322b', 128 + x, y, 1, 1); }
+    for (let x = 84; x < 172; x += 8) { const red = ((x - 84) / 8) % 2; f(ctx, red ? '#c8322b' : '#f1e4c3', x, 46, 8, 3); f(ctx, red ? '#c8322b' : '#f1e4c3', x + 1, 49, 6, 1); f(ctx, red ? '#c8322b' : '#f1e4c3', x + 2, 50, 4, 1); }
+    f(ctx, '#ffd25c', 126, 17, 4, 4); f(ctx, '#c8322b', 129, 12, 1, 6); f(ctx, '#c8322b', 130, 12, 3, 2);
+    for (let x = 100; x < 156; x += 8) { f(ctx, ((x - 100) / 8) % 2 ? '#f1e4c3' : '#c8322b', x, 52, 8, 44); f(ctx, 'rgba(0, 0, 0, 0.15)', x + 6, 52, 2, 44); }
+    f(ctx, '#c99a3a', 98, 51, 60, 2); f(ctx, '#c99a3a', 98, 94, 60, 2);
+    disc(ctx, 128, 70, 12, '#c99a3a'); disc(ctx, 128, 70, 10, '#16323a');
+    f(ctx, '#56616b', 92, 96, 72, 24); f(ctx, '#7f8a93', 92, 96, 72, 1); for (let x = 96; x < 164; x += 8) f(ctx, '#3a3f45', x, 100, 1, 1);
+    f(ctx, '#3a3f45', 94, 79, 68, 27); f(ctx, '#1f2b4d', 95, 80, 66, 25);
+    text(ctx, 'THE FAIR', 128, 82, '#f3ead2', { align: 'center' }); text(ctx, 'MAIN SUPPLY', 128, 90, '#f3ead2', { align: 'center' }); text(ctx, 'ON /', 120, 98, '#46d86a', { align: 'center' });
+    for (const [dx, dy] of [[0, -2], [0, 2], [-2, 0], [2, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) f(ctx, '#ffffff', 140 + dx, 101 + dy, 1, 1);
+    f(ctx, '#f2c14e', 140, 101, 1, 1);
+    // Mo's corner: an armchair under a blanket, a radio on a crate, the kettle on a pipe of the Atom (warm forty years)
+    f(ctx, '#56616b', 156, 86, 92, 3); f(ctx, '#7f8a93', 156, 86, 92, 1); f(ctx, '#56616b', 244, 86, 3, 34);
+    f(ctx, '#3a3d48', 234, 79, 10, 7); f(ctx, '#56616b', 235, 80, 8, 5); f(ctx, '#3a3d48', 231, 81, 3, 1); f(ctx, '#3a3d48', 236, 77, 6, 2);
+    f(ctx, '#6b3a34', 194, 98, 22, 22); f(ctx, '#8a4a40', 196, 100, 18, 10); f(ctx, '#6b3a34', 192, 104, 4, 12); f(ctx, '#6b3a34', 214, 104, 4, 12);
+    for (let i = 0; i < 4; i++) { f(ctx, i % 2 ? '#3f6b2a' : '#c8322b', 197 + i * 4, 106, 4, 10); f(ctx, '#e0b84a', 197 + i * 4, 110, 4, 1); }
+    f(ctx, '#7a5a3a', 220, 108, 14, 12); f(ctx, '#5a4128', 220, 108, 14, 1); f(ctx, '#3a2f22', 221, 100, 12, 8); f(ctx, '#c9b48a', 223, 102, 5, 4); f(ctx, '#ffd88a', 230, 103, 2, 2); f(ctx, '#56616b', 230, 94, 1, 6);
+  },
 };
-/** A room's still decor, behind its tiles. */
-export function back(ctx, R) { const d = BACK[R.id]; if (d) d(ctx, R); }
+/** A room's still decor, behind its tiles (`bits`: what of the room is open — a vault door swung up). */
+export function back(ctx, R, bits = 0) { const d = BACK[R.id]; if (d) d(ctx, R, bits); }
 
 const FRONT = {
   B2(ctx) { // mattresses on the bunks (r8, r11) and on the floor: ticking, a pillow
@@ -341,9 +550,21 @@ const FRONT = {
   D4(ctx) { // the floor under the crusher, striped yellow and black: what moves and hurts
     for (let x = 128; x < 144; x += 4) { f(ctx, '#f2c14e', x, 120, 2, 2); f(ctx, '#1a1414', x + 2, 120, 2, 2); }
   },
+  E1(ctx) { // the test tank's rims, striped: one falls in there
+    for (const x of [168, 224]) for (let i = 0; i < 8; i += 4) { f(ctx, '#f2c14e', x + i, 112, 2, 2); f(ctx, '#1a1414', x + i + 2, 112, 2, 2); }
+  },
+  G3(ctx) { // ATOM ↓ painted on the concrete by the shaft down to it
+    f(ctx, '#1f2b4d', 197, 64, 30, 18); text(ctx, 'ATOM', 212, 66, '#f3ead2', { align: 'center' }); text(ctx, '→', 212, 74, '#62f0ff', { align: 'center' });
+  },
+  F2(ctx, R, bits) { // the round vault door, shut, lying flush in the floor: its rim, its bolts, its hinge
+    if ((bits >>> objectOfKind(R.n, 'h')) & 1) return;
+    f(ctx, '#3a3f45', 106, 72, 44, 6); f(ctx, '#8a9aa6', 107, 72, 42, 2); f(ctx, '#6b7d8a', 107, 74, 42, 3);
+    for (let x = 110; x < 148; x += 6) f(ctx, '#c99a3a', x, 72, 2, 1);
+    f(ctx, '#3a3f45', 146, 68, 6, 8); f(ctx, '#7f8a93', 147, 69, 4, 2);
+  },
 };
-/** What lies on a room's tiles, drawn over them. */
-export function front(ctx, R) { const d = FRONT[R.id]; if (d) d(ctx, R); }
+/** What lies on a room's tiles, drawn over them (in the Long Larder, frost and icicles first). */
+export function front(ctx, R, bits = 0) { if (R.region === 'F') frost(ctx, R); const d = FRONT[R.id]; if (d) d(ctx, R, bits); }
 
 // ----------------------------------------------------------------------------------------- what lives by the clock
 /** The robots near a point (room px), within `d` px: the creatures flee them. */
@@ -402,6 +623,46 @@ const LIVE = {
     for (let i = 0; i < 4; i++) { const t = a + (i / 4) * Math.PI * 2; for (let d = 2; d < 12; d++) f(ctx, '#7f8a93', Math.round(cx + Math.cos(t) * d), Math.round(cy + Math.sin(t) * d), 1, 1); }
     f(ctx, '#c99a3a', cx - 1, cy - 1, 3, 3);
   },
+  E2(ctx, s, at) {
+    if (at !== 'back') return;
+    // an arc between the magnet's poles now and then; a tube that flickers
+    const u = s.t % 2.7;
+    if (u < 0.5) { let y = 69; for (let x = 127; x <= 153; x += 2) { const dy = Math.round(Math.sin(x * 1.7 + Math.floor(s.t * 20) * 2.3) * 2); f(ctx, 'rgba(159, 220, 255, 0.35)', x - 1, y + dy - 1, 3, 3); f(ctx, x % 4 ? '#ffffff' : '#9fdcff', x, y + dy, 2, 1); } }
+    if ((s.t % 5.3) < 0.25 && Math.floor(s.t * 30) & 1) f(ctx, '#7f8d8c', 207, 26, 22, 1);
+  },
+  E4(ctx, s, at) {
+    if (at !== 'back') return;
+    // weed swaying on the floor of the pool; fish that turn away from a robot
+    for (const x of [30, 74, 138, 186, 236]) for (let i = 0; i < 9; i++) f(ctx, i % 3 ? '#3f6b2a' : '#5b8a3c', x + Math.round(Math.sin(s.t * 1.3 + i * 0.5 + x) * i * 0.35), 135 - i * 2, 1, 2);
+    fish(ctx, s, [[30, 220, 104, 14, '#e8952f'], [60, 240, 118, 10, '#c9d0d6'], [40, 200, 128, 8, '#e8952f'], [100, 230, 110, 18, '#f2c14e']]);
+  },
+  F1(ctx, s, at) { if (at === 'front') mist(ctx, s, 72, 96, 256); },
+  F2(ctx, s, at) { if (at === 'front') mist(ctx, s, 72, 0, 256); },
+  F3(ctx, s, at) { if (at === 'front') mist(ctx, s, 120, 64, 256); },
+  G1(ctx, s, at, R) { // the counter on the survey desk ticks, out of reach, from the very first visit
+    if (at !== 'back' || ((s.bits >>> objectOfKind(R.n, '8')) & 1)) return;
+    const k = Math.floor(s.t * 9);
+    if (rnd(k, 5) < 0.45) { f(ctx, '#9dffb0', 173, 19, 1, 1); f(ctx, '#f6e7b8', 170 + (k % 3), 11 - (k % 2), 1, 2); f(ctx, '#f6e7b8', 176 - (k % 2), 12, 1, 2); }
+  },
+  G2(ctx, s, at) { if (at === 'glow') lamps(ctx, s, [[14, 32], [14, 80], [14, 104], [240, 56], [240, 100]]); },
+  G3(ctx, s, at) {
+    if (at === 'back') { const k = hum(s.t); for (let y = 48; y < 144; y += 4) f(ctx, `rgba(98, 240, 255, ${(0.03 + ((y - 48) / 96) * 0.13) * (0.7 + 0.3 * k)})`, 232, y, 16, 4); } // (the Atom's glow, up its shaft)
+    else if (at === 'glow') lamps(ctx, s, [[10, 24]]);
+  },
+  G4(ctx, s, at) {
+    const k = hum(s.t);
+    if (at === 'back') {
+      // its heart behind the round window, beating slowly; the bulbs round the canopy chasing; the kettle's steam
+      disc(ctx, 128, 70, 9, `rgb(${Math.round(40 + 90 * k)}, ${Math.round(150 + 100 * k)}, ${Math.round(170 + 85 * k)})`);
+      disc(ctx, 128, 70, 3 + Math.round(2 * k), '#e8ffff'); f(ctx, 'rgba(255, 255, 255, 0.55)', 122, 64, 3, 1);
+      for (let i = 0; i < 11; i++) f(ctx, (i + Math.floor(s.t * 2)) % 3 ? '#e8a830' : '#fff3c4', 87 + i * 8, 47, 2, 2);
+      for (let i = 0; i < 3; i++) { const q = (s.t * 0.6 + i / 3) % 1; f(ctx, `rgba(238, 244, 247, ${0.5 * (1 - q)})`, 230 - Math.round(q * 4 + Math.sin(s.t * 2 + i)), 77 - Math.round(q * 14), 2, 2); }
+    } else if (at === 'front') { // (it hums: a cold glow round it, a little brighter on each beat)
+      const g = ctx.createRadialGradient(128, 70, 4, 128, 74, 76);
+      g.addColorStop(0, `rgba(98, 240, 255, ${0.16 + 0.1 * k})`); g.addColorStop(1, 'rgba(98, 240, 255, 0)');
+      ctx.fillStyle = g; ctx.fillRect(50, 0, 156, 144);
+    }
+  },
 };
 // (the fungi's caps shine, over the black of a dark room too — brighter and dimmer by the clock, each at its own pace)
 function glowFungi(ctx, s, list, n) {
@@ -430,5 +691,69 @@ function salamander(ctx, s) {
 function moths(ctx, s) {
   for (const l of s.lamps || []) for (let i = 0; i < 3; i++) { const a = s.t * (2 + i * 0.7) + i * 2.1, d = 10 + i * 4; f(ctx, '#e9e2c8', Math.round(l.x + Math.cos(a) * d), Math.round(l.y - 4 + Math.sin(a * 1.3) * d * 0.6), 1 + (Math.floor(s.t * 12 + i) & 1), 1); }
 }
+// (a fluorescent tube under a ceiling: its fitting, the tube, a cold glow under it)
+function tube(ctx, x, y) { f(ctx, '#2f3d40', x, y, 24, 2); f(ctx, '#eafff7', x + 1, y + 2, 22, 1); for (let i = 0; i < 5; i++) f(ctx, `rgba(234, 255, 247, ${0.07 - i * 0.012})`, x - i * 2, y + 3 + i * 2, 24 + i * 4, 2); }
+// (a robot's shell, as the works made them — no legs, no eyes —, standing at (x, y): `col` its colour, a number)
+function shell(ctx, x, y, col) {
+  const c = `#${(col >>> 0).toString(16).padStart(6, '0')}`;
+  f(ctx, c, x + 2, y - 10, 3, 1); f(ctx, c, x + 1, y - 9, 5, 4); f(ctx, '#1b1d2a', x + 2, y - 8, 3, 1); // (a dome, its visor dark)
+  f(ctx, 'rgba(0, 0, 0, 0.35)', x + 2, y - 5, 3, 1); f(ctx, c, x + 1, y - 4, 5, 3); f(ctx, 'rgba(0, 0, 0, 0.35)', x + 2, y - 1, 1, 1); f(ctx, 'rgba(0, 0, 0, 0.35)', x + 4, y - 1, 1, 1);
+  f(ctx, 'rgba(0, 0, 0, 0.25)', x + 5, y - 9, 1, 8); f(ctx, 'rgba(255, 255, 255, 0.35)', x + 1, y - 9, 1, 2);
+}
+// (a flask on a bench, its foot at (x, y))
+function flask(ctx, x, y, col) { f(ctx, '#dfeeee', x + 1, y - 7, 2, 3); f(ctx, '#dfeeee', x, y - 4, 4, 4); f(ctx, col, x, y - 2, 4, 2); }
+// (fish swimming to and fro on their rails by the clock — a robot near, they dart away): [x0, x1, y, speed, colour]
+function fish(ctx, s, list) {
+  for (const [x0, x1, y0, sp, col] of list) {
+    const span = x1 - x0, u = (s.t * sp) % (2 * span);
+    let x = u < span ? x0 + u : x1 - (u - span), dir = u < span ? 1 : -1;
+    const y = y0 + Math.round(Math.sin(s.t + x0) * 2);
+    for (const r of s.robots || []) if (Math.abs(r.x - x) < 20 && Math.abs(r.y - 6 - y) < 14) { dir = r.x < x ? 1 : -1; x += dir * (20 - Math.abs(r.x - x)); }
+    x = Math.round(x);
+    f(ctx, col, x - 2, y, 5, 2); f(ctx, col, x - 3 * dir - (dir < 0 ? 0 : 0), y - 1, 1, 4); f(ctx, '#1a1414', x + 1 * dir + (dir > 0 ? 0 : 0), y, 1, 1);
+  }
+}
+// (steel shelves of glass jars, each with its seeds as coloured dots: `rows` shelves `h` apart from (x, y), `w` wide)
+function jars(ctx, x, y, w, rows, seed, h = 18) {
+  if (h > 8) { f(ctx, '#56616b', x - 2, y, 2, rows * h); f(ctx, '#56616b', x + w, y, 2, rows * h); }
+  for (let j = 0; j < rows; j++) {
+    const sy = y + (j + 1) * h - 2, jh = Math.min(h - 3, 9);
+    f(ctx, '#6b7d8a', x, sy, w, 2); f(ctx, '#3a4a58', x, sy + 2, w, 1);
+    for (let i = 0; i + 5 <= w; i += 6) {
+      const q = rnd(seed, i, j), hh = jh - Math.floor(q * 3);
+      f(ctx, '#9fc0d4', x + i, sy - hh, 5, hh); f(ctx, '#dff4ff', x + i + 1, sy - hh + 1, 3, hh - 1); f(ctx, '#56616b', x + i, sy - hh - 1, 5, 1);
+      for (let d = 0; d < 3; d++) f(ctx, SEEDS[Math.floor(rnd(seed, i, j + d * 7) * 4)], x + i + 1 + d, sy - 2 - Math.floor((d * hh) / 4), 1, 1);
+    }
+  }
+}
+const SEEDS = ['#e0b84a', '#7a5a32', '#6bb04a', '#c8322b'];
+// (frost on what one stands on in the cold, icicles under the ceilings — not over water)
+function frost(ctx, R) {
+  for (let r = 1; r < 17; r++) for (let c = 0; c < 32; c++) {
+    if (!solidIn(R, c, r)) continue;
+    const x = c * TS, y = r * TS, q = rnd(R.n, c, r + 70), below = R.rows[r + 1][c];
+    if (!solidIn(R, c, r - 1)) { f(ctx, '#f6fbff', x + Math.floor(q * 6), y, 2, 1); if (q > 0.5) f(ctx, '#dff4ff', x + (Math.floor(q * 37) % 7), y, 1, 1); }
+    if (!solidIn(R, c, r + 1) && !'~TBGP'.includes(below) && q > 0.45) { const l = 2 + (Math.floor(q * 9) % 4), ix = x + (Math.floor(q * 53) % 6); f(ctx, '#bfe5f4', ix, y + TS, 1, l); f(ctx, '#f6fbff', ix, y + TS, 1, 1); }
+  }
+}
+// (a cold mist drifting along a floor, by the clock: wisps over the feet)
+function mist(ctx, s, y0, x0, x1) {
+  for (let i = 0; i < 6; i++) { const q = rnd(i, y0, 3), x = x0 + ((s.t * (4 + q * 5) + q * 300) % (x1 - x0 + 40)) - 20; f(ctx, 'rgba(246, 251, 255, 0.1)', Math.round(x), y0 - 3 - Math.round(q * 4), 14 + Math.round(q * 10), 3); }
+}
+// (a survey line stretched from (x0, y0) to (x1, y1), sagging a little, red and white flags along it)
+function line(ctx, x0, y0, x1, y1) {
+  const n = x1 - x0;
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, y = Math.round(y0 + (y1 - y0) * k + 8 * k * (1 - k));
+    f(ctx, '#c9b48a', x0 + i, y, 1, 1);
+    if (i % 14 === 7) { const c = Math.floor(i / 14) % 2 ? '#f3ead2' : '#c8322b'; f(ctx, c, x0 + i, y + 1, 3, 2); f(ctx, c, x0 + i, y + 3, 1, 1); }
+  }
+}
+// (a disc of radius r round (cx, cy))
+function disc(ctx, cx, cy, r, col) { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); f(ctx, col, cx - w, cy + y, 2 * w + 1, 1); } }
+// (amber lamps on the pipes, shining over the dark too)
+function lamps(ctx, s, list) { for (const [x, y] of list) { const g = 0.75 + 0.25 * Math.sin(s.t * 1.7 + x); f(ctx, `rgba(232, 149, 47, ${0.16 * g})`, x - 5, y - 5, 11, 11); f(ctx, `rgba(232, 149, 47, ${0.32 * g})`, x - 2, y - 2, 5, 5); f(ctx, '#ffc070', x - 1, y - 1, 2, 2); } }
+/** The Friendly Atom's slow thrum, like a heartbeat: 0 … 1 on the shared clock — two beats, then a rest (the hum's sound follows it). */
+export const hum = (t) => { const u = (((t % 1.6) + 1.6) % 1.6) / 1.6; return Math.max(Math.exp(-((u - 0.1) ** 2) / 0.004), 0.7 * Math.exp(-((u - 0.32) ** 2) / 0.004)); };
 /** What lives in a room by the shared clock: `s` the scene ({ t, robots, lamps, plat (room px of the lift's top, or null) }), `at` 'back' (under the robots), 'front' (over them) or 'glow' (over the black of a dark zone: what shines). */
 export function live(ctx, R, s, at) { const d = LIVE[R.id]; if (d) d(ctx, s, at, R); }

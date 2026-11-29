@@ -10,7 +10,7 @@
 // robot — its body in its owner's colour, its hat, what it wears of the eight, its umbrella open, hanging, swimming,
 // cranking —; the others, see-through, with their names; dark zones; the map of the cave.
 import { AVATAR_COLORS } from '../../../../player/Character.js';
-import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn, liftBitOf } from './rules.js';
+import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn, liftBitOf, ch } from './rules.js';
 import { lineWidth, wrap } from './rooms.js';
 import { wall, back, front, live, glowsOf, tileDress } from './dress.js';
 
@@ -32,7 +32,7 @@ const PAL = {
   F: { solid: '#6fa3c4', hi: '#bfe5f4', lo: '#456b85', speck: '#8cc0dd', back: '#1b2838', back2: '#22344a', slab: '#6b7d8a' },
   G: { solid: '#56616b', hi: '#7f8a93', lo: '#363d44', speck: '#4a545d', back: '#1a1d22', back2: '#22262c', slab: '#7a7468' },
 };
-const paletteOf = (room) => (room.id === 'A1' ? PAL.A1 : PAL[room.region]);
+const paletteOf = (room) => (room.id === 'A1' ? PAL.A1 : room.id === 'G1' ? PAL.A : PAL[room.region]); // (the root shaft is earth)
 /** The colours that mean one thing in every room. */
 export const INK = {
   acid: '#8fe03a', bubble: '#d4ff7a', steam: '#eef4f7', spark: '#ffe45c', stripe: '#f2c14e', stripe2: '#1a1414',
@@ -112,7 +112,7 @@ function drawStill(ctx, room, bits) {
     } else if (q < 0.3) { ctx.fillStyle = P.back2; ctx.fillRect(x + Math.floor(q * 33) % 6, y + Math.floor(q * 71) % 6, 2, 2); }
   }
   // the room's still decor behind its tiles (dress.js), then the tiles
-  back(ctx, R);
+  back(ctx, R, bits);
   const opened = new Set(); // (the cells of a gate opened — a hatch, a photocell door, rubble dug: its wall shows through)
   OBJECTS[room].forEach((o, k) => { if (!o.of && 'hxD'.includes(o.kind) && ((bits >>> k) & 1)) for (const [c, r] of o.cells) opened.add(r * RW + c); });
   for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if (!opened.has(r * RW + c)) tile(ctx, R, P, rows, c, r, bits);
@@ -126,7 +126,7 @@ function drawStill(ctx, room, bits) {
     if (!solidAt(rows, c, r + 1)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y + TS, TS, 1); }
   }
   // what lies on the tiles (dress.js); what is still to be found (and what of the room is open, dug, grown — its bits)
-  front(ctx, R);
+  front(ctx, R, bits);
   OBJECTS[room].forEach((o, k) => { if (!o.of) object(ctx, R, o, ((bits >>> k) & 1) === 1); });
   // the vines grown (a ladder: a stem, leaves either side, seeded by the tile)
   for (const [c, r, nth] of vineTilesIn(room, bits)) {
@@ -177,11 +177,7 @@ function tile(ctx, R, P, rows, c, r, bits) {
       for (let i = 0; i < 8; i += 2) { ctx.fillStyle = (i / 2 + c) % 2 ? INK.stripe2 : INK.stripe; ctx.fillRect(x + i, y, 2, 2); }
       ctx.fillStyle = '#1a1414'; ctx.fillRect(x + 2, y, 4, 2); ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 1, y + 3, 6, 1);
       break;
-    case '~': case 'T': case 'B': case 'G': case 'P': {
-      ctx.fillStyle = INK.water; ctx.fillRect(x, y, TS, TS);
-      if (rows[r - 1] && !'~TBGP'.includes(rows[r - 1][c])) { ctx.fillStyle = INK.surface; ctx.fillRect(x, y, TS, 1); }
-      break;
-    }
+    case '~': case 'T': case 'B': case 'G': case 'P': break; // (water is drawn over the robots: drawScene)
     case 'a': {
       ctx.fillStyle = INK.acid; ctx.fillRect(x, y + (rows[r - 1] && rows[r - 1][c] === 'a' ? 0 : 2), TS, TS);
       ctx.fillStyle = INK.bubble; if (q < 0.5) ctx.fillRect(x + Math.floor(q * 12), y + 3 + Math.floor(q * 9) % 4, 1, 1);
@@ -214,8 +210,12 @@ function tile(ctx, R, P, rows, c, r, bits) {
     }
     case 'c': break; // (the crusher's head moves on the shared clock: drawScene draws it where it is)
     case '!': ctx.fillStyle = '#5a4128'; ctx.fillRect(x + 3, y + 5, 1, 3); ctx.fillStyle = '#1f2b4d'; ctx.fillRect(x, y, TS, 5); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + 1, y + 1, 5, 1); ctx.fillRect(x + 1, y + 3, 4, 1); break;
-    case 'C': ctx.fillStyle = '#3a2f22'; ctx.fillRect(x, y - 8, TS, 16); ctx.fillStyle = '#efe2c0'; for (let i = 0; i < 8; i += 2) ctx.fillRect(x + i, y - 8, 1, 16); ctx.fillRect(x, y - 8, TS, 1); break;
-    case 'E': ctx.fillStyle = '#56616b'; ctx.fillRect(x + 1, y, 6, TS); ctx.fillStyle = '#c8322b'; ctx.fillRect(x + 2, y - 3, 1, 5); ctx.fillRect(x + 1, y - 4, 3, 2); ctx.fillStyle = '#f1e4c3'; ctx.fillRect(x + 4, y + 2, 2, 2); break;
+    case 'C': break; // (an express cage: lit once the end is reached — drawScene draws it, from the scene's `done`)
+    case 'E': // the main switch's lever: its box, its arm, its red handle up — on (one stops a pixel short of it: rules' END)
+      ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + 1, y + 3, 10, 5); ctx.fillStyle = '#c99a3a'; ctx.fillRect(x + 2, y + 4, 8, 1);
+      ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 4, y + 1, 1, 2); ctx.fillRect(x + 3, y - 1, 1, 2); ctx.fillRect(x + 2, y - 3, 1, 2);
+      ctx.fillStyle = '#c8322b'; ctx.fillRect(x - 2, y - 2, 4, 3); ctx.fillStyle = '#ff7a6a'; ctx.fillRect(x - 2, y - 2, 2, 1);
+      break;
     default: break;
   }
 }
@@ -298,6 +298,9 @@ const FRAMES = {
   fall: ['..SBBS..', 'DBBBBBSD', '..LBBS..', '..BBBS..', '.D....D.', 'D......D'],
   climb0: ['D.SBBS..', '.BBBBBSD', '..LBBS..', '..BBBS..', '..D..D..', '..D..DD.'],
   climb1: ['..SBBS.D', 'DBBBBBS.', '..LBBS..', '..BBBS..', '..D..D..', '.DD..D..'],
+  swim0: ['..SBBS.D', '.BBBBBSD', '..LBBS..', '..BBBS..', '.D....D.', 'D......D'],
+  swim1: ['..SBBS..', '.BBBBBS.', '.DLBBSD.', '..BBBS..', '...DD...', '...DD...'],
+  reach: ['..SBBS.D', '.BBBBBSD', 'D.LBBS..', '..BBBS..', '..D..D..', '.DD..DD.'], // (a hand out to the main switch's handle, at its height)
   take: ['D.SBBS.D', 'DBBBBBSD', '..LBBS..', '..BBBS..', '..D..D..', '.DD..DD.'],
   hurt0: ['..SBBS..', 'DBBBBBS.', '..LBBS.D', '.DBBBS..', '..D..D..', '.D....D.'],
   hurt1: ['.DSBBS..', '.BBBBBSD', '..LBBS..', '..BBBS..', '.D....D.', 'D......D'],
@@ -310,7 +313,7 @@ const POSE_FRAMES = (pose, x, t) => {
     case POSE.CLIMB: return `climb${Math.floor(t * 6) & 1}`;
     case POSE.HANG: return 'take'; // (both hands up on the iron)
     case POSE.HANG_MOVE: return Math.floor(t * 6) & 1 ? 'take' : `climb${Math.floor(t * 3) & 1}`; // (hand over hand)
-    case POSE.SWIM: return Math.floor(t * 3) & 1 ? 'fall' : 'stand';
+    case POSE.SWIM: return `swim${Math.floor(t * 3) & 1}`; // (a stroke: the legs kick, the hands sweep)
     case POSE.USE: return Math.floor(t * 6) & 1 ? 'take' : 'stand'; // (the crank turned, the dig, the seed)
     case POSE.TAKE: case POSE.READ: return 'take';
     case POSE.HURT: return `hurt${Math.floor(t * 12) & 1}`;
@@ -338,6 +341,11 @@ const HAT = {
   17: { rows: ['KKKKKKKK', '...KK..Y', '..KKKK.Y', '..KKKK..'], c: { K: '#1a1a22', Y: '#ffd25c' } }, // mortarboard: flat, a tassel
   18: { rows: ['....O...', '...WW...', '...OO...', '..WWWW..', '.OOOOOO.'], c: { O: '#ff7a1a', W: '#ffffff' }, y: 1 }, // cone: orange and white
 };
+/** A hat by itself (HATS: 1…18), its brim's bottom row at y, its box from x (a hat stand of the Suit Locker has one of each). */
+export function hatAt(ctx, n, x, y) {
+  const h = HAT[n];
+  if (h) h.rows.forEach((row, j) => [...row].forEach((k, i) => { if (h.c[k]) { ctx.fillStyle = h.c[k]; ctx.fillRect(x + i - ((h.w || 8) > 8 ? 1 : 0), y - h.rows.length + 1 + j, 1, 1); } }));
+}
 const sprites = new Map();
 /**
  * The robot drawn into a canvas of its own (cached): 14 × 22 px, the middle of its feet at (7, 19). `look`:
@@ -416,10 +424,11 @@ function burst(ctx, kind, x, y, k, t) {
  */
 export function drawRobot(ctx, r) {
   const t = r.t || 0, hurt = r.pose === POSE.HURT, dark = hurt && r.burst === 'dark', flat = hurt && r.burst === 'flat';
-  const frame = dark ? `run${Math.floor(r.x / 5) & 3}` : flat ? 'stand' : POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
+  const frame = dark ? `run${Math.floor(r.x / 5) & 3}` : flat ? 'stand' : r.frame || POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
   if (r.pose === POSE.UP && r.up !== undefined && r.up >= 1) return;
   const cv = robotSprite({ color: r.color | 0, hat: r.hat | 0, gear: r.gear | 0, frame, face: r.face < 0 ? -1 : 1, blink });
-  const a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0);
+  // (hanging, it is drawn 5 px under the iron, its arms up to it: its hat clear of the girder)
+  const hang = r.pose === POSE.HANG || r.pose === POSE.HANG_MOVE, a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0) + (hang ? 5 : 0);
   ctx.save();
   ctx.globalAlpha = a * (r.pose === POSE.BACK ? 0.45 + 0.55 * (Math.floor(t * 16) & 1) : 1);
   // (the juice, drawn only: a squash for the frame it lands, a stretch for the frame it leaves the ground — about its
@@ -434,10 +443,11 @@ export function drawRobot(ctx, r) {
     ctx.fillStyle = '#3a3a48'; ctx.fillRect(cx - 6, top + 3, 1, 1); ctx.fillRect(cx - 2, top + 3, 1, 1); ctx.fillRect(cx + 1, top + 3, 1, 1); ctx.fillRect(cx + 5, top + 3, 1, 1);
     ctx.fillStyle = '#c9d0d6'; ctx.fillRect(cx, top + 3, 1, 9);
   }
-  if (r.pose === POSE.HANG || r.pose === POSE.HANG_MOVE) { // both arms up, the horseshoe hands on the iron (hand over hand as it goes)
-    const alt = r.pose === POSE.HANG_MOVE && (Math.floor(t * 6) & 1) ? 1 : 0, L = r.face < 0 ? 12 : 3, Rr = r.face < 0 ? 3 : 12;
-    ctx.fillStyle = '#3a3d48'; ctx.fillRect(x + L, y + 6 + alt, 1, 5); ctx.fillRect(x + Rr, y + 7 - alt, 1, 4);
-    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + L - 1, y + 5 + alt, 3, 1); ctx.fillRect(x + Rr - 1, y + 6 - alt, 3, 1);
+  if (hang) { // both arms up to the iron (its underside 2 px under the sprite's top), the horseshoe hands on it — hand over hand as it goes
+    const la = r.pose === POSE.HANG_MOVE && (Math.floor(t * 6) & 1) ? 2 : 0, ra = r.pose === POSE.HANG_MOVE ? 2 - la : 0, L = r.face < 0 ? 12 : 3, Rr = r.face < 0 ? 3 : 12;
+    ctx.fillStyle = '#3a3d48'; ctx.fillRect(x + L, y + 3 + la, 1, 10 - la); ctx.fillRect(x + Rr, y + 3 + ra, 1, 10 - ra);
+    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + L - 1, y + 1 + la, 3, 2); ctx.fillRect(x + Rr - 1, y + 1 + ra, 3, 2);
+    ctx.fillStyle = '#e8e2d0'; ctx.fillRect(x + L - 1, y + 1 + la, 1, 1); ctx.fillRect(x + Rr + 1, y + 1 + ra, 1, 1);
   }
   if (r.pose === POSE.SWIM) { ctx.fillStyle = 'rgba(216, 244, 255, 0.85)'; for (let i = 0; i < 2; i++) { const k = (t * 1.3 + i * 0.5) % 1; ctx.fillRect(x + 9 + i * 2 + Math.round(Math.sin(t * 4 + i) * 1), y + 6 - Math.round(k * 10), 1, 1); } } // (bubbles)
   if (r.pose === POSE.USE) { ctx.fillStyle = INK.spark; if (Math.floor(t * 8) & 1) ctx.fillRect(x + (r.face < 0 ? 3 : 12), y + 14, 1, 1); }
@@ -476,6 +486,8 @@ export function bubble(ctx, s, x, yTop, { color = '#14101c', back = '#f6e7b8', w
 
 // ---------------------------------------------------------------------------------------------------- the scene
 const still = new Map(); // `${room}:${bits}` → its canvas (the last six kept)
+/** A room's still picture, its top-left at (x, y) (the end's climb out of the cave passes the rooms over the Atom). */
+export const drawRoomAt = (ctx, room, bits, x, y) => ctx.drawImage(stillOf(room, bits >>> 0), Math.round(x), Math.round(y));
 function stillOf(room, bits) {
   const key = `${room}:${bits}`;
   let cv = still.get(key);
@@ -524,11 +536,87 @@ function moving(ctx, m, t) {
     ctx.fillStyle = '#2a2623'; ctx.fillRect(m.x, y + 14, 16, 2);
   }
 }
+// ------------------------------------------------------------------------------------------------- the water
+// Water is drawn over the robots — one who swims is seen in it —: 55 % blue, a veil that darkens with the depth, light
+// rays slanting down from the surface, bubbles rising, a surface of 1 px that ripples by the clock. By room: its runs
+// of water [r, c0, c1, depth (rows of water over it, the room above's included)], its surface tiles [c, r] (air over them), its
+// columns of water [c, top, bottom] (bubbles rise in them).
+const WET = '~TBGP';
+const POOLS = ROOMS.map((R) => {
+  const ox = R.cell.c * RW, oy = R.cell.r * RH, wet = (c, r) => WET.includes(ch(ox + c, oy + r)), runs = [], tops = [], cols = [];
+  for (let r = 0; r < RH; r++) for (let c = 0, c0 = -1; c <= RW; c++) {
+    const w = c < RW && wet(c, r);
+    if (w && c0 < 0) c0 = c;
+    if (!w && c0 >= 0) { let d = 0; while (d < 9 && wet(c0, r - d - 1)) d++; runs.push([r, c0, c - 1, d]); c0 = -1; }
+  }
+  for (let c = 0; c < RW; c++) for (let r = 0; r < RH; r++) if (wet(c, r)) { let b = r; while (b + 1 < RH && wet(c, b + 1)) b++; if (!wet(c, r - 1) && !solidAt(R.rows, c, r - 1)) tops.push([c, r]); cols.push([c, r, b]); r = b; } // (a surface where air is over the water: a flooded passage has none)
+  return { runs, tops, cols };
+});
+function water(ctx, R, t) {
+  const P = POOLS[R.n];
+  if (!P.runs.length) return;
+  for (const [r, c0, c1, d] of P.runs) {
+    const x = c0 * TS, w = (c1 - c0 + 1) * TS;
+    ctx.fillStyle = INK.water; ctx.fillRect(x, r * TS, w, TS);
+    if (d) { ctx.fillStyle = `rgba(31, 76, 116, ${Math.min(0.55, d * 0.08)})`; ctx.fillRect(x, r * TS, w, TS); } // (the veil, deeper down)
+  }
+  // light rays, in the four rows under a surface
+  ctx.save(); ctx.beginPath();
+  for (const [r, c0, c1, d] of P.runs) if (d < 4 && P.tops.some(([c, q]) => c >= c0 && c <= c1 && q <= r)) ctx.rect(c0 * TS, r * TS, (c1 - c0 + 1) * TS, TS);
+  ctx.clip();
+  for (let i = 0; i < 8; i++) { const x = ((i * 41 + t * 4) % 330) - 60; ctx.fillStyle = `rgba(111, 181, 230, ${0.1 + 0.08 * Math.sin(t * 0.7 + i)})`; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x + 69, H); ctx.lineTo(x + 64, H); ctx.fill(); }
+  ctx.restore();
+  // bubbles, rising in one column of water in three, each on its own clock
+  P.cols.forEach(([c, a, b], i) => {
+    if ((i + c) % 3) return;
+    const q = rnd(R.n, c, a), n = b - a + 1, k = (t * (0.25 + q * 0.3) + q) % 1;
+    ctx.fillStyle = 'rgba(216, 244, 255, 0.8)'; ctx.fillRect(c * TS + 2 + Math.floor(q * 4) + Math.round(Math.sin(t * 3 + i)), Math.round((b + 1) * TS - 2 - k * (n * TS - 3)), q > 0.6 ? 2 : 1, q > 0.6 ? 2 : 1);
+  });
+  // the surface: a line of light, a glint running along it, a wavelet over it
+  for (const [c, r] of P.tops) {
+    const x = c * TS, y = r * TS, k = Math.floor(t * 5 + c * 2.7) % 9;
+    ctx.fillStyle = INK.surface; ctx.fillRect(x, y, TS, 1);
+    if (k < 7) { ctx.fillStyle = '#e8f8ff'; ctx.fillRect(x + k, y, 2, 1); ctx.fillStyle = 'rgba(159, 208, 255, 0.55)'; ctx.fillRect(x + ((k + 4) % 8), y - 1, 2, 1); }
+  }
+}
+// (acid, live: a bubble swells and pops on each top tile, each on its own clock — and in a dark zone the acid glows,
+// so that it shows before it hurts)
+const ACID = ROOMS.map((R) => { const out = []; R.rows.forEach((row, r) => [...row].forEach((k, c) => { if (k === 'a' && R.rows[r - 1]?.[c] !== 'a') out.push([c, r]); })); return out; });
+function acid(ctx, R, t, glow) {
+  for (const [c, r] of ACID[R.n]) {
+    const q = rnd(R.n, c, r + 50), k = (t * (0.6 + q * 0.5) + q) % 1, x = c * TS + 1 + Math.floor(q * 5), y = r * TS + 2;
+    if (glow) { ctx.fillStyle = `rgba(143, 224, 58, ${0.3 + 0.15 * Math.sin(t * 2 + c)})`; ctx.fillRect(c * TS, y, TS, 2); }
+    if (k < 0.8) { ctx.fillStyle = INK.bubble; ctx.fillRect(x, y - Math.round(k * 2), k > 0.5 ? 2 : 1, k > 0.5 ? 2 : 1); }
+  }
+}
+/** The express cages of a room (`C`): a small cage of brass bars under its shaft, its lamp lit once the end is reached (`done`). */
+function cages(ctx, R, done, t) {
+  R.rows.forEach((row, r) => [...row].forEach((k, c) => {
+    if (k !== 'C') return;
+    const x = c * TS - 1, y = r * TS - 10;
+    ctx.fillStyle = '#120f0c'; ctx.fillRect(x + 2, 0, 6, y); ctx.fillStyle = '#3a2f22'; ctx.fillRect(x + 1, 0, 1, y); ctx.fillRect(x + 8, 0, 1, y); // (its shaft, up into the rock)
+    ctx.fillStyle = done ? 'rgba(255, 216, 138, 0.22)' : 'rgba(0, 0, 0, 0.35)'; ctx.fillRect(x, y, 10, 18);
+    ctx.fillStyle = done ? '#e0b860' : '#7a6a4a'; for (let i = 0; i <= 9; i += 3) ctx.fillRect(x + i, y + 1, 1, 17);
+    ctx.fillRect(x, y, 10, 2); ctx.fillRect(x, y + 17, 10, 1);
+    ctx.fillStyle = done ? (Math.floor(t * 2) & 1 ? '#fff3c4' : '#ffd88a') : '#4a4030'; ctx.fillRect(x + 4, y - 2, 2, 2); // (its lamp)
+    if (done) { ctx.fillStyle = 'rgba(255, 216, 138, 0.18)'; ctx.fillRect(x - 3, y - 4, 16, 6); }
+  }));
+}
+/** What a robot's hands do (pose USE), read from where it stands — a wheel's spokes turning, earth or rubble thrown up by a dig, a shoot rising from soil: the same for whoever watches. */
+function useFx(ctx, R, r, t) {
+  const c = Math.floor(r.x / TS), rf = Math.round(r.y / TS);
+  for (let ty = rf - 3; ty <= rf; ty++) for (let tx = c - 1; tx <= c + 1; tx++) {
+    const k = R.rows[ty]?.[tx], cx = tx * TS + 4, cy = ty * TS + 4;
+    if (k === 'w') { for (let i = 0; i < 2; i++) { const a = t * 7 + i * Math.PI / 2; ctx.fillStyle = '#d8dde2'; for (let d = -3; d <= 3; d++) ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy - 2 + Math.sin(a) * d), 1, 1); } return; }
+    if (k === '?' || k === 'x') { for (let i = 0; i < 5; i++) { const q = (t * 2.6 + i / 5) % 1, sx = (i - 2) * 5; ctx.fillStyle = k === 'x' ? (i % 2 ? '#9a948a' : '#5a554b') : i % 2 ? '#7a5a32' : INK.soil; ctx.fillRect(Math.round(cx + sx * q), Math.round(cy - 2 - 16 * q + 18 * q * q), 2, 2); } return; }
+    if (k === '*') { const h = Math.floor((t * 6) % 7); ctx.fillStyle = '#6bb04a'; ctx.fillRect(cx, cy - 4 - h, 1, h + 1); ctx.fillRect(cx - 2, cy - 4 - h, 2, 1); ctx.fillRect(cx + 1, cy - 2 - h, 2, 1); return; }
+  }
+}
 /**
  * Draws a scene: { room, bits, t (shared s), robots: [as drawRobot], ox, oy (where the room is drawn: a slide),
  * lamps: [{ x, y }] (room px: the head lamps in the room — one's own and the others', §15.7), lift (world px of the
  * platform's top, when one knows it), riders (whoever watches: the robot whose lift it is — standing on it, the
- * platform is under its feet) }.
+ * platform is under its feet), done (the end reached: the express cages lit) }.
  */
 export function drawScene(ctx, s) {
   const ox = Math.round(s.ox || 0), oy = Math.round(s.oy || 0);
@@ -552,9 +640,11 @@ export function drawScene(ctx, s) {
     if (rows[r][c] !== 'v') continue;
     for (let i = 0; i < 3; i++) { const k = (s.t * 0.7 + i / 3 + rnd(c, r, i) * 0.3) % 1, wy = r * TS - Math.round(k * 5 * TS), wx = c * TS + 2 + Math.round(Math.sin(s.t * 3 + i * 2 + c) * 2) + i; ctx.fillStyle = `rgba(246, 251, 255, ${0.55 * (1 - k)})`; ctx.fillRect(wx, wy, 1, 3); }
   }
-  // what lives in the room by the shared clock, under the robots (dress.js)
-  const life = { t: s.t, robots: s.robots, lamps: s.lamps, plat: plat ? plat.y : null };
-  live(ctx, ROOMS[s.room], life, 'back');
+  // what lives in the room by the shared clock, under the robots (dress.js); the acid's bubbles; the express cages
+  const R = ROOMS[s.room], life = { t: s.t, robots: s.robots, lamps: s.lamps, plat: plat ? plat.y : null, bits: s.bits >>> 0, done: !!s.done };
+  live(ctx, R, life, 'back');
+  acid(ctx, R, s.t, false);
+  cages(ctx, R, !!s.done, s.t);
   // rubble shimmers for a robot with the counter within 6 tiles of it
   const counters = (s.robots || []).filter((r) => r.gear & GEAR.geiger);
   if (counters.length) OBJECTS[s.room].forEach((o, k) => {
@@ -565,12 +655,14 @@ export function drawScene(ctx, s) {
   ctx.save();
   ctx.translate(ox, oy);
   // the others first, see-through; one's own last
+  if (R.id === 'G4') for (const r of s.robots || []) if (r.pose === POSE.USE && Math.abs(r.x - 120) < 12) r.frame = 'reach'; // (a hand out to the main switch)
   for (const r of s.robots || []) if (!r.me) drawRobot(ctx, r);
   for (const r of s.robots || []) if (r.me) drawRobot(ctx, r);
-  live(ctx, ROOMS[s.room], life, 'front'); // (and over them: the falls, moths)
+  for (const r of s.robots || []) if (r.pose === POSE.USE) useFx(ctx, R, r, s.t);
+  live(ctx, R, life, 'front'); // (and over them: the falls, moths)
+  water(ctx, R, s.t); // (over the robots too: one who swims is in it)
   ctx.restore();
   // dark zones: black at 92 %, but for a disc round every head lamp in the room and what glows
-  const R = ROOMS[s.room];
   if (R.dark.length) {
     dark ||= typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
     const d = dark.getContext('2d');
@@ -583,10 +675,11 @@ export function drawScene(ctx, s) {
     for (const g of glowsOf(R)) { d.fillStyle = 'rgba(0,0,0,0.7)'; d.beginPath(); d.arc(g.x, g.y, g.r, 0, 7); d.fill(); } // (and fungi, a caged bulb)
     ctx.drawImage(dark, ox, oy);
   }
-  // what shines, over the black too (dress.js): fungi, sparks
+  // what shines, over the black too (dress.js): fungi, sparks, pipe lights — and acid in the dark
   ctx.save();
   ctx.translate(ox, oy);
   live(ctx, R, life, 'glow');
+  if (R.dark.length && ACID[R.n].length) acid(ctx, R, s.t, true);
   ctx.restore();
 }
 
