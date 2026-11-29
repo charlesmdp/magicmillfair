@@ -22,6 +22,7 @@ export class Account {
     this.mail = false; // can the server send e-mails (a code to set a new password)?
     this.email = ''; // the address of the account, most of it hidden (j•••@e•••.org); '' when it has none
     this.google = false; // can one sign in with Google here? (the server was given what it takes: server/google.js)
+    this.robot = ''; // the site key of Cloudflare's Turnstile, where the server checks that who makes an account is a person (server/turnstile.js)
     this.viaGoogle = false; // is this account one that Google stands for?
     this.passwordless = false; // …and has it no password of its own?
     this.invited = false; // …because it was made with a name and an address, and the link to choose one was mailed
@@ -36,6 +37,7 @@ export class Account {
     this.available = !!api;
     this.mail = !!api?.mail;
     this.google = !!api?.google;
+    this.robot = typeof api?.turnstile === 'string' ? api.turnstile : '';
     if (!this.available) return this;
     try {
       const res = await fetch(`${BASE}api/account?device=${deviceId()}`);
@@ -44,9 +46,13 @@ export class Account {
     return this;
   }
 
-  /** A new account, with this browser in it (`email`: optional, where the server sends e-mail). Resolves to { recovery } (the code to write down), or { error }. */
-  async create(name, password, profile, email = '') {
-    const res = await post({ action: 'create', name, password, profile, ...(email && { email }) });
+  /**
+   * A new account, with this browser in it (`email`: optional, where the server sends e-mail; `robot`: the token of
+   * the check that one is a person, where the server asks for it — and so for join, mailCode and invite). Resolves
+   * to { recovery } (the code to write down), or { error }.
+   */
+  async create(name, password, profile, email = '', robot = '') {
+    const res = await post({ action: 'create', name, password, profile, ...(email && { email }), ...(robot && { turnstile: robot }) });
     if (!res.ok) return { error: this._wrong(res) };
     this._take(res.body);
     return { recovery: res.body.recovery };
@@ -57,8 +63,8 @@ export class Account {
    * mails a link to choose one (where it sends e-mail). Resolves to {} or { error, field ('name' | 'email': what
    * the error is about), same (the account that has this address already) }.
    */
-  async join(name, email, profile) {
-    const res = await post({ action: 'join', name, email, profile });
+  async join(name, email, profile, robot = '') {
+    const res = await post({ action: 'join', name, email, profile, ...(robot && { turnstile: robot }) });
     if (!res.ok) return { error: this._wrong(res), field: res.body?.field || '', same: res.body?.same || '' };
     this._take(res.body);
     return {};
@@ -79,8 +85,8 @@ export class Account {
   }
 
   /** The link to choose a password is mailed again to the address of the account one is signed in to. Resolves to {} or { error }. */
-  async invite() {
-    const res = await post({ action: 'invite' });
+  async invite(robot = '') {
+    const res = await post({ action: 'invite', ...(robot && { turnstile: robot }) });
     return res.ok ? {} : { error: this._wrong(res) };
   }
 
@@ -107,8 +113,8 @@ export class Account {
   }
 
   /** Asks for a code to be mailed to the address of that account (the answer never tells whether one left). Resolves to {} or { error }. */
-  async mailCode(name) {
-    const res = await post({ action: 'mailcode', name });
+  async mailCode(name, robot = '') {
+    const res = await post({ action: 'mailcode', name, ...(robot && { turnstile: robot }) });
     return res.ok ? {} : { error: this._wrong(res) };
   }
 

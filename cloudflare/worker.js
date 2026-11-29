@@ -34,6 +34,7 @@ import { Limiter, LIMITS, allowed, parseBody, mayPost, bodyMax, readCapped, TOO_
 import { stripeConfig } from '../server/stripe.js';
 import { restMailer } from '../server/mail.js';
 import { googleConfig } from '../server/google.js';
+import { turnstileConfig } from '../server/turnstile.js';
 import { route, addBan } from '../server/routes.js';
 import { knock, roomRules, settle, wardrobeOf, newCrowd, noteCrowd } from '../server/door.js';
 import { mayBeNamed } from '../server/accounts.js';
@@ -237,11 +238,13 @@ export class Room extends DurableObject {
       store, stripe,
       // signing in with Google, where the two secrets of it were given (server/google.js)
       google: googleConfig(env),
+      // the check that a visitor is a person, where the two keys of a Turnstile widget were given (server/turnstile.js)
+      turnstile: turnstileConfig(env),
       // e-mails leave through Cloudflare's Email Service: with its binding (EMAIL) where the Worker has one,
       // through its REST API with three secrets otherwise (see server/mail.js)
       mail,
       later: (work) => this.ctx.waitUntil(work), // (a message that leaves while its request is answered: mail.js)
-      flags: { npc: !!env.ANTHROPIC_API_KEY, admin: !!env.ADMIN_KEY, shop: stripe.mode || 'off', mail: !!mail, google: !!googleConfig(env) },
+      flags: { npc: !!env.ANTHROPIC_API_KEY, admin: !!env.ADMIN_KEY, shop: stripe.mode || 'off', mail: !!mail, google: !!googleConfig(env), ...(turnstileConfig(env) && { turnstile: turnstileConfig(env).site }) },
       // the secret that signs the notes of the runs: given, or drawn once and kept here
       secret: async () => {
         if (!this.signing) {

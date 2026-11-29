@@ -23,6 +23,7 @@ import { Limiter, LIMITS, BODY_MAX, allowed, parseBody, mayPost, bodyMax, TOO_LO
 import { stripeConfig } from './stripe.js';
 import { restMailer } from './mail.js';
 import { googleConfig } from './google.js';
+import { turnstileConfig } from './turnstile.js';
 import { route, addBan } from './routes.js';
 import { isUserRoom } from './urooms.js';
 import { knock, roomRules, settle, wardrobeOf } from './door.js';
@@ -182,6 +183,7 @@ const store = {
 const limiter = new Limiter();
 const LIMIT_DAY = LIMITS.npcDay;
 const STRIPE = stripeConfig(process.env);
+const TURNSTILE = turnstileConfig(process.env); // (the check that a visitor is a person, where its two keys were given: turnstile.js)
 // Which version of the game these files are: written by the build (dist/version.json), read again when it changes.
 const version = { at: 0, commit: '' };
 function buildId() {
@@ -197,6 +199,7 @@ const api = {
   store, limiter, now: () => Date.now(), stripe: STRIPE,
   google: googleConfig(process.env), // (signing in with Google, where its two secrets were given: google.js)
   mail: MAIL,
+  turnstile: TURNSTILE,
   // what is released is said to every room at once; how many are connected; which version is online (release.js, stats.js)
   build: buildId,
   push: async (message) => { const text = JSON.stringify(message); let told = 0; for (const room of rooms.values()) if (room.joined) { room.broadcast(text); told++; } return told; },
@@ -224,7 +227,7 @@ const api = {
     return directory;
   },
   tell: async (name, message) => { rooms.get(name)?.broadcast(JSON.stringify(message)); },
-  flags: { npc: !!NPC.apiKey, admin: !!ADMIN_KEY, shop: STRIPE.mode || 'off', mail: !!MAIL, google: !!googleConfig(process.env) },
+  flags: { npc: !!NPC.apiKey, admin: !!ADMIN_KEY, shop: STRIPE.mode || 'off', mail: !!MAIL, google: !!googleConfig(process.env), ...(TURNSTILE && { turnstile: TURNSTILE.site }) },
   // the secret that signs the notes of the runs: given (SCORE_SECRET), or drawn once and kept with the rest
   async secret() {
     if (!this._secret) {

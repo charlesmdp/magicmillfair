@@ -1981,7 +1981,9 @@ async function boot() {
     if (what === 'logout') { await account.logout(); await accountChanged(); hud.note('Signed out: this browser is a guest again.', 5000); return; }
     // (with Google: the game leaves for Google's page — with the name the robot wears, should this make a new account)
     if (what === 'google') { hud.note('One moment: off to Google…', 4000); offToGoogle(); return; }
-    // (an account made with a name and an address, whose password is still to be chosen: the link is mailed again)
+    // (an account made with a name and an address, whose password is still to be chosen: the link is mailed again — from
+    // the card of the account, where the server checks first that one is a person: server/turnstile.js)
+    if (what === 'invite' && account.robot) { hud.closeAll(); input.exitLock(); input.keys.clear(); accountView.open({ mode: 'invite', name: account.name, robot: account.robot }); return; }
     if (what === 'invite') { const done = await account.invite(); hud.note(done.error || `The link is on its way to ${account.email}: it is good for a week. Look in the spam folder too.`, 8000); return; }
     if (what === 'email') {
       // the address of the account: only ever used to mail a code when the password is forgotten
@@ -1998,7 +2000,7 @@ async function boot() {
     input.keys.clear(); // (nothing stays pressed behind the card)
     // (a new account: a name and an address where the server sends e-mail — "How should we call you?", a link is
     // mailed to choose the password —, a name and a password elsewhere; the card's own tabs still lead to the other way)
-    accountView.open({ mode: what === 'create' ? (account.mail ? 'join' : 'create') : what === 'reset' ? 'reset' : 'login', name: what === 'create' && !/^Visitor \d+$/.test(name) ? name : '', mail: account.mail, google: account.google });
+    accountView.open({ mode: what === 'create' ? (account.mail ? 'join' : 'create') : what === 'reset' ? 'reset' : 'login', name: what === 'create' && !/^Visitor \d+$/.test(name) ? name : '', mail: account.mail, google: account.google, robot: account.robot });
   };
   /** Off to Google's page — where one stands is kept, to come back there (as for the payment page). `typed`: the name asked for on the card, if any. */
   const offToGoogle = (typed = '') => {
@@ -2018,7 +2020,7 @@ async function boot() {
       // (this Google address is the address of an account already: it is theirs — the card to sign in to it, its name in the field)
       googleClaim = '';
       hud.closeAll(); input.exitLock(); input.keys.clear();
-      accountView.open({ mode: 'login', name: done.same, mail: account.mail, say: done.error, warn: true });
+      accountView.open({ mode: 'login', name: done.same, mail: account.mail, robot: account.robot, say: done.error, warn: true });
       return { error: done.error };
     }
     if (done.needName) {
@@ -2046,7 +2048,7 @@ async function boot() {
     .on('submit', async (mode, d) => {
       if (mode === 'name') return backFromGoogle(googleClaim, d.name);
       if (mode === 'join') {
-        const made = await account.join(d.name, d.email, { ...profileNow(), name: d.name });
+        const made = await account.join(d.name, d.email, { ...profileNow(), name: d.name }, d.robot);
         if (made.error) return { error: made.error, field: made.field };
         wearName(account.name);
         await accountChanged();
@@ -2065,8 +2067,14 @@ async function boot() {
         hud.note(`Your password is saved, ${account.name}: this browser is signed in.`, 7000);
         return {};
       }
+      if (mode === 'invite') {
+        const done = await account.invite(d.robot);
+        if (done.error) return { error: done.error };
+        hud.note(`The link is on its way to ${account.email}: it is good for a week. Look in the spam folder too.`, 8000);
+        return {};
+      }
       if (mode === 'create') {
-        const made = await account.create(d.name, d.password, profileNow(), d.email);
+        const made = await account.create(d.name, d.password, profileNow(), d.email, d.robot);
         if (made.error) return { error: made.error };
         await accountChanged();
         audio.play('victory');
@@ -2080,7 +2088,7 @@ async function boot() {
       hud.note(`Welcome back, ${account.name}!`, 5000);
       return {};
     })
-    .on('mailcode', (who) => account.mailCode(who))
+    .on('mailcode', (who, robot) => account.mailCode(who, robot))
     .on('close', () => { document.getElementById('view')?.focus({ preventScroll: true }); const go = payWaits; payWaits = null; go?.(!!account.name); });
   // Paying takes an account — "quand on paye il faut que ça crée un compte": who is about to pay as a guest is
   // asked for a name and an address first (ten seconds, no password: the link to choose one is mailed), the
@@ -2093,7 +2101,7 @@ async function boot() {
     return new Promise((resolve) => {
       payWaits = resolve;
       hud.closeAll(); input.exitLock(); input.keys.clear();
-      accountView.open({ mode: account.mail ? 'join' : 'create', name: !/^Visitor \d+$/.test(name) ? name : '', mail: account.mail, google: account.google, say: 'Before the payment: your account, so that what you buy is never lost. It is free, and takes ten seconds.' });
+      accountView.open({ mode: account.mail ? 'join' : 'create', name: !/^Visitor \d+$/.test(name) ? name : '', mail: account.mail, google: account.google, robot: account.robot, say: 'Before the payment: your account, so that what you buy is never lost. It is free, and takes ten seconds.' });
     });
   };
   Object.assign(app, { account, accountAction, accountView, payView, legalView, helpView });

@@ -1,7 +1,10 @@
 // The account, on a card of its own (Settings → Your account): signing in, making one, finding the way back in.
 // It shows and it asks, nothing more: what is typed goes to the game (main.js), which talks to the server and
 // answers with what went wrong, if anything — and the card says so where the eyes already are, under the
-// field it is about.
+// field it is about. Where the server checks that who makes an account is a person, Cloudflare's box for it is
+// on the faces that make an account or mail an address (ui/RobotCheck.js).
+import { RobotCheck } from './RobotCheck.js';
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** The same rule as the server's (server/accounts.js): 3 to 16 letters, digits, spaces, dashes or underscores. */
@@ -20,16 +23,22 @@ const TEXT = {
   join: { tab: '', go: 'Keep my name', busy: 'One moment…' },
   // (that link, opened: the password is chosen)
   setpw: { tab: '', go: 'Save my password', busy: 'Saving it…' },
+  // (signed in to such an account, the link is mailed again — once the check that one is a person is done)
+  invite: { tab: '', go: 'Send the link again', busy: 'Sending it…' },
 };
+/** The faces of the card that make an account or mail an address — where the server checks that one is a person, the action its token is for. */
+const CHECKED = { create: 'create', join: 'join', invite: 'invite' };
 /** What the head of the card says, and the small print under it, for each of its faces. */
 const HEAD = {
   join: ['How should we call you?', 'A name of your own, kept for you — and what you earn stays yours, on every device.'],
   setpw: ['Choose your password', 'One thing was left: a password, to come back from any browser.'],
+  invite: ['Your link, again', 'The link to choose your password goes to the e-mail of your account, and is good for a week.'],
 };
 const SMALL = {
   join: 'No password to make up now: we mail you a link to choose one. Nothing else comes — no newsletter, ever. Nobody has to make an account to play.',
   setpw: 'The password itself is never kept — only a print of it that cannot be read back.',
   name: 'Google signs you in: this account needs no password. Its name is reserved: only who is signed in to it can wear it in the oasis.',
+  invite: 'The fair checks first that you are not a robot: it sends nothing to an address for a program. Nothing else comes — no newsletter, ever.',
 };
 const DEFAULT_HEAD = ['Your account', 'Keep what is yours, on every device you play from.'];
 const DEFAULT_SMALL = 'A name and a password: nothing else is needed, and nobody has to make one to play. The name of an account is reserved: only who is signed in to it can wear it in the oasis. The password itself is never kept — only a print of it that cannot be read back.';
@@ -54,6 +63,7 @@ export class AccountView {
           <label class="f f-password"><span class="what">Password</span><span class="pw"><input name="password" type="password" maxlength="100"><button type="button" class="eye" aria-label="Show the password">Show</button></span><i class="meter" aria-hidden="true"><b></b></i><small></small></label>
           <label class="f f-again"><span>The password again</span><input name="again" type="password" maxlength="100" autocomplete="new-password"><small></small></label>
           <label class="f f-email"><span>E-mail <em>(optional)</em></span><input name="email" type="email" maxlength="120" autocomplete="email" spellcheck="false"><small>Only to send you a code if you forget the password.</small></label>
+          <div class="robot"></div>
           <p class="error" role="alert"></p>
           <button class="submit" type="submit"></button>
           <div class="or" aria-hidden="true"><span>or</span></div>
@@ -75,6 +85,7 @@ export class AccountView {
     this.error = $('.error');
     this.go = $('.submit');
     this.sheet = $('.sheet');
+    this.check = new RobotCheck($('.robot'));
     // nothing typed here reaches the game behind; Escape closes
     this.sheet.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') this.close(); });
     this.sheet.addEventListener('keyup', (e) => e.stopPropagation());
@@ -93,7 +104,16 @@ export class AccountView {
       if (!NAME.test(name)) { this._hint('name', 'Type the name of the account first.'); this.inputs.name.focus(); return; }
       const b = e.currentTarget;
       b.disabled = true;
-      const res = (await this.handlers.mailcode?.(name)) || {};
+      // (where the server asks for it: first the check that one is a person — its box appears above)
+      let robot = '';
+      if (this.check.on) {
+        this.check.show('mailcode');
+        this._say('One moment: the check that you are not a robot…', true);
+        robot = await this.check.take();
+        if (!robot) { b.disabled = false; this._say(this.check.why); return; }
+      }
+      const res = (await this.handlers.mailcode?.(name, robot)) || {};
+      if (robot) this.check.reset();
       b.disabled = false;
       // (an address gets three welcomes, links and codes a day at the most — server/mails.js: a fourth code is not sent,
       // and the last one that came still works)
@@ -107,9 +127,9 @@ export class AccountView {
   }
 
   /**
-   * 'submit': (mode, { name, password, code, email }) → { error, field? } | { recovery } | {} ; 'mailcode': (name) →
-   * { error } | {} ; 'google': (name) ; 'free': (name) → { ok, free } | null (is that name free? asked as it is
-   * typed) ; 'close'.
+   * 'submit': (mode, { name, password, code, email, robot }) → { error, field? } | { recovery } | {} ; 'mailcode':
+   * (name, robot) → { error } | {} ; 'google': (name) ; 'free': (name) → { ok, free } | null (is that name free? asked
+   * as it is typed) ; 'close'. (`robot`: the token of the check that one is a person — '' where there is none.)
    */
   on(name, fn) { this.handlers[name] = fn; return this; }
   get isOpen() { return this.el.classList.contains('on'); }
@@ -117,14 +137,16 @@ export class AccountView {
   /**
    * Opens the card. mode: 'login' | 'create' | 'reset' — or 'name' (back from Google: the name of a new account is
    * chosen), 'join' ("How should we call you?": a name and an address), 'setpw' (the link that was mailed: the
-   * password of the account `name` is chosen); name: what to put in the first field; mail: can the server send
-   * e-mails? google: can one sign in with Google? say: a word to begin with (why a name is asked for); warn: that
-   * word says something is wrong.
+   * password of the account `name` is chosen), 'invite' (that link mailed again, to the account `name`); name: what
+   * to put in the first field; mail: can the server send e-mails? google: can one sign in with Google? robot: the
+   * site key of the check that one is a person, where the server has it ('' elsewhere); say: a word to begin with
+   * (why a name is asked for); warn: that word says something is wrong.
    */
-  open({ mode = 'login', name = '', mail = false, google = false, say = '', warn = false } = {}) {
+  open({ mode = 'login', name = '', mail = false, google = false, robot = '', say = '', warn = false } = {}) {
     this.mail = mail;
     this.google = google;
-    this.whose = mode === 'setpw' ? name : '';
+    this.check.prepare(robot); // (Cloudflare's script is fetched now, the first time: never before the card opens)
+    this.whose = mode === 'setpw' || mode === 'invite' ? name : '';
     for (const k of Object.keys(this.inputs)) { this.inputs[k].value = ''; this._hint(k, ''); }
     this.inputs.name.value = name;
     this.inputs.password.type = 'password'; this.inputs.again.type = 'password';
@@ -139,6 +161,7 @@ export class AccountView {
     if (!this.isOpen) return;
     this.el.classList.remove('on');
     for (const k of ['password', 'again', 'code']) this.inputs[k].value = '';
+    this.check.hide();
     this.handlers.close?.();
   }
 
@@ -154,7 +177,7 @@ export class AccountView {
     this.el.querySelector('.head .lead').textContent = lead;
     this.el.querySelector('.small').textContent = SMALL[mode] || DEFAULT_SMALL;
     for (const b of this.el.querySelectorAll('.tabs button')) { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
-    this.el.querySelector('.card-title').textContent = mode === 'reset' ? 'A new password' : mode === 'name' ? 'Choose the name of your account' : mode === 'setpw' && this.whose ? `For your account “${this.whose}”` : '';
+    this.el.querySelector('.card-title').textContent = mode === 'reset' ? 'A new password' : mode === 'name' ? 'Choose the name of your account' : (mode === 'setpw' || mode === 'invite') && this.whose ? `For your account “${this.whose}”` : '';
     this.el.querySelector('.f-password .what').textContent = mode === 'reset' ? 'New password' : 'Password';
     this.el.querySelector('.f-code small').textContent = mode === 'reset' ? (this.mail ? 'The code you wrote down when the account was made — or the one sent to your e-mail.' : 'The code you wrote down when the account was made.') : '';
     this.inputs.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
@@ -162,7 +185,10 @@ export class AccountView {
     this.go.disabled = false;
     this._say('');
     for (const k of ['name', 'password', 'again', 'email']) this._check(k, true);
-    (mode === 'setpw' ? this.inputs.password : mode === 'join' ? (this.inputs.name.value ? this.inputs.email : this.inputs.name) : this.inputs.name.value && mode !== 'name' ? this.inputs.password : this.inputs.name).focus();
+    // (the check that one is a person, on the faces that make an account or mail an address — on that of a new
+    // password, once a code is asked for)
+    this.check.show(CHECKED[mode] || '');
+    (mode === 'invite' ? this.go : mode === 'setpw' ? this.inputs.password : mode === 'join' ? (this.inputs.name.value ? this.inputs.email : this.inputs.name) : this.inputs.name.value && mode !== 'name' ? this.inputs.password : this.inputs.name).focus();
     // (a name that is already in the field — the one the robot wears, the one Google suggests — is asked about at once)
     if ((mode === 'name' || mode === 'join' || mode === 'create') && this.inputs.name.value) this._check('name');
   }
@@ -225,16 +251,21 @@ export class AccountView {
     if (this.go.disabled) return;
     const mode = this.mode, I = this.inputs, name = I.name.value.trim();
     // what is plainly wrong is said at once, in its place
-    if (mode !== 'setpw' && !NAME.test(name)) { this._hint('name', mode === 'login' ? 'The name of your account, as you chose it.' : '3 to 16 letters or digits (spaces, - and _ in the middle).'); I.name.focus(); return; }
+    if (mode !== 'setpw' && mode !== 'invite' && !NAME.test(name)) { this._hint('name', mode === 'login' ? 'The name of your account, as you chose it.' : '3 to 16 letters or digits (spaces, - and _ in the middle).'); I.name.focus(); return; }
     if (mode === 'reset' && I.code.value.replace(/[^A-Za-z0-9]/g, '').length < 6) { this._hint('code', 'The code is needed.'); I.code.focus(); return; }
-    if (mode !== 'name' && mode !== 'join' && I.password.value.length < 8) { this._hint('password', mode === 'login' ? 'Your password has 8 characters at least.' : WORDS[0]); I.password.focus(); return; }
+    if (mode !== 'name' && mode !== 'join' && mode !== 'invite' && I.password.value.length < 8) { this._hint('password', mode === 'login' ? 'Your password has 8 characters at least.' : WORDS[0]); I.password.focus(); return; }
     if ((mode === 'create' || mode === 'setpw') && I.again.value !== I.password.value) { this._hint('again', 'Not the same as above.'); I.again.focus(); return; }
     if (mode === 'create' && this.mail && !this._check('email')) { I.email.focus(); return; }
     if (mode === 'join' && !this._check('email')) { I.email.focus(); return; }
     this._say('');
     this.go.disabled = true; this.go.textContent = TEXT[mode].busy;
+    // (where the server asks for it: the token of the check that one is a person — waited for a moment if the box is not done)
+    const robot = this.check.on && CHECKED[mode] ? await this.check.take() : '';
+    if (this.check.on && CHECKED[mode] && !robot) { this.go.disabled = false; this.go.textContent = TEXT[mode].go; this._say(this.check.why); return; }
     let res;
-    try { res = (await this.handlers.submit?.(mode, { name, password: I.password.value, code: I.code.value.trim(), email: this.mail || mode === 'join' ? I.email.value.trim() : '' })) || {}; } catch { res = { error: 'It did not work. Try again.' }; }
+    try { res = (await this.handlers.submit?.(mode, { name, password: I.password.value, code: I.code.value.trim(), email: this.mail || mode === 'join' ? I.email.value.trim() : '', robot })) || {}; } catch { res = { error: 'It did not work. Try again.' }; }
+    // (a token serves once: after a refusal the box starts again, for the next try — after a yes it goes with the card)
+    if (robot && res.error) this.check.reset(); else if (robot) this.check.hide();
     this.go.disabled = false; this.go.textContent = TEXT[mode].go;
     // (what is wrong with one field is said under that field)
     if (res.error && (res.field === 'name' || res.field === 'email')) { this._hint(res.field, res.error); I[res.field].focus(); return; }

@@ -36,6 +36,7 @@ import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
 import { openRoom, sleepRoom, userRoom, isUserRoom, cleanRoomName } from '../server/urooms.js';
 import { Room as Relay, NAME_BURST, NAME_EVERY, EMOTE_RATE, EMOTE_BURST } from '../server/protocol.js';
 import { BODY_MAX } from '../server/api.js';
+import { turnstileConfig } from '../server/turnstile.js';
 
 // what the test servers are given: the secret that signs the notes of the runs, the administrator's key
 const SCORE_SECRET = 'test-score-secret', ADMIN_KEY = 'test-admin-key';
@@ -201,6 +202,7 @@ async function startWorker(env = {}, port = 0) {
   if (env.MAX_PLAYERS) config.vars.MAX_PLAYERS = env.MAX_PLAYERS;
   if (env.STALE_MS) config.vars.STALE_MS = env.STALE_MS;
   if (env.NEAR) config.vars.NEAR = env.NEAR;
+  for (const k of ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET', 'TURNSTILE_VERIFY']) if (env[k]) config.vars[k] = env[k]; // (the check that a visitor is a person: its own section)
   config.vars.FREE_ROOMS = env.FREE_ROOMS ?? '1'; // (the rooms by address: open on the test servers — most checks give each its own room)
   config.vars.ADDRESS_LIMITS = env.ADDRESS_LIMITS ?? '0'; // (no limit by address: here everybody comes from one — the limits have a test of their own)
   fs.writeFileSync(path.join(dir, 'wrangler.json'), JSON.stringify(config));
@@ -3434,6 +3436,97 @@ async function testLimits(start, dist) {
   }
 }
 
+// The check that a visitor is a person (server/turnstile.js), against a stand-in for Cloudflare's siteverify that
+// answers as it does: a token is good once, for the site and the action it was made for. 'good.<action>': made on
+// this site (each token once: 'good.<action>.2' is another); 'away.<action>': made on another site that shows the
+// same widget; 'bad': no token of the widget; 'nosecret': Cloudflare says it does not know the secret. `down`:
+// Cloudflare cannot be reached — 'cut' (the connection is dropped) or 'busy' (it answers 503). `main`: the server
+// of the other sections, which has no check.
+async function testTurnstile(start, dist, main) {
+  const json = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
+  const SITE = '1x00000000000000000000AA', SECRET = '0x4AAAAAAAtestsecretfortheturnstile';
+  const cf = { asked: [], spent: new Set(), down: '' };
+  const stand = http.createServer((req, res) => {
+    let text = '';
+    req.on('data', (d) => { text += d; });
+    req.on('end', () => {
+      if (cf.down === 'cut') return req.socket.destroy();
+      if (cf.down === 'busy') { res.writeHead(503); return res.end('busy'); }
+      const form = new URLSearchParams(text), token = form.get('response') || '';
+      cf.asked.push({ url: req.url, secret: form.get('secret'), token, ip: form.get('remoteip') });
+      const [kind, action = ''] = token.split('.');
+      const said = form.get('secret') !== SECRET || kind === 'nosecret' ? { success: false, 'error-codes': ['invalid-input-secret'] }
+        : cf.spent.has(token) ? { success: false, 'error-codes': ['timeout-or-duplicate'] }
+          : kind === 'good' || kind === 'away' ? { success: true, challenge_ts: new Date().toISOString(), hostname: kind === 'good' ? '127.0.0.1' : 'elsewhere.example', 'error-codes': [], action, cdata: '' }
+            : { success: false, 'error-codes': ['invalid-input-response'] };
+      if (said.success) cf.spent.add(token);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(said));
+    });
+  });
+  const standPort = await freePort();
+  await new Promise((resolve) => stand.listen(standPort, '127.0.0.1', resolve));
+  const server = await start({ DIST_DIR: dist, TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET: SECRET, TURNSTILE_VERIFY: `http://127.0.0.1:${standPort}/turnstile/v0/siteverify` });
+  const { port } = server;
+  const acct = (body, from = '127.0.0.61') => request(port, '/api/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from });
+  const free = async (name) => json(await request(port, `/api/account?free=${encodeURIComponent(name)}`))?.free;
+  const tag = () => randomId(4).replace(/[^A-Za-z0-9]/g, 'x');
+  try {
+    const status = json(await request(port, '/api/status')), before = json(await request(main.port, '/api/status'));
+    check('turnstile: switched on by its two keys only — /api/status hands the page the site key (never the secret); without them it says nothing of it',
+      status?.turnstile === SITE && !JSON.stringify(status).includes(SECRET) && before?.ok === true && !('turnstile' in before)
+      && !!turnstileConfig({ TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET: SECRET }) && turnstileConfig({ TURNSTILE_SECRET: SECRET }) === null && turnstileConfig({ TURNSTILE_SITE_KEY: SITE }) === null, [status?.turnstile, before && Object.keys(before)]);
+    // a new account: no token, a token of nothing, a token of another site or of another action — refused, and nothing made
+    const dev = randomId(16), name = `Tess ${tag()}`, pw = 'correct horse';
+    const none = await acct({ action: 'create', device: dev, name, password: pw }), askedNone = cf.asked.length;
+    const bad = await acct({ action: 'create', device: dev, name, password: pw, turnstile: 'bad' });
+    const away = await acct({ action: 'create', device: dev, name, password: pw, turnstile: 'away.create' });
+    const other = await acct({ action: 'create', device: dev, name, password: pw, turnstile: 'good.login' });
+    const longOne = await acct({ action: 'create', device: dev, name, password: pw, turnstile: 'x'.repeat(2100) });
+    const stillFree = await free(name);
+    check('turnstile: making an account is refused without a token, with a token of nothing, of another site or for another action — said on the card, nothing made, Cloudflare not even asked when there is no token',
+      [none, bad, away, other, longOne].every((r) => r.status === 403 && json(r)?.robot === true && /robot/.test(json(r).error)) && askedNone === 0 && /tick/.test(json(none).error) && /did not pass/.test(json(bad).error) && stillFree === true,
+      [none.status, bad.status, away.status, other.status, longOne.status, json(none), askedNone, stillFree]);
+    const good = await acct({ action: 'create', device: dev, name, password: pw, turnstile: 'good.create' }), sent = cf.asked[cf.asked.length - 1];
+    const again = await acct({ action: 'create', device: randomId(16), name: `Tom ${tag()}`, password: pw, turnstile: 'good.create' });
+    const login = await acct({ action: 'login', device: randomId(16), name, password: pw });
+    check('turnstile: a good token makes the account — Cloudflare was asked with the secret, the token and the address; the same token a second time is refused; signing in needs none',
+      good.status === 200 && json(good)?.account?.name === name && !!json(good).recovery && sent?.secret === SECRET && sent.token === 'good.create' && sent.url === '/turnstile/v0/siteverify' && (CF || sent.ip === '127.0.0.61')
+      && again.status === 403 && json(again)?.robot === true && login.status === 200, [good.status, json(good), sent, again.status, json(again), login.status]);
+    // a code by e-mail: a token first, whatever the account (the answer still never tells whether there is one)
+    const codeNone = await acct({ action: 'mailcode', device: randomId(16), name }), codeGood = await acct({ action: 'mailcode', device: randomId(16), name, turnstile: 'good.mailcode' });
+    const codeNobody = await acct({ action: 'mailcode', device: randomId(16), name: `Nobody ${tag()}`, turnstile: 'good.mailcode.2' });
+    check('turnstile: a code by e-mail needs a token too (refused without one, the same answer with one whether the account exists or not)',
+      codeNone.status === 403 && json(codeNone)?.robot === true && codeGood.status === 200 && json(codeGood)?.ok === true && codeNobody.status === 200 && json(codeNobody)?.ok === true, [codeNone.status, codeGood.status, json(codeGood), codeNobody.status]);
+    // a name and an address ("How should we call you?"), then the link mailed again: a token each time (the Worker of
+    // the tests sends no e-mail: there the check still comes first, and the rest says so)
+    const jdev = randomId(16), jname = `Jo ${tag()}`;
+    const joinNone = await acct({ action: 'join', device: jdev, name: jname, email: `jo.${tag()}@example.org` });
+    const joinGood = await acct({ action: 'join', device: jdev, name: jname, email: `jo.${tag()}@example.org`, turnstile: 'good.join' });
+    const inviteNone = await acct({ action: 'invite', device: jdev }), inviteGood = await acct({ action: 'invite', device: jdev, turnstile: 'good.invite' });
+    check('turnstile: a name and an address, and the link mailed again, need a token each (without one: refused before anything else is looked at)',
+      joinNone.status === 403 && json(joinNone)?.robot === true && inviteNone.status === 403 && json(inviteNone)?.robot === true
+      && (CF ? joinGood.status === 501 && inviteGood.status === 403 && /Sign in/.test(json(inviteGood)?.error) : joinGood.status === 200 && json(joinGood)?.created === true && inviteGood.status === 429 && /moment ago/.test(json(inviteGood)?.error)),
+      [joinNone.status, joinGood.status, json(joinGood), inviteNone.status, inviteGood.status, json(inviteGood)]);
+    // the secret of the host is not the widget's: refused, said plainly — and in the log
+    const noSecret = await acct({ action: 'create', device: randomId(16), name: `Sam ${tag()}`, password: pw, turnstile: 'nosecret.create' });
+    // Cloudflare cannot be reached: let through, and said in the log (a token is still needed)
+    cf.down = 'cut';
+    const cut = await acct({ action: 'create', device: randomId(16), name: `Cut ${tag()}`, password: pw, turnstile: 'whatever' });
+    const cutNone = await acct({ action: 'create', device: randomId(16), name: `Cut ${tag()}`, password: pw });
+    cf.down = 'busy';
+    const busy = await acct({ action: 'mailcode', device: randomId(16), name, turnstile: 'whatever' });
+    cf.down = '';
+    await until(() => /cannot be reached/.test(server.log) && /could not check/.test(server.log) && /TURNSTILE_SECRET must be/.test(server.log), 3000);
+    check('turnstile: a secret Cloudflare does not take is refused, plainly; when Cloudflare cannot be reached (cut, or in trouble) the request goes through — the log says so each time',
+      noSecret.status === 403 && /not set up right/.test(json(noSecret)?.error) && cut.status === 200 && !!json(cut)?.recovery && cutNone.status === 403 && busy.status === 200
+      && /cannot be reached/.test(server.log) && /could not check/.test(server.log) && /TURNSTILE_SECRET must be/.test(server.log), [noSecret.status, json(noSecret), cut.status, cutNone.status, busy.status, server.log.split('\n').filter((l) => /turnstile/.test(l)).slice(0, 4)]);
+  } finally {
+    await server.stop();
+    await new Promise((resolve) => stand.close(resolve));
+  }
+}
+
 const uncaught = [];
 const warn = console.warn;
 process.on('uncaughtException', (err) => uncaught.push(err));
@@ -3472,6 +3565,7 @@ try {
     await section('limits', () => testLimits(startWorker, fx.dist));
     await section('replay', () => testReplay(startWorker, fx.dist));
     await section('urooms', () => testUserRooms(startWorker, fx.dist));
+    await section('turnstile', () => testTurnstile(startWorker, fx.dist, server));
     if (process.env.NET_TEST_LOG) fs.writeFileSync(process.env.NET_TEST_LOG, server.log);
     // (the local tool also logs its own failed attempts to reach Cloudflare when offline: not the Worker's)
     const trouble = server.log.split('\n').filter((line) => /\[wrangler:error\]|\[ERROR\]|Uncaught/.test(line));
@@ -3501,6 +3595,7 @@ try {
     await section('era', () => testEra(startServer, fx.dist));
     await section('replay', () => testReplay(startServer, fx.dist));
     await section('urooms', () => testUserRooms(startServer, fx.dist));
+    await section('turnstile', () => testTurnstile(startServer, fx.dist, server));
     const kept = (() => { try { return JSON.parse(fs.readFileSync(path.join(fx.tmp, 'scores.json'), 'utf8')); } catch { return null; } })();
     if (!ONLY.length || ONLY.includes('api')) check('api: the Node server keeps the boards and the visits in its file', kept?.['board:sky']?.all?.length === 2 && kept['board:sky'].all[0].at > 0 && kept['board:shoot']?.day?.list?.[0]?.name === 'Dana' && Object.keys(kept).some((k) => k.startsWith('visit:')), kept);
     check('server: still running at the end, nothing on stderr', server.alive() && !/error|exception/i.test(server.log), server.log);

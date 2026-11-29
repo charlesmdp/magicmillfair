@@ -112,6 +112,7 @@ Worker sees — `"npc": true`, `"admin": true` — without showing any of it.
 | `STRIPE_WEBHOOK_SECRET` | The signing secret (`whsec_…`) of the webhook that Stripe calls when something is paid, when a month more is paid, when the Game Pass is stopped and when a subscription ends. A payment is also believed when its buyer comes back to the game (the server then asks Stripe itself), so a shop without it still gives what was paid for — but nothing then tells of a buyer who closed the page before coming back, nor of a subscription that ended: its place, its pass or its room would never be handed back. See *The shop* for the steps. |
 | `STRIPE_PUBLISHABLE_KEY` | Optional: Stripe's *publishable* key (`pk_test_…` / `pk_live_…`, of the same mode as the secret key). With it the payment form is shown **inside the game**, on a card, instead of sending the visitor to Stripe's page (see *The shop*, step 5). It is not a secret — browsers are meant to read it — but adding it as one makes it survive deployments. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional: **signing in with Google.** With both, the card of the account has a button "Continue with Google" (and `/api/status` says `"google": true`); without them nothing of it exists. See *Signing in with Google*, below. |
+| `TURNSTILE_SECRET` | Optional: **the check that a visitor is a person** (Cloudflare's Turnstile), when an account is made or an e-mail is asked for. It goes with `TURNSTILE_SITE_KEY`, the public half — a plain variable (type *Text*), not a secret. With both, `/api/status` says `"turnstile": "<the site key>"`; without them nothing of it exists. See *Checking that a visitor is a person*, below. |
 
 **Signing in with Google** (optional). An account of the game is a name; Google only says "this is the same
 person as last time" — the game asks it for nothing but who signs in and their e-mail address, and never sees a
@@ -136,6 +137,34 @@ where they choose an account; and back in the game, signed in. The first time, a
 under the name typed on the card — or the name their robot wears; when that name is taken, or is a visitor's
 ("Visitor 42"), the card asks for one. Such an account has no password. Who already has an account with a
 password and uses the button while signed in adds Google to it: both ways in work from then on.
+
+**Checking that a visitor is a person** (optional, free). Without it a script can make accounts by the hundred and
+have the fair mail strangers in its name, each address as often as a school (see *What one address may write*).
+Cloudflare's Turnstile stops that. Where an account is made (*Create an account*, *How should we call you?*) or a
+message is asked for without a payment (*Send me a code by e-mail*, *Send the link again*), the card of the account
+shows a small box of Cloudflare's that looks at the browser — most people only see it tick itself, a few are asked
+to tick it — and hands the page a token; the server asks Cloudflare whether that token is good (once, for this site
+and for that very action) before it does anything else, and refuses the request when it is not
+(`server/turnstile.js`, `src/ui/RobotCheck.js`). Signing in, a new password with a code, and a sign-in with Google
+need none. Cloudflare's script is fetched only when the card opens, never with the page. If Cloudflare cannot be
+reached, the request goes through and the Worker's log says so (`[turnstile] …`): a check that cannot be made shuts
+nobody out. To switch it on:
+
+1. In the Cloudflare dashboard, open **Turnstile** (in the menu on the left — or type "Turnstile" in the search
+   of the dashboard), then **Add widget**: a name (anything: "Atomic Oasis"); under **Hostnames**, the domain the
+   game is played on, as in the address bar but without `https://` (add the `….workers.dev` address too if people
+   play there); **Widget mode: Managed**; pre-clearance: *No*. Create it.
+2. Cloudflare shows two keys. In the Worker (*Settings → Variables and Secrets → Add*): the **Site Key** as type
+   *Text* (a plain variable: it is public, every visitor's browser reads it), named `TURNSTILE_SITE_KEY`; the
+   **Secret Key** as type *Secret*, named `TURNSTILE_SECRET` (or `npx wrangler secret put TURNSTILE_SECRET`).
+   Deploy once more (the dashboard offers it). Both are needed: with one alone nothing changes.
+3. Check: `https://<your site>/api/status` says `"turnstile": "0x4…"` (the site key). In the game, Settings → Your
+   account → Create an account: Cloudflare's box is above the button and ticks itself; make an account. Cloudflare's
+   page of the widget counts the checks. If the box shows an error, the domain is not in the widget's hostnames;
+   if the card says the check "is not set up right on this server", the secret is not that widget's (the Worker's
+   log says `TURNSTILE_SECRET must be…`).
+4. To switch it off: delete `TURNSTILE_SECRET` in the Worker's settings and deploy once more — the box is gone and
+   nothing is asked of Cloudflare, as before.
 
 **What a link to the game shows** where it is pasted — a chat, a social network: its title, a line and a picture
 (`public/share.jpg`, 1200 × 630: the pier and its wheel seen from the sea; made again with
@@ -1316,7 +1345,9 @@ sale. An address is one account's, however it is written — in capitals, with a
 does not read (`canonEmail` in `server/mail.js`): *Create an account* and the settings refuse one that another
 account has, without saying which (*How should we call you?* names it, as before). A **recovery code** is shown once
 when the account is made, and sets a new password (*Forgot the password*). Without an e-mail address, lose
-both and the account is lost — the administrator cannot read a password either.
+both and the account is lost — the administrator cannot read a password either. Where the owner has switched it
+on, making an account and asking for a code or a link by e-mail take Cloudflare's check that one is a person
+(*Checking that a visitor is a person*, under *Putting it online*).
 
 **E-mails.** The game sends a few kinds of e-mail, and only where it has been given the means: **a
 welcome** to whoever makes an account with an address; **a word of thanks** to whoever takes the Game
@@ -1587,7 +1618,9 @@ e-mails (above):
 - **the keys**: an address may send ten keys a minute, sixty an hour, that are nobody's — then no key it sends
   is looked at for a while, not even the right one (`/api/admin` says so); the right key never counts. (A
   room's relay hangs up on a connection after a few wrong keys: `KEY_TRIES` in `server/protocol.js`.)
-There is no check that a visitor is a person (a puzzle to solve, Cloudflare's Turnstile): see *Known limits*.
+Where the owner has switched it on, making an account and having an address mailed also take Cloudflare's check
+that one is a person (*Checking that a visitor is a person*, above) — one token, good once, for each; the figures
+and the scores do not: see *Known limits*.
 
 ### What is released, new versions, the back office
 
@@ -1885,8 +1918,8 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 |---|---|
 | `npm run bake` | bakes the world, the statue and the textures again |
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
-| `npm test` | 295 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
-| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (225 in all) |
+| `npm test` | 301 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended; the check that one is a person, against a stand-in for Cloudflare's `siteverify`: no token, a bad one, one of another site or action, one used twice, Cloudflare out of reach), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
+| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (231 in all) |
 | `node tools/scores-test.mjs` | the boards of scores against a class, a script and a forger, without a server or a browser (the game's own `route()` over a store in memory, the real limiter, a clock moved by hand): thirty pupils behind one address get every game of an hour on the boards while one browser is held to its own budget; no claim for a score the server does not believe, and a claim or the note of a run good in its own browser alone; places six to ten played again; under each board's floor a score refused, better than its bots kept for the owner (Still Humming: the pace of its finds); then the page's side — a score the fair is too busy for sent again by itself and told, a page loaded again meanwhile included, a refusal with its reason, no board drawn from the browser's own lists (17 checks) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
 | `node tools/extras-test.mjs`, `node tools/slide-test.mjs`, `node tools/pond-test.mjs`, `node tools/boats-test.mjs`, `node tools/hill-test.mjs`, `node tools/crack-test.mjs`, `node tools/hollow-test.mjs`, `node tools/games-test.mjs` | the lab's own checks of its extras and of each of its games — the last one plays them in the running game, in a browser (see `lab/INTEGRATION.md`) |
@@ -1990,17 +2023,16 @@ Game and multiplayer
 - **No e-mail was ever sent for real**: the Node server only writes them to a file, and the three lines
   of the Worker that hand a message to Cloudflare's Email Service were written from its documentation —
   the first code mailed to your own address is the test.
-- **Nothing checks that a visitor is a person.** A script that goes through many addresses can still make
-  accounts and post figures — each address as often as a school, the limits counted in the notebook's memory
-  (a delivery starts them again), and every request reaching the one notebook before it is counted. What would
-  stop it is Cloudflare's Turnstile on *Create an account*, *How should we call you?* and *Send me a code by
-  e-mail*: the owner makes a widget in the dashboard (*Turnstile → Add widget*, the game's domain, managed
-  mode), gives the game its site key and its secret (two secrets: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`);
-  the card of the account shows the widget and sends its token; the server asks Cloudflare whether the token is
-  good (`siteverify`: once, for that domain and that action) before it hashes anything — and, without the
-  secret, asks nothing, as the Node server and the tests do. A Google sign-in needs none (Google checks). The
-  privacy page would name it. Not built yet; a rule of Cloudflare's own in front of the Worker (*Security →
-  WAF → Rate limiting rules*) would also stop a flood before it reaches the notebook.
+- **The check that a visitor is a person is Cloudflare's, and only where its keys were given** (*Checking that a
+  visitor is a person*). Without them a script that goes through many addresses can still make accounts and have
+  strangers mailed — each address as often as a school, the limits counted in the notebook's memory (a delivery
+  starts them again), and every request reaching the one notebook before it is counted. With them, each account
+  made and each message asked for costs one token of Cloudflare's box, good once; but the figures and the scores
+  are not behind it, a person paid to tick boxes can still hand tokens out, and when Cloudflare cannot be reached
+  the check is let go. **Neither Cloudflare's real box nor its real `siteverify` were ever seen from here**: the
+  tests stand in for both (a fake script in the browser, a fake `siteverify` for the servers) — the first account
+  you make once the keys are in is the test. A rule of Cloudflare's own in front of the Worker (*Security → WAF →
+  Rate limiting rules*) would also stop a flood before it reaches the notebook.
 - **The shop was never run against the real Stripe**: its tests use a stand-in that answers like Stripe
   (payment page, signed webhook, forged and stale ones). The first real purchase, with a test key, is yours
   to make — and the form inside the game (step 5 of *The shop*) even more so: its test plays Stripe's

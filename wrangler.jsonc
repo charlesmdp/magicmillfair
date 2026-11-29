@@ -45,6 +45,9 @@
     //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_TOKEN   optional: with MAIL_FROM above, the game can then send an
     //                      e-mail (a code to set a new password, a welcome, a thank you — to accounts that gave an
     //                      address): see the README, "E-mails"
+    //   TURNSTILE_SECRET   optional: with TURNSTILE_SITE_KEY (the public half: a variable of the dashboard, type
+    //                      "Text"), making an account or asking for an e-mail takes Cloudflare's check that one is a
+    //                      person: see the README, "Checking that a visitor is a person"
     // https://<the site>/api/status tells which of them the Worker sees (true / false, never their value).
   },
   // (E-mails need nothing here: the three secrets above are enough. A binding

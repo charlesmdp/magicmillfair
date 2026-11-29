@@ -448,6 +448,12 @@ button.pill.relics:hover { border-color: rgba(242, 193, 78, 0.7); }
 #ui .account .sheet[data-mode='join'] .f-email em { display: none; }
 #ui .account .sheet[data-mode='join'] .tabs, #ui .account .sheet[data-mode='join'] .f-password, #ui .account .sheet[data-mode='setpw'] .tabs, #ui .account .sheet[data-mode='setpw'] .f-name, #ui .account .sheet[data-mode='setpw'] .links, #ui .account .sheet[data-mode='setpw'] .perks { display: none; }
 #ui .account .sheet[data-mode='join'] .head h2 { font-size: 23px; }
+/* the link to choose a password, mailed again: only the check that one is a person, and the button */
+#ui .account .sheet[data-mode='invite'] .tabs, #ui .account .sheet[data-mode='invite'] .f-name, #ui .account .sheet[data-mode='invite'] .f-password, #ui .account .sheet[data-mode='invite'] .links, #ui .account .sheet[data-mode='invite'] .perks { display: none; }
+/* the check that one is a person (ui/RobotCheck.js): Cloudflare's box, as wide as the card (65 px high; on a narrow
+   phone its fixed or its square form, centred) — its room is kept while it comes, so that nothing jumps under the finger */
+#ui .account .robot { display: block; min-height: 65px; text-align: center; }
+#ui .account .robot[hidden] { display: none; }
 #ui .account .error { min-height: 18px; margin: 0; font-size: 13px; color: #ff9a86; }
 #ui .account .error.good { color: #a8f08f; }
 #ui .account .error:empty { display: none; }

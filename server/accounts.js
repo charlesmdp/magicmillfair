@@ -27,6 +27,8 @@
 //        email   { email, password }                         → { account }   (signed in: the address is given, changed, or — '' — taken away)
 //        mailcode { name }                                   → { ok }        (a code is mailed to the address of that account, if it has
 //                                                                            one: good for half an hour, once. The answer never tells.)
+//   and, where the host has Cloudflare's Turnstile (turnstile.js), create, join, mailcode and invite carry `turnstile`
+//   too — the token of its widget, good once —, or are refused before anything is done: 403 { robot: true, error }.
 //
 // Passwords are never kept: only a salted PBKDF2-SHA256 of them (100,000 rounds — the most the Workers
 // runtime allows), compared without telling where they differ. The recovery code is kept the same way. Ten
@@ -52,6 +54,7 @@ import { nameOk } from './decency.js';
 import { COLORS, sizeOf } from './items.js';
 import { cleanEmail, canonEmail, maskEmail, codeMail, mailLater, welcomeMail, inviteMail } from './mail.js';
 import { readClaim, dropClaim } from './google.js';
+import { checkToken, robotSays } from './turnstile.js';
 
 const enc = new TextEncoder();
 const ROUNDS = 100_000, DEVICES = 12, DAY = 24 * 3600_000;
@@ -61,6 +64,8 @@ const FAILS = 10, LOCK = 15 * 60_000, FORGIVE = 90_000;
 const MAIL_CODE = 30 * 60_000, MAIL_GAP = 2 * 60_000, MAIL_DAY = 5;
 /** The link of the message that lets a new account choose its password lasts a week. */
 const INVITE = 7 * 86_400_000;
+/** What only a person may ask, where the host has Cloudflare's Turnstile: a new account, a message to an address. */
+const PERSON_ONLY = ['create', 'join', 'mailcode', 'invite'];
 const DEVICE = /^[A-Za-z0-9_-]{16,64}$/;
 const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const out = (status, body, headers = {}) => ({ status, body, headers });
@@ -289,6 +294,13 @@ export async function accountRoute(req, ctx, limited) {
   if (!known.includes(action)) return out(400, { error: 'Unknown action.' });
   const budget = ['logout', 'save', 'google'].includes(action) ? 'keep' : action === 'create' || action === 'join' ? 'account' : 'signin';
   if (limited(budget)) return out(429, { error: 'Too many tries from this address: wait a minute.' }, { 'Retry-After': '60' });
+  // (making an account, and having an address mailed without a payment: a person, not a program — where the host has
+  // Cloudflare's Turnstile, turnstile.js. Asked first, before anything is looked up, hashed or mailed: one token, one
+  // request. A Google sign-in needs none: Google has checked)
+  if (ctx.turnstile && PERSON_ONLY.includes(action)) {
+    const no = await checkToken(ctx.turnstile, body.turnstile, { site: req.site || '', ip: req.client || '', action });
+    if (no) return out(403, { robot: true, error: robotSays(no) });
+  }
 
   if (action === 'logout') {
     // (a browser that is attached to nothing has nothing to write)
