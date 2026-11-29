@@ -1,8 +1,8 @@
 // The Velvet Gasket: what is seen of it. Its plan is in plan.js; here it is built into the running game — a cave
 // of its own (the game's own gallery: Caves.js, a hole cut in the terrain at its mouth, a corridor to walk in),
-// a slab of rock and two boulders before its mouth, a small red lantern behind them; inside, a door of planks
-// with a hatch, and beyond it a low vaulted room: a counter and its bottles, round tables with their lamps, a
-// little stage with its curtain and footlights.
+// a screen of fallen rock before its mouth — a slab, blocks, a boulder (rocks.js) —, a brow of rock over it, a
+// small red lantern behind them; inside, a door of planks with a hatch, and beyond it a low vaulted room: a counter
+// and its bottles, round tables with their lamps, a little stage with its curtain and footlights.
 //
 // Its light is its own, painted into the vertices: red and gold, dim. The walls are the rock of the game's caves
 // with the lamps of the room painted over the daylight of the mouth; what furnishes the room is painted outright
@@ -18,6 +18,7 @@ import { ANIM, emoteIndex } from '../../../../player/Character.js';
 import { HATS, makeBouquet } from '../../../../player/Cosmetics.js';
 import { PAINTS } from '../../../../../server/items.js';
 import { BAR, AX, FLOOR, LAMPS, CARD, SHOW, smooth } from './plan.js';
+import { rocks, aside } from './rocks.js';
 import { buildStar } from './Star.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -63,24 +64,6 @@ function relight(b) {
     const w = [day + l[0] * 1.5 * k, day + l[1] * 1.5 * k, day * 1.04 + l[2] * 1.5 * k], A = Math.max(w[0], w[1], w[2]);
     b.col[j] *= w[0] / A; b.col[j + 1] *= w[1] / A; b.col[j + 2] *= w[2] / (A * 1.04); b.col[j + 3] = Math.min(1.9, Math.max(0.12, A));
   }
-}
-
-/** A lump of rock: a faceted ball pushed about by a few planes, stretched (sx, sy, sz). */
-function lump(seed, sx, sy, sz) {
-  const geo = new THREE.IcosahedronGeometry(1, 1), pos = geo.attributes.position, v = new THREE.Vector3(), planes = [];
-  for (let k = 0; k < 7; k++) { const u = hash(seed + k * 3.1) * 2 - 1, a = hash(seed + k * 7.7) * Math.PI * 2, r = Math.sqrt(1 - u * u); planes.push({ n: V(r * Math.cos(a), u * 0.7, r * Math.sin(a)).normalize(), d: 0.5 + hash(seed + k * 1.9) * 0.4 }); }
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    for (const p of planes) { const over = v.dot(p.n) - p.d; if (over > 0) v.addScaledVector(p.n, -over * 0.85); }
-    pos.setXYZ(i, v.x * sx, v.y * sy, v.z * sz);
-  }
-  geo.computeVertexNormals();
-  const uv = geo.attributes.uv, n = geo.attributes.normal;
-  for (let i = 0; i < pos.count; i++) {
-    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    if (ay >= ax && ay >= az) uv.setXY(i, pos.getX(i), pos.getZ(i)); else if (ax >= az) uv.setXY(i, pos.getZ(i), pos.getY(i)); else uv.setXY(i, pos.getX(i), pos.getY(i));
-  }
-  return geo;
 }
 
 /** A hanging cloth: a sheet in folds from `p` along `u` (a unit vector), `w` wide, `h` high; `n`: the way it faces. */
@@ -194,7 +177,7 @@ export class Bar {
     while (o.children.length) this.outside.add(o.children[0]);
     const i = inn.toMeshes(materials, { name: 'bar', layers: [] }); // (under the ground: no shadow to cast, nothing to mirror)
     // (the rock of the gallery stays drawn from afar, with what is outside: without it, the hole cut in the cliff for its
-    // mouth would show the sky through the mountain — the rest of the house is drawn within 48 m only)
+    // mouth would show the sky through the mountain — the rest of the house is drawn within BAR.drawn m only)
     while (i.children.length) { const m = i.children[0]; (m.name === 'bar:cave' ? this.outside : this.inside).add(m); }
     this.inside.add(plates);
     this._moving(fl(DZ));
@@ -207,8 +190,14 @@ export class Bar {
     for (const s of this._seats) world.seats.push(s);
     this.dig();
     this.cleared = this._clearMouth();
+    // (no fern nor flower through the rock: on the threshold, and under each block that stands on the ground — a row
+    // of small rounds along it, not one wide round, which would leave a bald patch to give the place away)
     world.scatter?.keepClear?.(AX, 176.4, 3.4);
-    world.scatter?.keepClear?.(BAR.slab.x, BAR.slab.z, 3);
+    for (const b of [BAR.slab, ...BAR.blocks]) {
+      if (b.y !== undefined) continue;
+      const n = Math.max(1, Math.round(b.w / b.t)), ux = Math.cos(b.yaw), uz = -Math.sin(b.yaw);
+      for (let k = 0; k < n; k++) { const s = ((k + 0.5) / n - 0.5) * b.w; world.scatter?.keepClear?.(b.x + ux * s, b.z + uz * s, b.t / 2 + 0.5); }
+    }
     return this;
   }
 
@@ -220,23 +209,23 @@ export class Bar {
    */
   _clearMouth() {
     const { world } = this, col = world.collision, ground = (x, z) => world.data.heightAt(x, z), done = [];
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), M = BAR.mouth, half = BAR.cave.nodes[0][2];
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     for (const mesh of world.rocks?.group.children || []) {
       if (!mesh.isInstancedMesh) continue;
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, m); m.decompose(p, q, s);
-        const reach = Math.max(s.x, s.z) * 0.9, aside = Math.abs(p.x - AX) - reach;
-        if (s.x === 0 || p.z < M.z - 1.5 || p.z > M.z + 5 || aside > half + 0.3) continue;
+        const to = s.x === 0 ? null : aside(p.x, p.z, Math.max(s.x, s.z) * 0.9);
+        if (to === null) continue;
         const was = [p.x, p.z];
         // (its collider, if it has one: the same place, size × 0.7)
         const c = col.circles.find((k) => Math.abs(k[0] - p.x) < 0.01 && Math.abs(k[1] - p.z) < 0.01 && k[3] < -1e8);
-        if (Math.abs(p.x - AX) < half + 0.4) {
+        if (to === 'gone') {
           m.makeScale(0, 0, 0); // (in the mouth: it goes)
           if (c) c[3] = 1e9;
           done.push({ at: was, to: null });
         } else {
-          const side = Math.sign(p.x - AX), x = AX + side * (half + 0.35 + reach), sink = p.y - ground(p.x, p.z);
-          p.set(x, ground(x, p.z) + Math.min(0, sink), p.z);
+          const sink = p.y - ground(p.x, p.z);
+          p.set(to, ground(to, p.z) + Math.min(0, sink), p.z);
           m.compose(p, q, s);
           if (c) { c[3] = 1e9; col.addCircle(p.x, p.z, c[2]); }
           done.push({ at: was, to: [p.x, p.z] });
@@ -264,18 +253,14 @@ export class Bar {
   _outside(out) {
     const { world } = this, rock = out.get('rock'), iron = out.get('matte'), ground = (x, z) => world.data.heightAt(x, z);
     this._colliders = []; this._seats = []; this._guestSeat = new Map();
-    const put = (geo, x, z, yaw, lean, sink, tone) => {
-      const y = ground(x, z) - sink, from = rock.count;
-      rock.add(geo, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, yaw, 0, 'YXZ')).setPosition(x, y, z), [tone, tone * 0.985, tone * 0.96, 1]);
+    // the slab, the blocks and the boulder before the mouth, the brow over it, the rubble on its porch (rocks.js): one
+    // mesh with the rest of the rock outside, so many lumps of 80 triangles and not one more draw call
+    for (const { geo, matrix, shade, tone, collider } of rocks(ground)) {
+      const from = rock.count;
+      rock.add(geo, matrix, [tone, tone * 0.985, tone * 0.96, 1]);
       // (darker underneath, as the boulders of the valley are)
-      for (let i = from; i < rock.count; i++) rock.col[i * 4 + 3] = 0.55 + 0.45 * smooth(y - 0.2, y + 1.6, rock.pos[i * 3 + 1]);
-    };
-    const S = BAR.slab;
-    put(lump(5, S.w / 2, S.h / 2 + 0.35, S.t / 2), S.x, S.z, S.yaw, S.lean, -S.h / 2 + 0.45, 0.94);
-    this._colliders.push({ box: true, x: S.x, z: S.z, hw: S.w * 0.4, hl: S.t * 0.36, yaw: S.yaw });
-    for (const [x, z, size, seed] of BAR.rocks) {
-      put(lump(seed, size, size * 0.8, size * 0.95), x, z, seed, 0, size * 0.25, 0.9);
-      this._colliders.push({ x, z, r: size * 0.78 });
+      for (let i = from; i < rock.count; i++) rock.col[i * 4 + 3] = 0.55 + 0.45 * smooth(shade[0], shade[1], rock.pos[i * 3 + 1]);
+      if (collider) this._colliders.push(collider);
     }
     // the lantern: an iron arm in the rock over the mouth, a little cage — and its light, for who is near
     const L = BAR.lantern;

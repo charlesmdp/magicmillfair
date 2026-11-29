@@ -127,6 +127,19 @@ export function attach(app) {
   };
   world.actionSources.unshift(source);
 
+  // ---- who is in the cabaret is not shown on the maps (the small one and the large one) of who is not: a dot inside
+  // the mountain would give the place away. The others' avatars may come after the extras (once the line to the fair
+  // is open): what the maps read of them is wrapped when they are there.
+  let mapped = null, eyeIn = false;
+  const inBar = (o) => Number.isFinite(o.x) && Number.isFinite(o.z) && Math.hypot(o.x - AX, o.z - BAR.mouth.z) < 60 && world.collision.caveAt(o.x, o.z, o.far || !Number.isFinite(o.y) ? undefined : o.y) === place.corridor;
+  const unmap = () => {
+    const av = app.avatars;
+    if (!av || av === mapped) return;
+    mapped = av;
+    const all = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(av), 'everyone')?.get;
+    if (all) Object.defineProperty(av, 'everyone', { configurable: true, get() { const list = all.call(this); return eyeIn ? list : list.filter((o) => !inBar(o)); } });
+  };
+
   /** A name over somebody of the house, where the camera sees it — or put away. */
   const label = (id, on, x, y, z, camera) => {
     const tag = tags[id];
@@ -147,8 +160,9 @@ export function attach(app) {
       const hide = !!o.visible && Number.isFinite(o.y) && Math.hypot(o.x - AX, o.z - BAR.mouth.z) < 100 && (world.collision.caveAt(o.x, o.z, o.y) === place.corridor) !== eye;
       if (hide) { if (!o.tagOff) { o.tagOff = true; hushed.add(o.id); } } else if (hushed.delete(o.id)) o.tagOff = false;
     }
+    eyeIn = eye; unmap(); // (…nor on the maps of who is outside)
     const inRoom = inCave && p.z > D.z, show = api.show();
-    const drawn = inCave || Math.hypot(p.x - AX, p.z - BAR.mouth.z) < 48;
+    const drawn = inCave || Math.hypot(p.x - AX, p.z - BAR.mouth.z) < BAR.drawn;
     const atDoor = inCave && !state.paid && p.z < D.z && p.z > D.z - 4.6 && free();
     state.flourish = Math.max(0, state.flourish - dt / 2.2);
     const events = place.update(dt, show, { drawn, lantern: Math.hypot(p.x - L.x, p.z - L.z) < L.seen && Math.abs(p.y - L.y) < 12, peek: atDoor, flourish: state.flourish, x: p.x, z: p.z, busy: !free() });
@@ -170,13 +184,15 @@ export function attach(app) {
     heard.heat = !show.on ? 0.3 : show.n >= 5 ? 1 : 0.7;
     if (!playing && k > 0.01) { tune.play('bar', { state: heard }); playing = true; }
     if (playing) { tune.tick(); if (k <= 0 && heard.inside < 0.01) { tune.stop(); playing = false; } }
-    // ---- the camera that follows the visitor stays under the low vault of the passage, out to its mouth (the
-    // game's rig keeps a camera under the roof of a cave where the cave answers for that spot, which the open part
-    // of a mouth does not: there it would rise through the vault and see the sky through the hole)
-    if (camera && inCave && !hud.root?.classList.contains('free')) {
+    // ---- the camera that follows the visitor stays under the low vault of the passage, out to its mouth and under the
+    // brow of rock before it — the visitor in the passage, or on its threshold, walking out (the game's rig keeps a
+    // camera under the roof of a cave where the cave answers for the visitor's spot, which the open part of a mouth
+    // does not: there it would rise through the vault and see the sky through the hole, or into the brow). A little
+    // lower than the vault the corridor gives: its rock is rough, and hangs a quarter of a metre lower here and there.
+    if (camera && (inCave || place.corridor.contains(p.x, p.z)) && !hud.root?.classList.contains('free')) {
       const c = camera.position;
-      if (c.z > BAR.mouth.z - 1 && c.z < D.z && Math.abs(c.x - AX) < 3) {
-        const roof = place.corridor.ceilingAt(c.x, Math.max(BAR.mouth.z + 0.05, c.z)) - 0.3, f = app.rig?._focus;
+      if (c.z > BAR.mouth.z - 2 && c.z < D.z && Math.abs(c.x - AX) < 3) {
+        const roof = place.corridor.ceilingAt(c.x, Math.max(BAR.mouth.z + 0.05, c.z)) - 0.45, f = app.rig?._focus;
         if (c.y > roof) { c.y = roof; camera.lookAt(f ? f.x : p.x, f ? f.y + 0.1 : p.y + 1.55, f ? f.z : p.z); camera.updateMatrixWorld(); }
       }
     }

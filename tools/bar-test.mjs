@@ -1,16 +1,23 @@
 // Checks of The Velvet Gasket (src/extras/bar.js), the hidden cabaret of robots: its plan alone (the number and its
-// steps, how a bouquet is spent), then the running game (a headless browser): with its switch off there is no cave,
-// no hole in the ground, no robot; switched on (with the caves' rule), the cave is dug and one walks into it under
-// the ground, the doorman refuses who has no flowers and takes three from who has, a glass takes a flower and the
-// world sways for a minute and stops, the barman serves three and no more, a flower lands on the stage, the number
-// goes through its steps, the tune plays inside and stops outside, the chat is "Nearby" inside — and one leaves it
-// clean.
+// steps, how a bouquet is spent; the rock before its mouth — the mouth out of sight from round about, there to be
+// found from the east, a way in for a robot), then the running game (a headless browser): with its switch off there is
+// no cave, no hole in the ground, no robot; switched on (with the caves' rule), the cave is dug, nothing of it shines
+// or shows from outside — the lantern, the room, who sits in it on the maps — until one is there, one walks into it
+// round its rock and under the ground, the doorman refuses who has no flowers and takes three from who has, a glass
+// takes a flower and the world sways for a minute and stops, the barman serves three and no more, a flower lands on
+// the stage, the number goes through its steps, the tune plays inside and stops outside, the chat is "Nearby" inside
+// — and one leaves it clean.
 // usage: node tools/bar-test.mjs
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import * as THREE from 'three';
 import { stubOutside } from './lib/outside.mjs';
 import { BAR, AX, FLOOR, SHOW, LINES, showAt, flowersOf, spend } from '../src/world/zones/places/bar/plan.js';
+import { rocks, aside } from '../src/world/zones/places/bar/rocks.js';
+import { Rocks } from '../src/world/props/Rocks.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -26,6 +33,84 @@ const T = SHOW.number + SHOW.pause;
   check('and comes round again: the same step at the same moment of every turn, the curtain up during a number and down in the pause', a.step === b.step && a.n === b.n && b.turn === 7 && a.curtain === 1 && showAt((SHOW.number + 10) * 1000).curtain === 0 && showAt(0).curtain === 0);
   const look = { bouquet: true, kinds: ['poppy', 'daisy', 'cornflower', 'poppy', 'daisy'] }, gone = spend(look, 3), none = spend(look, 3), last = spend(look, 2);
   check('a bouquet is spent from its last flowers; what it does not hold is not taken; spent to nothing, there is no bouquet', gone?.join() === 'cornflower,poppy,daisy' && none === null && last?.join() === 'poppy,daisy' && look.bouquet === false && look.kinds === undefined && flowersOf(look) === 0, { gone, none, last, look });
+}
+
+// ---- the rock before the mouth (no browser either): the very shapes Bar.js builds (rocks.js), the boulders of the valley
+// as props/Rocks.js lays them and the mouth leaves them, the ground as the game reads it (bilinear). From round about —
+// the bearings the screen faces, west to north-east, 6 to 40 m from the mouth, at the height of the camera that follows
+// a visitor — the opening is mostly out of sight; from the east, along the foot of the face, it is there to be found;
+// and a robot finds its way in from the clearing. (Trees are not counted: they hide more still, and the walk in the
+// running game, below, meets them.)
+{
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/world/world.json'), 'utf8'));
+  const { data, info } = await sharp(path.join(ROOT, 'public/assets/world/height.png')).raw().toBuffer({ resolveWithObject: true });
+  const [lo, hi] = meta.heightRange, N = info.width, half = N / 2;
+  const H = (x, z) => { const i = (Math.min(N - 1, Math.max(0, z)) * N + Math.min(N - 1, Math.max(0, x))) * info.channels; return ((data[i] * 256 + data[i + 1]) / 65535) * (hi - lo) + lo; };
+  const ground = (x, z) => { const u = x + half - 0.5, v = z + half - 0.5, x0 = Math.floor(u), z0 = Math.floor(v), fx = u - x0, fz = v - z0; const a = H(x0, z0), b = H(x0 + 1, z0), c = H(x0, z0 + 1), d = H(x0 + 1, z0 + 1); return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz; };
+  const B = meta.bounds, inBounds = (x, z) => { let c = false; for (let i = 0, j = B.length - 1; i < B.length; j = i++) if ((B[j][1] > z) !== (B[i][1] > z) && x < ((B[i][0] - B[j][0]) * (z - B[j][1])) / (B[i][1] - B[j][1]) + B[j][0]) c = !c; return c; };
+  const M = BAR.mouth, hw = BAR.cave.nodes[0][2], scene = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), cols = [];
+  for (const r of rocks(ground)) { const m = new THREE.Mesh(r.geo, mat); m.applyMatrix4(r.matrix); scene.add(m); if (r.collider) cols.push(r.collider); }
+  const valley = new Rocks({ data: { meta, heightAt: ground, waterAt: () => -1000, inside: (x, z, m = 0) => Math.abs(x) < half - m && Math.abs(z) < half - m }, materials: {} });
+  const mx = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (const mesh of valley.group.children) for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, mx); mx.decompose(p, q, s);
+    if (Math.hypot(p.x - AX, p.z - M.z) > 70) continue;
+    const to = aside(p.x, p.z, Math.max(s.x, s.z) * 0.9), c = valley.colliders.find((k) => Math.abs(k[0] - p.x) < 0.01 && Math.abs(k[1] - p.z) < 0.01);
+    if (to === 'gone') continue;
+    if (to !== null) { const sink = p.y - ground(p.x, p.z); p.set(to, ground(to, p.z) + Math.min(0, sink), p.z); }
+    const b = new THREE.Mesh(mesh.geometry, mat); b.applyMatrix4(new THREE.Matrix4().compose(p, q, s)); scene.add(b);
+    if (c) cols.push({ x: p.x, z: p.z, r: c[2] });
+  }
+  scene.updateMatrixWorld(true);
+  // the opening: fifteen points across the mouth, a hand inside it; what share of them a camera 3 m over the ground sees
+  const targets = [], ray = new THREE.Raycaster();
+  for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) for (const f of [0.15, 0.5, 0.85]) { const top = 2.7 * (1 - u * u) ** 0.275; targets.push(new THREE.Vector3(AX + u * (hw + 0.12), M.y + 0.1 + f * (top - 0.2), M.z + 0.15)); }
+  const sight = (bearing, d) => {
+    const a = (bearing * Math.PI) / 180, x = AX + Math.sin(a) * d, z = M.z - Math.cos(a) * d;
+    if (!inBounds(x, z)) return null; // (nobody stands there)
+    const eye = new THREE.Vector3(x, ground(x, z) + 3, z);
+    let n = 0;
+    for (const t of targets) {
+      const dir = t.clone().sub(eye), len = dir.length(); dir.normalize();
+      let hid = false;
+      for (let k = 0.5; k < len - 0.6 && !hid; k += 0.25) hid = ground(eye.x + dir.x * k, eye.z + dir.z * k) > eye.y + dir.y * k;
+      if (!hid) { ray.set(eye, dir); ray.far = len - 0.05; hid = ray.intersectObject(scene, true).length > 0; }
+      if (!hid) n++;
+    }
+    return n / targets.length;
+  };
+  let worst = 0, at = null, places = 0;
+  for (let bearing = -85; bearing <= 45; bearing += 10) for (const d of [6, 9, 12, 16, 20, 25, 30, 40]) { const v = sight(bearing, d); if (v === null) continue; places++; if (v > worst) { worst = v; at = { bearing, d }; } }
+  check('the rock before the mouth hides it: from the west round to the north-east, 6 to 40 m away, 15 % of the opening in sight at the most', worst <= 0.15 && places > 80, { worst: `${Math.round(worst * 100)} %`, at, places });
+  const east = [55, 65].flatMap((bearing) => [9, 12, 16, 20, 25].map((d) => sight(bearing, d))).filter((v) => v !== null);
+  check('…and from the east, along the foot of the face, it is there to be found: half of it in sight at least, 9 to 25 m away', east.length >= 6 && Math.min(...east) >= 0.5, east.map((v) => Math.round(v * 100)).join(' '));
+  // the way in: a robot 0.38 m round (PlayerController: RADIUS), on a grid of 10 cm, from the clearing to the mouth —
+  // in the playable area, or on the threshold the gallery's corridor adds before the mouth (Caves.js: 4.5 m, its half
+  // width less 0.22) —, kept off what stops one there
+  const R = 0.38, free = (x, z) => {
+    if (!inBounds(x, z) && !(Math.abs(x - AX) <= hw - 0.22 && z >= M.z - 4.5 && z <= M.z + 1.5)) return false;
+    for (const c of cols) {
+      if (c.box) { const dx = x - c.x, dz = z - c.z, co = Math.cos(c.yaw || 0), si = Math.sin(c.yaw || 0), lx = dx * co - dz * si, lz = dx * si + dz * co, ex = Math.max(-c.hw, Math.min(c.hw, lx)), ez = Math.max(-c.hl, Math.min(c.hl, lz)); if ((lx - ex) ** 2 + (lz - ez) ** 2 < R * R) return false; }
+      else if ((x - c.x) ** 2 + (z - c.z) ** 2 < (R + c.r) ** 2) return false;
+    }
+    return true;
+  };
+  const STEP = 0.1, X0 = -80, Z0 = 155, NX = 300, NZ = 260, dist = new Int32Array(NX * NZ).fill(-1), from = new Int32Array(NX * NZ).fill(-1), queue = [];
+  const cell = (x, z) => Math.round((z - Z0) / STEP) * NX + Math.round((x - X0) / STEP), start = cell(-63.5, 165), goal = cell(AX, M.z + 1);
+  dist[start] = 0; queue.push(start);
+  for (let h = 0; h < queue.length; h++) {
+    const c = queue[h], i = c % NX, j = (c - i) / NX;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj, k = b * NX + a;
+      if (a < 0 || b < 0 || a >= NX || b >= NZ || dist[k] >= 0 || !free(X0 + a * STEP, Z0 + b * STEP)) continue;
+      dist[k] = dist[c] + 1; from[k] = c; queue.push(k);
+    }
+  }
+  const way = [];
+  if (dist[goal] >= 0) for (let k = goal; k >= 0; k = from[k]) way.push([+(X0 + (k % NX) * STEP).toFixed(1), +(Z0 + Math.floor(k / NX) * STEP).toFixed(1)]);
+  way.reverse();
+  const along = way.find(([x, z]) => z > M.z - 3 && Math.abs(x - AX) > 4); // (where the way first comes within 3 m of the face, 4 m aside of the mouth or more)
+  check('…and leaves one way in: a robot walks from the clearing to the mouth round the rock, coming along the foot of the face from the east', dist[goal] >= 0 && along?.[0] > AX, { metres: +(dist[goal] * STEP).toFixed(1), along, way: way.filter((_, i) => i % 30 === 0) });
 }
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -93,11 +178,31 @@ try {
     const p = player.pos;
     return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cave: player.cave?.name || null, ground: +a.world.data.heightAt(p.x, p.z).toFixed(2), action: a.bar.action()?.label || null };
   }, [from, points, secs]);
-  const D = BAR.door;
-  let p = await walk([-63.5, 165, 0], [[-62.0, 172.5], [-62.0, 176.3], [-64.7, 178.4], [AX, D.z - 0.3]]);
-  check('from the clearing one walks round the slab, into the mouth and down the passage under the ground, up to the door — which stops one', p.cave === 'bar' && p.z > D.z - 1.2 && p.z < D.z && p.y < p.ground - 1, p);
+  // ---- what shows of it from outside: nothing shines or shows until one is there
+  let r = await page.evaluate(([M]) => {
+    const a = window.__mmf, place = a.bar.place, at = (x, z) => { a.player.teleport(x, z, 0); a.player.update(1 / 60, 0, true); a.bar.step(1 / 60); return { lantern: place.lantern.visible, inside: place.inside.visible }; };
+    return { clearing: at(-63.5, 165), far: at(M.x - 4, M.z - 24.6), mouth: at(-63.6, 175.9) };
+  }, [BAR.mouth]);
+  check(`from outside nothing shines or shows until one is there: the red lantern is lit only within ${BAR.lantern.seen} m of it (dark from the clearing, lit behind the rock), the room is drawn only within ${BAR.drawn} m of the mouth`, !r.clearing.lantern && r.clearing.inside && !r.far.lantern && !r.far.inside && r.mouth.lantern && r.mouth.inside, r);
+  // ---- …nor on the maps: who sits in the cabaret is no dot on the small map or the large one of who is outside (a dot
+  // inside the mountain would give the place away), but is on those of who is in it (the maps read app.avatars.everyone)
+  r = await page.evaluate(([AX, FLOOR]) => {
+    const a = window.__mmf, had = a.avatars;
+    class Crowd { constructor(list) { this.list = list; } get everyone() { return this.list.filter((o) => o.visible || o.far); } }
+    const crowd = (a.avatars = new Crowd([{ id: 1, x: AX + 1, y: FLOOR, z: 197, visible: true }, { id: 2, x: AX, y: 0, z: 201, far: true }, { id: 3, x: -63.5, y: 31.2, z: 165, visible: true }]));
+    const at = (x, z) => { a.player.teleport(x, z, 0); a.player.update(1 / 60, 0, true); a.bar.step(1 / 60); return crowd.everyone.map((o) => o.id).join(' '); };
+    const outside = at(-63.5, 166), inside = at(AX, 196), again = at(-63.5, 166);
+    a.avatars = had;
+    return { outside, inside, again };
+  }, [AX, FLOOR]);
+  check('who sits in the cabaret is no dot on the maps of who is outside (one near, one far), but is on those of who is in it', r.outside === '3' && r.inside === '1 2 3' && r.again === '3', r);
+
+  // ---- the way in: round the rock from the east, along the foot of the face behind it, into the mouth
+  const D = BAR.door, IN = [[-63.5, 170], [-58.4, 171.6], [-58.6, 174.6], [-60.6, 175.1], [-62.3, 175.2], [-63.6, 175.9], [-64.7, 178.4]];
+  let p = await walk([-63.5, 165, 0], [...IN, [AX, D.z - 0.3]]);
+  check('from the clearing one walks round the rock from the east, along the foot of the face behind it, into the mouth and down the passage under the ground, up to the door — which stops one', p.cave === 'bar' && p.z > D.z - 1.2 && p.z < D.z && p.y < p.ground - 1, p);
   check('without flowers, what the door offers is to knock', p.action === 'Knock on the hatch', p.action);
-  let r = await page.evaluate(() => { const a = window.__mmf; window.__said.length = 0; const ok = a.bar.action().run(); return { ok, said: window.__said.map((s) => s.join(': ')), paid: a.bar.state.paid, open: a.bar.place.door.open }; });
+  r = await page.evaluate(() => { const a = window.__mmf; window.__said.length = 0; const ok = a.bar.action().run(); return { ok, said: window.__said.map((s) => s.join(': ')), paid: a.bar.state.paid, open: a.bar.place.door.open }; });
   check('…and the doorman refuses, and says where flowers grow', !r.ok && !r.paid && !r.open && r.said.includes(`${BAR.doorman.name}: ${LINES.where}`), r.said);
   r = await page.evaluate(() => { const a = window.__mmf; a.look.bouquet = true; a.look.kinds = ['poppy', 'daisy']; window.__said.length = 0; const label = a.bar.action().label, ok = a.bar.action().run(); return { label, ok, said: window.__said.map((s) => s[1]), kinds: a.look.kinds.length, paid: a.bar.state.paid }; });
   check('with two flowers he still refuses — the cover is three — and takes none', r.label === 'Knock on the hatch' && !r.ok && !r.paid && r.kinds === 2 && r.said.includes(LINES.few(2)), r);
@@ -166,7 +271,7 @@ try {
   check('and is told as it goes: the curtain, the drums, each piece, the last, the bow', r.events.join(' ') === 'open off off off off roll out bow', r.events.join(' '));
 
   // ---- out, and clean
-  p = await walk(null, [[AX - 0.3, 191], [AX, 184.5], [-64.7, 178.4], [-62.0, 176.3], [-62.0, 170]], 2);
+  p = await walk(null, [[AX - 0.3, 191], [AX, 184.5], ...IN.slice().reverse()], 2);
   await frames(8);
   r = await page.evaluate(() => { const a = window.__mmf; return { playing: a.bar.playing, chat: a.hud.chatChannel, roll: a.bar.state.roll, action: a.bar.action(), labels: [...document.querySelectorAll('.tag')].filter((e) => /Hinge|Sump|Peony/.test(e.textContent) && e.style.display !== 'none').length, inside: a.world.scene.getObjectByName('bar-inside').visible }; });
   check('out of the cave and on the grass again: the tune has stopped, the chat is for everyone again, nothing sways, nothing is offered, no name is shown', !p.cave && !r.playing && r.chat === 'all' && r.roll === 0 && !r.action && r.labels === 0, { at: p, ...r });

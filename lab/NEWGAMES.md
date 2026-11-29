@@ -323,10 +323,14 @@ nothing of it is loaded, built or drawn — no cave, no hole in the ground, no r
 
 **Where.** A cave of its own under the southern slopes, **its mouth at (-65, 177.8)**, facing north, sixty metres
 south-east of the Old Tree: from the mill, walk south past the Great Pond to the Old Tree, then on to the south-east,
-to the foot of the rock face, where a slab of fallen rock stands between two boulders. The mouth is behind the slab;
-a small red lantern over it is lit only for who comes within 22 m. Not on the map (its place is `hidden` and added
-after the map is made), no sign, and Barnaby does not speak of it. The gallery runs due south (x = -65): a low
-passage, the door at z = 185.6, the room from z = 188 to 209, its floor at 33.3, a dozen metres and more under the grass.
+to the foot of the rock face, where blocks of rock have fallen — a slab, a block on either side of it, a boulder —, a
+brow of rock lies over the mouth and rubble on its porch. The mouth is behind them, with one way in: from the east,
+along the foot of the face, behind the blocks; from everywhere else round it, 6 to 40 m away, 15 % of the opening at
+the most is in sight (trees not counted). A small red lantern over the mouth is lit only for who comes within 8 m of
+it, the room is drawn only within 20 m, and who is in it is no dot on the small map or the large one of who is
+outside. Not on the map (its place is `hidden` and added after the map is made), no sign, and Barnaby does not speak
+of it. The gallery runs due south (x = -65): a low passage, the door at z = 185.6, the room from z = 188 to 209, its
+floor at 33.3, a dozen metres and more under the grass.
 
 **Inside.** A doorman, Hinge, behind his hatch: the cover is three flowers (the bouquet in hand, spent from its last
 flowers as the plaques and the golden dog spend one); without them he says where flowers grow. Then a low vaulted
@@ -351,17 +355,22 @@ runs — `buildCave` of Caves.js for the gallery, `collision.addArea` for where 
 hole at the mouth (added to those already cut) —, the props of the world are left alone but for two boulders of the
 valley (props/Rocks.js) that stood in the mouth: one is taken away, one pushed up the slope, with what stops one.
 `src/world/zones/places/bar/`: `plan.js` (numbers and words alone: where, the card, the lines, the show), `Bar.js`
-(what is seen; its light painted into the vertices), `Star.js` (the star and what comes off her). No file of the
-game is changed. What it weighs: its chunk is 41 KB (17 KB packed); 53 meshes and 38,000 triangles, drawn only
-within 48 m of the mouth.
+(what is seen; its light painted into the vertices), `Star.js` (the star and what comes off her), `rocks.js` (the
+shapes of the rock before the mouth, which the checks look through too). No file of the game is changed. What it
+weighs: its chunk is 43 KB (18 KB packed); 53 meshes and 38,500 triangles. The rock outside (seven lumps of 80
+triangles in one mesh, in the shadows baked once) and the gallery's rock are drawn from afar; the rest of the house
+only within 20 m of the mouth, or from inside.
 
-Its checks: `node tools/bar-test.mjs` (24: the plan — the number and its steps, how a bouquet is spent —, then in
-the running game: off, nothing; on, the cave dug, its boulders cleared, a walk round the slab and under the ground to
-the door, the doorman refusing none and two flowers and taking three of six, a glass and its minute of sway, three
-glasses and no more, a flower on the stage, the curtain down keeping it, the number step by step, the tune and the
-"Nearby" chat inside, and everything stopped once out); `node tools/tunes-test.mjs` holds its tune (which standing
-players are struck between two numbers, during one and once the shell is open, and four voices at once at the most).
-Pictures (the free camera is kept over the ground: a shot
+Its checks: `node tools/bar-test.mjs` (30: the plan — the number and its steps, how a bouquet is spent; the rock
+before the mouth, without a browser: from the west round to the north-east, 6 to 40 m away, 15 % of the opening in
+sight at the most; half of it from the east, along the face; a way in for a robot of 0.38 m round the rock from the
+east —, then in the running game: off, nothing; on, the cave dug, its boulders cleared, the lantern dark and the room
+not drawn from afar, who is in it no dot on the maps of who is outside, a walk round the rock from the east and under
+the ground to the door, the doorman refusing none and two flowers and taking three of six, a glass and its minute of
+sway, three glasses and no more, a flower on the stage, the curtain down keeping it, the number step by step, the tune
+and the "Nearby" chat inside, and everything stopped once out); `node tools/tunes-test.mjs` holds its tune (which
+standing players are struck between two numbers, during one and once the shell is open, and four voices at once at
+the most). Pictures (the free camera is kept over the ground: a shot
 lets it go under): `node tools/game-shots.mjs bar room=at:-65,193,180 'go=js:__mmf.free.groundAt=()=>-1e9'
 counter=-63.4,34.9,195.6,-90,8`.
 

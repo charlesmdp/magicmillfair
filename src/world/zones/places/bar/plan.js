@@ -29,11 +29,22 @@ export const BAR = {
   mouth: { x: AX, y: 33.45, z: 177.8 },
   // What the game calls the place (not on the map: `hidden`) — the caves' rule names it when one walks in.
   zone: { id: 'bar', name: 'The Velvet Gasket', x: AX, z: 195, r: 18, hidden: true },
-  // Outside: nothing but a slab of rock fallen from the face, two boulders, and a small red lantern behind them
-  // that is lit only for who comes near.
-  lantern: { x: -66.55, y: 35.6, z: 177.25, seen: 22 },
+  // Outside: nothing but rock fallen from the face — a slab, the blocks beside it, a boulder: a screen with one way
+  // in, from the east, along the foot of the face (rocks.js gives their shapes) —, and a small red lantern behind
+  // it that is lit only for who comes to the mouth.
+  lantern: { x: -66.55, y: 35.6, z: 177.25, seen: 8 },
+  drawn: 20, // m from the mouth: the inside is drawn, and its robots move, only for who is that near (or in it)
   slab: { x: -64.9, z: 174.7, w: 5.0, h: 4.4, t: 1.5, yaw: 0.06, lean: 0.16 },
-  rocks: [[-69.5, 175.2, 1.35, 3], [-60.2, 174.5, 1.25, 11]], // x, z, size, which lump
+  // More blocks, made as the slab is: x, z, width, height, thickness, yaw, lean (and roll), which lump. One with a `y`
+  // (the height of its centre) does not stand on the ground: it lies over the mouth, and nothing stops one there.
+  blocks: [
+    { x: -68.4, z: 176.5, w: 4.6, h: 4.4, t: 1.5, yaw: 0.74, lean: 0.1, seed: 7, tone: 0.9 }, // from the slab's west end to the face
+    { x: -61.5, z: 173.6, w: 4.2, h: 3.8, t: 1.3, yaw: -0.3, lean: 0.12, seed: 9, tone: 0.93 }, // east of it, a step forward: the way in passes behind it
+    { x: -65.0, z: 177.7, w: 5.2, h: 1.8, t: 3.0, yaw: 0.05, lean: -0.1, roll: -0.12, y: 37.15, seed: 23, tone: 0.88 }, // the brow over the mouth (a hand over its vault)
+    { x: -66.8, z: 179.4, w: 2.6, h: 1.8, t: 2.4, yaw: 0.4, y: 37.4, seed: 13, tone: 0.86 }, // rubble on the porch
+    { x: -63.2, z: 179.6, w: 2.6, h: 1.8, t: 2.4, yaw: -0.5, y: 37.5, seed: 17, tone: 0.88 },
+  ],
+  rocks: [[-60.2, 172.6, 1.25, 11]], // boulders: x, z, size, which lump
   // The door, across the passage; its leaf swings into the vestibule. The hatch is in the plank wall beside it.
   door: { z: 185.6, x0: -66.1, x1: -64.95, height: 2.05, reach: 2.7 },
   hatch: { x: -64.1, y: 1.42, w: 0.46, h: 0.2 },
