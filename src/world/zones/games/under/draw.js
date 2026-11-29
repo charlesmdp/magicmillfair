@@ -262,6 +262,10 @@ export function thing(ctx, kind, x, y) {
   } else if (kind === 'p') { // a page of the world before
     ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + 2, y + 1, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + 3, y + 3, 3, 1); ctx.fillRect(x + 3, y + 5, 2, 1);
     ctx.fillStyle = '#d8cfb4'; ctx.fillRect(x + 6, y + 1, 1, 1);
+  } else if (kind === 'o') { // the tin opener: a red grip, its steel shank bent up, the blade and its point
+    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + 1, y + 5, 3, 2); ctx.fillStyle = '#e8705a'; ctx.fillRect(x + 1, y + 5, 3, 1);
+    ctx.fillStyle = '#9aa3ab'; ctx.fillRect(x + 4, y + 5, 2, 1); ctx.fillRect(x + 5, y + 3, 1, 2);
+    ctx.fillStyle = '#e6ecf0'; ctx.fillRect(x + 5, y + 1, 2, 2); ctx.fillRect(x + 7, y + 2, 1, 1);
   }
 }
 /** One of the eight, lying where it is found (a little larger than a thing, and it shines). */
@@ -427,9 +431,11 @@ export function drawRobot(ctx, r) {
   const frame = dark ? `run${Math.floor(r.x / 5) & 3}` : flat ? 'stand' : r.frame || POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
   if (r.pose === POSE.UP && r.up !== undefined && r.up >= 1) return;
   const cv = robotSprite({ color: r.color | 0, hat: r.hat | 0, gear: r.gear | 0, frame, face: r.face < 0 ? -1 : 1, blink });
-  // (hanging, it is drawn 5 px under the iron, its arms up to it: its hat clear of the girder)
-  const hang = r.pose === POSE.HANG || r.pose === POSE.HANG_MOVE, a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0) + (hang ? 5 : 0);
+  // (hanging, it is drawn where the rules hold it, its head against the iron's underside: what is over that line — its
+  // hat, its antenna — is pressed against the girder, out of sight; its arms up beside its head, the hands on the iron)
+  const hang = r.pose === POSE.HANG || r.pose === POSE.HANG_MOVE, a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0);
   ctx.save();
+  if (hang) { ctx.beginPath(); ctx.rect(x - 4, y + 7, 24, 20); ctx.clip(); }
   ctx.globalAlpha = a * (r.pose === POSE.BACK ? 0.45 + 0.55 * (Math.floor(t * 16) & 1) : 1);
   // (the juice, drawn only: a squash for the frame it lands, a stretch for the frame it leaves the ground — about its
   // feet; under the crusher, flattened)
@@ -437,22 +443,22 @@ export function drawRobot(ctx, r) {
   if (squash) { const sx = squash === 2 ? 1.5 : squash > 0 ? 1.25 : 0.8, sy = squash === 2 ? 0.34 : squash > 0 ? 0.78 : 1.2, fx = Math.round(r.x), fy = Math.round(r.y); ctx.drawImage(cv, Math.round(fx - 8 * sx), Math.round(fy - 19 * sy), Math.round(16 * sx), Math.round(24 * sy)); }
   else ctx.drawImage(cv, x, y);
   if (hurt && !dark) burst(ctx, r.burst || 'sparks', x, y, r.hurtT !== undefined ? Math.min(1, r.hurtT / 0.35) : (t * 2.5) % 1, t);
-  if (r.pose === POSE.GLIDE) { // the umbrella, open over the hat, its handle down to the hand
-    const cx = x + 8, top = y - 1;
+  if (r.pose === POSE.GLIDE) { // the umbrella, open over the hat, a little to the front; its handle beside the head, down to the front hand
+    const f = r.face < 0 ? -1 : 1, cx = x + 8 + 2 * f, top = y - 1, hx = x + (f > 0 ? 12 : 3);
     ctx.fillStyle = '#1a1a22'; ctx.fillRect(cx - 6, top + 1, 12, 2); ctx.fillRect(cx - 4, top, 8, 1); ctx.fillRect(cx - 2, top - 1, 4, 1);
     ctx.fillStyle = '#3a3a48'; ctx.fillRect(cx - 6, top + 3, 1, 1); ctx.fillRect(cx - 2, top + 3, 1, 1); ctx.fillRect(cx + 1, top + 3, 1, 1); ctx.fillRect(cx + 5, top + 3, 1, 1);
-    ctx.fillStyle = '#c9d0d6'; ctx.fillRect(cx, top + 3, 1, 9);
+    ctx.fillStyle = '#c9d0d6'; ctx.fillRect(hx, top + 3, 1, 10); ctx.fillStyle = '#8a949c'; ctx.fillRect(hx - f, top + 13, 1, 1); // (the shaft, its crook in the hand)
   }
-  if (hang) { // both arms up to the iron (its underside 2 px under the sprite's top), the horseshoe hands on it — hand over hand as it goes
+  if (hang) { // both arms up beside the head to the iron (its underside: the sprite's y + 7), the horseshoe hands on it — hand over hand as it goes
     const la = r.pose === POSE.HANG_MOVE && (Math.floor(t * 6) & 1) ? 2 : 0, ra = r.pose === POSE.HANG_MOVE ? 2 - la : 0, L = r.face < 0 ? 12 : 3, Rr = r.face < 0 ? 3 : 12;
-    ctx.fillStyle = '#3a3d48'; ctx.fillRect(x + L, y + 3 + la, 1, 10 - la); ctx.fillRect(x + Rr, y + 3 + ra, 1, 10 - ra);
-    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + L - 1, y + 1 + la, 3, 2); ctx.fillRect(x + Rr - 1, y + 1 + ra, 3, 2);
-    ctx.fillStyle = '#e8e2d0'; ctx.fillRect(x + L - 1, y + 1 + la, 1, 1); ctx.fillRect(x + Rr + 1, y + 1 + ra, 1, 1);
+    ctx.fillStyle = '#3a3d48'; ctx.fillRect(x + L, y + 9 + la, 1, 4 - la); ctx.fillRect(x + Rr, y + 9 + ra, 1, 4 - ra);
+    ctx.fillStyle = '#c8322b'; ctx.fillRect(x + L - 1, y + 7 + la, 3, 2); ctx.fillRect(x + Rr - 1, y + 7 + ra, 3, 2);
+    ctx.fillStyle = '#e8e2d0'; ctx.fillRect(x + L - 1, y + 7 + la, 1, 1); ctx.fillRect(x + Rr + 1, y + 7 + ra, 1, 1);
   }
   if (r.pose === POSE.SWIM) { ctx.fillStyle = 'rgba(216, 244, 255, 0.85)'; for (let i = 0; i < 2; i++) { const k = (t * 1.3 + i * 0.5) % 1; ctx.fillRect(x + 9 + i * 2 + Math.round(Math.sin(t * 4 + i) * 1), y + 6 - Math.round(k * 10), 1, 1); } } // (bubbles)
   if (r.pose === POSE.USE) { ctx.fillStyle = INK.spark; if (Math.floor(t * 8) & 1) ctx.fillRect(x + (r.face < 0 ? 3 : 12), y + 14, 1, 1); }
-  if (r.pose === POSE.READ) { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + (r.face < 0 ? 2 : 9), y + 3, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + (r.face < 0 ? 3 : 10), y + 5, 3, 1); }
-  if (r.pose === POSE.TAKE && r.held) thing(ctx, r.held, x + 4, y - 6);
+  if (r.pose === POSE.READ && !r.held) { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + (r.face < 0 ? 2 : 9), y + 3, 5, 6); ctx.fillStyle = '#b8ad90'; ctx.fillRect(x + (r.face < 0 ? 3 : 10), y + 5, 3, 1); }
+  if ((r.pose === POSE.TAKE || r.pose === POSE.READ) && r.held) thing(ctx, r.held, x + 4, y - 6); // (what was taken, held up: the tin opener while its card is read)
   if (r.pose === POSE.MAP) { ctx.fillStyle = '#efe2c0'; ctx.fillRect(x + 5, y - 6, 6, 4); ctx.fillStyle = '#2b8a8c'; ctx.fillRect(x + 6, y - 5, 2, 2); }
   if (r.rope) { ctx.fillStyle = '#c49a6a'; ctx.fillRect(x + 8, 0, 1, Math.max(0, y + 6)); }
   ctx.restore();
@@ -486,8 +492,6 @@ export function bubble(ctx, s, x, yTop, { color = '#14101c', back = '#f6e7b8', w
 
 // ---------------------------------------------------------------------------------------------------- the scene
 const still = new Map(); // `${room}:${bits}` → its canvas (the last six kept)
-/** A room's still picture, its top-left at (x, y) (the end's climb out of the cave passes the rooms over the Atom). */
-export const drawRoomAt = (ctx, room, bits, x, y) => ctx.drawImage(stillOf(room, bits >>> 0), Math.round(x), Math.round(y));
 function stillOf(room, bits) {
   const key = `${room}:${bits}`;
   let cv = still.get(key);

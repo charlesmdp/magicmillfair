@@ -38,6 +38,12 @@ const CSS = `
 .under-cave .uc-card.dark b { color: #f2c14e; }
 .under-cave .uc-card.dark small { color: #cbbfa8; }
 .under-cave .uc-card.low { top: auto; bottom: 3%; transform: translateX(-50%); }
+.under-cave .uc-card.strip { bottom: 0; width: 100%; border-radius: 0 0 3px 3px; border-width: 2px 0 0; padding: 5px 12px 7px; background: rgba(21, 18, 28, 0.9); } /* (the end's card: a strip at the foot of the night, over the valley's floor) */
+.under-cave .uc-card.strip b { display: inline; margin: 0 8px 0 0; }
+.under-cave .uc-card.strip p { display: inline; font-size: clamp(11px, 1.45vw, 14px); }
+.under-cave .uc-card.strip small { display: inline; margin: 0 0 0 8px; }
+.under-cave .uc-card.strip .uc-acts { margin-top: 5px; }
+.under-cave .uc-card.strip .uc-acts button { padding: 5px 14px; font-size: 12px; }
 .under-cave .uc-card.acts { pointer-events: auto; max-height: none; overflow: visible; } /* (the end's card and its buttons are never cut, on a phone held upright either) */
 .under-cave .uc-acts { display: none; gap: 10px; justify-content: center; margin-top: 10px; }
 .under-cave .uc-card.acts .uc-acts { display: flex; }
@@ -227,7 +233,7 @@ export class Overlay {
     n.querySelector('b').textContent = c.kind || '';
     n.querySelector('p').textContent = c.text || '';
     n.querySelector('small').textContent = c.foot || '';
-    n.classList.toggle('dark', !!c.dark); n.classList.toggle('low', !!c.low); n.classList.toggle('acts', !!c.acts?.length);
+    n.classList.toggle('dark', !!c.dark); n.classList.toggle('low', !!c.low); n.classList.toggle('strip', !!c.strip); n.classList.toggle('acts', !!c.acts?.length);
     const acts = n.querySelector('.uc-acts');
     acts.replaceChildren(...(c.acts || []).map((a) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); a.on(); }); return b; }));
     n.classList.add('on'); this.cardOn = true;

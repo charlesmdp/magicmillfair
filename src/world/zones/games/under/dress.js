@@ -151,6 +151,11 @@ function cagedBulb(ctx, x, y) {
   f(ctx, '#3a3d48', x - 1, y, 3, 2); f(ctx, '#ffd88a', x - 1, y + 2, 3, 3); f(ctx, '#fff6d6', x, y + 3, 1, 1);
   f(ctx, '#5a5d66', x - 2, y + 2, 1, 4); f(ctx, '#5a5d66', x + 2, y + 2, 1, 4); f(ctx, '#5a5d66', x - 1, y + 5, 3, 1);
 }
+// (the glass of a case on a wall: a cold tint and slanting glints — what stands behind it is behind glass, not a floor)
+function glass(ctx, x, y, w, h) {
+  f(ctx, 'rgba(190, 220, 230, 0.07)', x, y, w, h);
+  for (const [dx, len] of [[5, 16], [10, 9], [Math.round(w * 0.55), 20], [Math.round(w * 0.55) + 5, 8]]) for (let i = 0; i < len && i < h - 3 && dx + i < w; i++) f(ctx, 'rgba(255, 255, 255, 0.18)', x + dx + i, y + 2 + i, 1, 1);
+}
 // (a poster of the Grand Pier: a sea, the pier, the big wheel, a title band)
 function poster(ctx, x, y) {
   f(ctx, '#1f2b4d', x, y, 14, 18); f(ctx, '#f3ead2', x + 1, y + 1, 12, 16);
@@ -270,9 +275,12 @@ const BACK = {
     f(ctx, '#5a5d66', 110, 32, 1, 8); f(ctx, '#5a5d66', 117, 32, 1, 8); for (let y = 34; y < 40; y += 2) f(ctx, '#3a3d48', 111, y, 6, 1);
     // the tables' legs (c7–10 and c17–20), benches either side
     for (const [a, b] of [[56, 87], [136, 167]]) { f(ctx, '#5a4128', a + 1, 91, 2, 21); f(ctx, '#5a4128', b - 2, 91, 2, 21); f(ctx, '#7a5a3a', a - 6, 104, 5, 2); f(ctx, '#5a4128', a - 5, 106, 1, 6); f(ctx, '#7a5a3a', b + 2, 104, 5, 2); f(ctx, '#5a4128', b + 5, 106, 1, 6); }
-    // the serving counter (c27–31) and on it, to the ceiling, the 500 tins of peaches
+    // the serving counter (c27–31) — the way out east runs over it (r9–11) — and over the way, from the counter's
+    // hatch to the ceiling (r5–8), the 500 tins of peaches stacked in the wall's store, its frame dark and flat
     f(ctx, '#b7c3c7', 216, 96, 40, 2);
-    for (let y = 40; y < 96; y += 5) for (let x = 216 + ((y / 5) % 2) * 2; x < 254; x += 4) { f(ctx, '#c9d0d6', x, y, 3, 4); f(ctx, '#8a949c', x, y, 3, 1); f(ctx, '#f0a050', x + 1, y + 2, 1, 1); }
+    f(ctx, '#3d382b', 214, 38, 34, 34); f(ctx, '#2a2620', 216, 40, 30, 30);
+    for (let y = 41; y < 69; y += 5) for (let x = 217 + ((y - 41) / 5 % 2) * 2; x < 244; x += 4) { f(ctx, '#c9d0d6', x, y, 3, 4); f(ctx, '#8a949c', x, y, 3, 1); f(ctx, '#f0a050', x + 1, y + 2, 1, 1); }
+    f(ctx, '#4c4535', 214, 70, 34, 2); text(ctx, '500', 231, 74, '#5a5440', { align: 'center' });
     // the planter (14,14): a wooden rim round its soil
     f(ctx, '#7a5a3a', 110, 108, 1, 4); f(ctx, '#7a5a3a', 117, 108, 1, 4); f(ctx, '#6bb04a', 112, 109, 1, 3); f(ctx, '#6bb04a', 115, 108, 1, 4);
     cagedBulb(ctx, 76, 40); cagedBulb(ctx, 180, 40);
@@ -306,8 +314,11 @@ const BACK = {
   C2(ctx) {
     // LOST PROPERTY; shelves to the ceiling of umbrellas, gloves and hats, kept for forty years
     f(ctx, '#1f2b4d', 106, 22, 82, 11); text(ctx, 'LOST PROPERTY', 147, 24, '#f3ead2', { align: 'center' }); // (under the room's name, which the top of the picture shows a moment)
+    // (the shelves stand in a tall case against the wall, behind its glass: a dark frame and back, the shelves thin —
+    // one stands on nothing here; open boards read as floors)
+    f(ctx, '#2a1f16', 100, 36, 120, 84); f(ctx, '#211912', 103, 38, 114, 80);
     for (const y of [48, 70, 92, 114]) {
-      f(ctx, '#6b4a2a', 104, y, 112, 2); f(ctx, '#4a3420', 104, y + 2, 112, 1);
+      f(ctx, '#3a2a1c', 103, y, 114, 1);
       for (let i = 0; i < 13; i++) {
         const x = 106 + i * 8 + Math.floor(rnd(y, i) * 3), q = rnd(i, y, 7);
         if (q < 0.4) { f(ctx, '#1a1a22', x, y - 9, 4, 1); f(ctx, '#1a1a22', x + 1, y - 8, 2, 7); f(ctx, '#c9d0d6', x + 3, y - 2, 1, 2); } // an umbrella, furled
@@ -315,8 +326,10 @@ const BACK = {
         else { const c = ['#8a6a44', '#3a3d48', '#c8322b'][Math.floor(q * 30) % 3]; f(ctx, c, x, y - 2, 6, 2); f(ctx, c, x + 1, y - 5, 4, 3); } // a hat
       }
     }
-    // the little hall's counter (c2–7), a bell on it
-    f(ctx, '#6b4a2a', 14, 100, 46, 3); f(ctx, '#4a3420', 16, 103, 42, 17); f(ctx, '#c99a3a', 50, 97, 3, 3);
+    glass(ctx, 103, 38, 114, 80);
+    f(ctx, '#3a2a1c', 100, 36, 120, 2); f(ctx, '#3a2a1c', 100, 36, 3, 84); f(ctx, '#3a2a1c', 217, 36, 3, 84); f(ctx, '#3a2a1c', 158, 38, 2, 80); // (its frame, its middle post)
+    // the little hall's counter window (c2–7): a hatch into the wall, its frame flat, a bell inside it
+    f(ctx, '#3a2a1c', 12, 78, 50, 30); f(ctx, '#161210', 15, 81, 44, 24); f(ctx, '#2a2118', 15, 81, 44, 2); f(ctx, '#c99a3a', 50, 101, 3, 3); f(ctx, '#e0b860', 51, 100, 1, 1);
   },
   C3(ctx) {
     // the board, hung from the ceiling: NEXT TRAIN — 4 MIN (for forty years); the clock at 4:17
@@ -394,9 +407,10 @@ const BACK = {
     f(ctx, B, 30, 59, 13, 1); f(ctx, B, 32, 60, 9, 3); f(ctx, B, 42, 62, 3, 1); // (its hat)
     f(ctx, B, 32, 72, 10, 1); f(ctx, B, 32, 72, 1, 9); f(ctx, B, 41, 72, 1, 9); f(ctx, B, 32, 80, 10, 1); f(ctx, B, 29, 74, 3, 1); f(ctx, B, 42, 74, 3, 1); f(ctx, B, 34, 81, 1, 5); f(ctx, B, 39, 81, 1, 5);
     f(ctx, '#7fa8d8', 24, 86, 26, 1); f(ctx, '#7fa8d8', 46, 58, 4, 1); f(ctx, '#7fa8d8', 46, 60, 3, 1);
-    // shelves of robot shells, one in each of the thirty-two colours (no legs yet, no eyes)
-    for (let s = 0; s < 3; s++) { const y = 46 + s * 18; f(ctx, '#b7c3c7', 150, y, 98, 2); f(ctx, '#56616b', 150, y + 2, 98, 1); for (let i = 0; i < 11 && s * 11 + i < 32; i++) shell(ctx, 154 + i * 8, y, AVATAR_COLORS[s * 11 + i]); }
-    f(ctx, '#56616b', 151, 40, 1, 52); f(ctx, '#56616b', 246, 40, 1, 52);
+    // robot shells, one in each of the thirty-two colours (no legs yet, no eyes), on the shelves of a case on the wall, behind glass
+    f(ctx, '#2f3d40', 147, 32, 104, 56); f(ctx, '#3b4748', 149, 34, 100, 52);
+    for (let s = 0; s < 3; s++) { const y = 49 + s * 17; f(ctx, '#56616b', 149, y, 100, 1); for (let i = 0; i < 11 && s * 11 + i < 32; i++) shell(ctx, 154 + i * 8, y, AVATAR_COLORS[s * 11 + i]); }
+    glass(ctx, 149, 34, 100, 52); f(ctx, '#2f3d40', 147, 32, 104, 2);
     // the bench's legs, its glassware; TEST TANK over the tank
     f(ctx, '#56616b', 65, 91, 2, 21); f(ctx, '#56616b', 101, 91, 2, 21); f(ctx, '#56616b', 65, 103, 38, 1);
     flask(ctx, 68, 88, '#8fd3c1'); flask(ctx, 96, 88, '#8fe03a'); f(ctx, '#b7c3c7', 89, 84, 1, 4); f(ctx, '#2f3d40', 87, 83, 5, 1);
@@ -409,16 +423,19 @@ const BACK = {
     f(ctx, '#8a1f1a', 122, 37, 36, 6); f(ctx, '#c8322b', 122, 37, 36, 4); f(ctx, '#8a1f1a', 122, 37, 9, 29); f(ctx, '#8a1f1a', 149, 37, 9, 29); f(ctx, '#c8322b', 122, 37, 7, 29); f(ctx, '#c8322b', 149, 37, 7, 29);
     for (let y = 45; y < 60; y += 3) { f(ctx, '#c87a3a', 121, y, 11, 2); f(ctx, '#c87a3a', 148, y, 11, 2); f(ctx, '#e8a860', 121, y, 11, 1); f(ctx, '#e8a860', 148, y, 11, 1); }
     f(ctx, '#c9d0d6', 122, 66, 9, 3); f(ctx, '#c9d0d6', 149, 66, 9, 3);
-    // the rods the test iron hangs from; DANGER — MAGNETS; the bench of the magnet hands; a desk of dials
+    // the rods the test iron hangs from; DANGER — MAGNETS; the pegboard of the magnet hands' spares, flat on the wall; a desk of dials
     f(ctx, '#3a3f45', 74, 24, 1, 64); f(ctx, '#3a3f45', 205, 24, 1, 64);
     f(ctx, '#1a1414', 30, 46, 52, 20); f(ctx, '#f2c14e', 31, 47, 50, 18); text(ctx, 'DANGER', 56, 48, '#1a1414', { align: 'center' }); text(ctx, 'MAGNETS', 56, 57, '#1a1414', { align: 'center' });
-    f(ctx, '#8a949c', 12, 100, 48, 2); f(ctx, '#56616b', 14, 102, 2, 10); f(ctx, '#56616b', 56, 102, 2, 10); f(ctx, '#56616b', 14, 107, 44, 1);
+    f(ctx, '#2f3d40', 10, 72, 52, 26); f(ctx, '#46504f', 12, 74, 48, 22);
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) f(ctx, '#353e3e', 14 + i * 4, 76 + j * 4, 1, 1);
+    for (const x of [16, 28, 40, 50]) { f(ctx, '#2a2f35', x + 2, 77, 1, 2); f(ctx, '#7a2a24', x, 79, 2, 6); f(ctx, '#7a2a24', x + 4, 79, 2, 6); f(ctx, '#7a2a24', x, 83, 6, 2); f(ctx, '#9aa3ab', x, 79, 2, 1); f(ctx, '#9aa3ab', x + 4, 79, 2, 1); }
     f(ctx, '#3a3f45', 220, 72, 28, 40); f(ctx, '#56616b', 222, 74, 24, 36); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { f(ctx, '#f3ead2', 225 + i * 11, 78 + j * 12, 7, 7); f(ctx, '#c8322b', 228 + i * 11, 80 + j * 12, 1, 3); }
   },
   E3(ctx) {
     tube(ctx, 92, 24); tube(ctx, 190, 24);
-    // the hat stand of the works: one of each hat, on two rails of pegs
-    for (const y of [36, 48]) f(ctx, '#5a4128', 64, y, 134, 2);
+    // the hat stand of the works: one of each hat, on the pegs of two rails along a dark board on the wall
+    f(ctx, '#2a2118', 61, 25, 140, 26); f(ctx, '#33291e', 63, 27, 136, 22);
+    for (const y of [36, 48]) f(ctx, '#4a3826', 63, y, 136, 1);
     for (let i = 0; i < 18; i++) { const x = 67 + (i % 9) * 15, y = i < 9 ? 36 : 48; f(ctx, '#2a2118', x + 3, y - 1, 2, 2); hatAt(ctx, i + 1, x, y - 2); }
     // the lockers (c8–25): mint doors, vents, handles; one stands open — MODEL W, its hook empty
     for (let i = 0; i < 13; i++) {
@@ -429,7 +446,6 @@ const BACK = {
       for (let v = 0; v < 3; v++) f(ctx, '#3c6e63', x + 2, 59 + v * 2, 5, 1);
       f(ctx, '#e5eceb', x + 3, 66, 3, 2); f(ctx, '#2f3d40', x + 7, 74, 1, 4);
     }
-    f(ctx, '#8a6a44', 64, 88, 92, 2); f(ctx, '#5a4128', 66, 90, 1, 6); f(ctx, '#5a4128', 153, 90, 1, 6); // (the bench before them)
     // the tin of the west wall, hung from a nail in a string bag; the high shelf's brackets
     f(ctx, '#c9b48a', 20, 25, 1, 17); f(ctx, '#c9b48a', 18, 41, 5, 1);
     f(ctx, '#5a5d66', 210, 64, 1, 5); f(ctx, '#5a5d66', 229, 64, 1, 5); f(ctx, '#5a5d66', 210, 68, 3, 1); f(ctx, '#5a5d66', 227, 68, 3, 1);
@@ -479,7 +495,8 @@ const BACK = {
     // survey lines stretched across the shaft, flags on them; the survey desk's braces into the east wall; on the desk
     // a theodolite on its tripod, a coil of rope, a lantern; stakes with tags along the floor
     line(ctx, 58, 36, 144, 26); line(ctx, 58, 74, 206, 60);
-    for (const [a, b] of [[176, 32], [198, 32]]) for (let i = 0; i < 10; i++) f(ctx, '#5a4128', a + Math.round(i * (207 - a) / 10), b + i * 2, 2, 2);
+    // (the braces: thin struts, unbroken and dark — in dots they read as a stair up to the counter)
+    for (const a of [176, 198]) for (let y = 32; y < 52; y++) f(ctx, '#3f2c1c', a + Math.round(((y - 32) * (207 - a)) / 20), y, 2, 1);
     f(ctx, '#8a6a44', 148, 17, 1, 7); f(ctx, '#8a6a44', 156, 17, 1, 7); f(ctx, '#8a6a44', 152, 17, 1, 7); f(ctx, '#c99a3a', 149, 12, 7, 5); f(ctx, '#3a3d48', 155, 13, 3, 2);
     f(ctx, '#c9b48a', 185, 20, 7, 4); f(ctx, '#8a7650', 186, 21, 5, 2);
     f(ctx, '#3a3d48', 195, 16, 5, 8); f(ctx, '#ffd88a', 196, 18, 3, 4); f(ctx, 'rgba(255, 216, 138, 0.15)', 190, 12, 15, 12);

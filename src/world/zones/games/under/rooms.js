@@ -744,6 +744,8 @@ export const WORDS = {
   lost: 'Your notes of the cave could not be read: it starts again.',
   sideways: 'Turn your phone sideways for a bigger cave.',
   marquee: 'SOMETHING STILL HUMS DOWN THERE',
+  short: 'Short circuit!', // (water, without the casing: §9)
+  openerKind: 'THE TIN OPENER',
   // the end (§12)
   heart: 'You haven\'t the heart. Nobody ever had.',
   mo: 'If you have come this far, you have found the switch. I couldn\'t do it either. Gone up to see the lights; it must look lovely by now. Back in 5 minutes. — Mo',

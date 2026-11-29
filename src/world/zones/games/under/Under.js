@@ -14,13 +14,13 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, originOf, newRun, advance, use, usable, backDown, stripOf, bitsOf, gearOf, foundOf, countOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt } from './rules.js';
+import { ROOMS, ROOM_PX, originOf, newRun, advance, use, usable, backDown, stripOf, bitsOf, gearOf, foundOf, countOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
 import { tellOf } from './wire.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { drawClimb, drawEndWords, drawRide, WAY_UP } from './end.js';
 import { Watching } from './Watching.js';
-import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
+import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, OPENER, SETS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
 /** Where it stands (§14): the cage's middle on the bank south of the valley path; one goes in heading south. */
@@ -261,7 +261,7 @@ export class Under {
     const run = newRun(save, worldClock() / 1000);
     const touch = ov.touch;
     let bot = null, lastSave = 0, leaving = false;
-    const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null };
+    const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null, sets: setsOf(run.p), queue: [], queueAt: 0 };
     const view = { room: run.view, from: -1, at: -1, dx: 0, dy: 0 }; // (the room shown: the rules' view, which follows the robot's middle with 2 px of hysteresis)
     const write = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveOf(run))); } catch { /* no storage */ } };
     const onHide = () => write();
@@ -283,7 +283,7 @@ export class Under {
       if (e.type === 'save') { const t = performance.now(); if (t - lastSave > 400) { lastSave = t; write(); } }
       else if (e.type === 'room') { said.room = performance.now(); said.first = !!e.first; if (e.region) { said.region = e.region; said.regionAt = performance.now(); } }
       else if (e.type === 'gate') { said.gate = GATE_LINES[e.line]; said.gateAt = performance.now(); }
-      else if (e.type === 'hurt') io.play(HURT_SOUND[e.kind] || 'fail', { volume: 0.45 });
+      else if (e.type === 'hurt') { io.play(HURT_SOUND[e.kind] || 'fail', { volume: 0.45 }); if (e.kind === HAZARD.water) ov.line(WORDS.short, 1500); } // (water, without the casing: "Short circuit!" with the sparks)
       else if (e.type === 'use') io.play(e.what === 'dig' ? 'whack' : e.what === 'plant' ? 'gulp' : 'press', { volume: 0.35 }); // (the crank's ratchet, a dig, a seed)
       else if (e.type === 'open') io.play(e.what === 'door' ? 'click' : 'checkpoint', { volume: 0.4 });
       else if (e.type === 'grown') io.play('boost', { volume: 0.3 });
@@ -306,7 +306,15 @@ export class Under {
           said.card = 'read';
           ov.card({ kind: page ? page.kind : 'A PAGE', text: page ? page.line : '', foot: on });
           io.play('pick');
-        } else { ov.line(lineOf(e), 2400); io.play('pick', { volume: 0.7 }); }
+        } else if (e.kind === 'o') { // (the tin opener, dug up in the canteen: its card, read as a page's)
+          said.card = 'read';
+          ov.card({ kind: WORDS.openerKind, text: OPENER.replace(/^THE TIN OPENER\. /, ''), foot: on });
+          io.play('pick');
+        } else if (e.kind !== 'E') { ov.line(lineOf(e), 2400); io.play('pick', { volume: 0.7 }); }
+        // a set completed (§8): said once, after the thing's own line — the end's card says "Everything" itself
+        const sets = setsOf(run.p), fresh = sets.filter((k) => !said.sets.includes(k) && !(k === 'all' && e.kind === 'E'));
+        said.sets = sets;
+        if (fresh.length) { said.queue.push(...fresh.map((k) => SETS[k])); said.queueAt = performance.now() + ('tbg'.includes(e.kind) ? 2400 : 0); }
       }
     };
     // (✕ and the ladder out of A1: the session is over — plug lets the robot go; E and Esc: plug's own way out.
@@ -339,6 +347,8 @@ export class Under {
           const inp = ov.input();
           // (the way up, its card shown: ↑ or Space — back down into the cave)
           if (r.hold.night) { if (said.endCard && (inp.pressUp || inp.pressJump)) goDown(); return inp; }
+          // (one of the eight just found, its card still up: ↑ or Space shuts it, as a page's — the press is spent there)
+          if (said.card === 'ability' && ov.cardOn && r.hold.pause <= 0 && (inp.pressUp || inp.pressJump)) { said.card = null; ov.card(null); if (inp.pressJump) r.b.held = true; return { ...inp, up: false }; }
           // (↑ by something: read it, crank it, dig it, plant it… — on a ladder too: B3's floor hatch is cranked from D2's ladder under it)
           if (inp.pressUp && r.hold.read <= 0) use(r);
           return inp;
@@ -349,6 +359,8 @@ export class Under {
         for (const q of run.strip) if (q.tick > (session.log.at(-1)?.tick ?? -1)) { session.log.push(q); if (session.log.length > 600) session.log.shift(); }
         // (a page or a sign is read until ↑ or Space, or 6 s: then its card goes)
         if (said.card === 'read' && run.hold.read <= 0) { said.card = null; ov.card(null); }
+        // (a set completed: its line, once, after the thing's own)
+        if (said.queue.length && performance.now() >= said.queueAt && !run.hold.end && !run.hold.night) { ov.line(said.queue.shift(), 3400); said.queueAt = performance.now() + 3600; io.play('checkpoint', { volume: 0.4 }); }
         if (run.b.ground && !wasGround && wasVy > 120) io.play('land', { volume: 0.25 });
         else if (!run.b.ground && wasGround && run.b.vy < -100) io.play('jump', { volume: 0.3 });
         if (run.b.umb && !said.umb) io.play('flap', { volume: 0.3 }); // (the umbrella opens)
@@ -414,7 +426,8 @@ export class Under {
       if (k > WAY_UP.words) text(ctx, WORDS.still, W / 2, 5, '#fff3c4', { align: 'center', k: 2, shadow: '#000000' });
       if (k > WAY_UP.card && !said.endCard) {
         said.endCard = true;
-        ov.card({ kind: WORDS.endKind, text: WORDS.endCard(foundOf(run.p), run.save.endTime || run.time, run.slips), foot: this.overlay.touch ? '' : `↑ or Space: ${WORDS.backDown.toLowerCase()} · E: ${WORDS.upLift.toLowerCase()}`, dark: true, low: true, acts: [{ label: WORDS.backDown, on: () => said.goDown() }, { label: WORDS.upLift, on: () => said.leave() }] });
+        const found = foundOf(run.p);
+        ov.card({ kind: WORDS.endKind, text: `${WORDS.endCard(found, run.save.endTime || run.time, run.slips)}${found >= TOTALS.all ? ` ${SETS.all}` : ''}`, foot: this.overlay.touch ? '' : `↑ or Space: ${WORDS.backDown.toLowerCase()} · E: ${WORDS.upLift.toLowerCase()}`, dark: true, low: true, strip: true, acts: [{ label: WORDS.backDown, on: () => said.goDown() }, { label: WORDS.upLift, on: () => said.leave() }] });
       }
       frame();
       return;
@@ -429,7 +442,7 @@ export class Under {
     }
     const k = view.at < 0 ? 1 : Math.min(1, (t - view.at) / (UNDER.slide * 1000)), e = easeInOut(k);
     const o = originOf(view.room), b = run.b, gear = gearOf(run.p);
-    const me = { x: b.x - o.x, y: b.y - o.y, pose: run.pose, face: b.face, color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear, me: true, t: now, held: run.hold.take > 0 ? said.took : null };
+    const me = { x: b.x - o.x, y: b.y - o.y, pose: run.pose, face: b.face, color: app.me?.colorIndex ?? 0, hat: app.look?.hat ?? 0, gear, me: true, t: now, held: run.hold.take > 0 || (run.hold.read > 0 && said.took === 'o' && t - said.tookAt < 6500) ? said.took : null };
     // the juice (§4, drawn only): a squash on landing, a stretch on taking off, three grains of dust as it lands, two
     // as it skids into a turn, a shake of a pixel when it lands hard
     const J = (view.juice ||= { ground: true, vy: 0, dust: [], shake: 0, squash: 0 }), dt = Math.min(0.1, (t - (J.at ?? t)) / 1000);

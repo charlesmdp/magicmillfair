@@ -6,7 +6,7 @@
 // of twenty bulbs, one lit for every bulb found. And for whoever rides an express cage after the end — oneself, or
 // the one watched —, its ride of 4 s in the dark, the rock sliding by.
 import { ROOMS, POSE, END } from './rules.js';
-import { text, drawRoomAt, drawRobot, rnd } from './draw.js';
+import { text, drawScene, drawRobot, rnd } from './draw.js';
 import { disc } from './dress.js';
 
 const W = 256, H = 144, TS = 8;
@@ -74,7 +74,8 @@ export function drawNight(ctx, t, lit, y0 = 0) {
  */
 export function drawClimb(ctx, k, bits, t, lit) {
   const top = (1 - ease(Math.min(1, Math.max(0, k)))) * COLUMN.length * H - H; // (the view's top, px from the Lift Foot's top)
-  for (const R of COLUMN) { const y = R.cell.r * H - top; if (y > -H && y < H) drawRoomAt(ctx, R.n, bits(R.n), 0, y); }
+  // (each room passed as it is — its water, its dark, what moves in it on the clock —, with nobody in it)
+  for (const R of COLUMN) { const y = R.cell.r * H - top; if (y > -H && y < H) drawScene(ctx, { room: R.n, bits: bits(R.n), t, robots: [], oy: y }); }
   if (top < 0) drawNight(ctx, t, lit, -H - top);
 }
 
@@ -122,6 +123,6 @@ export function drawRide(ctx, t, up, robot) {
   text(ctx, up ? '↑' : '↓', 200, 66, '#ffd88a', { k: 2 });
 }
 
-/** How long the way up takes (s) before the night holds, and when its words and its card come. */
-export const WAY_UP = { climb: 4.5, words: 5.2, card: 6.6 };
+/** How long the way up takes (s) before the night holds, and when its words and its card come (the night is let alone a while first: the card, at its foot, covers the valley's floor). */
+export const WAY_UP = { climb: 4.5, words: 5.2, card: 10 };
 export { END };

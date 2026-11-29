@@ -188,6 +188,8 @@ export const bitsOf = (p, room) => (p.rooms[room] & 1023) | (room === LIFT_MIRRO
 /** How many of a kind are found ('t', 'b', 'g', 'p'). */
 export const countOf = (p, kind) => THINGS.reduce((n, t) => n + (t.kind === kind && hasThing(p, t) ? 1 : 0), 0);
 export const TOTALS = { t: 20, b: 20, g: 20, p: 30, o: 1, abilities: 8, E: 1, all: 100 };
+/** The sets one has completed (§8: said once, shown on the count page): 'tins' (the twenty and the opener), 'bulbs', 'cogs', 'pages', 'all'. */
+export const setsOf = (p) => [['tins', countOf(p, 't') === TOTALS.t && countOf(p, 'o') === TOTALS.o], ['bulbs', countOf(p, 'b') === TOTALS.b], ['cogs', countOf(p, 'g') === TOTALS.g], ['pages', countOf(p, 'p') === TOTALS.p], ['all', foundOf(p) === TOTALS.all]].filter(([, ok]) => ok).map(([k]) => k);
 
 // ------------------------------------------------------------------------------- the lift, the jets, the crusher
 /**
@@ -957,13 +959,13 @@ function gate(run, line, key) {
   run.said.add(key);
   run.events.push({ type: 'gate', line });
 }
-/** A thing is taken: its bit, its event; one of the eight is held up (1.2 s), a page is read (its card, 6 s at most). */
+/** A thing is taken: its bit, its event; one of the eight is held up (1.2 s), a page or the tin opener is read (its card, 6 s at most). */
 function take(run, t) {
   setObject(run.p, t.room, t.k);
   run.lastFind = run.time;
   const kind = t.kind;
   if (kind >= '1' && kind <= '8') { run.hold.pause = 1.2; renew(run); }
-  else if (kind === 'p') { run.hold.read = 6; run.hold.readUp = true; }
+  else if (kind === 'p' || kind === 'o') { run.hold.read = 6; run.hold.readUp = true; } // (a page, the tin opener: read, as a card)
   else if (kind !== 'E') run.hold.take = 0.4;
   const nth = countOf(run.p, kind) - 1; // (tins, bulbs and cogs say the next line of their list)
   run.events.push({ type: 'take', thing: t, kind, nth, found: foundOf(run.p) }, { type: 'save' });
