@@ -544,9 +544,9 @@ export const VILLAGE = {
 // (`hall`, `pavilions`: where the buildings of a village stand on its shelf — [right, towards the valley] from
 // its middle — and their half sizes; nothing grows under them)
 export const SKY = {
-  count: 50, pad: 12.5, apart: 64, gate: { x: -110.5, z: -39, yaw: -1.2 },
+  count: 50, pad: 12.5, apart: 64, gate: { x: -155, z: -58, yaw: 1.31 },
   hall: { x: 0, z: -8.1, hw: 3.2, hl: 1.9 }, pavilions: [{ x: -7.0, z: -1.6, h: 2.35 }, { x: 7.0, z: -1.6, h: 2.35 }],
-}; // (the gate: on the lawn by the lane, on the way from the arrival to the mill)
+}; // (the gate: in the meadow of cornflowers west of the lane, by the arrival, turned towards its banner)
 
 // ---------------------------------------------------------------------------
 // Games and dangers

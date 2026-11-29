@@ -2580,7 +2580,14 @@ async function boot() {
       me.size = SIZE_SCALE[look.size];
       if (player.jetWait) {
         // (the light jetpack was asked for too soon: how long it still needs)
-        if (mode === 'walk' && !fair.session && state.time - (app.toldWait || -99) > 1.5) { app.toldWait = state.time; hud.note(`The Jetpack Lite is getting its breath back: ${Math.ceil(player.jetWait)} s.`, 2200); audio.play('miss', { volume: 0.4 }); }
+        // — and, under it, to whoever has not got the real one and could buy it: what the real one does (no waiting:
+        // its tank fills again at every landing; it climbs some 11 m where the light one lifts 3), and its price
+        if (mode === 'walk' && !fair.session && state.time - (app.toldWait || -99) > 1.5) {
+          app.toldWait = state.time;
+          const sell = shop.open && !shop.owns('jetpack');
+          hud.note(`The Jetpack Lite is getting its breath back: ${Math.ceil(player.jetWait)} s.${sell ? `\nGet the Jetpack: unlimited and 3× higher — ${price(itemOf('jetpack')?.price || 3000)}, yours for life! (O: the shop)` : ''}`, sell ? 4200 : 2200);
+          audio.play('miss', { volume: 0.4 });
+        }
         player.jetWait = 0;
       }
       if (player.noJet) {

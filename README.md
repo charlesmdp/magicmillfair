@@ -467,7 +467,7 @@ eleventh medallion: the **mushroom cloud**, of light too, for those who found ev
   open"; **open**, everything. `?sky=1` at the end of the address shows them ahead of time to the
   administrator — whose key the server checks — and on a development page. The large map writes the names
   of the villages, and their prices only if `mapPrices` says so)*: step up to the Sky Gate — the
-  stone ring on the lawn between the arrival and the mill — and choose one of fifty villages perched on
+  stone ring in the meadow of cornflowers west of the arrival, turned towards its banner — and choose one of fifty villages perched on
   the mountains: you are carried there, facing the valley. The ring of each village leads back, or on to another village. A village that nobody has taken
   yet says so on its sign, with its price; step up to its board to hire it (see *Sky villages for hire*).
 - **Listening**: every place has its sound — the surf on the beach and the water lapping under the pier, the
