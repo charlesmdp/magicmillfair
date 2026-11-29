@@ -14,9 +14,9 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, originOf, newRun, advance, use, stripOf, bitsOf, gearOf, foundOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS } from './rules.js';
+import { ROOMS, ROOM_PX, originOf, newRun, advance, use, stripOf, bitsOf, gearOf, foundOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt } from './rules.js';
 import { tellOf } from './wire.js';
-import { drawScene, drawMap, drawSkyline, text, bubble, ability, INK } from './draw.js';
+import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { Watching } from './Watching.js';
 import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
@@ -36,6 +36,8 @@ export const MARQUEE = { x: -49.5, z: -13, yaw: Math.atan2(-Math.SQRT1_2, -Math.
 export const WINCH = { x: -43.5, z: -14 };
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
+/** What a hazard sounds like (its kind: rules' HAZARD): acid fizzes, a live rail sparks, water shorts, steam hisses, the crusher bangs. */
+const HURT_SOUND = { [HAZARD.acid]: 'splash', [HAZARD.shards]: 'fail', [HAZARD.water]: 'splash', [HAZARD.steam]: 'squirt', [HAZARD.dark]: 'miss', [HAZARD.jet]: 'squirt', [HAZARD.crusher]: 'bang' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
@@ -255,7 +257,7 @@ export class Under {
     const touch = ov.touch;
     let bot = null, lastSave = 0, leaving = false;
     const said = { room: 0, first: run.first, region: null, regionAt: 0, gate: null, gateAt: 0, took: null, tookAt: 0, card: null };
-    const view = { room: run.room, from: -1, at: -1, dx: 0, dy: 0 };
+    const view = { room: run.view, from: -1, at: -1, dx: 0, dy: 0 }; // (the room shown: the rules' view, which follows the robot's middle with 2 px of hysteresis)
     const write = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveOf(run))); } catch { /* no storage */ } };
     const onHide = () => write();
     addEventListener('pagehide', onHide);
@@ -276,7 +278,13 @@ export class Under {
       if (e.type === 'save') { const t = performance.now(); if (t - lastSave > 400) { lastSave = t; write(); } }
       else if (e.type === 'room') { said.room = performance.now(); said.first = !!e.first; if (e.region) { said.region = e.region; said.regionAt = performance.now(); } }
       else if (e.type === 'gate') { said.gate = GATE_LINES[e.line]; said.gateAt = performance.now(); }
-      else if (e.type === 'hurt') io.play(e.kind === 1 ? 'splash' : 'fail', { volume: 0.45 });
+      else if (e.type === 'hurt') io.play(HURT_SOUND[e.kind] || 'fail', { volume: 0.45 });
+      else if (e.type === 'use') io.play(e.what === 'dig' ? 'whack' : e.what === 'plant' ? 'gulp' : 'press', { volume: 0.35 }); // (the crank's ratchet, a dig, a seed)
+      else if (e.type === 'open') io.play(e.what === 'door' ? 'click' : 'checkpoint', { volume: 0.4 });
+      else if (e.type === 'grown') io.play('boost', { volume: 0.3 });
+      else if (e.type === 'lift') io.play(e.moving ? 'start' : 'land', { volume: 0.3 });
+      else if (e.type === 'cage') io.play('teleport', { volume: 0.4 });
+      else if (e.type === 'end') { said.card = 'end'; ov.card({ kind: 'THE FAIR — MAIN SUPPLY', text: WORDS.heart, dark: true }, 7500); io.play('victory'); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
       else if (e.type === 'take') {
         said.took = e.kind; said.tookAt = performance.now();
@@ -318,7 +326,8 @@ export class Under {
         const inputOf = (r) => {
           if (session.auto) return bot.input(r);
           const inp = ov.input();
-          if (inp.pressUp && r.b.mode !== 'ladder' && r.hold.read <= 0) use(r); // (↑ by something: read it, crank it, dig it…)
+          // (↑ by something: read it, crank it, dig it, plant it… — on a ladder too: B3's floor hatch is cranked from D2's ladder under it)
+          if (inp.pressUp && r.hold.read <= 0) use(r);
           return inp;
         };
         const events = advance(run, now, inputOf);
@@ -329,11 +338,21 @@ export class Under {
         if (said.card === 'read' && run.hold.read <= 0) { said.card = null; ov.card(null); }
         if (run.b.ground && !wasGround && wasVy > 120) io.play('land', { volume: 0.25 });
         else if (!run.b.ground && wasGround && run.b.vy < -100) io.play('jump', { volume: 0.3 });
+        if (run.b.umb && !said.umb) io.play('flap', { volume: 0.3 }); // (the umbrella opens)
+        if (run.b.mode === 'hang' && said.mode !== 'hang') io.play('hit', { volume: 0.3 }); // (the magnets clank on the iron)
+        if (run.b.mode === 'swim' && said.mode !== 'swim' && said.mode) io.play('splash', { volume: 0.3 });
+        said.umb = run.b.umb; said.mode = run.b.mode;
+        // the counter: it ticks 1 + 15·(1 − d/96)² a second for the nearest thing buried; within reach, "↑ Dig"
+        if (gearOf(run.p) & GEAR.geiger) {
+          const g = (said.geiger = geigerAt(run.b, run.p));
+          if (g) { said.tick = (said.tick || 0) + g.rate * Math.min(0.1, dt); if (said.tick >= 1) { said.tick -= Math.floor(said.tick); io.play('tick', { volume: g.dig ? 0.22 : 0.12, rate: g.dig ? 1.4 : 1 }); } }
+          if (g?.dig && !said.digShown) { said.digShown = true; ov.line(touch ? '▲ Dig' : '↑ Dig', 1800); } else if (!g?.dig) said.digShown = false;
+        } else said.geiger = null;
         if (run.up) leaveNow();
         // the robot, held in the shaft under the cage
         pl.pos.set(L.x, this.padY - L.shaft, L.z); pl.vel?.set(0, 0, 0);
         pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
-        const R = ROOMS[run.room];
+        const R = ROOMS[run.view];
         session.line = `${TITLE} · ${R ? R.name : ''} · ${foundOf(run.p)} of ${TOTALS.all}`;
         if (ov.mode === 'play') this._draw(run, view, said, now);
       },
@@ -371,9 +390,9 @@ export class Under {
   /** One's own picture: the room (sliding to the next), the robot, what it says, the cards. */
   _draw(run, view, said, now) {
     const ctx = this.overlay.ctx, app = this.app, t = performance.now();
-    if (run.room !== view.room && run.room >= 0) {
-      const a = ROOMS[view.room]?.cell, b = ROOMS[run.room].cell;
-      view.from = view.room; view.room = run.room; view.at = t;
+    if (run.view !== view.room && run.view >= 0) {
+      const a = ROOMS[view.room]?.cell, b = ROOMS[run.view].cell;
+      view.from = view.room; view.room = run.view; view.at = t;
       view.dx = a ? Math.sign(b.c - a.c) : 0; view.dy = a ? Math.sign(b.r - a.r) : 0;
       if (Math.abs(b.c - (a?.c ?? b.c)) + Math.abs(b.r - (a?.r ?? b.r)) !== 1) view.at = -1; // (put back in another room: no slide)
     }
@@ -403,9 +422,11 @@ export class Under {
     view.met = met;
     const lamps = [...(gear & GEAR.lamp ? [{ x: me.x, y: me.y - 9 }] : []), ...others.lamps];
     if (k < 1 && view.from >= 0) {
-      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H });
-      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H });
-    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps });
+      drawScene(ctx, { room: view.from, bits: bitsOf(run.p, view.from), t: now, robots: [], ox: -view.dx * e * W, oy: -view.dy * e * H, lift: run.lift.y });
+      drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, ox: view.dx * (1 - e) * W, oy: view.dy * (1 - e) * H, lift: run.lift.y });
+    } else drawScene(ctx, { room: view.room, bits: bitsOf(run.p, view.room), t: now, robots: [...others.robots, me], lamps, lift: run.lift.y });
+    // the counter's needle, top right, while it is held (§5: a needle in the frame shows its ticks too)
+    if (gear & GEAR.geiger) geigerDial(ctx, W - 22, 3, said.geiger);
     for (const d of J.dust) { ctx.fillStyle = `rgba(196, 160, 120, ${Math.min(1, d.life * 4)})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1); }
     if (shook) ctx.restore();
     for (const o of others.robots) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
