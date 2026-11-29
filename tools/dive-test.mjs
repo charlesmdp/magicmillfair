@@ -109,8 +109,9 @@ try {
   await page.waitForFunction(() => window.__mmf && window.__mmf.input.enabled, null, { timeout: 60000 });
   const frames = (n) => page.evaluate((n) => new Promise((res) => { const app = window.__mmf, t = app.frames + n; const tick = () => (app.frames >= t ? res() : requestAnimationFrame(tick)); tick(); }), n);
   await frames(4);
-  const off = await page.evaluate(() => { const a = window.__mmf, u = a.world.water.materials.sea.uniforms; return { group: !!a.world.scene.getObjectByName('dive'), app: !!a.dive, wrapped: Object.hasOwn(a.interact, 'update') || Object.hasOwn(a.rig, 'update') || Object.hasOwn(a.world.ripples, 'trail'), zones: a.world.zones.length, circles: a.world.collision.circles.length, platforms: a.world.collision.platforms.length, seats: a.world.seats.length, noFly: a.world.noFly.length, fog: [u.uFogParams.value.x, u.uFogParams.value.y, u.uFogColor.value.r, u.uFogColor.value.g, u.uFogColor.value.b] }; });
+  const off = await page.evaluate(() => { const a = window.__mmf, u = a.world.water.materials.sea.uniforms; return { group: !!a.world.scene.getObjectByName('dive'), app: !!a.dive, wrapped: Object.hasOwn(a.interact, 'update') || Object.hasOwn(a.rig, 'update') || Object.hasOwn(a.world.ripples, 'trail'), zones: a.world.zones.length, circles: a.world.collision.circles.length, platforms: a.world.collision.platforms.length, seats: a.world.seats.length, noFly: a.world.noFly.length, fog: [u.uFogParams.value.x, u.uFogParams.value.y, u.uFogColor.value.r, u.uFogColor.value.g, u.uFogColor.value.b], relics: a.world.games.relics.list.length, count: document.querySelector('.pill.relics .n')?.textContent }; });
   check('with its switch off — as the game is delivered — nothing of it is in the world, and nothing of the game is wrapped', !off.group && !off.app && !off.wrapped);
+  check('off: the relics of the world before are the thirty, the helmet is not among them', off.relics === 30 && off.count === '0 / 30', { relics: off.relics, count: off.count });
   check('… and nothing of it was asked for: not a byte of it is loaded', !asked.some((u) => OURS.test(u)), `${asked.length} requests, none for it`);
   // (a swimmer in deep water is not offered anything, as ever)
   const plain = await page.evaluate(() => { const a = window.__mmf, { player, input } = a; player.teleport(170, 40, 0); for (let f = 0; f < 240; f++) player.update(1 / 60, 0, true); a.interact.update(true); return { swimming: player.swimming, y: player.pos.y, actions: a.interact.actions.length, prompt: a.hud.prompts[0]._text || null }; });
@@ -208,6 +209,9 @@ try {
   await B('press');
   const said = await page.evaluate(() => window.__mmf.hud.noteEl.textContent);
   check('by the helmet the prompt says "Look at the diving helmet", and it has its word to say', o.label === 'Look at the diving helmet' && /A diving helmet, from before/.test(said), said.slice(0, 60) + '…');
+  // (the owner's wish: the helmet is the thirty-first relic of the world before, while the dive is on)
+  const relic = await page.evaluate(() => ({ all: window.__mmf.world.games.relics.list.length, kept: (localStorage.getItem('mmf.relics') || '').split(','), count: document.querySelector('.pill.relics .n')?.textContent, card: document.querySelector('.relic-card .pips')?.children.length ?? null }));
+  check('… and it is the thirty-first relic of the world before: counted with the thirty ("Relic 1 of 31"), kept in this browser', relic.all === 31 && relic.kept.includes('helmet') && / — Relic 1 of 31\.$/.test(said) && relic.count === '1 / 31', { ...relic, tail: said.slice(-22) });
   // (the log: a seat of the game)
   const log = await page.evaluate(() => { const a = window.__mmf, s = a.world.seats[a.world.seats.length - 1]; return [s.x, s.z]; });
   s = await B('walk', [log], { run: false, reach: 0.9 });

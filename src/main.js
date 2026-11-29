@@ -1473,39 +1473,49 @@ async function boot() {
   };
   {
     // thirty things left over from the world before (zones/games/Relics.js): looked at, each has a word to say —
-    // and which ones were looked at is remembered, to say when all of them were
-    const relics = world.games.relics, seen = new Set((store.get('mmf.relics') || '').split(',').filter((id) => relics.list.some((q) => q.id === id)));
+    // and which ones were looked at is remembered, to say when all of them were. An extra may add one where it builds
+    // (`app.addRelic`: the diving helmet of the cave under the sea is the thirty-first while the dive is on); what was
+    // found of a relic that is not there today stays remembered, and counts again the day it is back
+    const relics = world.games.relics, seen = new Set((store.get('mmf.relics') || '').split(',').filter(Boolean));
+    const found = () => relics.list.reduce((n, q) => n + (seen.has(q.id) ? 1 : 0), 0);
     world.actionSources.unshift((p) => { // (before the flowers at its foot)
       const q = relics.near(p.pos.x, p.pos.z);
-      if (!q || Math.abs(p.pos.y - q.y) > 2.5) return null;
+      if (!q || Math.abs(p.pos.y - q.y) > (q.dy ?? 2.5)) return null;
       return { label: `Look at ${q.label}`, run: () => {
         const first = !seen.has(q.id), all = relics.list.length;
         seen.add(q.id);
-        if (first) { store.set('mmf.relics', [...seen].join(',')); hud.setMushroom(seen.size, all); hud.relicFound(seen.size, all); }
-        hud.note(`${q.text}${!first ? '' : seen.size >= all ? ` — That was the last of the ${all} relics of the world before. Now you know — and the mushroom cloud is yours: in the emotes (T).` : ` — Relic ${seen.size} of ${all}.`}`, 12000);
+        const n = found();
+        if (first) { store.set('mmf.relics', [...seen].join(',')); hud.setMushroom(n, all); hud.relicFound(n, all); }
+        hud.note(`${q.text}${!first ? '' : n >= all ? ` — That was the last of the ${all} relics of the world before. Now you know — and the mushroom cloud is yours: in the emotes (T).` : ` — Relic ${n} of ${all}.`}`, 12000);
         audio.play('tick');
         // (the last one found: the cloud goes up at once — and from now on whenever they like)
-        if (first && seen.size >= all) { rank.play('mushroom', me.root); audio.play('boom', { volume: 0.5, rate: 1.7 }); audio.play('victory'); presence?.sendEmote(MUSHROOM); }
+        if (first && n >= all) { rank.play('mushroom', me.root); audio.play('boom', { volume: 0.5, rate: 1.7 }); audio.play('victory'); presence?.sendEmote(MUSHROOM); }
       } };
     });
-    hud.setMushroom(seen.size, relics.list.length);
+    hud.setMushroom(found(), relics.list.length);
+    /** One more relic, from an extra: { id, label, text, x, y, z, r (m), dy (how far above or below it one may stand; 2.5 m), deep (under the sea) }. */
+    app.addRelic = (q) => {
+      if (!q || relics.list.some((r) => r.id === q.id)) return;
+      relics.list.push(q);
+      hud.setMushroom(found(), relics.list.length);
+    };
     // (how many there are, and that they are worth finding: said by the small count at the top left when it is
     // pressed — and once to whoever arrives, a few seconds after the gate, for as long as some are still to be
     // found: see `relicsHello`. What the bonus is, is not said: the owner wants it kept for who earns it)
     const relicsWord = () => {
-      const all = relics.list.length, n = seen.size;
+      const all = relics.list.length, n = found(), sea = relics.list.some((q) => q.deep);
       return n >= all ? `You have found the ${all} relics of the world before: the mushroom cloud is yours, in the emotes (T).`
-        : `☢ ${all} relics of the world before are hidden all over the oasis — things that do not belong here: by the paths, on the pier and under it, on the islands, in the caves. Walk up to one and look at it. ${n ? `You have found ${n} of ${all}` : 'Find them all'}: whoever finds every one earns a bonus that sets them truly apart from everybody else.`;
+        : `☢ ${all} relics of the world before are hidden all over the oasis — things that do not belong here: by the paths, on the pier and under it, on the islands, in the caves${sea ? ' — one of them even under the sea' : ''}. Walk up to one and look at it. ${n ? `You have found ${n} of ${all}` : 'Find them all'}: whoever finds every one earns a bonus that sets them truly apart from everybody else.`;
     };
     hud.on('relics', () => hud.note(relicsWord(), 11000));
-    app.relicsHello = () => { if (seen.size < relics.list.length && state.mode === 'walk' && !fair.session && !player.driver) hud.note(relicsWord(), 11000); };
+    app.relicsHello = () => { if (found() < relics.list.length && state.mode === 'walk' && !fair.session && !player.driver) hud.note(relicsWord(), 11000); };
     // the mushroom cloud of those who found them all, made of light like the animals, in their ring over their head —
     // the flash, the stem that rises drum by drum, the cap whose rim rolls, the embers (player/RankAnimals.js) —, and
     // a small boom; everybody near sees it (its tile is the last of the animals of light, in the emotes)
     let cloudAt = -10;
     app.mushroom = () => {
       if (state.mode !== 'walk' || player.dead || fair.session) return;
-      if (seen.size < relics.list.length) { hud.note(`The mushroom cloud is for those who found the ${relics.list.length} relics of the world before: you have found ${seen.size}. Look for what does not belong here.`, 7000); return; }
+      if (found() < relics.list.length) { hud.note(`The mushroom cloud is for those who found the ${relics.list.length} relics of the world before: you have found ${found()}. Look for what does not belong here.`, 7000); return; }
       if (state.time - cloudAt < 5) return; // (one at a time: it lasts five seconds)
       cloudAt = state.time;
       rank.play('mushroom', me.root);

@@ -149,9 +149,12 @@ export async function attach(app) {
     interact.actions.unshift(a);
     hud.setPrompt(0, a.label); hud.setPrompt(1, interact.actions[1]?.label || null);
   };
-  // on the strand: the helmet has a word to say, as the relics of the world before do (it is not one of the thirty)
+  // on the strand: the helmet — the thirty-first relic of the world before while the dive is on (the owner's wish,
+  // 29 Nov 2026): the game counts it with the thirty (app.addRelic: looked at from within 2.2 m, as before, and no
+  // further than 1.5 m above or below it — never from the sea over the cave); a game without the relics lets it speak
   const [hx, hz] = toWorld(place.helmet.u, place.helmet.w);
-  world.actionSources.unshift((p) => ((p.pos.x - hx) ** 2 + (p.pos.z - hz) ** 2 < 2.2 * 2.2 && Math.abs(p.pos.y - place.helmet.y) < 1.5 ? { label: `Look at ${HELMET.label}`, run: () => { hud.note(HELMET.text, 14000); app.audio?.play('tick'); } } : null));
+  if (app.addRelic) app.addRelic({ id: 'helmet', label: HELMET.label, text: HELMET.text, x: hx, y: place.helmet.y, z: hz, r: 0.3, dy: 1.5, deep: true });
+  else world.actionSources.unshift((p) => ((p.pos.x - hx) ** 2 + (p.pos.z - hz) ** 2 < 2.2 * 2.2 && Math.abs(p.pos.y - place.helmet.y) < 1.5 ? { label: `Look at ${HELMET.label}`, run: () => { hud.note(HELMET.text, 14000); app.audio?.play('tick'); } } : null));
 
   // ---------------------------------------------------------------------------------------------- the camera
   // How far an eye can stand back from `f` the way (dx, dy, dz) without the rock or the bed between: up to `want`.
