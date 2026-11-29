@@ -118,6 +118,8 @@ const ROBIN = 'Robin', PLACE = {
   plaque: 'a plaque for a companion, at the feet of the golden dog (no. 12)', wall: 'a plaque for a companion, on the wall of the companions by the golden dog (no. 80)',
 };
 const BUYER = 'The address of their account — or, for a buyer without an account, the address they gave at the payment (asked of Stripe for this message, and kept nowhere).';
+/** The day a made-up Game Pass ends, in the cases of the message that says it is stopped. */
+const STOPS = Date.UTC(2027, 2, 12, 9);
 const TOO_OLD = 'This payment is too old to be refunded.';
 const notice = (site, what, name = ROBIN) => [site, name, { contact: LEGAL.contact, ...what }];
 export const ABOUT = {
@@ -141,15 +143,27 @@ export const ABOUT = {
       { id: 'unpriced', name: 'Rare — when the price is not known', args: (site) => [site, ROBIN, { perks: PASS.perks, cents: 0 }] },
     ],
   },
+  passStop: {
+    name: 'The Game Pass stopped', when: 'Once, when the Game Pass is stopped — by its holder on Stripe\'s page ("Look after it" in the item shop), or by you in Stripe: when it is stopped to end with the month paid for (Stripe says so at once — if its webhook has the event customer.subscription.updated: see the README), or else when it ends (stopped at once, a new month that could not be paid, or otherwise). Never for a gift, a room or a place.', to: BUYER,
+    forms: [
+      { id: 'stopped', name: 'Stopped — it lasts to the end of the month paid for', args: (site) => [site, ROBIN, { why: 'stopped', until: STOPS }] },
+      { id: 'now', name: 'Stopped at once', args: (site) => [site, ROBIN, { why: 'now' }] },
+      { id: 'unpaid', name: 'Ended — the payment of a new month could not be taken', args: (site) => [site, ROBIN, { why: 'unpaid' }] },
+      { id: 'ended', name: 'Ended otherwise (a dispute, or Stripe gave no reason)', args: (site) => [site, ROBIN, { why: 'ended' }] },
+      { id: 'guest', name: 'To a buyer without an account (stopped)', args: (site) => [site, '', { why: 'stopped', until: STOPS }] },
+      { id: 'undated', name: 'Rare — stopped, when Stripe did not say the day it ends', args: (site) => [site, ROBIN, { why: 'stopped' }] },
+    ],
+  },
   sponsor: {
     name: 'Thanks to a sponsor', when: 'Once, when somebody pays for a sponsor\'s place, or for a plaque.', to: BUYER,
     forms: [
-      { id: 'month', name: 'A place paid by the month', args: (site) => [site, ROBIN, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true }] },
-      { id: 'bid', name: 'The panel of a game, won with a bid', args: (site) => [site, ROBIN, { place: PLACE.board, cents: 4000, auction: true }] },
       { id: 'life', name: 'A place bought for good', args: (site) => [site, ROBIN, { place: PLACE.hut, cents: PRICES.hutLife, life: true }] },
+      { id: 'bid', name: 'The panel of a game, won with a bid', args: (site) => [site, ROBIN, { place: PLACE.board, cents: 4000, auction: true }] },
       { id: 'plaque', name: 'A plaque at the feet of the golden dog', args: (site) => [site, ROBIN, { place: PLACE.plaque, cents: PRICES.plaque, plaque: true }] },
       { id: 'wall', name: 'A plaque on the wall of the companions', args: (site) => [site, ROBIN, { place: PLACE.wall, cents: PRICES.plaque, plaque: true, wall: true }] },
-      { id: 'guest', name: 'To a buyer without an account', args: (site) => [site, '', { place: PLACE.gondola, cents: PRICES.gondola, monthly: true }] },
+      { id: 'guest', name: 'To a buyer without an account', args: (site) => [site, '', { place: PLACE.hut, cents: PRICES.hutLife, life: true }] },
+      // (sold for good only now: what was paid by the month is no longer bought — a payment page opened before the change may still be)
+      { id: 'month', name: 'Rare — a place paid by the month (a payment page opened before places were sold for good only)', args: (site) => [site, ROBIN, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true }] },
     ],
   },
   sponsorNotice: {
@@ -164,8 +178,9 @@ export const ABOUT = {
       { id: 'topFirst', name: 'The big panel went to another — as much would take it back', args: (site) => notice(site, { kind: 'top', place: 'Mostly Up', cents: 5000, first: true }) },
       { id: 'down', name: 'A panel taken down — the bid given back', args: (site) => notice(site, { kind: 'down', place: PLACE.board, cents: 4000, refunded: true }) },
       { id: 'downKept', name: 'A panel taken down — the money kept', args: (site) => notice(site, { kind: 'down', place: PLACE.board, cents: 4000 }) },
-      { id: 'downMonth', name: 'A place paid by the month taken down — the month given back', args: (site) => notice(site, { kind: 'down', place: PLACE.gondola, monthly: true, refunded: true }) },
-      { id: 'downStopped', name: 'A place paid by the month taken down — nothing more charged', args: (site) => notice(site, { kind: 'down', place: PLACE.gondola, monthly: true }) },
+      { id: 'downMonth', name: 'A place held by the month since before taken down — the month given back', args: (site) => notice(site, { kind: 'down', place: PLACE.gondola, monthly: true, refunded: true }) },
+      { id: 'downStopped', name: 'A place held by the month since before taken down — nothing more charged', args: (site) => notice(site, { kind: 'down', place: PLACE.gondola, monthly: true }) },
+      { id: 'downLife', name: 'A place bought for good taken down — the money given back', args: (site) => notice(site, { kind: 'down', place: PLACE.hut, cents: PRICES.hutLife, refunded: true }) },
       { id: 'downPlaque', name: 'A plaque taken down — the money given back', args: (site) => notice(site, { kind: 'down', place: PLACE.plaque, cents: PRICES.plaque, plaque: true, refunded: true }) },
       { id: 'refunded', name: 'Refunded after all, from the back office', args: (site) => notice(site, { kind: 'refunded', place: PLACE.board, cents: 4000 }) },
       { id: 'guest', name: 'To a buyer without an account (outbid)', args: (site) => notice(site, { kind: 'outbid', place: PLACE.board, cents: 4000, refunded: true }, '') },
@@ -175,12 +190,12 @@ export const ABOUT = {
   ownerSale: {
     name: 'To you: a new sponsor', when: 'Each time a sponsor\'s place or a plaque is paid for — and when you press “Send a test” under Sponsors.', to: 'You, at the address saved under Sponsors (“E-mail me each new sponsor at”).',
     forms: [
-      { id: 'month', name: 'A place paid by the month', args: (site) => [site, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true, account: ROBIN }] },
-      { id: 'bid', name: 'The panel of a game, won with a bid — by a guest', args: (site) => [site, { place: PLACE.board, cents: 4000, auction: true }] },
       { id: 'life', name: 'A place bought for good', args: (site) => [site, { place: PLACE.hut, cents: PRICES.hutLife, life: true, account: ROBIN }] },
+      { id: 'bid', name: 'The panel of a game, won with a bid — by a guest', args: (site) => [site, { place: PLACE.board, cents: 4000, auction: true }] },
       { id: 'plaque', name: 'A plaque', args: (site) => [site, { place: PLACE.plaque, cents: PRICES.plaque, plaque: true, account: ROBIN }] },
-      { id: 'lost', name: 'Paid for, but somebody had the place already', args: (site) => [site, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true, account: ROBIN, lost: true }] },
+      { id: 'lost', name: 'Paid for, but somebody had the place already', args: (site) => [site, { place: PLACE.hut, cents: PRICES.hutLife, life: true, account: ROBIN, lost: true }] },
       { id: 'test', name: 'The test (“Send a test”, under Sponsors)', args: (site) => [site, { test: true }] },
+      { id: 'month', name: 'Rare — a place paid by the month (a payment page opened before places were sold for good only)', args: (site) => [site, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true, account: ROBIN }] },
     ],
   },
   ownerRefund: {
@@ -190,12 +205,12 @@ export const ABOUT = {
       { id: 'raised', name: 'Given back — its holder raised their own bid', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'raised' }] },
       { id: 'late', name: 'Given back — a bid that came too late', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'late' }] },
       { id: 'down', name: 'Given back — a panel taken down', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'down' }] },
-      { id: 'downMonth', name: 'Given back — the month of a place taken down', args: (site) => [site, { cents: PRICES.gondola, place: PLACE.gondola, reason: 'down', monthly: true }] },
+      { id: 'downMonth', name: 'Given back — the month of a place held by the month since before, taken down', args: (site) => [site, { cents: PRICES.gondola, place: PLACE.gondola, reason: 'down', monthly: true }] },
       { id: 'later', name: 'Given back from the back office', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'later' }] },
       { id: 'credit', name: 'Given back — but its invoice still wants a credit note', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'outbid', uncredited: 'Credit notes cannot be made just now.' }] },
       { id: 'failed', name: 'Stripe refused to give it back', args: (site) => [site, { cents: 4000, place: PLACE.board, reason: 'outbid', ok: false, error: TOO_OLD }] },
-      { id: 'failedMonth', name: 'Stripe refused to give a month back', args: (site) => [site, { cents: PRICES.gondola, place: PLACE.gondola, reason: 'down', monthly: true, ok: false, error: TOO_OLD }] },
-      { id: 'unstopped', name: 'A subscription Stripe would not stop', args: (site) => [site, { place: PLACE.gondola, monthly: true, unstopped: true, asked: false, error: 'This subscription cannot be cancelled just now.' }] },
+      { id: 'failedMonth', name: 'Stripe refused to give a month back (a place held by the month since before)', args: (site) => [site, { cents: PRICES.gondola, place: PLACE.gondola, reason: 'down', monthly: true, ok: false, error: TOO_OLD }] },
+      { id: 'unstopped', name: 'A subscription Stripe would not stop (a place held by the month since before)', args: (site) => [site, { place: PLACE.gondola, monthly: true, unstopped: true, asked: false, error: 'This subscription cannot be cancelled just now.' }] },
       { id: 'unstoppedAsked', name: 'A subscription Stripe would not stop — its month was to be given back', args: (site) => [site, { place: PLACE.gondola, monthly: true, unstopped: true, error: 'This subscription cannot be cancelled just now.' }] },
       { id: 'unknown', name: 'Rare — when the sum, the place or Stripe\'s reason is not known', args: (site) => [site, { reason: 'later', ok: false }] },
       { id: 'unplaced', name: 'Rare — a subscription not stopped, for a place that is not known', args: (site) => [site, { unstopped: true }] },
@@ -204,6 +219,7 @@ export const ABOUT = {
 };
 /** What the builders call the case they made (mail.js: `form`), in a few words, for the list of what left. */
 const CASES = {
+  passStop: { stopped: 'stopped — it lasts to the end of the month', now: 'stopped at once', unpaid: 'a month not paid', ended: 'ended' },
   sponsor: { plaque: 'a plaque' },
   ownerSale: { plaque: 'a plaque', lost: 'paid, but not given', test: 'the test' },
   sponsorNotice: { outbid: 'outbid', late: 'a bid too late', top: 'the big panel', down: 'taken down', refunded: 'refunded' },

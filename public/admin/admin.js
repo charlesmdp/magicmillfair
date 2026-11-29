@@ -77,7 +77,7 @@
     newsBoards: ['The boards of what is new', 'On: three wooden boards by the poppy field say what changed lately (src/app/news.js). Off: they are taken away, posts and roofs with them — at once, in every browser, without a refresh.'],
     plaqueWall: ['The wall of the companions', 'On: 324 more plaques (no. 73 to 396), $20 each, paid once, on four wooden galleries in the cliff round the golden dog, and a library stair up to them. Off: none of it — the 72 plates round the plinth stay; the plates already paid for are kept, and come back with it. Without a refresh, either way.'],
     sky: ['The sky villages', 'Hidden: nothing of them. Soon: their gate is there, closed. Open: everything.'],
-    userRooms: ['Rooms made by players', 'Off: nothing of them — no card in the shop, no path that answers. On: an account can buy a room of its own ($59 a month): reached by its link only, fifty visitors, a password if its owner wants one, its own boards of scores.'],
+    userRooms: ['Rooms made by players', 'Off: nothing of them — no card in the shop, no path that answers. On: an account can buy a room of its own ($199, once, for good): reached by its link only, fifty visitors, a password if its owner wants one, its own boards of scores.'],
     freeRooms: ['Rooms by address', 'Off: only the common rooms exist (you still get in anywhere). On: any name written in the address (?room=a-name) is a room of its own, free.'],
     dive: ['Diving, and a secret cave under the sea', 'On: where the water is deep a swimmer can go under and swim freely — the sea is seen from below, with its weed and its fish — and somewhere under the bay a cave is to be found. Off: nothing of it is loaded or drawn.'],
     weapons: ['Toy weapons', 'On: anybody can draw a toy — a cork gun, a spark zapper (the C key, or a button on a phone) — and fire at the other robots: one that is hit falls as after a strange mushroom, stands again where it fell, and is out of reach for a few seconds. Nothing happens in a game, in a cave, in The Sanctuary or by the mill.'],
@@ -311,14 +311,15 @@
       const acts = [];
       // (nothing is given back by itself: the owner decides — at once, or later from the list of refunds)
       const take = (refund) => async () => {
-        if (!confirm(refund ? 'Take this down and give the money back?' : s.sub ? 'Take this down? Its subscription stops: nothing more is charged. What was paid is kept.' : s.bid ? 'Take this down? The money is kept — you can still give it back afterwards, from the list of refunds below.' : 'Take this down?')) return;
+        if (!confirm(refund ? 'Take this down and give the money back?' : s.sub ? 'Take this down? Its subscription stops: nothing more is charged. What was paid is kept.' : s.pay ? 'Take this down? The money is kept — you can still give it back afterwards, from the list of refunds below.' : 'Take this down?')) return;
         const out = await api(`/api/sponsors?slot=${encodeURIComponent(id)}${refund ? '&refund=1' : ''}`, { method: 'DELETE' });
         if (said(out, `Taken down${out.body?.refunded ? ', refunded' : ''}${out.body?.stopped ? ', its subscription stopped' : ''}.`)) showSponsors();
       };
       // (what it was paid with, at Stripe — a place filled in by hand was not —: its invoices, for the owner)
       if (me.owner && s.by !== 'admin') acts.push(button('Invoices', 'ghost small', () => showInvoices(id)));
       acts.push(button('Take down', 'danger small', take(false)));
-      if ((s.bid || s.sub) && me.owner) acts.push(button('Take down and refund', 'ghost small', take(true)));
+      // (what can be given back: a bid, a place bought for good — its payment —, the month of a place held by the month)
+      if ((s.pay || s.sub) && me.owner) acts.push(button('Take down and refund', 'ghost small', take(true)));
       return acts;
     };
     for (const [id, s] of Object.entries(slots).sort((a, b) => (b[1].at || 0) - (a[1].at || 0))) {

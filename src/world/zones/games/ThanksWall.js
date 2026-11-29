@@ -194,10 +194,10 @@ export function drawThanks(ctx, w, h, bare, rows = [], info = {}, page = 0) {
   const ghosts = [];
   let list = rows;
   if (!rows.length) {
-    // nobody yet: three places to take, and how
+    // nobody yet: three places to take, and how (a gondola and the backdrop: bought once, for good)
     ghosts.push(invite,
-      { name: 'OR HERE', tagline: 'A gondola of the big wheel, in sight of the whole bay', where: 'AT THE STAND OF THE WHEEL', note: '', figure: info.open ? info.gondola || '' : '', unit: info.open && info.gondola ? 'a month' : '', logo: null },
-      { name: 'OR HERE', tagline: 'The whole backdrop of the shooting gallery', where: 'ON THE PIER', note: '', figure: info.open ? info.backdrop || '' : '', unit: info.open && info.backdrop ? 'a month' : '', logo: null });
+      { name: 'OR HERE', tagline: 'A gondola of the big wheel, in sight of the whole bay', where: 'AT THE STAND OF THE WHEEL', note: '', figure: info.open ? info.gondola || '' : '', unit: info.open && info.gondola ? 'for good' : '', logo: null },
+      { name: 'OR HERE', tagline: 'The whole backdrop of the shooting gallery', where: 'ON THE PIER', note: '', figure: info.open ? info.backdrop || '' : '', unit: info.open && info.backdrop ? 'for good' : '', logo: null });
   }
   const lay = LAYOUTS.find((l) => Math.max(rows.length, ghosts.length) <= l.max) || LAYOUTS[LAYOUTS.length - 1];
   const cells = lay.cols * lay.rows;

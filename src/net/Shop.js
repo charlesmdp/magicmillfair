@@ -26,13 +26,14 @@ export const price = (cents) => { const d = Math.floor(cents / 100), c = cents %
 export class Shop {
   constructor() {
     this.mode = null; // 'test' | 'live' when things are sold
-    this.prices = { tarp: 9900, gondola: 2900, hut: 1450, plaque: 2000, village: [], items: {}, auction: { start: 100, max: 1_000_000 } };
+    // (what the server says — server/catalog.js publicPrices; `…Life`: bought for good, the way places are sold)
+    this.prices = { tarp: 9900, tarpLife: 69900, gondola: 2900, gondolaLife: 19900, hut: 1450, hutLife: 9950, plaque: 2000, village: [], villageLife: [], items: {}, auction: { start: 100, max: 1_000_000 } };
     this.notes = []; // what happened while the visitor was away (outbid, refunded): said once
     this.owned = new Set();
     /** slot → { state: 'live' | 'taken', mine, title, subtitle, url, logo (an address), draft, pays: { amount, monthly, total } (cents: what its sponsor pays) } */
     this.slots = {};
     this.everything = false; // the administrator has it all
-    this.pass = null; // the Game Pass, while it is held: { since, gift?, until?, managed? }
+    this.pass = null; // the Game Pass, while it is held: { since, gift?, until?, managed?, stopped?, ends? } (stopped: it ends on `ends`, ms — 0: not said)
     this.trial = null; // { item, until }: what everybody has for a day after their first visit
     this.pk = ''; // Stripe's publishable key, where the payment form can be shown inside the game
     /** (item, secret) → true once the form is shown inside the game, false when it cannot be (set by the game). */
@@ -69,20 +70,23 @@ export class Shop {
   /** May this visitor use that item ('jetpack', 'hat:crown')? Theirs, or lent by the pass or the free day. Everything, while nothing is sold. */
   owns(item) { return this.has(item) || !!this.lent(item); }
 
-  /** What an item costs, in cents (a village: give its tier). */
+  /** What an item costs, in cents (a village: give its tier) — of a place, what a month of it was: see lifeCost, what it is sold for. */
   cost(item, tier = 0) { const type = item.split(':')[0]; return type === 'village' ? this.prices.village[tier] || 0 : this.prices.items?.[item] ?? this.prices[type] ?? 0; }
 
-  /** What the same thing costs bought for good, paid once, in cents — a gondola of the big wheel, a beach hut —; 0: it is only held by the month. */
-  lifeCost(item) { const type = item.split(':')[0]; return type === 'gondola' ? this.prices.gondolaLife || 0 : type === 'hut' ? this.prices.hutLife || 0 : 0; }
+  /**
+   * What a place costs bought for good, paid once, in cents — the backdrop, a gondola of the big wheel, a beach hut, a
+   * sky village (give its tier) —: the way they are sold; 0 for what has no such price (a plaque, the panel of a game).
+   */
+  lifeCost(item, tier = 0) { const type = item.split(':')[0]; return type === 'village' ? this.prices.villageLife?.[tier] || 0 : type === 'tarp' ? this.prices.tarpLife || 0 : type === 'gondola' ? this.prices.gondolaLife || 0 : type === 'hut' ? this.prices.hutLife || 0 : 0; }
 
   /** The least that can be bid for an auctioned place, in cents: what beats its sponsor, or the first bid. */
   least(slot) { return this.slots[slot]?.next || this.prices.auction?.start || 100; }
 
   /**
-   * Off to the payment (`bid`, in cents: for a place that is auctioned; `life`: bought for good, paid once,
-   * instead of by the month — a gondola, a room of one's own): Stripe's form inside the game where that can be,
-   * Stripe's own page otherwise. Resolves to an error to show when it could not be opened, to null otherwise
-   * (the form is up, or the page leaves).
+   * Off to the payment (`bid`, in cents: for a place that is auctioned; `life`: bought for good, paid once — the
+   * backdrop, a gondola, a beach hut, a village, a room of one's own: the only way they are sold): Stripe's form
+   * inside the game where that can be, Stripe's own page otherwise. Resolves to an error to show when it could not be
+   * opened, to null otherwise (the form is up, or the page leaves).
    */
   async buy(item, bid, life = false) {
     // (`gate`: what has to be settled before any payment — an account, for who has none: main.js. Refused: nothing happens.)
@@ -117,9 +121,10 @@ export class Shop {
     return res.ok && res.body ? res.body : null;
   }
 
-  /** Off to Stripe's page where the Game Pass is looked after — or stopped. Resolves to an error to show, or the page leaves. */
+  /** Off to Stripe's page where the Game Pass is looked after — stopped, or kept after all. Resolves to an error to show, or the page leaves. */
   async portal(what = '') {
-    // (`what`: 'room' — the subscription of one's own room, rather than the Game Pass)
+    // (`what`: 'room', or a place — the subscription of one's own room, of a place, held by the month since before —
+    // rather than the Game Pass)
     const res = await ask('api/portal', { method: 'POST', body: { device: deviceId(), ...(what && { what }) } });
     if (res.ok && res.body && /^https:\/\//.test(res.body.url || '')) { this.onLeave?.(what); window.location.assign(res.body.url); return null; }
     return res.body?.error || 'That page could not be opened.';

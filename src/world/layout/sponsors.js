@@ -15,8 +15,12 @@
 //
 // Until a village is taken it carries a made-up name and says so (`forHire`), with what it costs.
 //
-// What a village costs, per month, in US dollars: ten prices, the same number of villages at each. The
-// higher a village stands, the dearer it is (the five lowest at the first price, the five highest at the last).
+// What a village costs, in US dollars: ten prices, the same number of villages at each. The higher a village
+// stands, the dearer it is (the five lowest at the first price, the five highest at the last). A village is
+// sold for good, paid once: VILLAGE_LIFE_PRICES — the owner changes them here (the server sells at these, and
+// the signs say them). VILLAGE_PRICES is what one cost by the month, when villages were hired that way: it is
+// still what a village held by the month since then is counted at (the wall of thanks, the list of the sales).
+export const VILLAGE_LIFE_PRICES = [129, 349, 699, 1399, 3499, 6999, 13999, 27999, 54999, 69999];
 export const VILLAGE_PRICES = [19, 49, 99, 199, 499, 999, 1999, 3999, 7999, 9999];
 /** Writes a price: 1999 → "$1,999". */
 export const money = (usd) => { const s = String(Math.round(usd)); return `$${s.length > 3 ? `${s.slice(0, -3)},${s.slice(-3)}` : s}`; };

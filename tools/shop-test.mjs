@@ -241,7 +241,7 @@ try {
   await frames(3);
   check('the Trading Post shows who sponsors what: the holder of a panel sees theirs with its logo, a free game says from how much — and its button asks for a bid',
     postAsk.includes('The games and their sponsors') && /is-mine/.test(post.shoot.cls) && post.shoot.tag === 'Yours' && /Acme b Robotics \/b/.test(post.shoot.who) && post.shoot.logo === live.view.logo && !post.markup
-    && /is-free/.test(post.mole.cls) && post.mole.price === 'From $1' && post.mole.acts.join() === 'Sponsor this game · from $1' && /^1 of 14 games sponsored$/.test(post.count) && /24 free · \$29 a month/.test(post.wheel)
+    && /is-free/.test(post.mole.cls) && post.mole.price === 'From $1' && post.mole.acts.join() === 'Sponsor this game · from $1' && /^1 of 14 games sponsored$/.test(post.count) && /24 free · \$199 for good/.test(post.wheel)
     && postBid.title === 'Sponsor Whack-a-Mole' && !postBid.open, JSON.stringify({ postAsk, post, postBid }));
 
   // ---- a gondola, at the stand of the wheel
@@ -251,12 +251,13 @@ try {
   await page.keyboard.press('KeyE');
   await page.waitForSelector('.chooser.on', { timeout: 20000 });
   const cars = await page.evaluate(() => [...document.querySelectorAll('.chooser .list button')].map((b) => b.textContent));
-  check('the stand of the wheel lists its twenty-four gondolas, free at $29 a month', stand.includes('The gondolas and their sponsors') && cars.length === 24 && /Gondola 7/.test(cars[6]) && /Free · \$29 a month/.test(cars[6]), JSON.stringify({ stand, cars: cars.slice(5, 8) }));
+  check('the stand of the wheel lists its twenty-four gondolas, free at $199 for good', stand.includes('The gondolas and their sponsors') && cars.length === 24 && /Gondola 7/.test(cars[6]) && /Free · \$199 for good/.test(cars[6]), JSON.stringify({ stand, cars: cars.slice(5, 8) }));
   // ---- a plaque for a companion, round the plinth of the golden dog: bought at a bare plate, engraved by who paid, approved, read by all
   await page.keyboard.press('Escape');
   await frames(3);
   // ---- (first) a gondola is taken: its sponsor is seen on the car itself — both ends, facing outwards — the Trading
-  // Post says which car it is, and the wall of thanks has them
+  // Post says which car it is, and the wall of thanks has them. (This one is held by the month since before gondolas were
+  // sold for good only — a payment page of before, as Stripe tells of it: the wall says it so)
   {
     const bare7 = await page.evaluate(() => window.__mmf.world.pier.gondolaShown(7));
     await pay('gondola:7', device, 'sub_test_gondola_7');
@@ -288,26 +289,25 @@ try {
       for (let i = 0; i < 100 && !mine(); i++) await new Promise((r) => setTimeout(r, 100));
       return mine() || null;
     });
-    check('a gondola that is taken shows its sponsor on the car — a board wider than the car on both ends, each facing outwards with its words running the right way, a free car keeping the small invitation — the Trading Post says which car it is, with a photograph of it, and the wall of thanks has them at "$29 a month", with their site and its clicks rather than where they are',
+    check('a gondola that is taken shows its sponsor on the car — a board wider than the car on both ends, each facing outwards with its words running the right way, a free car keeping the small invitation — the Trading Post says which car it is, with a photograph of it (and what a gondola costs: $199 for good), and the wall of thanks has them at "$29 a month" — held by the month since before —, with their site and its clicks rather than where they are',
       filled.ok === true && bare7 === false && car.shown === 'true,false' && car.shore.x === -1 && car.shore.faces === -1 && car.sea.x === 1 && car.sea.faces === 1 && car.shore.runs * car.shore.faces === -1 && car.sea.runs * car.sea.faces === -1
       && car.shore.wide > 3 && car.sea.wide > 3 && car.free.wide < 2.2 && car.free.faces === -1
-      && post7.name === 'Gondola 7' && /Seven Seas Ice Cream/.test(post7.who) && /\$29 a month/.test(post7.price) && /1 of 24 gondolas sponsored/.test(post7.title) && post7.cars === 1 && post7.lit > 200
+      && post7.name === 'Gondola 7' && /Seven Seas Ice Cream/.test(post7.who) && /\$199 for good/.test(post7.price) && /1 of 24 gondolas sponsored/.test(post7.title) && post7.cars === 1 && post7.lit > 200
       && row?.figure === '$29' && row.unit === 'a month' && !('where' in row) && typeof row.site === 'string' && row.clicks === 0,
       JSON.stringify({ filled, bare7, car, post7, row }));
   }
   await page.evaluate(() => window.__mmf.adminKey(''));
-  // ---- a gondola for good. At the stand of the wheel a free gondola is taken by the month, or bought once: the
-  // buyer chooses. Bought, it is theirs with no subscription behind it. And the administrator — who was only ever
-  // offered to fill a gondola in by hand — is offered the same two ways to pay, with that third one.
+  // ---- a gondola for good — the only way it is sold. At the stand of the wheel a free gondola is chosen, and what its
+  // banner will show is asked at once, then one payment. Bought, it is theirs with no subscription behind it. And the
+  // administrator — who was only ever offered to fill a gondola in by hand — is offered to pay for one too.
   {
     const toStand = async () => { await page.evaluate(() => { const m = window.__mmf, b = m.world.pier.sponsorBooth; m.setMode?.('walk', true); m.player.teleport(b[0], b[1], 0); }); await frames(8); await page.keyboard.press('KeyE'); await page.waitForFunction(() => document.querySelectorAll('.chooser.on .list button').length === 24, null, { timeout: 20000 }); };
     const pick = async (n) => { await page.evaluate((n) => document.querySelectorAll('.chooser .list button')[n - 1].click(), n); await page.waitForFunction((n) => document.querySelector('.chooser.on h2')?.textContent === `Gondola ${n}`, n, { timeout: 20000 }); return page.evaluate(() => ({ lead: document.querySelector('.chooser .lead').textContent, list: [...document.querySelectorAll('.chooser .list button')].map((b) => b.textContent) })); };
     await toStand();
     const free9 = await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].textContent);
-    const ways = await pick(9);
-    await page.screenshot({ path: path.join(ROOT, 'tools/preview/shop-gondola-ways.png') });
-    await page.evaluate(() => [...document.querySelectorAll('.chooser .list button')].find((b) => /For good/.test(b.textContent)).click());
+    await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].click());
     await page.waitForSelector('.chooser.on .fields', { timeout: 20000 });
+    await page.screenshot({ path: path.join(ROOT, 'tools/preview/shop-gondola-good.png') });
     const form9 = await page.evaluate(() => ({ title: document.querySelector('.chooser h2').textContent, lead: document.querySelector('.chooser .lead').textContent, save: document.querySelector('.chooser .fields .save').textContent }));
     { const f = page.locator('.chooser .fields input'); await f.nth(0).fill('Nine Lives Cat Cafe'); await f.nth(1).fill('purring since the end of the world'); await f.nth(2).fill('https://cats.example/'); }
     asked.length = 0;
@@ -332,14 +332,14 @@ try {
     await frames(3);
     await page.evaluate(() => window.__mmf.adminKey(''));
     await page.waitForFunction(() => !window.__mmf.who?.admin, null, { timeout: 20000 });
-    check('a gondola is taken by the month or bought for good, as one chooses: the stand says both prices; "for good" asks what the banner should show, then for one payment of $199 — no subscription —; back from it the gondola is theirs for good, its banner up, with nothing to look after; and the administrator is offered both ways to pay as well as filling it in',
-      /Free · \$29 a month, or \$199 for good/.test(free9) && ways.list.join(' | ') === 'By the month · $29Stop whenever you like | For good · $199Paid once — yours to keep' && /pay once/.test(ways.lead)
+    check('a gondola is bought for good: the stand says its price; chosen, it asks at once what the banner should show, then for one payment of $199 — no subscription —; back from it the gondola is theirs for good, its banner up, with nothing to look after; and the administrator is offered to pay for one as well as to fill it in',
+      /Free · \$199 for good/.test(free9) && !/a month/.test(free9)
       && form9.title === 'Buy gondola 9 of the big wheel' && /\$199, once, and it is yours for good/.test(form9.lead) && form9.save === 'Go to payment · $199, once'
       && asked9?.get('mode') === 'payment' && asked9.get('line_items[0][price_data][unit_amount]') === '19900' && asked9.get('line_items[0][price_data][recurring][interval]') === null && asked9.get('metadata[item]') === 'gondola:9' && asked9.get('metadata[life]') === '1'
       && mine9.mine && mine9.life && !mine9.manage && mine9.title === 'Nine Lives Cat Cafe' && mine9.pays?.amount === 19900 && mine9.pays.monthly === false
-      && /Yours for good: set it up/.test(held9[0]) && /Free · \$29 a month, or \$199 for good/.test(held9[1])
-      && owner.list.length === 3 && owner.list.some((t) => /^Fill it in \(administrator\)/.test(t)) && owner.list.some((t) => /^By the month · \$29/.test(t)) && owner.list.some((t) => /^For good · \$199/.test(t)),
-      JSON.stringify({ free9, ways, form9, asked9: asked9 && Object.fromEntries(asked9), mine9, held9, owner }));
+      && /Yours for good: set it up/.test(held9[0]) && /Free · \$199 for good/.test(held9[1])
+      && owner.list.length === 2 && owner.list.some((t) => /^Fill it in \(administrator\)/.test(t)) && owner.list.some((t) => /^For good · \$199/.test(t)) && /pay once/.test(owner.lead),
+      JSON.stringify({ free9, form9, asked9: asked9 && Object.fromEntries(asked9), mine9, held9, owner }));
   }
   // ---- the list of thanks, at the foot of the wall: every sponsor one under the other — their rank, their logo or
   // their initials, their name and the line under it, where they are and their site, what they put in — readable
@@ -363,9 +363,10 @@ try {
       && !!acme && acme.logo && /Shooting|Bullseye/.test(acme.meta) && !thanks.markup && thanks.rows.every((r) => r.high >= 58)
       && !shut.on && !shut.thanks && shut.close === 'Stay here', JSON.stringify({ thanks, shut }));
   }
-  // ---- a beach hut: the panel on its roof, by the month or for good — half what a gondola costs. It is offered on
-  // the sand by the hut itself; taken, its panel grows wider than the roof, a face to the sea and one to the
-  // boardwalk; the Trading Post lists the twenty-six and photographs the one that is held; the wall of thanks has it
+  // ---- a beach hut: the panel on its roof, for good — half what a gondola costs. It is offered on the sand by the hut
+  // itself; taken, its panel grows wider than the roof, a face to the sea and one to the boardwalk; the Trading Post
+  // lists the twenty-six and photographs the one that is held; the wall of thanks has it. (Hut 5 is held by the month
+  // since before huts were sold for good only — a payment page of before)
   {
     await page.evaluate(() => window.__mmf.setMode?.('walk', true));
     const count = await page.evaluate(() => window.__mmf.world.pier.huts);
@@ -407,8 +408,8 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('.chooser.on .list button').length === 26, null, { timeout: 20000 });
     const list = await page.evaluate(() => [4, 5].map((k) => document.querySelectorAll('.chooser .list button')[k].textContent));
     await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].click());
-    await page.waitForFunction(() => document.querySelector('.chooser.on h2')?.textContent === 'Beach hut 9', null, { timeout: 20000 });
-    const ways = await page.evaluate(() => ({ lead: document.querySelector('.chooser .lead').textContent, list: [...document.querySelectorAll('.chooser .list button')].map((b) => b.textContent) }));
+    await page.waitForFunction(() => document.querySelector('.chooser.on h2')?.textContent === 'Buy beach hut 9' && document.querySelector('.chooser.on .fields'), null, { timeout: 20000 });
+    const ways = await page.evaluate(() => ({ lead: document.querySelector('.chooser .lead').textContent, save: document.querySelector('.chooser .fields .save').textContent }));
     await page.keyboard.press('Escape');
     await frames(3);
     const row = await page.evaluate(async () => {
@@ -416,12 +417,12 @@ try {
       for (let i = 0; i < 100 && !mine(); i++) await new Promise((r) => setTimeout(r, 100));
       return mine() || null;
     });
-    check('a beach hut is offered on the sand by the hut itself, by the month or for good, for half what a gondola costs; taken, its panel grows wider than the roof — a face to the sea and one to the boardwalk, each read from left to right, over the ridge —, a free hut keeping its small invitation; the Trading Post lists the twenty-six with their price and photographs the one that is held; the wall of thanks has it at "$14.50 a month"',
-      count === 26 && offered.join(' | ') === 'Sponsor beach hut 5 · $14.50 a month | Buy beach hut 5 for good · $99.50, once' && bare === false && filled.ok === true && held.includes('Set up your panel')
+    check('a beach hut is offered on the sand by the hut itself, for good, for half what a gondola costs; taken, its panel grows wider than the roof — a face to the sea and one to the boardwalk, each read from left to right, over the ridge —, a free hut keeping its small invitation; the Trading Post lists the twenty-six with their price and photographs the one that is held — a free one, chosen there, asks at once what it will show, for one payment —; the wall of thanks has the one held by the month since before at "$14.50 a month"',
+      count === 26 && offered.join(' | ') === 'Buy beach hut 5 for good · $99.50, once' && bare === false && filled.ok === true && held.includes('Set up your panel')
       && board.shown === 'true,false' && board.sea.faces === 1 && board.shore.faces === -1 && board.sea.runs === 1 && board.shore.runs === 1 && board.sea.wide > 2 && board.free.wide < 1.7 && board.sea.low >= 2.75
-      && post5.name === 'Beach hut 5' && /Sandy Toes Surf School/.test(post5.who) && post5.price === '$14.50 a month, or $99.50 for good' && /1 of 26 beach huts sponsored/.test(post5.title) && post5.huts === 1 && post5.lit > 200
-      && /25 free · \$14\.50 a month, or \$99\.50 for good/.test(post5.extra)
-      && /Yours: set it up/.test(list[0]) && /Free · \$14\.50 a month, or \$99\.50 for good/.test(list[1]) && ways.list.join(' | ') === 'By the month · $14.50Stop whenever you like | For good · $99.50Paid once — yours to keep' && /pay once/.test(ways.lead)
+      && post5.name === 'Beach hut 5' && /Sandy Toes Surf School/.test(post5.who) && post5.price === '$99.50 for good' && /1 of 26 beach huts sponsored/.test(post5.title) && post5.huts === 1 && post5.lit > 200
+      && /25 free · \$99\.50 for good/.test(post5.extra)
+      && /Yours: set it up/.test(list[0]) && /Free · \$99\.50 for good/.test(list[1]) && /\$99\.50, once, and it is yours for good/.test(ways.lead) && ways.save === 'Go to payment · $99.50, once'
       && row?.figure === '$14.50' && row.unit === 'a month',
       JSON.stringify({ count, offered, bare, filled, held, board, post5, list, ways, row }));
   }
@@ -760,6 +761,21 @@ try {
     check('with the pass: black and the largest size are picked on the welcome card, every hat can be worn without being bought, the light jetpack is lent; the pass says it is active',
       paid3 === 200 && card1.colours === 32 && card1.sizes === 'Pocket,Classic,Jumbo,Titan' && with3.color === 16 && Math.abs(with3.size - 1.2) < 0.01 && hatTag === 'With your pass' && hat3.acts.join() === 'Equip,Keep it · $9.99' && with3.hat === 9 && with3.lite === 'pass' && with3.pass && passTag === 'Active' && /Look after it/.test(held3.acts.join()),
       JSON.stringify({ paid3, card1, with3: { ...with3, told: with3.told.slice(-160) }, hatTag, hat3, passTag, held3 }));
+    // stopped on Stripe's page, to end with the month paid for (Stripe says so: customer.subscription.updated): the card
+    // of the pass says it is stopped and until when — and that it can still be kept —, and it is still theirs
+    const ends3 = Math.floor(Date.now() / 1000) + 12 * 86_400, day3 = new Date(ends3 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const stop3 = await tell({ type: 'customer.subscription.updated', data: { object: { id: 'sub_pass_shop', object: 'subscription', status: 'active', customer: 'cus_shop', cancel_at_period_end: true, current_period_end: ends3 } } });
+    await p3.evaluate(() => window.__mmf.refreshShop());
+    await p3.click('.shop-icon');
+    await p3.waitForSelector('.shop.on', { timeout: 20000 });
+    await p3.evaluate(() => document.querySelector('.shop .card[data-item="pass"]').click());
+    const stopped3 = await p3.evaluate(() => ({ tag: document.querySelector('.shop .card[data-item="pass"] .price').textContent, blurb: document.querySelector('.shop .detail .blurb').textContent, fine: document.querySelector('.shop .detail .fine').textContent, acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), pass: window.__mmf.shop.hasPass, said: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).filter((t) => /is stopped/.test(t)).length }));
+    await p3.screenshot({ path: path.join(ROOT, 'tools/preview/shop-pass-stopped.png') });
+    await p3.keyboard.press('Escape');
+    await frames3(3);
+    check('the Game Pass stopped on Stripe\'s page: still theirs — the card says it is stopped, until when, that nothing more will be charged, and offers to keep it after all; and they are told',
+      stop3 === 200 && stopped3.pass && stopped3.tag === 'Active' && stopped3.blurb.startsWith(`Stopped: it is yours until ${day3}, and nothing more will be charged.`) && /keep it/.test(stopped3.fine) && stopped3.acts.join() === 'Look after it, or keep it' && stopped3.said === 1,
+      JSON.stringify({ stop3, day3, stopped3 }));
     // the subscription ends: back to everybody's colours, the usual size, bare-headed — and they are told
     const ended3 = await tell({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_pass_shop' } } });
     await p3.evaluate(() => window.__mmf.refreshShop());
@@ -787,9 +803,10 @@ try {
       && /^We give everyone a free jetpack for 24 hours, but it looks like your day is over\./.test(note3) && /Jetpack Lite \(\$5\)/.test(note3) && /the Jetpack \(\$30\)/.test(note3) && /Game Pass \(\$19 a month\)/.test(note3) && /\[See them in the shop\] \(low\)$/.test(note3) && shopOpen3,
       JSON.stringify({ ended3, after3, over3, said3, note3, shopOpen3 }));
   }
-  // ---- a room of one's own (server/urooms.js — switched on for this part, as the owner would): bought by the month
-  // with an account, set up from "Who is here", reached by its link; a friend is asked for its password; a score
-  // made there goes on the boards of the room and on the world's; its owner puts the friend out
+  // ---- a room of one's own (server/urooms.js — switched on for this part, as the owner would): bought for good with
+  // an account, set up from "Who is here", reached by its link; a friend is asked for its password; a score made
+  // there goes on the boards of the room and on the world's; its owner puts the friend out — and the friend's own
+  // room, held by the month since before rooms were sold for good, falls asleep when that ends, and is woken for good
   {
     const flip = async (set) => (await fetch(`${BASE}/api/release`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ADMIN_KEY}` }, body: JSON.stringify({ set }) })).json();
     const until = async (fn, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 150))) { const v = await fn(); if (v) return v; } return fn(); };
@@ -827,8 +844,8 @@ try {
     const cardOn = await until(() => o.evaluate(() => { const c = document.querySelector('.shop .card[data-item="room"]'); return c ? { tag: c.querySelector('.price').textContent, shelf: [...document.querySelectorAll('.shop .shelf h3')].map((h) => h.textContent).pop() } : null; }));
     // (its picture: an oasis at dusk — the evening sky, the pool — and the visitor's own robot on the bank)
     const roomPic = await o.evaluate(() => { const k = document.querySelector('.shop .card[data-item="room"] canvas'); if (!k) return null; const g = k.getContext('2d'), at = (x, y) => [...g.getImageData(Math.round(k.width * x), Math.round(k.height * y), 1, 1).data].slice(0, 3); const pool = [0.08, 0.14, 0.86, 0.9].map((x) => at(x, 0.69)).sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0]; return { size: `${k.width}x${k.height}`, sky: at(0.5, 0.03), water: pool, robot: at(0.5, 0.45), beside: at(0.27, 0.45) }; }); // (the pool: looked for on both sides of the robot, whose hands hang over the middle of it)
-    // (who has no room is told what one is in "Who is here": a card — its picture, its own high scores first, the
-    // two ways to pay for it — whose button leads to the shop)
+    // (who has no room is told what one is in "Who is here": a card — its picture, its own high scores first, what
+    // it costs — whose button leads to the shop)
     await o.keyboard.press('Escape');
     await o.click('.pill.players');
     await o.waitForSelector('.roster.on .room-offer', { timeout: 20000 });
@@ -837,23 +854,23 @@ try {
     await o.click('.roster .room-offer .acts button');
     await o.waitForSelector('.shop.on', { timeout: 20000 });
     const adShop = await o.evaluate(() => ({ roster: document.querySelector('.roster').classList.contains('on'), picked: document.querySelector('.shop .card.picked')?.dataset.item || '' }));
-    check('who has no room of their own is told what one is in "Who is here": a card with its picture — friends only; their own high scores first, fifty of them at once, a password —, by the month or for good; its button opens the shop on it',
+    check('who has no room of their own is told what one is in "Who is here": a card with its picture — friends only; their own high scores first, fifty of them at once, a password —, $199 once, for good; its button opens the shop on it',
       /A room of your own/.test(ad4.head) && ad4.title === 'Friends only' && /you give its link to whoever you like/.test(ad4.lead) && ad4.perks.length === 3 && /^Your own high scores/.test(ad4.perks[0]) && /50/.test(ad4.perks[1]) && /password/.test(ad4.perks[2])
-      && ad4.prices.join(' | ') === '$59 a month | $199 once — yours for good' && ad4.act === 'See it in the shop' && ad4.art && ad4.wide && !adShop.roster && adShop.picked === 'room', JSON.stringify({ ad4, adShop }));
+      && ad4.prices.join(' | ') === '$199 once — yours for good' && ad4.act === 'See it in the shop' && ad4.art && ad4.wide && !adShop.roster && adShop.picked === 'room', JSON.stringify({ ad4, adShop }));
     await o.evaluate(() => document.querySelector('.shop .card[data-item="room"]').click());
     const offer4 = await o.evaluate(() => ({ title: document.querySelector('.shop .detail h3').textContent, acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), perks: document.querySelectorAll('.shop .detail .perks li').length, fine: document.querySelector('.shop .detail .fine').textContent }));
     const n4 = asked.length;
     await Promise.all([o.waitForURL(/checkout\.stripe\.test/, { timeout: 20000 }), o.evaluate(() => document.querySelector('.shop .detail .acts button').click())]);
     const form4 = asked[n4];
-    check('a room of one\'s own: nothing of it while it is switched off; switched on, its card is in the shop at once — $59 a month or $199 for good, what it gives — with a button for each way to pay; the first leads to the payment page, as a subscription for that account',
-      !/room of your own/i.test(offRoster) && !/room of your own/i.test(offShelves) && cardOn?.tag === '$59 a month · or $199 for good' && cardOn.shelf === 'A room of your own' && offer4.title === 'A room of your own' && offer4.acts.join() === 'Get a room · $59 a month,Buy it for good · $199, once' && offer4.perks === 6 && /thirty days/.test(offer4.fine) && /Or for good: \$199, once, and it never falls asleep/.test(offer4.fine)
-      && form4?.get('mode') === 'subscription' && form4.get('line_items[0][price_data][unit_amount]') === '5900' && form4.get('metadata[item]') === 'room' && form4.get('metadata[account]') === 'Roomy',
+    check('a room of one\'s own: nothing of it while it is switched off; switched on, its card is in the shop at once — $199 for good, what it gives — with its button: it leads to the payment page, one payment for that account, and no subscription',
+      !/room of your own/i.test(offRoster) && !/room of your own/i.test(offShelves) && cardOn?.tag === '$199 for good' && cardOn.shelf === 'A room of your own' && offer4.title === 'A room of your own' && offer4.acts.join() === 'Buy it for good · $199, once' && offer4.perks === 6 && /For good: \$199, once, nothing to renew, and it never falls asleep/.test(offer4.fine)
+      && form4?.get('mode') === 'payment' && form4.get('line_items[0][price_data][unit_amount]') === '19900' && form4.get('line_items[0][price_data][recurring][interval]') === null && form4.get('metadata[life]') === '1' && form4.get('metadata[item]') === 'room' && form4.get('metadata[account]') === 'Roomy',
       JSON.stringify({ offRoster, offShelves, cardOn, offer4, form: form4?.toString().slice(0, 260) }));
     check('the card of a room of one\'s own has its picture: an oasis — the evening sky, the pool — with the visitor\'s own robot standing on its bank',
       !!roomPic && roomPic.size === '216x252' && roomPic.sky[2] > 80 && roomPic.sky[2] > roomPic.sky[0] + 30 && roomPic.water[1] > roomPic.water[0] + 40
       && roomPic.robot.reduce((sum, v, i) => sum + Math.abs(v - roomPic.beside[i]), 0) > 60, JSON.stringify(roomPic));
     // Stripe says it was paid; back in the game the room is theirs: "Who is here" has its link and its settings
-    const paid4 = await tell({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_shop', payment_status: 'paid', amount_total: 5900, subscription: 'sub_room_shop', customer: 'cus_room_shop', metadata: { item: 'room', device: devO, account: 'Roomy' } } } });
+    const paid4 = await tell({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_shop', payment_status: 'paid', amount_total: 19900, subscription: null, customer: 'cus_room_shop', metadata: { item: 'room', device: devO, account: 'Roomy', life: '1' } } } });
     await owner.go('&paid=room');
     const told4 = await until(async () => { const t = await owner.said(); return /"Roomy's room" is yours/.test(t) ? t : null; });
     await o.click('.pill.players');
@@ -866,8 +883,8 @@ try {
     await o.fill('.chooser .fields label:nth-of-type(2) input', 'open sesame');
     await o.click('.chooser .save');
     const kept4 = await until(() => o.evaluate(async () => { const r = (await (await fetch(`/api/myroom?device=${localStorage.getItem('mmf.device')}`)).json()).room; return r && r.name === 'The Den' && r.locked ? r : null; }));
-    check('once Stripe says it is paid the room is theirs: "Who is here" has it — its link, its name, its password, its boards, its subscription; a name and a password are given from a form',
-      paid4 === 200 && !!told4 && mine4?.name === "Roomy's room" && mine4.rows === 1 && /Yours · reached by its link only · up to 50 visitors · no password/.test(mine4.sub) && mine4.acts.join() === 'Go there,Copy its link,Name, password,Empty its boards,Subscription' && kept4?.name === 'The Den' && kept4.locked === true && /^own-[a-z0-9]{8}$/.test(kept4.id),
+    check('once Stripe says it is paid the room is theirs, for good: "Who is here" has it — its link, its name, its password, its boards, and no subscription to look after; a name and a password are given from a form',
+      paid4 === 200 && !!told4 && mine4?.name === "Roomy's room" && mine4.rows === 1 && /Yours for good · reached by its link only · up to 50 visitors · no password/.test(mine4.sub) && mine4.acts.join() === 'Go there,Copy its link,Name, password,Empty its boards' && kept4?.name === 'The Den' && kept4.locked === true && /^own-[a-z0-9]{8}$/.test(kept4.id),
       JSON.stringify({ paid4, told4: (told4 || '').slice(-120), mine4, kept4 }));
     // its owner goes there by its link (no password asked of them); a friend opens the same link: the password is asked for
     const id = kept4.id;
@@ -922,33 +939,37 @@ try {
     check('the owner of the room puts a visitor out from "Who is here": the visitor is back in a room of the fair, and told why',
       hostActs.join() === 'Put out' && /^main/.test(outF?.room || '') && outF.own === false && /room=main/.test(outF.address) && /The owner of "The Den" has put you out of it/.test(saidOut) && backIn === 200,
       JSON.stringify({ hostActs, outF, saidOut: saidOut.slice(-160), backIn }));
-    // ---- a room for good: the friend who was put out buys one of their own, once — no subscription, and it is said so
+    // ---- a room held by the month since before rooms were sold for good only — a payment page of before, as Stripe
+    // tells of it —: the friend who was put out has one of their own, with its subscription to look after; a subscription
+    // that ends elsewhere leaves it awake, its own puts it to sleep — and "Who is here" offers to wake it, for good
     {
       const devF = await f.evaluate(() => localStorage.getItem('mmf.device'));
       await f.evaluate(async (device) => { await fetch('/api/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', device, name: 'Goody', password: 'another long password' }) }); }, devF);
-      await friend.go();
-      await f.waitForFunction(() => document.querySelector('.shop-icon').classList.contains('selling'), null, { timeout: 20000 });
-      await f.click('.shop-icon');
-      await f.waitForSelector('.shop.on .card[data-item="room"]', { timeout: 20000 });
-      await f.evaluate(() => document.querySelector('.shop .card[data-item="room"]').click());
-      const nG = asked.length;
-      await Promise.all([f.waitForURL(/checkout\.stripe\.test/, { timeout: 20000 }), f.evaluate(() => [...document.querySelectorAll('.shop .detail .acts button')].find((b) => /for good/.test(b.textContent)).click())]);
-      const formG = asked[nG];
-      const paidG = await tell({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_good', payment_status: 'paid', amount_total: 19900, subscription: null, customer: 'cus_room_good', metadata: { item: 'room', device: devF, account: 'Goody', life: '1' } } } });
+      const paidG = await tell({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_before', payment_status: 'paid', amount_total: 5900, subscription: 'sub_room_before', customer: 'cus_room_before', metadata: { item: 'room', device: devF, account: 'Goody' } } } });
       await friend.go('&paid=room');
       const toldG = await until(async () => { const t = await friend.said(); return /"Goody's room"/.test(t) ? t : null; });
-      await f.click('.pill.players');
-      await f.waitForSelector('.roster.on', { timeout: 20000 });
-      const mineG = await until(() => f.evaluate(() => { const row = [...document.querySelectorAll('.roster .who.room.mine')].find((r) => /Goody/.test(r.textContent)); return row ? { sub: row.querySelector('small').textContent, acts: [...row.querySelectorAll('.acts button')].map((b) => b.textContent), offer: !!document.querySelector('.roster .room-offer') } : null; }));
+      const roster = async (fn) => { await f.click('.pill.players'); await f.waitForSelector('.roster.on', { timeout: 20000 }); return until(() => f.evaluate(fn)); };
+      const mineG = await roster(() => { const row = [...document.querySelectorAll('.roster .who.room.mine')].find((r) => /Goody/.test(r.textContent)); return row ? { sub: row.querySelector('small').textContent, acts: [...row.querySelectorAll('.acts button')].map((b) => b.textContent), offer: !!document.querySelector('.roster .room-offer') } : null; });
       const recG = await f.evaluate(async () => (await (await fetch(`/api/myroom?device=${localStorage.getItem('mmf.device')}`)).json()));
-      // (a subscription that ends elsewhere leaves it awake)
+      // (a subscription that ends elsewhere leaves it awake; its own puts it to sleep)
       await tell({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_room_shop_other' } } });
       const stillG = await f.evaluate(async () => (await (await fetch(`/api/myroom?device=${localStorage.getItem('mmf.device')}`)).json()).room?.state);
-      check('a room may be bought for good instead: the second button of its card asks for one payment of $199 — no subscription —; paid, the room is theirs for good: "Who is here" says so, there is no subscription to look after, and nothing puts it to sleep',
-        formG?.get('mode') === 'payment' && formG.get('line_items[0][price_data][unit_amount]') === '19900' && formG.get('line_items[0][price_data][recurring][interval]') === null && formG.get('metadata[item]') === 'room' && formG.get('metadata[life]') === '1' && formG.get('metadata[account]') === 'Goody'
-        && paidG === 200 && !!toldG && /Yours for good · reached by its link only/.test(mineG?.sub || '') && mineG.acts.join() === 'Go there,Copy its link,Name, password,Empty its boards' && !mineG.offer
-        && recG.room?.life === true && recG.room.managed === false && recG.price === 5900 && recG.life === 19900 && stillG === 'live',
-        JSON.stringify({ form: formG?.toString().slice(0, 300), paidG, toldG: (toldG || '').slice(-140), mineG, recG, stillG }));
+      await tell({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_room_before' } } });
+      await f.click('.roster .close');
+      const asleepG = await roster(() => { const row = [...document.querySelectorAll('.roster .who.room.mine')].find((r) => /Goody/.test(r.textContent)); return row && /Asleep/.test(row.querySelector('small').textContent) ? { sub: row.querySelector('small').textContent, acts: [...row.querySelectorAll('.acts button')].map((b) => b.textContent), title: row.querySelector('.acts button')?.title || '' } : null; });
+      await friend.roomButton('Wake it');
+      await f.waitForSelector('.shop.on .detail .acts button', { timeout: 20000 });
+      const wakeG = await f.evaluate(() => ({ picked: document.querySelector('.shop .card.picked')?.dataset.item || '', acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), tag: document.querySelector('.shop .card[data-item="room"] .price')?.textContent || '' }));
+      const nG = asked.length;
+      await Promise.all([f.waitForURL(/checkout\.stripe\.test/, { timeout: 20000 }), f.evaluate(() => document.querySelector('.shop .detail .acts button').click())]);
+      const formG = asked[nG];
+      check('a room held by the month since before rooms were sold for good only: "Who is here" has it with its subscription to look after; a subscription that ends elsewhere leaves it awake, its own puts it to sleep — and it is woken from there for good: one payment of $199, no subscription',
+        paidG === 200 && !!toldG && /^Yours · reached by its link only/.test(mineG?.sub || '') && mineG.acts.join() === 'Go there,Copy its link,Name, password,Empty its boards,Subscription' && !mineG.offer
+        && recG.room?.managed === true && !recG.room.life && recG.life === 19900 && stillG === 'live'
+        && /^Asleep: nobody can enter it/.test(asleepG?.sub || '') && asleepG.acts.join() === 'Wake it' && /\$199 once: for good/.test(asleepG.title)
+        && wakeG.picked === 'room' && wakeG.acts.join() === 'Wake it for good · $199, once' && wakeG.tag === '$199 for good'
+        && formG?.get('mode') === 'payment' && formG.get('line_items[0][price_data][unit_amount]') === '19900' && formG.get('line_items[0][price_data][recurring][interval]') === null && formG.get('metadata[item]') === 'room' && formG.get('metadata[life]') === '1' && formG.get('metadata[account]') === 'Goody',
+        JSON.stringify({ paidG, toldG: (toldG || '').slice(-140), mineG, recG, stillG, asleepG, wakeG, form: formG?.toString().slice(0, 300) }));
     }
     await flip({ userRooms: false });
     await friend.context.close();

@@ -13,7 +13,7 @@ import { Polygon } from '../../Areas.js';
 import { fallsMaterial } from '../../water/Falls.js';
 import { seatAt } from '../../../player/PlayerController.js';
 import { SKY } from '../../layout/layout.js';
-import { SPONSORS, sponsorId, VILLAGE_PRICES, VILLAGE_PERKS, VILLAGE_PITCH, money } from '../../layout/sponsors.js';
+import { SPONSORS, sponsorId, VILLAGE_LIFE_PRICES, VILLAGE_PERKS, VILLAGE_PITCH, money } from '../../layout/sponsors.js';
 import { drawEmblem } from './emblems.js';
 import { canvasBoard } from '../games/Boards.js';
 
@@ -139,8 +139,9 @@ export class SkyZone {
     this.areas = [];
     this.seats = world.seats;
     /**
-     * The villages: { index, id, name, motto, url, color, forHire, tier (0 to 9), price (dollars a month), x, y, z,
-     * yaw, arrive: [x, z, which way one faces], ring: [x, z], sign: [x, z], board: [x, z] }
+     * The villages: { index, id, name, motto, url, color, forHire, tier (0 to 9), life (what it costs, in dollars:
+     * bought for good, paid once), x, y, z, yaw, arrive: [x, z, which way one faces], ring: [x, z], sign: [x, z],
+     * board: [x, z] }
      */
     this.villages = [];
     this._roots = {};
@@ -164,7 +165,7 @@ export class SkyZone {
       const sites = this.data.meta.sky || [];
       // the price of each: ten prices, as many villages at each, from the lowest shelf to the highest
       const order = sites.map((_, i) => i).sort((a, b) => sites[a].y - sites[b].y || a - b), tier = [];
-      order.forEach((i, rank) => { tier[i] = Math.min(VILLAGE_PRICES.length - 1, Math.floor((rank * VILLAGE_PRICES.length) / sites.length)); });
+      order.forEach((i, rank) => { tier[i] = Math.min(VILLAGE_LIFE_PRICES.length - 1, Math.floor((rank * VILLAGE_LIFE_PRICES.length) / sites.length)); });
       sites.forEach((site, i) => this._village(site, i, SPONSORS[i] || { name: `Sky Village ${i + 1}`, motto: '', color: [0.5, 0.5, 0.5], forHire: true }, tier[i]));
     }
     this._gate();
@@ -330,10 +331,12 @@ export class SkyZone {
     for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; edge.push([x + Math.cos(a) * (SKY.pad - 0.7), z + Math.sin(a) * (SKY.pad - 0.7)]); }
     this.areas.push(new Polygon(edge, { name: 'sky' }));
     const [ax, az] = W(0, 0.4), [gx, gz] = W(-5.6, 5.6), [px, pz] = W(5.6, 5.6);
-    const price = VILLAGE_PRICES[tier];
+    // (a village is sold for good, paid once: its sign says for how much — "For sale · $69,999, for good" fits the 34
+    // characters of a motto)
+    const life = VILLAGE_LIFE_PRICES[tier];
     this.villages.push({
-      index: i, id: sponsorId(who), name: who.name, motto: who.forHire ? `For sale · ${money(price)} a month` : who.motto || '', url: /^https:\/\//.test(who.url || '') ? who.url : null, color: col,
-      forHire: !!who.forHire, tier, price, x, y, z, yaw, arrive: [ax, az, yaw], ring: [rx, rz], sign: [gx, gz], board: [px, pz], // (one arrives looking at the valley)
+      index: i, id: sponsorId(who), name: who.name, motto: who.forHire ? `For sale · ${money(life)}, for good` : who.motto || '', url: /^https:\/\//.test(who.url || '') ? who.url : null, color: col,
+      forHire: !!who.forHire, tier, life, x, y, z, yaw, arrive: [ax, az, yaw], ring: [rx, rz], sign: [gx, gz], board: [px, pz], // (one arrives looking at the valley)
       emblem: who.emblem || null, pitch: who.pitch || null, demo: !!who.demo,
     });
     // six sectors round the valley, so that what is behind the camera is not drawn

@@ -50,8 +50,9 @@ function taxed(form, what, tax) {
 }
 
 /**
- * Asks Stripe for a payment page. `what`: { item, name, amount (cents), monthly, currency }, `device`: who buys,
- * `site`: the address of the game (the visitor comes back to it). Resolves to { id, url }; throws on failure.
+ * Asks Stripe for a payment page. `what`: { item, kind, name, amount (cents), monthly, currency }, `device`: who buys,
+ * `site`: the address of the game (the visitor comes back to it). Resolves to { id, url }; throws on failure — and
+ * for anything by the month but the Game Pass, the one thing sold that way (catalog.js: the rest is sold for good).
  * `embed`: the form is to be shown inside the game (Stripe's "embedded" Checkout) — resolves to { id, secret }
  * then: what Stripe's script needs to show it. Nobody leaves the game, unless the way of paying needs a page
  * of its own (a bank's): the visitor then comes back the same way as from the payment page. `tax`: the VAT, when
@@ -59,6 +60,7 @@ function taxed(form, what, tax) {
  * answer says why (`untaxed`): the sale is not lost, and the owner is told.
  */
 export async function createCheckout(cfg, what, device, site, fetcher = fetch, extra = {}, embed = false, tax = null) {
+  if (what.monthly && what.kind !== 'pass') throw new Error('Only the Game Pass is sold by the month.');
   const form = new URLSearchParams();
   form.set('mode', what.monthly ? 'subscription' : 'payment');
   form.set('line_items[0][quantity]', '1');
@@ -160,7 +162,9 @@ export async function fetchCheckout(cfg, id, fetcher = fetch) {
 
 /**
  * The page where a customer looks after what they pay by the month — and stops it (Stripe's "customer
- * portal": it has to be switched on once in the Stripe dashboard). Resolves to { url }; throws on failure.
+ * portal": it has to be switched on once in the Stripe dashboard; whether stopping ends it at once or with the month
+ * paid for is chosen there, and the e-mail its holder is sent follows: see shop.js, passStopped). Resolves to { url };
+ * throws on failure.
  */
 export async function createPortal(cfg, customer, site, fetcher = fetch) {
   const form = new URLSearchParams({ customer, return_url: `${site}/` });

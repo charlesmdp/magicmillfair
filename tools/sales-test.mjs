@@ -265,8 +265,10 @@ async function testFull() {
     held && ends.status === 200 && ends.body.refunded === 1900 && ends.body.took === true && ends.body.stopped === true && credit?.invoice === third.id && s.refunds.at(-1).amount === 1900 && s.refunds.at(-1).pay === third.payment_intent && s.cancelled.includes(pass.subscription) && f.mem.get(`own:${eve}`).pass === null && !f.mem.has(`sub:${pass.subscription}`), [ends.body, credit, f.mem.get(`own:${eve}`)]);
   check('refund: …its line says so — the months before stay paid — and a Game Pass leaves the figures', passLine.state === 'refunded' && passLine.back === 1900 && passLine.total === 5700 && passLine.ended > 0 && passLine.taken > 0 && sold - passes() === 1 && earnedPass - money() === 1900, [passLine, sold, passes()]);
   const said = notes(eve).length;
-  await f.hook(s.event('customer.subscription.deleted', { id: pass.subscription }));
-  check('refund: …and when Stripe then says the subscription ended, the buyer is not told a second time', notes(eve).length === said && notes(eve).at(-1) === 'The fair has refunded your payment of $19 in full: your Game Pass has ended.', notes(eve));
+  await f.hook(s.event('customer.subscription.deleted', { id: pass.subscription, status: 'canceled', customer: pass.customer, cancellation_details: { reason: 'cancellation_requested' } }));
+  await f.settle();
+  check('refund: …and when Stripe then says the subscription ended, the buyer is not told a second time — neither in the game nor by e-mail (the word of the refund said it ended)',
+    notes(eve).length === said && notes(eve).at(-1) === 'The fair has refunded your payment of $19 in full: your Game Pass has ended.' && !f.mails.some((m) => /^Your Game Pass (is stopped|has ended)/.test(m.subject)), [notes(eve), f.mails.map((m) => m.subject)]);
 
   // ---- the Game Pass, kept
   const pass2 = await f.buy({ item: 'pass', device: gus, amount: 1900, monthly: true });
@@ -497,7 +499,23 @@ async function testModes() {
   check('modes: a month given back whose subscription Stripe will not stop: the place is freed all the same, and the owner is told it may go on being charged', kept.status === 200 && kept.body.took === true && kept.body.stopped === false && /cannot be cancelled/.test(kept.body.unstopped) && !g.mem.get('slots')['gondola:2'] && g.mails.some((m) => /^A subscription could not be stopped/.test(m.subject)), [kept.body, g.mails.map((m) => m.subject)]);
 }
 
-for (const test of [testLedger, testPaging, testFill, testFull, testPart, testRefused, testTwice, testWho, testHeard, testModes]) {
+// ------------------------------------------- what was sold by the month, sold for good — and what was held so before
+async function testGood() {
+  const f = fair(), hal = dev('hal'), ivy = dev('ivy');
+  const tarp = await f.buy({ item: 'tarp:shoot', device: hal, amount: 69900, life: true, email: 'hal@example.org' });
+  const village = await f.buy({ item: 'village:eagle-rest', device: ivy, amount: 139900, life: true, email: 'ivy@example.org' });
+  const before = await f.buy({ item: 'village:upper-reach', device: ivy, amount: 9900, monthly: true, email: 'ivy@example.org' }); // (a payment page of before: by the month)
+  await f.settle();
+  const all = await f.sales(), by = (o) => all.sales.find((x) => x.id === o.id), held = f.mem.get('slots')['tarp:shoot'];
+  check('sales: the backdrop and a sky village bought for good say so on their lines; one held by the month since before says that',
+    by(tarp)?.what === 'The backdrop of Bullseye Alley — for good' && by(tarp).life === true && by(tarp).monthly === false && by(tarp).amount === 69900 && by(village)?.what === 'The sky village Eagle Rest — for good' && by(village).life === true
+    && by(before)?.what === 'The sky village Upper Reach — monthly' && by(before).monthly === true && !by(before).life, all.sales.map((x) => x.what));
+  const back = await f.refund(tarp.id);
+  check('refund: the backdrop bought for good — its payment kept with the place — given back in full is freed, with no subscription to stop',
+    held?.life === true && held.paid === 69900 && held.pay === tarp.payment_intent && back.status === 200 && back.body.took === true && back.body.stopped === false && !f.mem.get('slots')['tarp:shoot'] && f.stripe.refunds.at(-1)?.pay === tarp.payment_intent, [held, back.body]);
+}
+
+for (const test of [testLedger, testPaging, testFill, testFull, testPart, testRefused, testTwice, testWho, testHeard, testModes, testGood]) {
   try { await test(); } catch (err) { check(`${test.name}: no unexpected error`, false, String(err && err.stack ? err.stack : err)); }
 }
 console.log(`\n${total - failures}/${total} checks passed`);

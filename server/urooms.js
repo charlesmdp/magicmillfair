@@ -1,14 +1,16 @@
 // Rooms that players make for themselves. Built, and delivered switched off: while the release switch
 // `userRooms` (src/app/config.js) is off, nothing here answers — no path, no room, nothing sold.
 //
-// A room of one's own is bought in the shop, by the month (catalog.js: 'room'), from a browser that is signed
-// in to an account: one room for an account. It is reached by its link only (?room=own-xxxxxxxx: it is in no
+// A room of one's own is bought in the shop, for good, paid once (catalog.js: 'room', forLife), from a browser that
+// is signed in to an account: one room for an account. (Rooms were sold by the month once: one held that way since
+// then keeps its subscription until it ends.) It is reached by its link only (?room=own-xxxxxxxx: it is in no
 // list), holds fifty, and is kept — its name, its owner, its password, its boards of scores — even when
 // nobody is in it. No sky village hangs over it: those are the common rooms' (the page sees to that).
 //
 //   GET  /api/myroom?device=…   → { room: null | { id, name, locked, state: 'live' | 'asleep', since, until?,
-//                                 managed, life }, price, life }   (`price`: what a room costs a month, in cents;
-//                                 `life`: what it costs bought for good, once — and, on a room, that it was)
+//                                 managed, life }, price, life }   (`life`: what a room costs, bought for good, once,
+//                                 in cents — and, on a room, that it was; `price`: what a month of one was, when rooms
+//                                 were sold so — kept for the pages of before)
 //   POST /api/myroom { device, name?, password?, reset? }   its owner: a new name, a password ('' : none any
 //                                 more), its boards emptied (reset: true)   → { room }
 //   POST /api/room/enter { room, device, password? }
@@ -29,8 +31,9 @@
 // Its owner (the account that pays for it) may rename it, set or remove its password, empty its boards, and
 // put a visitor out (the relay: protocol.js — whoever is put out stays out for an hour).
 //
-// When the subscription ends (Stripe says so: shop.js) the room falls asleep: nobody gets in, nothing is lost.
-// Thirty days later it is freed: its name, its boards. Paying again in the meantime wakes it as it was.
+// A room held by the month falls asleep when its subscription ends (Stripe says so: shop.js): nobody gets in, nothing
+// is lost. Thirty days later it is freed: its name, its boards. Paying again in the meantime — for good — wakes it as
+// it was. A room bought for good never falls asleep.
 //
 // Kept: `urooms` → { <id>: { o: owner (lower case), s: 'live' | 'asleep', z: when it fell asleep } } (which
 // rooms there are); `uroom:<id>` → { id, name, owner, since, sub, customer, state, asleep, pw: { salt, hash } |
@@ -170,7 +173,7 @@ export async function memberOf(ctx, room, dev, note) {
 
 const shown = (rec) => ({ id: rec.id, name: rec.name, locked: !!rec.pw, state: rec.state, since: rec.since, ...(rec.state === 'asleep' && { until: (rec.asleep || 0) + USER_ROOM.sleep }), managed: !!rec.customer && !!rec.sub, ...(rec.life && { life: true }) }); // (managed: a subscription to look after — a room bought for good has none)
 
-/** The paths above. `price`: what a room costs a month, `life`: bought for good (catalog.js). Returns an answer, or null for another path — or while the switch is off. */
+/** The paths above. `life`: what a room costs, bought for good; `price`: what a month of one was (catalog.js). Returns an answer, or null for another path — or while the switch is off. */
 export async function uroomsRoute(req, ctx, price = 0, life = 0) {
   const { method, path, query, body } = req;
   if (path !== '/api/myroom' && path !== '/api/room/enter' && path !== '/api/urooms') return null;

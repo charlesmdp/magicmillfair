@@ -109,7 +109,7 @@ Worker sees — `"npc": true`, `"admin": true` — without showing any of it.
 | `ADMIN_KEY` | **The administrator's key**: any long password of your own invention. In the game, type `/admin <the key>` in the chat (it is checked by the server and sent to nobody) — or open the site once with `#admin=<the key>` at the end of the address (typed after the address of a page that is already open, it works too; spaces round the key do not count, and the game says why when it is refused). Without this secret, nobody is the administrator. |
 | `SCORE_SECRET` | Optional: signs the notes of the game runs (see "Cheating"). The notebook draws one by itself otherwise. |
 | `STRIPE_SECRET_KEY` | **Opens the shop.** The secret key of your Stripe account: `sk_test_…` to try with test cards, `sk_live_…` to sell. Without it nothing is sold and everything is free (see *The shop*). |
-| `STRIPE_WEBHOOK_SECRET` | The signing secret (`whsec_…`) of the webhook that Stripe calls when something is paid, when a month more is paid and when a subscription ends. A payment is also believed when its buyer comes back to the game (the server then asks Stripe itself), so a shop without it still gives what was paid for — but nothing then tells of a buyer who closed the page before coming back, nor of a subscription that ended: its place, its pass or its room would never be handed back. See *The shop* for the steps. |
+| `STRIPE_WEBHOOK_SECRET` | The signing secret (`whsec_…`) of the webhook that Stripe calls when something is paid, when a month more is paid, when the Game Pass is stopped and when a subscription ends. A payment is also believed when its buyer comes back to the game (the server then asks Stripe itself), so a shop without it still gives what was paid for — but nothing then tells of a buyer who closed the page before coming back, nor of a subscription that ended: its place, its pass or its room would never be handed back. See *The shop* for the steps. |
 | `STRIPE_PUBLISHABLE_KEY` | Optional: Stripe's *publishable* key (`pk_test_…` / `pk_live_…`, of the same mode as the secret key). With it the payment form is shown **inside the game**, on a card, instead of sending the visitor to Stripe's page (see *The shop*, step 5). It is not a secret — browsers are meant to read it — but adding it as one makes it survive deployments. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional: **signing in with Google.** With both, the card of the account has a button "Continue with Google" (and `/api/status` says `"google": true`); without them nothing of it exists. See *Signing in with Google*, below. |
 
@@ -486,19 +486,37 @@ fireworks: the item shop says so and lets everything be put on. With a key, the 
 
 | What | Price | |
 |---|---|---|
-| **The Game Pass**: every hat, the light jetpack, four sizes, two more rows of colours | $19 a month | the first shelf of the item shop (O) |
+| **The Game Pass**: every hat, the light jetpack, four sizes, two more rows of colours | $19 a month — the one thing sold by the month | the first shelf of the item shop (O) |
 | The jetpack | $30, once | the item shop |
 | The light jetpack (a small tank, one go every fifteen seconds; free for the first day) | $5, once | the item shop |
 | A hat (each of the eighteen) | $9.99, once | the item shop |
 | A paint job: gold plating, holographic, marble and gold, galaxy, chrome, tuxedo, meltdown, plasma, circuit board, atomic glow, mirror ball, deep frost, last sunset, candy paint, tiger, camouflage, hazard stripes, rust bucket | $19, $18, $17, $16, $15, $15, $14, $13, $13, $12, $12, $12, $11, $9, $9, $8, $7, $7, once | the item shop |
 | The box of fireworks (never empty) | $15, once | the item shop |
 | The sponsor's panel over the board of a game (fourteen of them) | an auction, from $1 (see below) | step up to the board ("Sponsor this game · from $1"), or the shelf *Sponsor a game* of the item shop |
-| The backdrop of the shooting gallery | $99 a month | at the counter side of Bullseye Alley |
-| A gondola of the big wheel (twenty-four) | $29 a month — or $199 once, for good: the buyer chooses | the red kiosk by the steps of the wheel: "The gondolas and their sponsors" — pick a gondola, then "By the month" or "For good" (the administrator is offered both as well, with "Fill this place in": they were only ever offered that last one, and the owner of the fair could not buy a gondola of their own wheel) |
-| The panel on the roof of a beach hut by the pier (twenty-six, numbered from the north) | $14.50 a month — or $99.50 once, for good: the buyer chooses (half what a gondola costs) | on the sand by the hut itself: "Sponsor beach hut 5 · $14.50 a month" or "Buy beach hut 5 for good · $99.50, once" — or the Trading Post: "Choose a beach hut" |
+| The backdrop of the shooting gallery | $699, once, for good | at the counter side of Bullseye Alley |
+| A gondola of the big wheel (twenty-four) | $199, once, for good | the red kiosk by the steps of the wheel: "The gondolas and their sponsors" — pick a free gondola: what its banner will show is asked at once, then the payment (the administrator is offered to buy one as well, beside "Fill this place in": they were only ever offered that last one, and the owner of the fair could not buy a gondola of their own wheel) |
+| The panel on the roof of a beach hut by the pier (twenty-six, numbered from the north) | $99.50, once, for good (half what a gondola costs) | on the sand by the hut itself: "Buy beach hut 5 for good · $99.50, once" — or the Trading Post: "Choose a beach hut" |
 | A plaque for a companion, round the plinth of the golden dog (seventy-two) | $20, once, for good | step up to a bare plate: "The upper plate, for your companion · $20" |
 | A plaque on the wall of the companions, in the cliff round the dog (324 more, no. 73 to 396 — while the switch `plaqueWall` is on) | $20, once, for good | climb the library stair to a gallery and step up to a bare plate, as round the plinth |
-| A sky village (fifty) | $19 to $9,999 a month | at the sign or the board of the village: "Hire …" |
+| A sky village (fifty) | $129 to $69,999, once, for good | at the sign or the board of the village: "Buy … · $1,399, for good" |
+
+**Everything is sold for good but the Game Pass.** The backdrop, the gondolas, the beach huts, the sky villages
+and a room of one's own were sold by the month once: they are paid once and kept now (`forLife` in
+`server/catalog.js`). `/api/checkout` sells nothing else of them: a payment page asked for by the month — by a page
+of the game loaded before the change — is refused with a 409 that says to load the page again, and nothing but
+the Game Pass can open a subscription (`createCheckout` in `server/stripe.js` refuses it too). **Whoever holds
+one by the month since before keeps it until that subscription ends**, exactly as before: they look after it —
+or stop it — from the place itself (*Look after it, or stop it*), its months are counted on the wall of thanks and
+in *Sales*, a payment page by the month opened just before the change and paid after it is still given, and when
+Stripe says the subscription ended the place is free again (a room falls asleep). They cannot turn it into one
+for good while it runs (the place is theirs: *Somebody already has it*; *You already have a room*); once it has
+ended — a room asleep — it is bought, or woken, for good. The prices for good are the owner's to change:
+`PRICES` in `server/catalog.js` (`tarpLife` $699, `gondolaLife` $199, `hutLife` $99.50, `roomLife` $199) and
+`VILLAGE_LIFE_PRICES` in `src/world/layout/sponsors.js` for the villages — $129, $349, $699, $1,399, $3,499,
+$6,999, $13,999, $27,999, $54,999 and $69,999, from the lowest shelves to the highest. (The prices of a month that
+sit beside them — `tarp`, `gondola`, `hut`, `room`, `VILLAGE_PRICES` — are what a place held by the month since
+before is counted at: they sell nothing.) A place bought for good keeps its payment: taken down from the back
+office, it can be given back from there (*Take down and refund*), or later from the list of refunds.
 
 **Sponsoring a game is an auction.** The panel over the scores of each game goes to the highest bidder. The
 first bid is one dollar; to take a panel that somebody holds, bid at least a dollar more than they paid (a
@@ -522,9 +540,16 @@ among thirty-two instead of sixteen. One line of the card is a promise: the weat
 one lives, with its day and its night, is to come. Its banner, at the top of the shop, says *What is inside* without being
 opened: the five, in a few words each (`PASS.summary`) — two columns beside its ticket, a word more under
 each; a column of five on a phone. The card of the shop then reads *Look after it, or stop
-it*: it opens Stripe's customer portal (payment method, invoices, cancelling). When Stripe says the
+it*: it opens Stripe's customer portal (payment method, invoices, cancelling). **Stopped** there — to end with
+the month paid for —, Stripe says so at once (the event `customer.subscription.updated`, step 2 below): the pass
+is marked stopped on its holder's record (`passStopped` in `server/shop.js`), the card says *Stopped: it is yours
+until 12 March 2027, and nothing more will be charged* and offers *Look after it, or keep it* (the portal can take
+the stop back: the mark then goes), and its holder is told — in the game, and **by e-mail**, once (*Your Game Pass
+is stopped — it lasts until …*: `passStopMail` in `server/mail.js`). When Stripe says the
 subscription has ended, the pass goes, the robot takes back a colour of the first sixteen and its normal
-size, and a word is left for the next visit. The pass is kept with the account when there is one, with
+size, and a word is left for the next visit — and, when nothing was said before (stopped at once, a new month
+that could not be paid, stopped by you in Stripe), the e-mail says it has ended, and why. The pass is kept with
+the account when there is one, with
 the browser otherwise, and follows a browser that signs in. What it lends is decided by the server
 (`passGives`) and is never asked of the browser.
 
@@ -550,7 +575,7 @@ the bottom of their settings — each shows its six cards in turn. On a developm
 themselves when the address asks (`?pitch`).
 
 What a visitor owns is one list, `server/items.js` (id, name, price, shelf, rarity, the words on the card):
-add a line there and it is sold. Prices of the places are in `server/catalog.js` (and `VILLAGE_PRICES` in
+add a line there and it is sold. Prices of the places are in `server/catalog.js` (and `VILLAGE_LIFE_PRICES` in
 `src/world/layout/sponsors.js` for the villages): the browser is shown them and is never asked what
 something costs. Payment happens on Stripe's own page (the game never sees a card); the visitor comes back
 to the game, and what was paid arrives a few seconds later. (With Stripe's publishable key, the same form
@@ -562,9 +587,15 @@ is shown on a card inside the game and nobody leaves: step 5 below.)
    of test mode (`sk_test_…`): payments are then made with Stripe's test cards (4242 4242 4242 4242) and no
    money moves; the game says "Test mode: no real money" on what it offers.
 2. *Developers → Webhooks → Add endpoint*: the address is `https://<your site>/api/stripe/webhook`, the
-   events are `checkout.session.completed` (something was paid), `customer.subscription.deleted` (a pass, a
-   room or a place by the month was stopped: it is handed back) and `invoice.paid` (a month more was paid: it
-   is counted in the takings). Copy its **signing secret** (`whsec_…`) into the secret
+   events are `checkout.session.completed` (something was paid), `customer.subscription.updated` (**the Game
+   Pass was stopped** — or kept after all: its holder is told by e-mail at once, and the shop says until when),
+   `customer.subscription.deleted` (a pass, or a room or a place held by the month since before, ended: it is
+   handed back) and `invoice.paid` (a month more was paid: it is counted in the takings). **An endpoint made
+   before has no `customer.subscription.updated`: add it** (*… → Update details → Select events*), in test mode
+   and in live mode — without it, the e-mail of a Game Pass that is stopped leaves only when the pass ends, and
+   says that it has ended. If you switch on a way of paying that takes days (a bank transfer, a direct debit),
+   add `checkout.session.async_payment_succeeded` as well: such a payment page is completed unpaid, and what
+   was bought is given when Stripe says the money came. Copy its **signing secret** (`whsec_…`) into the secret
    `STRIPE_WEBHOOK_SECRET`. (A buyer who comes back to the game is given what they paid for even before the
    webhook says so — see *Becoming a sponsor* — but the webhook is the only thing that tells of an end.)
    Three more are worth adding for the list of the sales (*Sales and refunds*, below): `charge.refunded` (a
@@ -574,8 +605,12 @@ is shown on a card inside the game and nobody leaves: step 5 below.)
 3. Deploy once more, check `https://<your site>/api/status` (`"shop": "test"`), buy a hat with a test card.
    To sell for real, do the same two steps in live mode and replace the two secrets with the live ones.
 4. For the Game Pass: *Settings → Billing → Customer portal*, switch it on once (in test mode, then in
-   live mode). It is the page where a holder changes a card or stops the pass; until it is on, *Look
-   after it, or stop it* answers that the page could not be opened.
+   live mode). It is the page where a holder changes a card or stops the pass — and keeps it after all; until it
+   is on, *Look after it, or stop it* answers that the page could not be opened. Under *Cancellations*, choose
+   **at the end of the billing period**: the terms of use promise that a stopped pass lasts to the end of the
+   month paid for, and the e-mail then says until when — and that it can still be kept. Chosen *immediately*, the
+   pass ends at once and the e-mail says it is stopped and has ended: say so in the terms (`src/app/legal.js`)
+   if that is your choice.
 5. Optional — **the payment form inside the game.** *Developers → API keys* again: copy the **publishable
    key** (`pk_test_…`, or `pk_live_…` when selling for real — the one of the same mode as the secret key)
    into `STRIPE_PUBLISHABLE_KEY`, and deploy. From then on *Buy* opens Stripe's form on a card laid over
@@ -599,19 +634,21 @@ Tax*: the address of the company and its VAT registrations (France; and the EU's
 to consumers elsewhere in the Union call for it) —, the details the invoices show (*Settings → Business →
 Public details*) and *Settings → Customer emails → Successful payments* (so that invoices are e-mailed). With
 the VAT on, each payment page asks Stripe for it (`automatic_tax`): Stripe works out what is due where the buyer
-is, out of the price; a business may give its VAT number; a payment made once gets a paid invoice
-(`invoice_creation` — Stripe charges 0.4 % of it, at most $2), and what is paid by the month has its invoices
-anyway. A tax code may be given (the kind of thing sold, in Stripe's words: `txcd_…`; empty, the one chosen in
+is, out of the price; a business may give its VAT number; a payment made once — everything but the Game Pass —
+gets a paid invoice (`invoice_creation` — Stripe charges 0.4 % of it, at most $2), and what is paid by the month
+has its invoices anyway. A tax code may be given (the kind of thing sold, in Stripe's words: `txcd_…`; empty, the
+one chosen in
 Stripe's settings — which code and which registrations is a question for the company's accountant). If Stripe
 refuses a page with the VAT (Stripe Tax not set up), the page is made without it — the sale is not lost — and
 the back office says why, until a page is made with it again (only a refusal of what was asked counts: Stripe
 busy, or out of reach, is not — the buyer tries again). **A payment given back** — outbid, too late, taken down
-with the money back, the month of a place paid by the month — **that has an invoice** is given back by a credit
+with the money back, the month of a place held by the month — **that has an invoice** is given back by a credit
 note on that invoice (the refund, and what cancels the invoice in the books); if Stripe refuses the credit note,
 the money is given back all the same, the plain way, and the owner is told — by e-mail and in the list of
 refunds — that the credit note is still to be made, in Stripe. **Invoices**: on each place a visitor paid for,
-*Invoices* asks Stripe for those of that payment — a bid's (made while the VAT was on), the months of a place
-paid by the month — with the VAT in them, their page and their PDF, and *Send it* has Stripe e-mail one again
+*Invoices* asks Stripe for those of that payment — a bid's, a place's bought for good (made while the VAT was
+on), the months of a place held by the month — with the VAT in them, their page and their PDF, and *Send it* has
+Stripe e-mail one again
 to who paid. All of it is the owner's alone (`/api/tax`, `/api/invoices`; `server/stripe.js`: `taxed`,
 `findInvoices`, `sendInvoice`). A payment made before the VAT was on has no invoice at Stripe: one is made by
 hand, in Stripe (*Invoices → Create*).
@@ -621,8 +658,8 @@ sentence saying what it means —, or typed: *The one set in Stripe* (none is se
 tax code" of the account, *Settings → Tax*); `txcd_10000000` *General - Electronically Supplied Services* (the
 catch-all for what is digital; Stripe advises a more exact one for who sells in the United States);
 `txcd_10201000` *Video Games - downloaded - non subscription - with permanent rights* (a hat, a jetpack, a paint,
-a plaque: bought once and kept); `txcd_10201004` *Video Games - streamed - subscription - with conditional rights*
-(the Game Pass, a room by the month); `txcd_10701000` *Website Advertising* (what a sponsor buys). They were read
+a plaque, a room of one's own: bought once and kept); `txcd_10201004` *Video Games - streamed - subscription - with
+conditional rights* (the Game Pass); `txcd_10701000` *Website Advertising* (what a sponsor buys). They were read
 on Stripe's own list, <https://docs.stripe.com/tax/tax-codes>. One code goes with everything that is sold
 (`taxed` in `server/stripe.js`): a sponsor's place is advertising rather than a piece of a game, and would
 deserve its own — a second choice in the form, and `taxed` picking by the kind of thing sold. Nobody here is a
@@ -657,18 +694,19 @@ told as for the other refunds (a note in the game, an e-mail where an address is
 refund is in the list of refunds of the sponsors' tab and off the figures. A payment that has an invoice (the
 VAT was on) is given back by a credit note, a part of it by a credit note of that sum; Stripe makes one refund
 per payment that way, so a second part goes back the plain way and the owner is told a credit note is still to
-be made. (`node tools/sales-test.mjs`: 83 checks against a stand-in for Stripe, `tools/lib/stripe.mjs`;
+be made. (`node tools/sales-test.mjs`: 85 checks against a stand-in for Stripe, `tools/lib/stripe.mjs`;
 `node tools/sales-shots.mjs` sells a dozen things to that stand-in and takes pictures of the tab, of a refund
 and of the tax code.) Nothing of it was tried against Stripe itself: the first real refund is yours to make, in
 test mode, on a hat bought with the card 4242 4242 4242 4242.
 
-**Sponsors.** A place that can be sponsored is held by one sponsor at a time, for as long as the
-subscription runs (when it ends, Stripe says so and the place is free again). Its holder goes to it in the
-game — "Set up your panel" — and gives a name, a line under it, a link and a logo. **What a sponsor sends
-is shown at once**; the owner looks afterwards, and takes down what should not be there — from the back
-office (the page `/admin`, below): *Refuse and refund* (a bid is given back in full; of a place paid by the
-month, the month that is running, when Stripe says which payment it was) or *Refuse, no refund* — and a place
-paid by the month stops being charged either way (its subscription is ended at Stripe). Its holder is told
+**Sponsors.** A place that can be sponsored is held by one sponsor at a time: for good — or, held by the month
+since before, for as long as its subscription runs (when it ends, Stripe says so and the place is free again). Its
+holder goes to it in the game — "Set up your panel" — and gives a name, a line under it, a link and a logo. **What
+a sponsor sends is shown at once**; the owner looks afterwards, and takes down what should not be there — from the
+back office (the page `/admin`, below): *Take down and refund* (a bid, or a place bought for good, is given back in
+full; of a place held by the month, the month that is running, when Stripe says which payment it was) or *Take
+down* (the money is kept — a payment made once waits under *Refunds*, to be given back later if the owner likes) —
+and a place held by the month stops being charged either way (its subscription is ended at Stripe). Its holder is told
 at their next visit. Only **the plaques of the companions still wait for approval** (see further down):
 what awaits is painted there for the administrator's eyes only, words and picture, and standing by it
 offers "Approve …" and "Refuse it" (a picture that awaits approval is asked for with the administrator's
@@ -743,9 +781,10 @@ taken down keeps its sign on the pages that are open until they are loaded again
 - **who is on it**: whoever shows something on the panel of a game, on a gondola, on a beach hut, on the
   backdrop of Bullseye Alley or on a sky village. Not the plaques of the companions (they are for pets, by people), and
   not the village dressed as an example (nobody pays for it);
-- **the order**: what each has put in so far — a bid counts for what was bid, a place held by the month
-  for every month begun since it was taken. The wall says how each pays: "$29 a month" is written as a
-  month, never as a lump sum. One sponsor with several places is one line, added up;
+- **the order**: what each has put in so far — a bid counts for what was bid, a place bought for good for what
+  was paid, a place held by the month since before for every month begun since it was taken. The wall says how
+  each pays: "$29 a month" is written as a month, never as a lump sum. One sponsor with several places is one
+  line, added up. With nobody on it yet it invites: a gondola, the backdrop — their prices for good;
 - **a sponsor entered by hand** (paid some other way) is ranked by what the administrator says was paid —
   one more field of "Fill this place in" — and comes last, without a figure, when nothing was said;
 - **where the figures come from**: `GET /api/shop` gives, with what a sponsor shows and never before,
@@ -767,8 +806,8 @@ address it sends the buyer back to: nothing waits for the webhook, and a shop wh
 still gives what was paid for — the webhook remains what tells of the months that follow, and of an end), the
 place is theirs, and what they said it should show goes up at once. The whole fair is told in the chat, by
 name and with due praise; the sponsor is thanked by e-mail (the address of their account, or the one given at
-the payment); a place held by the month is looked after — or stopped — from the place itself. What a panel
-says holds none of the words the chat hides.
+the payment); a place held by the month since before is looked after — or stopped — from the place itself. What
+a panel says holds none of the words the chat hides.
 
 **Five sponsors on a big attraction.** The big attractions (Mostly Up, Quadmania, Flappy Robot and the games
 of the lab — all with a star on the map but the golf) have up to five sponsors. The one who bid the most has
@@ -893,17 +932,20 @@ give a thing again (a present), or fill a sponsored place in again by hand.
 
 ### Sky villages for hire
 
-There are fifty villages and there will never be more. Each is for hire by the month, at one of ten prices —
-$19, $49, $99, $199, $499, $999, $1,999, $3,999, $7,999 and $9,999 — five villages at each: the five lowest
-shelves are the cheapest, the five highest the dearest (the order is worked out from the altitudes when the
-game starts; the prices are `VILLAGE_PRICES` in `src/world/layout/sponsors.js`). A village for hire carries
-a made-up name, its price on its sign, and a board that says what hiring it brings (`VILLAGE_PERKS`, same
+There are fifty villages and there will never be more. Each is sold for good, paid once, at one of ten prices —
+$129, $349, $699, $1,399, $3,499, $6,999, $13,999, $27,999, $54,999 and $69,999 — five villages at each: the five
+lowest shelves are the cheapest, the five highest the dearest (the order is worked out from the altitudes when the
+game starts; the prices are `VILLAGE_LIFE_PRICES` in `src/world/layout/sponsors.js` — and `VILLAGE_PRICES` beside
+them, what a village cost a month when they were hired that way: one held so since before is counted at it). A
+village for hire carries a made-up name, its price on its sign ("For sale · $1,399, for good"), and a board that
+says what hiring it brings (`VILLAGE_PERKS`, same
 file): one of only fifty; your name on the sign and on the Mega map; roofs and flag in your colours; a link
 to your website at the sign; an address of your own to invite people (`?village=its-name`); and a place to
 meet where the nearby chat stays between those who are there.
 
-A village is hired through the shop (see above) — once the sky is open: before that the server sells
-none. Its holder then names it, at its sign, and it is shown at once. Without the shop, a village is given to a company by editing its line in
+A village is bought through the shop (see above) — once the sky is open: before that the server sells
+none, and it never sells one that is not for hire (one given to a company in `sponsors.js`, the one dressed as an
+example). Its holder then names it, at its sign, and it is shown at once. Without the shop, a village is given to a company by editing its line in
 `src/world/layout/sponsors.js` (name, motto, colours, web address): it then stops being for hire.
 
 **A demonstration.** One village is dressed as an example of what a brand can do with one: the lowest of
@@ -1271,15 +1313,18 @@ both and the account is lost — the administrator cannot read a password either
 welcome** to whoever makes an account with an address; **a word of thanks** to whoever takes the Game
 Pass — what it gives, how to stop it — at the address of their account or, failing that, at the one they
 gave at the payment (used for that message and kept nowhere), and to whoever pays for the place of a
-sponsor; **a word when something happens to what a sponsor paid for** — outbid (and refunded in full — or, if
+sponsor; **a word when the Game Pass is stopped** — to end with the month paid for: until when, and how to keep
+it after all — or, when that was not said, when it ends: stopped at once, a new month that could not be paid, or
+otherwise — once, at the address of their account or, failing that, the one Stripe has for its customer
+(asked of Stripe for that message, kept nowhere; `passStopMail` — never for a gift, a room or a place); **a word when something happens to what a sponsor paid for** — outbid (and refunded in full — or, if
 Stripe refused, on the list of refunds to settle), a bid that came too late (the same), at a big attraction the big panel over its
 board taken by another of its five places, once that one's panel is up, as the game shows it (their own place
-kept), taken down (with or without the money back; paid by the month: "nothing more will be charged" only once
+kept), taken down (with or without the money back; held by the month: "nothing more will be charged" only once
 Stripe has stopped it), refunded after all from the back office — at the address of their account or, failing
 that, the one they gave at the payment, which the server asks Stripe for at that moment and keeps nowhere
 (`sponsorNoticeMail`; it leaves once the answer is given, and the game says it too, at their next visit); **a
 code** to set a new password; to the owner, **a line for each refund** — or for a refund Stripe refused, which
-then waits under *Refunds*, or for a place paid by the month taken down whose subscription Stripe would not stop,
+then waits under *Refunds*, or for a place held by the month taken down whose subscription Stripe would not stop,
 to be stopped in Stripe itself (`ownerRefundMail`); and, to the owner, **a line for each new sponsor** (or plaque
 bought): the place, what was paid and the name of the buyer's account — nothing of the buyer's address —, at
 the address the owner gives in the back office (*Sponsors*: *E-mail me each new sponsor at*, *Save*; *Send
@@ -1715,14 +1760,15 @@ tests, `npm run dev`) has it open.
 `userRooms` of the back office is off there is no card in the shop, no corner in "Who is here", no path that
 answers, and a name of that kind is no room. Switched on:
 
-- **a room of one's own is bought in the shop, by the month ($59) — or for good, paid once ($199): the buyer
-  chooses** (two buttons on its card; `forLife` in `server/catalog.js`: the same item, asked for with `life`, is
-  one payment and no subscription — a room bought for good never falls asleep) — its card shows an oasis at dusk
+- **a room of one's own is bought in the shop, for good, paid once ($199)** (`forLife` in `server/catalog.js`: the
+  item asked for with `life` is one payment and no subscription — a room bought for good never falls asleep; one
+  held by the month since before rooms were sold for good keeps its subscription until it ends) — its card shows
+  an oasis at dusk
   with the visitor's own robot on its bank (`src/ui/OasisPicture.js`: drawn, not downloaded) —, from a browser
   signed in to an account — one room for an account. Stripe says when it is paid (the webhook), as for everything
   else. **Who has none is told what one is in "Who is here"**: a card — *Friends only* — with that picture, what
   it gives (their own high scores first: boards that only know their names; fifty of them at once; a password),
-  both prices, and a button to the shop;
+  its price, and a button to the shop;
 - it is **reached by its link only** (`?room=own-xxxxxxxx`, in no list), **holds fifty**, and is **kept** — its
   name, its owner, its password, its boards — even when nobody is in it. **No sky village** hangs over it: the
   page that opens such a link builds the world without them;
@@ -1740,9 +1786,9 @@ answers, and a name of that kind is no room. Switched on:
   out of the room, back to the rooms of the fair, and not into this one again for an hour (by the browser the
   door let in: the relay remembers it for as long as the room is awake; a password changed keeps somebody
   out for good). All of it from "Who is here";
-- **when it is no longer paid for** (Stripe says the subscription ended) the room **falls asleep**: nobody
-  gets in, its link says so, nothing is lost. **Thirty days later it is freed** — its name, its boards. Paying
-  again in the meantime wakes it as it was;
+- **a room held by the month since before, when it is no longer paid for** (Stripe says the subscription ended),
+  **falls asleep**: nobody gets in, its link says so, nothing is lost. **Thirty days later it is freed** — its name,
+  its boards. Paying again in the meantime — for good — wakes it as it was ("Who is here": *Wake it*);
 - the owner of the game sees every such room in the back office ("Rooms"), and gets into any of them.
 
 Kept for a room: its name, the account that pays for it, the hash of its password, its boards — in the
@@ -1789,19 +1835,19 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 |---|---|
 | `npm run bake` | bakes the world, the statue and the textures again |
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
-| `npm test` | 289 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, a beach hut by the month and for good, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password), the rooms that players make (bought, entered with a ticket, their own boards, asleep when unpaid, freed) |
-| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (223 in all) |
+| `npm test` | 295 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
+| `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (225 in all) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
 | `node tools/extras-test.mjs`, `node tools/slide-test.mjs`, `node tools/pond-test.mjs`, `node tools/boats-test.mjs`, `node tools/hill-test.mjs`, `node tools/crack-test.mjs`, `node tools/hollow-test.mjs`, `node tools/games-test.mjs` | the lab's own checks of its extras and of each of its games — the last one plays them in the running game, in a browser (see `lab/INTEGRATION.md`) |
-| `node tools/people-test.mjs` | the owner's two tabs of the back office, without a browser: every e-mail built in 10,668 ways still says byte for byte what it said before its words could be changed; a sentence typed changes that sentence and nothing else; what is typed is never markup; a broken placeholder breaks no message; the door every message leaves by (a kind switched off, the two that are always sent, the list of what left: two hundred lines, no address but the owner's); the accounts read a few hundred at a time; and, on the Node server, the list, its filters, its pages, the table for a spreadsheet — for the owner and nobody else (36 checks) |
+| `node tools/people-test.mjs` | the owner's two tabs of the back office, without a browser: every e-mail that was there before its words could be changed, built in 10,668 ways, still says byte for byte what it said then, and the one that came after (the Game Pass stopped) says what it is to say in each of its cases; a sentence typed changes that sentence and nothing else; what is typed is never markup; a broken placeholder breaks no message; the door every message leaves by (a kind switched off, the two that are always sent, the list of what left: two hundred lines, no address but the owner's); the accounts read a few hundred at a time; and, on the Node server, the list, its filters, its pages, the table for a spreadsheet — for the owner and nobody else (37 checks) |
 | `node tools/wall-test.mjs` | the wall of the companions, without a browser (`layout/plaquewall.js`): its galleries in the cliff, its stair walked with the real collision, its 324 plates and the plaques the server sells for them — while its switch is on; off, nothing of it is there |
 | `node tools/peek-test.mjs` | the form of a sponsor that fills itself from the sponsor's site (`server/peek.js`), without a browser and without the web — stand-in sites are handed to the server in place of `fetch`: the three things found on a typical page, on a page that only has a title, icons named by relative addresses, a site that sends elsewhere (three times, not four, never somewhere the server will not go), every address that is refused before anything is fetched, a page too big, a site too slow, markup in what a page says, what goes with a request and what comes back, pages and icons made to keep the server busy (read in milliseconds, each with its bound), how often one may ask (32 checks) |
 | `node tools/offers-test.mjs` | the six cards of the Game Pass and the six of an account, without a browser: when each is due (those of an account between those of the Game Pass), that who comes back after a while gets the last one that is due and not the others, that each says something of its own and fits its card (the cards in the running game: `npm run test:shop`) (9 checks) |
 | `node tools/waves-test.mjs`, `node tools/lava-test.mjs`, `node tools/hive-test.mjs`, `node tools/flip-test.mjs`, `node tools/spiral-test.mjs`, `node tools/cars-test.mjs`, `node tools/golf-test.mjs`, `node tools/tunes-test.mjs`, `node tools/play-test.mjs` | the checks of the seven games with a gate — the rules of each (its bot plays it; the line of its board is held against `server/scores.js`), their music, and the seven played in the running game, in a browser, each switched on the way the game does it (see `lab/GAMES.md`) |
 | `npm run test:load` | a crowd at the door, with the real rules: 600 connections arrive in twenty seconds and walk (everybody gets in, rooms of about fifty, the lists say what is true, a state reaches the neighbours in time), 230 more follow one link (that room holds 200, never one more; the relay refuses whoever comes without asking; the owner still gets in), then most leave (the rooms that have emptied are offered a livelier one, nobody is moved or cut off) — 11 checks; `-- --cloudflare` plays it against the real Worker in the local Workers runtime, `-- --visitors=400` changes the crowd |
 | `npm run sim:rooms` | a whole day at the door, simulated with the real rules: the size of every room through the day as a picture (`tools/preview/rooms-<scenario>.png`), next to what the old door did; `-- --peak=800`, `-- --rules=open:40,start:15,low:6` try other days and other numbers |
-| `node tools/sales-test.mjs` | the list of the sales and their refunds, without a browser, against a stand-in for Stripe (`tools/lib/stripe.mjs`): 83 checks — a line for each thing paid (said twice: one line), the search (an address only Stripe knows is asked of Stripe, and kept nowhere), fifty lines at a time, one record a sale; what Stripe remembers of the past, read a page at a time, pressed twice, cut in the middle; a full refund of each kind of thing and what it takes back (a hat of a browser, of an account — worn —, paid twice, kept; the Game Pass, kept or not; a room by the month and for good; a place by the month, for good, a plaque, a bid; a place sold again since); a part, another part, the rest; more than what is left; a payment that has an invoice; what Stripe refuses (too old, no balance, a dispute, out of reach, silent at the very moment) and that nothing changes then; the same click twice at once, said again later, two pages at once, Stripe's own word come first; a visitor and a named administrator refused everywhere; a refund made in Stripe, a dispute opened, lost, won; test payments left out once the shop sells for real; Stripe's newer invoices |
-| `npm run test:shop` | the shop in the real game, on the Node server with test keys and a stand-in for Stripe: a hat bought and worn, the panel of a game sponsored, filled in (with a logo) and approved by the administrator, the stand of the gondolas (one taken by the month, one bought for good — $199, once, no subscription — by a visitor who chose; the administrator offered both ways to pay), a beach hut (offered on the sand by the hut, its panel on the roof, its card in the Trading Post), a plaque for a companion (bought at a bare plate, engraved with a picture, approved), an account made and signed in to on its card, the payment form inside the game (and Stripe's page when it cannot be shown); and a newcomer: the padlocks of the welcome card and the free day of the jetpack, the Game Pass bought as a subscription, what it lends (black, the largest size, a hat that was never bought), its end and the end of the free day; the cards of the Game Pass and of an account, come by themselves at their times; the window of the Trading Post; and a room of one's own: its card and its payment, its settings from a form, its password asked for at the door, a score on its board and on the world's, a visitor put out; the five sponsors of a big attraction (41 checks) |
+| `node tools/sales-test.mjs` | the list of the sales and their refunds, without a browser, against a stand-in for Stripe (`tools/lib/stripe.mjs`): 85 checks — a line for each thing paid (said twice: one line), the search (an address only Stripe knows is asked of Stripe, and kept nowhere), fifty lines at a time, one record a sale; what Stripe remembers of the past, read a page at a time, pressed twice, cut in the middle; a full refund of each kind of thing and what it takes back (a hat of a browser, of an account — worn —, paid twice, kept; the Game Pass, kept or not; a room by the month and for good; a place by the month, for good, a plaque, a bid; a place sold again since); a part, another part, the rest; more than what is left; a payment that has an invoice; what Stripe refuses (too old, no balance, a dispute, out of reach, silent at the very moment) and that nothing changes then; the same click twice at once, said again later, two pages at once, Stripe's own word come first; a visitor and a named administrator refused everywhere; a refund made in Stripe, a dispute opened, lost, won; test payments left out once the shop sells for real; Stripe's newer invoices; the backdrop and a village bought for good, said so on their lines, and given back |
+| `npm run test:shop` | the shop in the real game, on the Node server with test keys and a stand-in for Stripe: a hat bought and worn, the panel of a game sponsored, filled in (with a logo) and approved by the administrator, the stand of the gondolas (one held by the month since before, one bought for good — $199, once, no subscription —; the administrator offered to pay as well as to fill one in), a beach hut (offered on the sand by the hut, for good, its panel on the roof, its card in the Trading Post), a plaque for a companion (bought at a bare plate, engraved with a picture, approved), an account made and signed in to on its card, the payment form inside the game (and Stripe's page when it cannot be shown); and a newcomer: the padlocks of the welcome card and the free day of the jetpack, the Game Pass bought as a subscription, what it lends (black, the largest size, a hat that was never bought), stopped (its card says until when), its end and the end of the free day; the cards of the Game Pass and of an account, come by themselves at their times; the window of the Trading Post; and a room of one's own: its card and its payment, for good, its settings from a form, its password asked for at the door, a score on its board and on the world's, a visitor put out, one held by the month since before asleep when it ends and woken for good; the five sponsors of a big attraction (42 checks) |
 | `npm run test:smoke` | drives the real site: welcome screen, walking, free camera, settings, large map (and its stars), who comes back going straight in, the two cards that make an offer, the emotes and the pictures of their animals, the story of the opening told once (`-- --mobile` for the touch layout) |
 | `npm run test:audio` | Listens to the sound engine without ears: in headless Chromium it renders a dozen listener scenarios (beach, cliffs, pier, woods, mill, waterfall, cave, sky village, the climb…) and every one-shot effect through an offline audio context, measures level, spectrum, how the loudness moves and how tonal it is, fails on silence or clipping, and times `update()` (about 0.01 ms a frame) |
 | `npm run test:walk` | 65 checks in the real game (each of the twelve games a bot plays there is then played again by the server's referee, from what the page wrote down, and must end with the very same score): what a newcomer sees first (the banner, the rules, the story on its board, the easel of life advice; the boards of what is new out of that first look — taken away and put back), who hears the chat (it opens on Nearby, says so, and is told how to reach everybody), the wooden signposts (beside the paths, each plank pointing the way of what it names), the Trading Post and its window of photographs, pier and railing, footbridge, garden steps, mountains, swimming, a flight of the stairway, the temple (gate, lookout wall, steps of the hall), the terraces above the falls and the high clearing above them, the leap from the lowest (a swan dive into the deep pool, and out again on foot), the swim to the secret cove, the swim along the northern cliffs to what the fall into the sea hides, the swim on to the golden cove (the shark stays away; out of the sea on the beach; the stair up to the golden dog; the plaques round its plinth, painted for who climbs up there), the fifty sky villages (prices, places to sit, the board of one for hire, the one dressed as a demonstration), the Sky Gate and a sky village, the island (wall, walkway and rope, boulder), beanbag and laptop, hammock, sitting down on the ground, the two jetpacks (which is on; the light one's fifteen seconds), big wheel, a cave and its walls, through the waterfall into the grotto, chat, an animal emote, the Sky Stones (a bot makes every jump; clock; board), the four booths of the pier head and the six of the walk (a bot plays each through the pointer, as a visitor would: baskets shot where the hoop is going to be, a tower stacked, a sequence of lamps remembered, fish brought up, alarms answered in a fifth of a second, a cup followed; boards), the arcade cabinet (a bot runs three hundred metres; then a finger: the top of its picture jumps, the bottom ducks, the cross of its frame walks away), the keys of every game (said when it opens, there for the asking, gone when it closes), the quad race (asked for in the paddock, it leaves with the next named start; a bot drives three laps flat out — it never lifts, never leaves the track, never drops under 18 m/s — through the chicanes, and flies off the ramp), the flying theatre (a bot flaps through nine pairs of columns), the acid pond, the shark, change of tier |

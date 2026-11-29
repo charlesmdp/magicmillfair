@@ -1,8 +1,8 @@
 // E-mails. The game sends very few of them, and only to whoever gave an address: a welcome when an account is
 // made with one (welcomeMail), a link to choose a first password (inviteMail), a word of thanks when the Game Pass
-// is taken or a place sponsored (passMail, sponsorMail), a word when something happens to what a sponsor paid for
-// (sponsorNoticeMail), a code to set a new password (codeMail) — and, to the owner, a line for each sale and each
-// refund (ownerSaleMail, ownerRefundMail). No newsletter, no tracking: no picture is fetched from anywhere, no link
+// is taken or a place sponsored (passMail, sponsorMail), a word when the Game Pass is stopped or ends (passStopMail),
+// a word when something happens to what a sponsor paid for (sponsorNoticeMail), a code to set a new password
+// (codeMail) — and, to the owner, a line for each sale and each refund (ownerSaleMail, ownerRefundMail). No newsletter, no tracking: no picture is fetched from anywhere, no link
 // is counted — the look of the fair is drawn in the message itself. How a message leaves is the business of the
 // host — it hands the API a function, ctx.mail({ to, subject, text, html }) — and where there is none no
 // e-mail is ever sent, and nobody is asked for an address.
@@ -192,6 +192,9 @@ const ticket = (title, inner) => `<table role="presentation" width="100%" cellpa
 const blocks = (...paragraphs) => paragraphs.map((lines) => lines.filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
 const dollars = (cents) => (cents > 0 ? `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}` : '');
 const capital = (s) => (s ? `${s[0].toUpperCase()}${s.slice(1)}` : s);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A day, as a message says it: 12 March 2027 (by the clock of the world, UTC) — '' for a time not known. */
+const dayOf = (ms) => { if (!(ms > 0)) return ''; const d = new Date(ms); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
 /**
  * The dress of a message: the marquee of the fair, a hazard stripe, the words, a way back, and why it came.
@@ -415,6 +418,44 @@ export const MAILS = {
     },
   },
 
+  // To whoever held the Game Pass: it is stopped, or it has ended. `name`: their account, '' when they have none; `why`:
+  //   'stopped'   stopped — on Stripe's page, or by the owner in Stripe — to end with the month paid for: it lasts
+  //               until `until` (ms; 0: Stripe did not say when), and they can still keep it
+  //   'now'       stopped, and ended at once
+  //   'unpaid'    ended: the payment of a new month could not be taken
+  //   'ended'     ended otherwise (a dispute, or no reason given)
+  // (shop.js says it once: when it is stopped — or, when that was not said, when it ends. Never for a gift.)
+  passStop: {
+    vars: { name: 'the name of their account (nothing for a buyer without one)', date: 'the day it ends (12 March 2027) — nothing when Stripe did not say' },
+    fields: {
+      subject: { label: 'Subject — stopped, it lasts to the end of the month', text: 'Your Game Pass is stopped[ — it lasts until {date}]', line: true, must: true },
+      endedSubject: { label: 'Subject — it has ended', text: 'Your Game Pass has ended', line: true, must: true },
+      preview: { label: 'The line mail readers show after the subject', text: 'Nothing more will be charged. Thank you for having held it.', line: true, only: 'html' },
+      hello: { label: 'Title', text: 'Thank you[, {name}]!', line: true },
+      stopped: { label: 'What happened — stopped, it lasts to the end of the month', text: 'Your Game Pass is stopped: nothing more will be charged. It stays on until the end of the month you paid for[ — {date}].', html: '<b>Your Game Pass is stopped:</b> nothing more will be charged. It stays on until the end of the month you paid for[ — {date}].' },
+      now: { label: 'What happened — stopped at once', text: 'Your Game Pass is stopped, and has ended: nothing more will be charged.', html: '<b>Your Game Pass is stopped, and has ended:</b> nothing more will be charged.' },
+      unpaid: { label: 'What happened — a payment that could not be taken', text: 'Your Game Pass has ended: the payment of a new month could not be taken, so nothing more will be charged.', html: '<b>Your Game Pass has ended:</b> the payment of a new month could not be taken, so nothing more will be charged.' },
+      ended: { label: 'What happened — ended otherwise', text: 'Your Game Pass has ended: nothing more will be charged.', html: '<b>Your Game Pass has ended:</b> nothing more will be charged.' },
+      lends: { label: 'What goes back, what stays', text: 'What the pass lends goes back with it — the hats, the Jetpack Lite, the four sizes, the colours of the pass. What you bought yourself stays yours, pass or no pass.' },
+      keep: { label: 'Changed their mind — before it ends', text: 'Changed your mind? Until it ends you can keep it: in the game, the item shop, the Game Pass, "Look after it, or keep it".', html: 'Changed your mind? Until it ends you can keep it: in the game, the item shop, the Game Pass, <b>“Look after it, or keep it”</b>.' },
+      again: { label: 'Changed their mind — once it has ended', text: 'Miss it already? Take it again whenever you like, from the item shop of the game: the hats are still on their pegs.' },
+      thanks: { label: 'Why it mattered', text: 'It kept the servers on and paid one entrepreneur: Atomic Oasis is not made by a multinational, but by a guy on a couch. Thank you for having held it — for real.' },
+      button: { label: 'The button', text: 'Back to the fair', line: true, must: true, only: 'html' },
+      why: { label: 'Why this message came (under the message)', text: `You get this message because the Game Pass of Atomic Oasis was paid for with this address[ (account "{name}")]. ${RARELY}`, html: `You get this message because the Game Pass of Atomic Oasis was paid for with this address[ (account “{name}”)]. ${RARELY}` },
+    },
+    build(w, site, name, { why = 'stopped', until = 0 } = {}) {
+      const where = siteOf(site), form = ['stopped', 'now', 'unpaid', 'ended'].includes(why) ? why : 'ended', after = form === 'stopped' ? 'keep' : 'again';
+      w.set({ name, date: dayOf(until) });
+      const text = blocks([w.t('hello')], [w.t(form)], [w.t('lends')], [w.t(after)], [w.t('thanks')], [where], [w.t('why')]);
+      const html = dressed({
+        title: form === 'stopped' ? 'Your Game Pass is stopped' : 'Your Game Pass has ended', preview: w.h('preview'), site, button: w.h('button'),
+        body: [heading(w.h('hello')), maybe(w.h(form)), maybe(w.h('lends')), maybe(w.h(after)), maybe(w.h('thanks'))].join('\n'),
+        why: w.h('why'),
+      });
+      return { subject: w.t(form === 'stopped' ? 'subject' : 'endedSubject'), text, html, form };
+    },
+  },
+
   // To the owner of the fair — at the address they gave in the back office (shop.js, /api/notify) —: a place has just
   // been paid for. `place`: what it is, in words; `cents`: what was paid; `monthly`, `auction`, `plaque`, `life` as for
   // sponsorMail; `account`: the name of the buyer's account, if they have one. Nothing of the buyer's address: the
@@ -626,6 +667,8 @@ export const inviteMail = (site, name, link, days) => made('invite', [site, name
 export const sponsorMail = (site, name, what) => made('sponsor', [site, name, what]);
 /** The word of thanks to whoever has just taken the Game Pass (see MAILS.pass). */
 export const passMail = (site, name, what) => made('pass', [site, name, what]);
+/** To whoever held the Game Pass: it is stopped, or it has ended (see MAILS.passStop). */
+export const passStopMail = (site, name, what) => made('passStop', [site, name, what]);
 /** To the owner of the fair: a place has just been paid for (see MAILS.ownerSale). */
 export const ownerSaleMail = (site, what) => made('ownerSale', [site, what]);
 /** To a sponsor: something happened to what they paid for (see MAILS.sponsorNotice). */

@@ -64,7 +64,10 @@ export const money = (c, currency = CURRENCY) => (String(currency || CURRENCY).t
 /** The thing sold, as the catalog has it now (null: nothing of that name is sold any more). */
 const soldOf = (e) => { const named = describe(e.item); return named && e.life ? forLife(named) || named : named; };
 
-/** What a sale is, in plain words: "Top hat", "Game Pass — monthly", "Gondola 3 — for good", "Bid on the panel of Spiral of Death". */
+/**
+ * What a sale is, in plain words: "Top hat", "Game Pass — monthly", "Gondola 3 — for good", "Bid on the panel of Spiral
+ * of Death". (A place or a room is sold for good now: "— monthly" is a sale of before, held by the month.)
+ */
 export function wordsOf(e) {
   const item = String(e.item || ''), [type, id = ''] = item.split(':'), how = e.life ? 'for good' : 'monthly', what = describe(item);
   if (itemOf(item)) return itemOf(item).name;
@@ -73,8 +76,8 @@ export function wordsOf(e) {
   if (type === 'board') return `Bid on the panel of ${what?.label || id}`;
   if (type === 'gondola') return `Gondola ${id} — ${how}`;
   if (type === 'hut') return `Beach hut ${id} — ${how}`;
-  if (type === 'tarp') return 'The backdrop of Bullseye Alley — monthly';
-  if (type === 'village') return `${what ? what.name.replace(/^Atomic Oasis — the /, 'The ') : `The sky village ${id}`} — monthly`;
+  if (type === 'tarp') return `The backdrop of Bullseye Alley — ${how}`;
+  if (type === 'village') return `${what ? what.name.replace(/^Atomic Oasis — the /, 'The ') : `The sky village ${id}`} — ${how}`;
   if (type === 'plaque') return `Plaque no. ${id} for a companion`;
   return item || 'Something';
 }

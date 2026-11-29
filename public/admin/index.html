@@ -66,7 +66,7 @@
       <div id="rooms" class="list"></div>
       <div id="urooms-box" hidden>
         <h3>Rooms made by players</h3>
-        <p class="hint">A room of one's own is bought by the month, by an account. It is reached by its link only, holds fifty, and has its own boards of scores next to the world's. When it is no longer paid for it falls asleep — nobody gets in, nothing is lost — and is freed thirty days later.</p>
+        <p class="hint">A room of one's own is bought for good, paid once, by an account. It is reached by its link only, holds fifty, and has its own boards of scores next to the world's. One held by the month since before rooms were sold for good falls asleep when that subscription ends — nobody gets in, nothing is lost — and is freed thirty days later, unless it is woken (for good).</p>
         <div id="urooms" class="list"></div>
         <p class="hint">To try one out yourself: sign in to your account in the game (Settings), then open a room for it here — for nothing, with no subscription. Its boards of scores are on the page <i>High scores</i>.</p>
         <div class="row wrap"><button type="button" id="uroom-open">Open a room for my account (free)</button></div>
@@ -137,7 +137,7 @@
     </dialog>
     <section class="card" data-tab="sponsors">
       <h2>Sponsors</h2>
-      <p class="hint">What a sponsor sends is shown at once. Take down what should not be there: with the money back (a bid in full; of a place paid by the month, the month that is running) or without. A place paid by the month stops being charged either way.</p>
+      <p class="hint">What a sponsor sends is shown at once. Take down what should not be there: with the money back (a bid, or a place bought for good, in full; of a place held by the month since before places were sold for good, the month that is running) or without — what was kept waits under <i>Refunds</i>, to be given back later if you like. A place held by the month stops being charged either way.</p>
       <form id="notify-form" class="row" hidden>
         <label>E-mail me each new sponsor at <input id="notify-email" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email"></label>
         <button type="submit" class="small">Save</button>
@@ -153,8 +153,8 @@
             <legend>Tax code — the kind of thing sold, in Stripe's words</legend>
             <label class="pick"><input type="radio" name="tax-pick" value="" checked><span><b>The one set in Stripe</b> <i>if you are not sure, leave this one</i><small>Stripe then uses the “preset product tax code” of your account: the one chosen in Stripe itself when Stripe Tax was set up (<i>Settings → Tax</i> — look there to see which it is).</small></span></label>
             <label class="pick"><input type="radio" name="tax-pick" value="txcd_10000000"><span><b>Anything digital</b> <code>txcd_10000000</code><small>Whatever is delivered over the internet with nobody doing it by hand. The catch-all: enough in the European Union, where every digital sale to a person bears the VAT of their country; Stripe advises a more exact code for who sells much in the United States. Stripe calls it “General - Electronically Supplied Services”.</small></span></label>
-            <label class="pick"><input type="radio" name="tax-pick" value="txcd_10201000"><span><b>A video game — bought once, kept for good</b> <code>txcd_10201000</code><small>A game, or something in a game, that stays the buyer's: the hats, the jetpacks, the paints, a plaque. Choose it if things bought for good are most of your sales. Stripe calls it “Video Games - downloaded - non subscription - with permanent rights”.</small></span></label>
-            <label class="pick"><input type="radio" name="tax-pick" value="txcd_10201004"><span><b>A video game — by subscription</b> <code>txcd_10201004</code><small>A game played online for as long as one pays: the Game Pass, a room by the month. Choose it if what is paid by the month is most of your sales. Stripe calls it “Video Games - streamed - subscription - with conditional rights”.</small></span></label>
+            <label class="pick"><input type="radio" name="tax-pick" value="txcd_10201000"><span><b>A video game — bought once, kept for good</b> <code>txcd_10201000</code><small>A game, or something in a game, that stays the buyer's: the hats, the jetpacks, the paints, a plaque, a room of one's own. Choose it if things bought for good are most of your sales. Stripe calls it “Video Games - downloaded - non subscription - with permanent rights”.</small></span></label>
+            <label class="pick"><input type="radio" name="tax-pick" value="txcd_10201004"><span><b>A video game — by subscription</b> <code>txcd_10201004</code><small>A game played online for as long as one pays: the Game Pass (the one thing sold by the month). Choose it if the Game Pass is most of your sales. Stripe calls it “Video Games - streamed - subscription - with conditional rights”.</small></span></label>
             <label class="pick"><input type="radio" name="tax-pick" value="txcd_10701000"><span><b>Advertising on a site</b> <code>txcd_10701000</code><small>An advertisement shown online: what a sponsor buys — a panel, a gondola, a village. Only if sponsors are nearly all of your sales: it is the wrong code for a hat. Stripe calls it “Website Advertising”.</small></span></label>
             <label class="pick"><input type="radio" name="tax-pick" value="other"><span><b>Another code</b> <input id="tax-code" type="text" maxlength="13" spellcheck="false" autocomplete="off" placeholder="txcd_10000000" pattern="txcd_[0-9]{8}" title="txcd_ and eight digits" aria-label="Another tax code"><small>Any other code of Stripe's list (docs.stripe.com/tax/tax-codes) — the one your accountant gives you.</small></span></label>
           </fieldset>
@@ -189,7 +189,7 @@
     <!-- The sales, and their refunds: the owner's alone. Its script is sales.js (it names its own tab). -->
     <section class="card" data-tab="sales" data-owner>
       <h2>Sales</h2>
-      <p class="hint">Everything that was bought, the newest first: one line a purchase — what is paid by the month is one line, with its latest payment. <b>Refund…</b> gives a payment back through Stripe, all of it or a part of it; before anything moves, it tells you how much can go back and what becomes of what was bought. The money given back some other way is written on its line too: a bid that was outbid, a place taken down, a refund made in Stripe itself.</p>
+      <p class="hint">Everything that was bought, the newest first: one line a purchase — what is paid by the month (the Game Pass, and what was held so before places and rooms were sold for good) is one line, with its latest payment. <b>Refund…</b> gives a payment back through Stripe, all of it or a part of it; before anything moves, it tells you how much can go back and what becomes of what was bought. The money given back some other way is written on its line too: a bid that was outbid, a place taken down, a refund made in Stripe itself.</p>
       <p class="hint" id="sales-mode" hidden></p>
       <div id="sales-total" class="tiles"></div>
       <div class="row wrap">

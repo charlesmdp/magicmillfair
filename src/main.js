@@ -246,7 +246,7 @@ async function boot() {
   // the rooms one may go to and one's own, where rooms are sold)
   const roomInfo = () => (presence && presence.mode === 'online' ? {
     name: presence.room, label: presence.label, several: /^Room (?!1$)/.test(presence.label) || (roster.rooms || []).some((r) => r.name !== presence.room),
-    rooms: roster.rooms || [], own: mine.on || presence.inOwn ? { room: mine.room, price: price(mine.price || 5900), life: mine.life ? price(mine.life) : '', here: presence.inOwn ? { host: presence.host } : null } : null,
+    rooms: roster.rooms || [], own: mine.on || presence.inOwn ? { room: mine.room, life: mine.life ? price(mine.life) : '', here: presence.inOwn ? { host: presence.host } : null } : null,
   } : null);
   // One browser, one visitor (app/OneTab.js): of two tabs of this browser, the one that came into the world last
   // plays; the other lets its place in the room go, falls silent, stops drawing and says so — until "Play here".
@@ -455,14 +455,14 @@ async function boot() {
     }
     hud.showRoster({ people, mode: presence?.mode || 'offline', admin: who.admin && presence?.admin, owner: who.owner, details: roster.details, bans: roster.bans, admins: roster.admins, visitors: roster.visitors, now: roster.now, rooms: roster.rooms, room: roomInfo(), badge: badgeOn,
       // (a room of one's own — only while such rooms are switched on: the one this visitor pays for, and whether the room they are in is one)
-      own: mine.on ? { room: mine.room, price: mine.price, life: mine.life, here: presence?.inOwn ? { host: presence.host } : null } : null });
+      own: mine.on ? { room: mine.room, life: mine.life, here: presence?.inOwn ? { host: presence.host } : null } : null });
   };
   // ---------- a room of one's own (server/urooms.js): nothing of it while its switch is off
-  const mine = { on: false, room: null, price: 0, life: 0 }; // (price: by the month; life: bought for good, once — cents)
+  const mine = { on: false, room: null, life: 0 }; // (life: what a room costs — bought for good, once —, in cents)
   const refreshMine = async (on = mine.on) => {
     mine.on = !!on;
     const got = mine.on ? await callApi(`api/myroom?device=${deviceId()}`) : null;
-    mine.room = got?.room || null; mine.price = got?.price || 0; mine.life = got?.life || 0;
+    mine.room = got?.room || null; mine.life = got?.life || 0;
     if (presence) hud.setPresence(presence.mode, presence.count, roomInfo()); // (the settings name the rooms too)
     if (hud.rosterOpen) showRoster();
     if (shopView.isOpen) shopView.refresh(shopItems());
@@ -978,21 +978,21 @@ async function boot() {
     audio.play('teleport');
   };
   // (what the large map writes by a village: its name — and what it costs, where the map shows prices)
-  const villageLabel = (v) => (FEATURES.mapPrices && v.forHire ? money(v.price) : v.name);
+  const villageLabel = (v) => (FEATURES.mapPrices && v.forHire ? money(v.life) : v.name);
   const chooseVillage = () => {
     const here = sky.villageAt(player.pos.x, player.pos.z);
     // (the cheapest first; each is the only one of its kind)
-    const list = sky.villages.filter((v) => v !== here).sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
+    const list = sky.villages.filter((v) => v !== here).sort((a, b) => a.life - b.life || a.name.localeCompare(b.name));
     hud.choose('The sky villages — pay for view', 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each, the cheapest first. Pick one and you are carried there — looking is free.',
-      list.map((v) => ({ label: v.name, note: v.forHire ? `For sale · ${money(v.price)}/mo · 1 left` : `Sold · ${v.motto || 'somebody lives here'}`, color: v.color })))
+      list.map((v) => ({ label: v.name, note: v.forHire ? `For sale · ${money(v.life)}, for good · 1 left` : `Sold · ${v.motto || 'somebody lives here'}`, color: v.color })))
       .then((i) => { if (i !== null && state.mode === 'walk' && !player.dead) travel(list[i], `Welcome to ${list[i].name}`); });
   };
   const near = (p, q, r) => (p.pos.x - q[0]) ** 2 + (p.pos.z - q[1]) ** 2 < r * r;
   // ---------- the shop and the sponsors
-  /** Offers something for sale; on yes, off to the payment page. */
-  const offer = (item, title, lead, cents, monthly) => {
+  /** Offers something for sale, paid once (a plaque); on yes, off to the payment page. */
+  const offer = (item, title, lead, cents) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
-    hud.choose(title, lead, [{ label: `${monthly ? 'Take it' : 'Buy it'} · ${price(cents)}${monthly ? ' a month' : ''}`, note: shop.mode === 'test' ? 'Test mode: no real money' : 'Paid on Stripe', color: [0.9, 0.7, 0.2] }, { label: 'Not now', note: 'Keep looking round' }])
+    hud.choose(title, lead, [{ label: `Buy it · ${price(cents)}`, note: shop.mode === 'test' ? 'Test mode: no real money' : 'Paid on Stripe', color: [0.9, 0.7, 0.2] }, { label: 'Not now', note: 'Keep looking round' }])
       .then(async (i) => { if (i !== 0) return; hud.note('Opening the payment page…', 8000); const wrong = await shop.buy(item); if (wrong) hud.note(wrong, 7000); });
   };
   // every place that can be sponsored: id → { what, cents, limits, set(sponsor | null) }
@@ -1040,7 +1040,7 @@ async function boot() {
   let thanked = '';
   const feedThanks = async () => {
     const wall = world.games.thanks, rows = rankSponsors(shop.slots, GAME_NAMES);
-    const info = shop.open ? { open: true, from: `from ${dollars(shop.prices.auction?.start || 100)}`, gondola: dollars(shop.prices.gondola), backdrop: dollars(shop.prices.tarp) } : { open: false };
+    const info = shop.open ? { open: true, from: `from ${dollars(shop.prices.auction?.start || 100)}`, gondola: dollars(shop.prices.gondolaLife), backdrop: dollars(shop.prices.tarpLife) } : { open: false };
     const key = JSON.stringify([rows, info]);
     if (!wall || key === thanked) return;
     thanked = key;
@@ -1212,17 +1212,16 @@ async function boot() {
   /** What was kept for the place `id` (a day at the most), or null. */
   const keptSponsor = (id) => { try { const d = JSON.parse(store.get(SPONSOR_DRAFT)); return d && d.id === id && Date.now() - d.at < 86_400_000 ? d : null; } catch { return null; } };
   /**
-   * A place held by the month (a gondola, a backdrop) — or, `life`, bought for good and paid once (a gondola):
-   * what it will show, then off to the payment page.
+   * A place bought for good and paid once — a gondola, a beach hut, the backdrop (the way they are sold; a village
+   * has its own card: hireVillage): what it will show, then off to the payment page.
    */
-  const sponsorOffer = async (id, what, cents, life = false) => {
+  const sponsorOffer = async (id, what, cents) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
-    const terms = life ? `${price(cents)}, once, and it is yours for good — nothing to renew, nothing to stop` : `${price(cents)} a month, for as long as you like`;
-    const got = await hud.form(life ? `Buy ${what}` : `Sponsor ${what}`, `${terms}: your name, a line under it, your logo and a link, shown to every visitor. Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
-      sponsorFields(), life ? `Go to payment · ${price(cents)}, once` : `Go to payment · ${price(cents)} a month`);
+    const got = await hud.form(`Buy ${what}`, `${price(cents)}, once, and it is yours for good — nothing to renew, nothing to stop: your name, a line under it, your logo and a link, shown to every visitor. Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
+      sponsorFields(), `Go to payment · ${price(cents)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     hud.note('Opening the payment page…', 8000);
-    const wrong = await shop.buy(id, 0, life);
+    const wrong = await shop.buy(id, 0, true);
     if (wrong) hud.note(wrong, 7000);
   };
   /** What can be done about the place `id`, for who stands by it: [{ label, run }] */
@@ -1260,7 +1259,7 @@ async function boot() {
   };
   const placeActionsOne = (id, row = '') => {
     const place = places.get(id), view = shop.slots[id], out = [];
-    const cents = shop.cost(id, place.village?.tier);
+    const cents = shop.cost(id, place.village?.tier); // (of a plaque, its price)
     if (who.admin && pending[id]?.draft) {
       const d = pending[id].draft;
       out.push({ label: `Approve "${d.title}"`, run: async () => { await shop.decide(id, true, who.key); pending = (await shop.all(who.key)) || {}; await refreshShop(); hud.note('Approved: it is shown to everyone.', 5000); } });
@@ -1276,18 +1275,18 @@ async function boot() {
       return out;
     }
     if (view?.mine || (who.admin && shop.open)) out.push({ label: view?.mine ? (view.draft ? 'Change what you sent' : 'Set up your panel') : 'Fill this place in (administrator)', run: () => fillPlace(id) });
+    // (a place held by the month since before: its subscription, looked after — or stopped — on Stripe's page)
     if (view?.mine && view.manage && out.length < 2) out.push({ label: 'Look after it, or stop it (Stripe)', run: async () => { hud.note('Opening the page of your subscription…', 8000); const wrong = await shop.portal(id); if (wrong) hud.note(wrong, 7000); } });
     if (view?.state === 'live' && view.url) out.push({ label: `Visit ${view.title}`, run: () => visitSponsor(id, view.url) });
     if (id.startsWith('board:')) {
       // the panel of a game goes to the highest bidder: from one dollar; whoever is outbid is refunded
       if (shop.open && !view?.mine && out.length < 2) out.push({ label: view ? `Outbid the sponsor · from ${price(shop.least(id))}` : `Sponsor ${place.what} · from ${price(shop.least(id))}`, run: () => bidFor(id) });
     } else if (!view && shop.open) {
-      // a place nobody holds: taken by the month — and a gondola may be bought for good instead, paid once: the
-      // buyer chooses. (The administrator may pay for one like anybody: only "fill it in" was offered to them
-      // once, and the owner of the fair could not buy a gondola of their own wheel.)
-      out.push({ label: `Sponsor ${place.what} · ${price(cents)} a month`, run: () => sponsorOffer(id, place.what, cents) });
-      const life = shop.lifeCost(id);
-      if (life) out.push({ label: `Buy ${place.what} for good · ${price(life)}, once`, run: () => sponsorOffer(id, place.what, life, true) });
+      // a place nobody holds: bought for good, paid once — the only way it is sold. (The administrator may pay for
+      // one like anybody: only "fill it in" was offered to them once, and the owner of the fair could not buy a
+      // gondola of their own wheel.)
+      const life = shop.lifeCost(id, place.village?.tier);
+      if (life) out.push({ label: `Buy ${place.what} for good · ${price(life)}, once`, run: () => sponsorOffer(id, place.what, life) });
     }
     return out;
   };
@@ -1426,8 +1425,8 @@ async function boot() {
   const adRows = () => boardIds().map((id) => { const v = shop.slots[id]; return { game: GAME_NAMES[id.split(':')[1]], sponsor: v?.state === 'live' ? v.title : '', offer: shop.open ? `from ${price(shop.least(id))}` : 'free' }; });
   // the stand of the wheel: its gondolas, who sponsors them, which are free
   const gondolaIds = () => Array.from({ length: world.pier.gondolas || 0 }, (_, k) => `gondola:${k + 1}`);
-  /** What a gondola costs, in words: by the month — or for good. */
-  const gondolaTerms = () => `${price(shop.prices.gondola)} a month${shop.prices.gondolaLife ? `, or ${price(shop.prices.gondolaLife)} for good` : ''}`;
+  /** What a gondola costs, in words: once, for good. */
+  const gondolaTerms = () => `${price(shop.prices.gondolaLife)} for good`;
   const chooseGondola = () => {
     const ids = gondolaIds();
     const say = (id) => { const v = shop.slots[id], d = who.admin && pending[id]?.draft; return d ? `Awaiting approval: ${d.title}` : v?.mine ? (v.life ? 'Yours for good: set it up' : 'Yours: set it up') : v?.state === 'live' ? v.title : v ? 'Taken' : shop.open ? `Free · ${gondolaTerms()}` : 'Free'; };
@@ -1437,21 +1436,20 @@ async function boot() {
         const acts = placeActions(ids[i]);
         if (!acts.length) { hud.note(shop.open ? 'That one is taken.' : 'The shop is not open yet. Come back soon!', 4000); return; }
         if (acts.length === 1) { acts[0].run(); return; }
-        // (several things can be done about it — by the month or for good; the administrator may also fill it in —: one chooses)
-        hud.choose(`Gondola ${i + 1}`, shop.slots[ids[i]] ? 'What would you like to do with it?' : 'It is free. By the month, you stop whenever you like; for good, you pay once and it goes round with your banner for as long as the fair stands.',
+        // (several things can be done about it — bought, set up, looked at; the administrator may also fill it in —: one chooses)
+        hud.choose(`Gondola ${i + 1}`, shop.slots[ids[i]] ? 'What would you like to do with it?' : 'It is free: you pay once, and it goes round with your banner for as long as the fair stands.',
           acts.map((a) => (/for good/.test(a.label) ? { label: `For good · ${price(shop.prices.gondolaLife)}`, note: 'Paid once — yours to keep', color: [0.9, 0.7, 0.2] }
-            : /a month$/.test(a.label) ? { label: `By the month · ${price(shop.prices.gondola)}`, note: 'Stop whenever you like' }
-              : /administrator/.test(a.label) ? { label: 'Fill it in (administrator)', note: 'By hand, for nothing' } : { label: a.label, note: '' })))
+            : /administrator/.test(a.label) ? { label: 'Fill it in (administrator)', note: 'By hand, for nothing' } : { label: a.label, note: '' })))
           .then((k) => { if (k !== null && acts[k]) acts[k].run(); });
       });
   };
   world.actionSources.push((p) => (world.pier.sponsorBooth && near(p, world.pier.sponsorBooth, 2.6) ? { label: 'The gondolas and their sponsors', run: chooseGondola } : null));
-  // the beach huts: a panel on each roof, by the month or for good — chosen on the sand by the hut itself, or
+  // the beach huts: a panel on each roof, bought for good — chosen on the sand by the hut itself, or
   // from the list of the Trading Post (not among world.sponsorSlots: they stand close together, and the nearest
   // is the one meant)
   const hutIds = () => Array.from({ length: world.pier.huts || 0 }, (_, k) => `hut:${k + 1}`);
-  /** What a beach hut costs, in words: by the month — or for good. */
-  const hutTerms = () => `${price(shop.prices.hut)} a month${shop.prices.hutLife ? `, or ${price(shop.prices.hutLife)} for good` : ''}`;
+  /** What a beach hut costs, in words: once, for good. */
+  const hutTerms = () => `${price(shop.prices.hutLife)} for good`;
   const hutActions = (p) => { const n = world.pier.hutAt?.(p.pos.x, p.pos.z, p.pos.y) || 0; return n ? placeActions(`hut:${n}`) : []; };
   world.actionSources.push((p) => hutActions(p)[0] || null);
   world.actionSources.push((p) => hutActions(p)[1] || null);
@@ -1464,10 +1462,9 @@ async function boot() {
         const acts = placeActions(ids[i]);
         if (!acts.length) { hud.note(shop.open ? 'That one is taken.' : 'The shop is not open yet. Come back soon!', 4000); return; }
         if (acts.length === 1) { acts[0].run(); return; }
-        hud.choose(`Beach hut ${i + 1}`, shop.slots[ids[i]] ? 'What would you like to do with it?' : 'It is free. By the month, you stop whenever you like; for good, you pay once and your panel stays on its roof for as long as the fair stands.',
+        hud.choose(`Beach hut ${i + 1}`, shop.slots[ids[i]] ? 'What would you like to do with it?' : 'It is free: you pay once, and your panel stays on its roof for as long as the fair stands.',
           acts.map((a) => (/for good/.test(a.label) ? { label: `For good · ${price(shop.prices.hutLife)}`, note: 'Paid once — yours to keep', color: [0.9, 0.7, 0.2] }
-            : /a month$/.test(a.label) ? { label: `By the month · ${price(shop.prices.hut)}`, note: 'Stop whenever you like' }
-              : /administrator/.test(a.label) ? { label: 'Fill it in (administrator)', note: 'By hand, for nothing' } : { label: a.label, note: '' })))
+            : /administrator/.test(a.label) ? { label: 'Fill it in (administrator)', note: 'By hand, for nothing' } : { label: a.label, note: '' })))
           .then((k) => { if (k !== null && acts[k]) acts[k].run(); });
       });
   };
@@ -1602,7 +1599,7 @@ async function boot() {
       return { id, name: `Beach hut ${n}`, state, sponsor, price: shop.open ? hutTerms() : '', acts: placeActions(id).sort((a, b) => first(a) - first(b)), photo, stamp: `${state}|${sponsor?.title || ''}|${sponsor?.logo || ''}|${v?.bg || ''}` };
     });
     if (hutList.length) extras.push({ title: 'The beach huts', text: `${hutList.length} huts on the sand either side of the pier, a panel on each roof · ${freeH} free${shop.open ? ` · ${hutTerms()}` : ''}`, act: { label: 'Choose a beach hut', run: chooseHut } });
-    if (places.has('tarp:shoot')) { const v = shop.slots['tarp:shoot'], act = placeActions('tarp:shoot')[0]; extras.push({ title: 'The backdrop of Bullseye Alley', text: v?.state === 'live' ? `Held by ${v.title}.` : `The whole wall behind the targets${shop.open && !v ? ` · ${price(shop.prices.tarp)} a month` : v ? ' · taken' : ''}`, act: act ? { label: act.label.length > 34 ? 'Take the backdrop' : act.label, run: act.run } : null }); }
+    if (places.has('tarp:shoot')) { const v = shop.slots['tarp:shoot'], act = placeActions('tarp:shoot')[0]; extras.push({ title: 'The backdrop of Bullseye Alley', text: v?.state === 'live' ? `Held by ${v.title}.` : `The whole wall behind the targets${shop.open && !v ? ` · ${price(shop.prices.tarpLife)} for good` : v ? ' · taken' : ''}`, act: act ? { label: act.label.length > 34 ? 'Buy the backdrop' : act.label, run: act.run } : null }); }
     if (plaques?.count) {
       // (with the wall of the companions when it is on: its plates go on from the plinth's)
       const more = plateWall?.on ? plateWall.count : 0, taken = Array.from({ length: plaques.count + more }, (_, k) => `plaque:${k + 1}`).filter((id) => shop.slots[id]).length;
@@ -1767,11 +1764,11 @@ async function boot() {
     }
     world.zones.push({ update: () => { for (const id in LAB_GAMES) { const now = !!app[LAB_GAMES[id]]?.(); if (now && !on[id]) fair.boards[id].start(); on[id] = now; } } });
   }
-  // a village for hire: what it brings, what it costs, and the way to take it
+  // a village for hire: what it brings, what it costs — once, for good — and the way to take it
   const hireVillage = (v) => {
     if (!shop.open) { hud.note('Hiring opens soon. Come back shortly!', 5200); return; }
-    hud.choose(`${v.name} is for sale`, `${VILLAGE_PITCH.title} ${money(v.price)} a month and this mountain top is yours — the only ${v.name} there will ever be. ${VILLAGE_PERKS.join(' ')} ${VILLAGE_PITCH.foot}`, [{ label: `Take it · ${money(v.price)} a month`, note: 'Your name, your colours, your link', color: v.color }, { label: 'Not now', note: 'My accountant is watching' }])
-      .then(async (i) => { if (i !== 0) return; hud.note('Opening the payment page…', 8000); const wrong = await shop.buy(`village:${v.id}`); if (wrong) hud.note(wrong, 7000); });
+    hud.choose(`${v.name} is for sale`, `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — the only ${v.name} there will ever be. ${VILLAGE_PERKS.join(' ')} ${VILLAGE_PITCH.foot}`, [{ label: `Take it · ${money(v.life)}, for good`, note: 'Your name, your colours, your link', color: v.color }, { label: 'Not now', note: 'My accountant is watching' }])
+      .then(async (i) => { if (i !== 0) return; hud.note('Opening the payment page…', 8000); const wrong = await shop.buy(`village:${v.id}`, 0, true); if (wrong) hud.note(wrong, 7000); });
   };
   world.actionSources.push((p) => {
     if (!sky.gate.hidden && near(p, [sky.gate.x, sky.gate.z], 3.6)) return sky.gate.closed ? { label: 'The Sky Gate', run: () => { hud.note('Soon, the sky will open. Not yet — but look up now and then.', 5200); audio.play('pick'); } } : { label: 'Travel to a sky village', run: chooseVillage };
@@ -1786,7 +1783,7 @@ async function boot() {
       // (its holder sets it up there; the administrator approves there; anybody else may hire it while it is free)
       const id = `village:${v.id}`, view = shop.slots[id];
       if (view?.mine || (who.admin && (pending[id]?.draft || view))) { const acts = placeActions(id); if (acts.length) return acts[0]; }
-      if (v.forHire && !view) return { label: `Buy ${v.name} · ${money(v.price)} a month`, run: () => hireVillage(v) };
+      if (v.forHire && !view) return { label: `Buy ${v.name} · ${money(v.life)}, for good`, run: () => hireVillage(v) };
     }
     return v.url && (near(p, v.sign, 3.4) || (!v.forHire && near(p, v.board, 3.2))) ? { label: `Visit ${v.name}`, run: () => visitSponsor(`village:${v.id}`, v.url) } : null;
   });
@@ -1869,17 +1866,18 @@ async function boot() {
         ...(lent === 'trial' && { fine: `A taste, on the house: yours for ${left > 3600_000 ? `${Math.ceil(left / 3600_000)} more hours` : `${Math.max(1, Math.ceil(left / 60_000))} more minutes`} — jump, then press jump again in the air. After that it is sold here, and it comes with the ${PASS.name}.` }),
       };
     });
-    // the Game Pass, by the month (only while things are sold)
+    // the Game Pass, by the month (only while things are sold) — stopped, it says until when it lasts (it can still be kept, on Stripe's page)
     if (shop.open) {
-      const held = !!shop.pass && shop.hasPass, gift = held && shop.pass.gift;
+      const held = !!shop.pass && shop.hasPass, gift = held && shop.pass.gift, stopped = held && !gift && !!shop.pass.stopped;
+      const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       list.unshift({
         id: PASS.id, name: PASS.name, group: 'pass', rarity: 'legendary', owned: held, wearable: false,
         cost: `${price(shop.prices.pass || PASS.price)} a month`,
         act: held ? null : `Get the pass · ${price(shop.prices.pass || PASS.price)} a month`,
-        manage: held && shop.pass.managed ? 'Look after it, or stop it' : null,
-        blurb: held ? (gift ? `A gift of the fair: yours until ${new Date(shop.pass.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'It is yours. Thank you — truly.') : 'One pass, by the month, and the fair opens a little wider.',
+        manage: held && shop.pass.managed ? (stopped ? 'Look after it, or keep it' : 'Look after it, or stop it') : null,
+        blurb: held ? (gift ? `A gift of the fair: yours until ${day(shop.pass.until)}.` : stopped ? `Stopped: it is yours until ${shop.pass.ends > 0 ? day(shop.pass.ends) : 'the end of the month you paid for'}, and nothing more will be charged. Thank you for having held it.` : 'It is yours. Thank you — truly.') : 'One pass, by the month, and the fair opens a little wider.',
         perks: PASS.perks, why: PASS.why, inside: PASS.summary, // (inside: what its banner says it gives, in a few words each)
-        fine: held ? (gift ? 'When the gift ends, nothing is charged: the pass simply stops.' : 'Paid by the month on Stripe. Stop whenever you like: it lasts until the end of the month you paid for.') : 'Paid by the month on Stripe; stop whenever you like. What you bought before stays yours, pass or no pass.',
+        fine: held ? (gift ? 'When the gift ends, nothing is charged: the pass simply stops.' : stopped ? 'Changed your mind? Until it ends you can keep it, on Stripe: "Look after it, or keep it". What you bought yourself stays yours, pass or no pass.' : 'Paid by the month on Stripe. Stop whenever you like: it lasts until the end of the month you paid for.') : 'Paid by the month on Stripe; stop whenever you like. What you bought before stays yours, pass or no pass.',
       });
     }
     // the panel over the board of each game, to the highest bidder (only while things are sold)
@@ -1895,18 +1893,20 @@ async function boot() {
         fine: mine ? 'Yours: go to the board of the game to set up your panel. Outbid, you are refunded in full.' : 'An auction: you pay your bid once and hold the panel until somebody bids more — then you are refunded in full, automatically.',
       });
     }
-    // a room of one's own, by the month — or for good, paid once (only while such rooms are switched on, and things are sold)
+    // a room of one's own, bought for good, paid once (only while such rooms are switched on, and things are sold) —
+    // one held by the month since before is looked after on Stripe's page; once its subscription ends it falls asleep,
+    // and is woken for good
     if (shop.open && mine.on) {
-      const room = mine.room, live = room?.state === 'live', cost = `${price(mine.price || 5900)} a month`, good = mine.life ? `${price(mine.life)}, once` : '';
+      const room = mine.room, live = room?.state === 'live', good = `${price(mine.life || 19900)}, once`;
       list.push({
-        id: 'room', name: room ? room.name : 'A room of your own', group: 'room', rarity: 'legendary', owned: live, wearable: false, cost: good && !live ? `${cost} · or ${price(mine.life)} for good` : cost,
-        act: live ? null : room ? `Wake it · ${cost}` : `Get a room · ${cost}`,
-        act2: live || !good ? null : room ? `Wake it for good · ${good}` : `Buy it for good · ${good}`,
+        id: 'room', name: room ? room.name : 'A room of your own', group: 'room', rarity: 'legendary', owned: live, wearable: false, cost: `${price(mine.life || 19900)} for good`,
+        act: live ? null : room ? `Wake it for good · ${good}` : `Buy it for good · ${good}`, // (ShopView: bought for good — the one way)
         manage: live && room.managed ? 'Look after it, or stop it' : null,
-        blurb: live ? `It is yours${room.life ? ' — for good' : ''}. Its link, its name and its password are in "Who is here".` : room ? 'Your room is asleep: nobody can enter it. Pay for it again and it wakes as it was — its name, its password, its boards.' : 'The whole oasis, for your people only — a team, a band of friends, the viewers of a stream. One link to hand out, no stranger walks in, and boards of scores that only know your names.',
+        blurb: live ? `It is yours${room.life ? ' — for good' : ''}. Its link, its name and its password are in "Who is here".` : room ? 'Your room is asleep: nobody can enter it. Pay for it again — once, for good — and it wakes as it was: its name, its password, its boards.' : 'The whole oasis, for your people only — a team, a band of friends, the viewers of a stream. One link to hand out, no stranger walks in, and boards of scores that only know your names.',
         perks: ROOM_PERKS,
         fine: live && room.life ? 'Bought for good: nothing to renew, nothing to stop. No sky village hangs over a room of one\'s own.'
-          : `By the month on Stripe: stop whenever you like — a room that is no longer paid for falls asleep, is kept for thirty days, then freed.${good ? ` Or for good: ${good}, and it never falls asleep.` : ''} It takes an account (free). No sky village hangs over a room of one's own.${account.name ? '' : ' Create an account first, in the settings.'}`,
+          : live && room.managed ? 'Held by the month on Stripe, since before rooms were sold for good: stop whenever you like — a room that is no longer paid for falls asleep, is kept for thirty days, then freed. No sky village hangs over a room of one\'s own.'
+            : `For good: ${good}, nothing to renew, and it never falls asleep. It takes an account (free). No sky village hangs over a room of one's own.${account.name ? '' : ' Create an account first, in the settings.'}`,
       });
     }
     return list;
@@ -2146,14 +2146,14 @@ async function boot() {
   // ---------- a room of one's own, offered in full: who it is for, what it gives, what it costs — and the payment
   const roomPitch = async () => {
     if (hud.pitching) return false;
-    const cost = `${price(mine.price || 5900)} a month`, good = mine.life ? `${price(mine.life)}, once` : '';
+    const good = `${price(mine.life || 19900)}, once`;
     audio.play('pick');
     const taken = await hud.pitch({
-      kind: 'room', eyebrow: `A room of your own · ${cost}${good ? ` — or ${price(mine.life)} for good` : ''}`, title: 'The whole oasis, for your people only',
+      kind: 'room', eyebrow: `A room of your own · ${price(mine.life || 19900)} for good`, title: 'The whole oasis, for your people only',
       lead: 'The same valley, the same pier, the same big wheel — and nobody you did not invite. One link to hand out, and boards of scores that only know your names.',
       cases: ROOM_CASES, perks: ROOM_PERKS,
-      fine: `It takes an account (free). By the month on Stripe: the game never sees your card, and you stop whenever you like — a room that is no longer paid for falls asleep, and is kept for thirty days.${good ? ` Or for good: ${good}, and it never falls asleep.` : ''}`,
-      yes: good ? 'Get my room' : `Get my room · ${cost}`, no: 'Maybe later', picture: roomPicture(360, 420),
+      fine: `It takes an account (free). For good: ${good}, on Stripe — the game never sees your card —, nothing to renew, and it never falls asleep.`,
+      yes: `Get my room · ${good}`, no: 'Maybe later', picture: roomPicture(360, 420),
     });
     if (!taken) return false;
     if (!account.name) { hud.note('A room belongs to an account: make yours first — it is free — and come back for the room.', 9000); accountAction('create'); return true; }
@@ -2164,11 +2164,8 @@ async function boot() {
       else hud.note('The room could not be opened: is this browser signed in to your account, and are the rooms of players switched on (/admin, Releases)?', 9000);
       return true;
     }
-    // (by the month, or for good: one chooses)
-    const life = good ? await hud.choose('A room of your own', 'By the month, you stop whenever you like. For good, you pay once and it is yours for as long as the fair stands.', [{ label: `By the month · ${price(mine.price || 5900)}`, note: 'Stop whenever you like' }, { label: `For good · ${price(mine.life)}`, note: 'Paid once — never falls asleep', color: [0.9, 0.7, 0.2] }]) : 0;
-    if (life === null) return true;
     hud.note('Opening the payment page…', 8000);
-    const wrong = await shop.buy('room', 0, life === 1);
+    const wrong = await shop.buy('room', 0, true); // (for good, paid once: the one way a room is sold)
     if (wrong) hud.note(wrong, 7000);
     return true;
   };
@@ -2195,10 +2192,10 @@ async function boot() {
   };
   Object.assign(app, { pitch, playedFor: (seconds) => { if (seconds !== undefined) played = seconds; return played; } });
   shopView
-    .on('buy', async (id, how) => {
+    .on('buy', async (id) => {
       if (id.startsWith('board:')) { shopView.close(); bidFor(id); return; } // (a place to sponsor: how much?)
       hud.note('Opening the payment page…', 8000);
-      const wrong = await shop.buy(id, 0, how?.life === true); // (life: bought for good, paid once — a room of one's own)
+      const wrong = await shop.buy(id, 0, id === 'room'); // (a room of one's own is bought for good, paid once: it is sold no other way)
       if (wrong) hud.note(wrong, 7000);
     })
     .on('equip', (id) => { const [type, sub] = id.split(':'); if (!shop.owns(id)) return; equip(id, !wornNow(type, sub)); shopView.refresh(shopItems()); audio.play('pick'); })

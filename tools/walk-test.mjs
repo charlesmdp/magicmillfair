@@ -467,7 +467,7 @@ try {
   {
     const g = await page.evaluate(() => {
       const s = window.__mmf.sky, seats = window.__mmf.world.seats, prices = {};
-      for (const v of s.villages) (prices[v.price] ||= []).push(v.y);
+      for (const v of s.villages) (prices[v.life] ||= []).push(v.y); // (what each costs: once, for good)
       const tiers = Object.keys(prices).map(Number).sort((a, b) => a - b);
       return {
         gate: s.gate, n: s.villages.length, names: s.villages.map((v) => v.name), tiers, each: tiers.map((t) => prices[t].length),
@@ -503,7 +503,7 @@ try {
     const hire = await page.evaluate(() => {
       const m = window.__mmf, v = m.sky.villageAt(m.player.pos.x, m.player.pos.z) || m.sky.villages[7];
       m.player.teleport(v.board[0] - Math.sin(v.yaw) * 1.6, v.board[1] - Math.cos(v.yaw) * 1.6, v.yaw);
-      return { name: v.name, price: v.price, motto: v.motto };
+      return { name: v.name, life: v.life, motto: v.motto };
     });
     await frames(6);
     const board = await prompt();
@@ -513,7 +513,7 @@ try {
     await page.keyboard.press('KeyE');
     await frames(20);
     const home = await page.evaluate(() => { const m = window.__mmf, p = m.player.pos; return { d: Math.hypot(p.x - m.sky.gate.x, p.z - m.sky.gate.z), village: m.sky.villageAt(p.x, p.z), byId: m.sky.find('eagle-rest')?.name, byNumber: m.sky.find('50')?.name }; });
-    check('fifty villages: ten prices, five villages at each, the higher the dearer; twenty places to sit in each; the board of one for hire says what it costs', g.n === 50 && g.tiers.join() === '19,49,99,199,499,999,1999,3999,7999,9999' && g.each.every((k) => k === 5) && g.rising && g.seats >= 20 && g.hire === 49 && board.some((b) => b.startsWith(`Buy ${hire.name}`) && b.includes('a month')) && /^For sale · \$[\d,]+ a month$/.test(hire.motto), JSON.stringify({ tiers: g.tiers, each: g.each, rising: g.rising, seats: g.seats, hire, board }));
+    check('fifty villages: ten prices, five villages at each, the higher the dearer; twenty places to sit in each; the board of one for hire says what it costs — once, for good —, and so does its sign', g.n === 50 && g.tiers.join() === '129,349,699,1399,3499,6999,13999,27999,54999,69999' && g.each.every((k) => k === 5) && g.rising && g.seats >= 20 && g.hire === 49 && board.some((b) => b.startsWith(`Buy ${hire.name}`) && b.endsWith(', for good')) && /^For sale · \$[\d,]+, for good$/.test(hire.motto), JSON.stringify({ tiers: g.tiers, each: g.each, rising: g.rising, seats: g.seats, hire, board }));
     // a village that has been taken (the demonstration one): its name and its emblem, its link at the sign and at its board
     const taken = await page.evaluate(() => {
       const m = window.__mmf, v = m.sky.find('orka');

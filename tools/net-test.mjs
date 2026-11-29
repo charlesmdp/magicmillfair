@@ -18,7 +18,8 @@ import { Presence, cleanName, cleanRoom } from '../src/net/Presence.js';
 import { sleep, until, freePort, request, Client } from './lib/net.mjs';
 import { sign, verify, randomId } from '../server/token.js';
 import { addScore, topsOf, periodKeys, runFits, cleanScore } from '../server/scores.js';
-import { signWebhook, stripeConfig } from '../server/stripe.js';
+import { signWebhook, stripeConfig, createCheckout } from '../server/stripe.js';
+import { SPONSORS, sponsorId, VILLAGE_PRICES, VILLAGE_LIFE_PRICES } from '../src/world/layout/sponsors.js';
 import { cleanLogo, cleanText, cleanUrl, paysOf } from '../server/shop.js';
 import { restMailer, sponsorMail } from '../server/mail.js';
 import { rankSponsors, placeWords } from '../src/app/thanks.js';
@@ -43,7 +44,7 @@ const STRIPE_KEY = 'sk_test_magicmillfairtests', STRIPE_HOOK = 'whsec_magicmillf
 const MAIL_FILE = path.join(os.tmpdir(), `mmf-net-test-mail-${process.pid}.jsonl`);
 process.on('exit', () => { try { fs.rmSync(MAIL_FILE, { force: true }); } catch { /* nothing to remove */ } });
 // A stand-in for Stripe: it hands out payment pages and remembers what it was asked.
-const stripe = { sessions: {}, asked: [], refunds: [], portals: [], cancelled: [], invoices: {}, sent: [], credits: [], refuseTax: false, refuseCredit: false, port: 0, server: null };
+const stripe = { sessions: {}, asked: [], refunds: [], portals: [], cancelled: [], invoices: {}, sent: [], credits: [], customers: {}, refuseTax: false, refuseCredit: false, port: 0, server: null };
 async function startStripe() {
   stripe.port = await freePort();
   stripe.server = http.createServer((req, res) => {
@@ -85,7 +86,9 @@ async function startStripe() {
         const mine = req.headers.authorization === `Bearer ${STRIPE_KEY}`;
         res.writeHead(mine ? 200 : 401, { 'Content-Type': 'application/json' });
         const given = Object.values(stripe.sessions).find((s) => s.customer === cus[1])?.customer_details?.email; // (the address given at its payment page)
-        return res.end(JSON.stringify(mine ? { id: cus[1], email: given || 'buyer@example.org' } : { error: { message: 'Invalid API Key' } }));
+        // (…or the one the test says that customer has — null: none at all)
+        const said = Object.hasOwn(stripe.customers, cus[1]) ? stripe.customers[cus[1]] : undefined;
+        return res.end(JSON.stringify(mine ? { id: cus[1], email: said !== undefined ? said : given || 'buyer@example.org' } : { error: { message: 'Invalid API Key' } }));
       }
       // (a credit note on a paid invoice: it makes the refund — or Stripe refuses it, when the test says so)
       if (req.url === '/v1/credit_notes' && req.method === 'POST' && req.headers.authorization === `Bearer ${STRIPE_KEY}`) {
@@ -1315,13 +1318,20 @@ async function testShop({ port }) {
   res = await post('/api/checkout', { item: 'hat:crown', device: ann, amount: 1, price: 1 });
   const asked = stripe.asked[0]?.form;
   check('shop: a payment page is asked of Stripe at the price of the catalogue, for this visitor', res.status === 200 && /^https:\/\/checkout\.stripe\.test\//.test(json(res)?.url || '') && asked?.get('mode') === 'payment' && asked.get('line_items[0][price_data][unit_amount]') === '999' && asked.get('line_items[0][price_data][currency]') === 'usd' && asked.get('metadata[item]') === 'hat:crown' && asked.get('metadata[device]') === ann && asked.get('client_reference_id') === ann && asked.get('success_url').endsWith('/?paid=hat%3Acrown&cs={CHECKOUT_SESSION_ID}'), [res.status, res.body.toString().slice(0, 160), asked?.toString().slice(0, 300)]);
-  // (a sky village is for hire only once the sky is open: the owner's switch)
-  const shutSky = await post('/api/checkout', { item: 'village:eagle-rest', device: bob });
+  // (a sky village is for hire only once the sky is open — the owner's switch —, and sold for good: paid once)
+  const shutSky = await post('/api/checkout', { item: 'village:eagle-rest', device: bob, life: true });
   await post('/api/release', { set: { sky: 'open' } }, { authorization: `Bearer ${ADMIN_KEY}` });
-  res = await post('/api/checkout', { item: 'village:eagle-rest', device: bob });
+  res = await post('/api/checkout', { item: 'village:eagle-rest', device: bob, life: true });
   const sub = stripe.asked[1]?.form;
   const nothing = await post('/api/checkout', { item: 'hat:invisible', device: ann }), nobody = await post('/api/checkout', { item: 'jetpack', device: 'x' });
-  check('shop: a village is a subscription by the month, at the price of its height — once the sky is open, not before; what is not sold is refused', shutSky.status === 400 && res.status === 200 && sub?.get('mode') === 'subscription' && sub.get('line_items[0][price_data][recurring][interval]') === 'month' && Number(sub.get('line_items[0][price_data][unit_amount]')) >= 1900 && sub.get('subscription_data[metadata][item]') === 'village:eagle-rest' && nothing.status === 400 && nobody.status === 400, [res.status, sub?.toString().slice(0, 200), nothing.status, nobody.status]);
+  // (…asked for by the month — by a page loaded before villages were sold for good —: it is told to load again; the
+  // village dressed as an example is not for hire. From an address of its own: these do not count against the others)
+  const sky = (body) => request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from: '127.0.0.69' });
+  const byMonth = await sky({ item: 'village:eagle-rest', device: bob }), demo = await sky({ item: 'village:orka', device: bob, life: true }), demoMonth = await sky({ item: 'village:orka', device: bob });
+  check('shop: a village is sold for good — one payment at the price of its height, no subscription — once the sky is open, not before; asked for by the month (a page of before) it says to load the page again; the village dressed as an example is not for hire; what is not sold is refused',
+    shutSky.status === 400 && res.status === 200 && sub?.get('mode') === 'payment' && sub.get('line_items[0][price_data][recurring][interval]') === null && sub.get('line_items[0][price_data][unit_amount]') === '139900' && sub.get('metadata[item]') === 'village:eagle-rest' && sub.get('metadata[life]') === '1' && sub.get('subscription_data[metadata][item]') === null && /the sky village Eagle Rest, for good$/.test(sub.get('line_items[0][price_data][product_data][name]') || '')
+    && byMonth.status === 409 && json(byMonth)?.reload === true && /load the page again/.test(json(byMonth)?.error || '') && demo.status === 400 && demoMonth.status === 400 && nothing.status === 400 && nobody.status === 400,
+    [res.status, sub?.toString().slice(0, 300), byMonth.status, json(byMonth), demo.status, demoMonth.status, nothing.status, nobody.status]);
   // (the panel over the board of a game of the lab is for sale once its game is switched on — its board waits for it too)
   // (asked from an address of its own — on either server: these two do not count against what the other checks may ask)
   const aside = (body) => request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from: '127.0.0.77' });
@@ -1677,33 +1687,38 @@ async function testShop({ port }) {
     await hook({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_thanks_20' } } });
     for (const id of ['board:geiger', 'gondola:21', 'gondola:22', 'plaque:70']) await request(port, `/api/sponsors?slot=${id}`, { method: 'DELETE', headers: admin });
   }
-  // ---- a gondola for good: the same place, paid once instead of by the month — the buyer's choice (catalog.js: forLife)
+  // ---- a gondola for good: the same place, paid once — the only way it is sold now (catalog.js: forLife)
   {
     const eve = randomId(16), far = { 'x-forwarded-for': '10.7.13.1' }, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     stripe.asked.length = 0;
     const page = CF ? null : await post('/api/checkout', { item: 'gondola:15', device: eve, life: true }, far), form = stripe.asked[0]?.form;
-    // (what is only held by the month is not sold for good. Asking for a payment page is counted by address, and
-    // the local runtime of Cloudflare sees one address for the whole test: there, as above, it is not asked)
-    const noLife = CF ? null : await post('/api/checkout', { item: 'tarp:shoot', device: eve, life: true }, far), noPass = CF ? null : await post('/api/checkout', { item: 'pass', device: eve, life: true }, far);
+    // (the backdrop of the shooting gallery is sold for good too, for $699; the Game Pass is not — it alone is sold by
+    // the month. Asking for a payment page is counted by address, and the local runtime of Cloudflare sees one address
+    // for the whole test: there, as above, it is not asked)
+    stripe.asked.length = 0;
+    const tarp = CF ? null : await post('/api/checkout', { item: 'tarp:shoot', device: eve, life: true }, far), tarpForm = stripe.asked[0]?.form, noPass = CF ? null : await post('/api/checkout', { item: 'pass', device: eve, life: true }, far);
     await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_life_g15', payment_status: 'paid', subscription: null, customer: 'cus_life_15', amount_total: 19900, metadata: { item: 'gondola:15', device: eve, life: '1' } } } });
     const mine = json(await request(port, `/api/shop?device=${eve}`)).slots['gondola:15'];
     // (its banner is put up by the administrator here: what a holder may send is counted by address too — the holder's own way is played in the browser, tools/shop-test.mjs)
     const filled = await post('/api/sponsors', { slot: 'gondola:15', set: { title: 'For Good Inc', subtitle: 'Paid once' } }, admin);
     const shown = json(await request(port, '/api/shop')).slots['gondola:15'];
-    // (nobody else can take it, by the month or for good; and a subscription that ends somewhere takes nothing back)
-    const taken = CF ? null : await post('/api/checkout', { item: 'gondola:15', device: randomId(16), life: true }, { 'x-forwarded-for': '10.7.13.2' }), rented = CF ? null : await post('/api/checkout', { item: 'gondola:15', device: randomId(16) }, { 'x-forwarded-for': '10.7.13.3' });
+    // (nobody else can take it; nothing of the kind is sold by the month — a page of before that asks so is told to load
+    // again —; and a subscription that ends somewhere takes nothing back)
+    const taken = CF ? null : await post('/api/checkout', { item: 'gondola:15', device: randomId(16), life: true }, { 'x-forwarded-for': '10.7.13.2' }), rented = CF ? null : await post('/api/checkout', { item: 'gondola:16', device: randomId(16) }, { 'x-forwarded-for': '10.7.13.3' });
     await hook({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_of_nobody' } } });
     const still = json(await request(port, '/api/shop')).slots, wall = rankSponsors(still, {}).find((r) => r.name === 'For Good Inc'), prices = json(await request(port, '/api/shop')).prices;
     const mail = sponsorMail('https://fair.example', 'Eve', { place: 'gondola 15 of the big wheel', cents: 19900, life: true }).text;
-    check('shop: a gondola may be bought for good — one payment of $199, no subscription — where a backdrop or the Game Pass may not; it is its buyer\'s with nothing to look after, nobody else can take it, no subscription that ends takes it back, the wall of thanks says what was paid, the word of thanks says it is for good',
+    check('shop: a gondola is bought for good — one payment of $199, no subscription —, and so is the backdrop ($699), where the Game Pass is not; asked for by the month, a gondola is not sold (load the page again); it is its buyer\'s with nothing to look after, nobody else can take it, no subscription that ends takes it back, the wall of thanks says what was paid, the word of thanks says it is for good',
       (CF || (page.status === 200 && form?.get('mode') === 'payment' && form.get('line_items[0][price_data][unit_amount]') === '19900' && form.get('line_items[0][price_data][recurring][interval]') === null && form.get('metadata[item]') === 'gondola:15' && form.get('metadata[life]') === '1' && /gondola 15 of the big wheel, for good$/.test(form.get('line_items[0][price_data][product_data][name]'))))
-      && (CF || (noLife.status === 400 && noPass.status === 400 && taken.status === 409 && rented.status === 409)) && mine?.mine === true && mine.life === true && !mine.manage && filled.status === 200
+      && (CF || (tarp.status === 200 && tarpForm?.get('mode') === 'payment' && tarpForm.get('line_items[0][price_data][unit_amount]') === '69900' && tarpForm.get('line_items[0][price_data][recurring][interval]') === null && tarpForm.get('metadata[life]') === '1' && /the backdrop of Bullseye Alley, for good$/.test(tarpForm.get('line_items[0][price_data][product_data][name]'))))
+      && (CF || (noPass.status === 400 && taken.status === 409 && /Somebody already has it/.test(json(taken)?.error || '') && rented.status === 409 && json(rented)?.reload === true)) && mine?.mine === true && mine.life === true && !mine.manage && filled.status === 200
       && shown?.state === 'live' && same(shown.pays, { amount: 19900, monthly: false, total: 19900 }) && !('life' in shown) && still['gondola:15']?.state === 'live'
       && wall?.figure === '$199' && wall.unit === '' && prices.gondola === 2900 && prices.gondolaLife === 19900 && /yours for good/.test(mail) && /\$199\)/.test(mail) && !/a month/.test(mail.split('\n')[2]),
-      [page?.status, form && Object.fromEntries(form), noLife?.status, noPass?.status, mine, shown?.pays, taken?.status, rented?.status, wall?.figure, prices.gondolaLife]);
+      [page?.status, form && Object.fromEntries(form), tarp?.status, tarpForm && Object.fromEntries(tarpForm), noPass?.status, mine, shown?.pays, taken?.status, rented?.status, wall?.figure, prices.gondolaLife]);
     await request(port, '/api/sponsors?slot=gondola:15', { method: 'DELETE', headers: admin });
   }
-  // ---- a beach hut: the panel on its roof, by the month or for good — half what a gondola costs (catalog.js)
+  // ---- a beach hut: the panel on its roof, for good — half what a gondola costs (catalog.js) —; and one held by the
+  // month since before huts were sold for good only (a payment page of before): it goes on until its subscription ends
   {
     const fay = randomId(16), gus = randomId(16), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     stripe.asked.length = 0;
@@ -1714,6 +1729,9 @@ async function testShop({ port }) {
     await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_hut_4', payment_status: 'paid', subscription: 'sub_hut_4', customer: 'cus_hut_4', amount_total: 1450, metadata: { item: 'hut:4', device: fay } } } });
     await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_hut_12', payment_status: 'paid', subscription: null, customer: 'cus_hut_12', amount_total: 9950, metadata: { item: 'hut:12', device: gus, life: '1' } } } });
     const held = json(await request(port, `/api/shop?device=${fay}`)).slots['hut:4'], mine = json(await request(port, `/api/shop?device=${gus}`)).slots['hut:12'];
+    // (the one held by the month is looked after on Stripe's page — the one bought for good has nothing to look after)
+    stripe.portals.length = 0;
+    const portal = await request(port, '/api/portal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: fay, what: 'hut:4' }), from: '127.0.0.68' });
     // (nobody else can take the one bought for good)
     const taken = CF ? null : await post('/api/checkout', { item: 'hut:12', device: randomId(16), life: true }, { 'x-forwarded-for': '10.7.14.4' });
     const set4 = await post('/api/sponsors', { slot: 'hut:4', set: { title: 'Sandy Toes Surf School', subtitle: 'lessons at low tide' } }, admin);
@@ -1722,15 +1740,15 @@ async function testShop({ port }) {
     // (the one held by the month ends with its subscription; the one bought for good stays)
     await hook({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_hut_4' } } });
     const after = json(await request(port, '/api/shop')).slots;
-    check('shop: a beach hut is sponsored like a gondola, for half its price — $14.50 a month on a subscription, or $99.50 once and for good —, from 1 to 26; the one bought for good is nobody else\'s, the one held by the month ends with its subscription; the wall of thanks says which hut and how each pays',
-      (CF || (month.status === 200 && monthForm?.get('mode') === 'subscription' && monthForm.get('line_items[0][price_data][unit_amount]') === '1450' && monthForm.get('line_items[0][price_data][recurring][interval]') === 'month' && monthForm.get('metadata[item]') === 'hut:4'
+    check('shop: a beach hut is sponsored like a gondola, for half its price — $99.50, once and for good —, from 1 to 26; asked for by the month (a page of before) it is not sold: load the page again; the one bought for good is nobody else\'s; one held by the month since before ($14.50 a month) is looked after on Stripe\'s page and ends with its subscription; the wall of thanks says which hut and how each pays',
+      (CF || (month.status === 409 && json(month)?.reload === true && !monthForm
         && once.status === 200 && lifeForm?.get('mode') === 'payment' && lifeForm.get('line_items[0][price_data][unit_amount]') === '9950' && lifeForm.get('line_items[0][price_data][recurring][interval]') === null && lifeForm.get('metadata[item]') === 'hut:12' && lifeForm.get('metadata[life]') === '1' && /beach hut 12 by the pier, for good$/.test(lifeForm.get('line_items[0][price_data][product_data][name]'))
         && nowhere.status === 400 && taken.status === 409))
-      && held?.mine === true && !held.life && mine?.mine === true && mine.life === true && !mine.manage && set4.status === 200 && set12.status === 200
+      && held?.mine === true && !held.life && held.manage === true && portal.status === 200 && stripe.portals[0]?.customer === 'cus_hut_4' && mine?.mine === true && mine.life === true && !mine.manage && set4.status === 200 && set12.status === 200
       && same(all.slots['hut:4']?.pays, { amount: 1450, monthly: true, total: 1450 }) && same(all.slots['hut:12']?.pays, { amount: 9950, monthly: false, total: 9950 }) && all.prices.hut === 1450 && all.prices.hutLife === 9950
       && sand?.figure === '$14.50' && sand.unit === 'a month' && sand.places.join() === 'Beach hut 4' && sandals?.figure === '$99.50' && sandals.unit === '' && sandals.places.join() === 'Beach hut 12'
       && !after['hut:4'] && after['hut:12']?.state === 'live',
-      [month?.status, monthForm && Object.fromEntries(monthForm), once?.status, lifeForm && Object.fromEntries(lifeForm), nowhere?.status, taken?.status, held, mine, all.slots['hut:4']?.pays, all.slots['hut:12']?.pays, sand, sandals, after['hut:4'], after['hut:12']?.state]);
+      [month?.status, month && json(month), once?.status, lifeForm && Object.fromEntries(lifeForm), nowhere?.status, taken?.status, held, portal.status, stripe.portals[0], mine, all.slots['hut:4']?.pays, all.slots['hut:12']?.pays, sand, sandals, after['hut:4'], after['hut:12']?.state]);
     await request(port, '/api/sponsors?slot=hut:12', { method: 'DELETE', headers: admin });
   }
 }
@@ -1830,15 +1848,15 @@ async function testPaid({ port }) {
     // (two payment pages opened together for the same beach hut: the first is given; the second is paid and cannot be —
     // the owner is told to refund it; the links of the message are the owner's, whatever the buyer's request said it was)
     const from = (target, body, headers = {}) => request(port, target, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), from: '127.0.0.85' });
-    await from('/api/checkout', { item: 'hut:17', device: randomId(16) });
+    await from('/api/checkout', { item: 'hut:17', device: randomId(16), life: true });
     const firstId = `cs_test_${stripe.asked.length}`;
-    await from('/api/checkout', { item: 'hut:17', device: randomId(16) });
+    await from('/api/checkout', { item: 'hut:17', device: randomId(16), life: true });
     const secondId = `cs_test_${stripe.asked.length}`;
     pay(firstId); pay(secondId);
     const gave = json(await from('/api/checkout/confirm', { session: firstId })), lost = json(await from('/api/checkout/confirm', { session: secondId }, { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' }));
     await sleep(300);
     const toOwner2 = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === 'owner@example.org');
-    const refund = toOwner2?.filter((m) => /^To refund — beach hut 17 by the pier was paid for, but somebody had it/.test(m.subject)) || [];
+    const refund = toOwner2?.filter((m) => /^To refund — beach hut 17 by the pier, for good was paid for, but somebody had it/.test(m.subject)) || [];
     check('a place paid for twice (two payment pages open together): the first is given, the second is not — and the owner is told to refund it, with links to the back office of their own site, never to the one the buyer\'s request named',
       gave?.given === true && lost?.ok === true && lost.given === false
       && (toOwner2 === null || (refund.length === 1 && /refund them in Stripe/.test(refund[0].text) && !/evil\.example/.test(refund[0].text + refund[0].html) && refund[0].text.includes(`http://127.0.0.1:${port}/admin#sponsors`))),
@@ -1867,8 +1885,8 @@ async function testPaid({ port }) {
     const seen = mails()?.length ?? 0, fresh = () => mails()?.slice(seen) || null;
     // (a word to a sponsor leaves once the answer is given: it is waited for, a little)
     const soon = async (enough) => { for (let i = 0; i < 40 && fresh() && !enough(fresh()); i++) await sleep(50); return fresh(); };
-    const buy = async (item, device, bid, email) => {
-      const p = await request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item, device, bid }), from: '127.0.0.87' }), id = `cs_test_${stripe.asked.length}`;
+    const buy = async (item, device, bid, email, life = false) => {
+      const p = await request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item, device, bid, ...(life && { life: true }) }), from: '127.0.0.87' }), id = `cs_test_${stripe.asked.length}`;
       if (stripe.sessions[id]) stripe.sessions[id].customer_details = { email }; // (each buyer, the address they gave)
       return { status: p.status, id };
     };
@@ -1902,8 +1920,9 @@ async function testPaid({ port }) {
     // taken down by the fair: a bid given back — its sponsor is told so; a place paid by the month whose subscription
     // Stripe would not stop — its sponsor is not promised that nothing more will be charged, and the owner is told to
     // stop it in Stripe itself
-    const goat = randomId(16), month = await buy('gondola:22', goat, undefined, 'goat@example.org');
-    if (stripe.sessions[month.id]) stripe.sessions[month.id].subscription = 'sub_stuck_1';
+    // (a place paid by the month on a payment page opened before places were sold for good only — Stripe has it so)
+    const goat = randomId(16), month = { id: 'cs_before_goat_22' };
+    stripe.sessions[month.id] = { id: month.id, status: 'open', payment_status: 'unpaid', amount_total: 2900, payment_intent: null, subscription: 'sub_stuck_1', customer: 'cus_before_goat_22', customer_details: { email: 'goat@example.org' }, metadata: { item: 'gondola:22', device: goat } };
     pay(month.id); const tookMonth = await confirm(month.id);
     const owner = { 'content-type': 'application/json', authorization: `Bearer ${ADMIN_KEY}` }, cut = mails()?.length ?? 0;
     const downMonth = json(await request(port, '/api/sponsors?slot=gondola:22', { method: 'DELETE', headers: owner, from: '127.0.0.86' }));
@@ -1917,6 +1936,39 @@ async function testPaid({ port }) {
         && stuck.length === 1 && /cannot be cancelled just now/.test(stuck[0].text) && /cancel the subscription in Stripe itself/.test(stuck[0].text) && foxBack.length === 1
         && to(later, 'ewe@example.org', /./).length === 0)),
       [tookMonth, downMonth, downBid, later?.map((m) => `${m.to}: ${m.subject}`)]);
+    // a place bought for good keeps its payment: taken down by the fair with the money back, it is given back in full and
+    // its sponsor is told so; taken down without, the payment waits among the refunds — and the owner gives it back later
+    const owl = randomId(16), yak = randomId(16), good = await buy('hut:21', owl, undefined, 'owl@example.org', true), kept = await buy('hut:22', yak, undefined, 'yak@example.org', true);
+    pay(good.id); pay(kept.id);
+    const tookGood = await confirm(good.id), tookKept = await confirm(kept.id), cut2 = mails()?.length ?? 0;
+    const listed = json(await request(port, '/api/sponsors', { headers: owner, from: '127.0.0.86' }))?.slots || {};
+    const downGood = json(await request(port, '/api/sponsors?slot=hut:21&refund=1', { method: 'DELETE', headers: owner, from: '127.0.0.86' }));
+    const downKept = json(await request(port, '/api/sponsors?slot=hut:22', { method: 'DELETE', headers: owner, from: '127.0.0.86' }));
+    const waits = (downKept?.refunds || []).find((r) => r.pay === `pi_${kept.id}`), keptNotBack = !stripe.refunds.some((r) => r.pay === `pi_${kept.id}`);
+    const laterBack = json(await request(port, '/api/sponsors', { method: 'POST', headers: owner, body: JSON.stringify({ refund: `pi_${kept.id}` }), from: '127.0.0.86' }));
+    const after = mails() && (await soon((m) => to(m, 'owl@example.org', /taken down$/).length >= 1 && to(m, 'yak@example.org', /^Your payment has been refunded$/).length >= 1)) && (await sleep(300), mails().slice(cut2));
+    const owlDown = to(after, 'owl@example.org', /^Your panel was taken down$/), yakBack = to(after, 'yak@example.org', /^Your payment has been refunded$/), goodBack = to(after, 'owner@example.org', /^Refunded — \$99\.50 — beach hut 21 by the pier$/);
+    check('a place bought for good, taken down by the fair with the money back: its payment — kept with the place — is given back in full, and its sponsor told so; taken down without, the payment waits among the refunds, and the owner gives it back later',
+      tookGood?.given === true && tookKept?.given === true && listed['hut:21']?.pay === true && listed['hut:21'].life === true && listed['hut:21'].paid === 9950 && downGood?.removed === 'hut:21' && downGood.refunded === true && stripe.refunds.some((r) => r.pay === `pi_${good.id}`)
+      && downKept?.removed === 'hut:22' && downKept.refunded === false && waits?.kept === true && waits.amount === 9950 && keptNotBack && laterBack?.refunded === true && stripe.refunds.some((r) => r.pay === `pi_${kept.id}`)
+      && (after === null || (owlDown.length === 1 && /\$99\.50 has been refunded in full/.test(owlDown[0].text) && yakBack.length === 1 && goodBack.length === 1)),
+      [tookGood, tookKept, listed['hut:21'], downGood && { removed: downGood.removed, refunded: downGood.refunded }, waits, laterBack && { refunded: laterBack.refunded }, after?.map?.((m) => `${m.to}: ${m.subject}`)]);
+  }
+  {
+    // a way of paying that takes days (a bank transfer): the payment page is completed unpaid — nothing is given —, and
+    // what was bought arrives when Stripe says the money came (checkout.session.async_payment_succeeded)
+    const ram = randomId(16), page = await request(port, '/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item: 'hut:19', device: ram, life: true }), from: '127.0.0.66' }), id = `cs_test_${stripe.asked.length}`;
+    const tell = async (type, object) => { const raw = JSON.stringify({ id: `evt_${type}_${id}`, type, data: { object } }); return (await request(port, '/api/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': await signWebhook(STRIPE_HOOK, raw) }, body: raw, from: '127.0.0.66' })).status; };
+    Object.assign(stripe.sessions[id] || {}, { status: 'complete', payment_status: 'unpaid' });
+    const told = await tell('checkout.session.completed', stripe.sessions[id]), early = json(await request(port, '/api/checkout/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: id }), from: '127.0.0.66' }));
+    const before = (await owned(ram)).slots['hut:19'];
+    Object.assign(stripe.sessions[id] || {}, { payment_status: 'paid' });
+    const came = await tell('checkout.session.async_payment_succeeded', stripe.sessions[id]), again = await tell('checkout.session.async_payment_succeeded', stripe.sessions[id]);
+    const mine = (await owned(ram)).slots['hut:19'];
+    check('a way of paying that takes days: the payment page completed unpaid gives nothing — nor does coming back to the game —, and what was bought is given when Stripe says the money came (said twice: given once)',
+      page.status === 200 && told === 200 && early?.ok === false && early.paid === false && !before && came === 200 && again === 200 && mine?.mine === true && mine.life === true,
+      [page.status, told, early, before, came, mine]);
+    await request(port, '/api/sponsors?slot=hut:19', { method: 'DELETE', headers: { authorization: `Bearer ${ADMIN_KEY}` }, from: '127.0.0.86' });
   }
 }
 
@@ -1935,24 +1987,33 @@ async function testTax({ port }) {
   // (on, with a code: the VAT worked out by Stripe, out of the price; a business may give its VAT number; an invoice
   // of a payment made once — of what is paid by the month there always is)
   const badCode = await call('/api/tax', 'POST', { on: true, code: 'VAT20' }), set = json(await call('/api/tax', 'POST', { on: true, code: 'txcd_10000000' }));
-  const once = await buy('board:hoop', randomId(16), { bid: 300 }), month = await buy('gondola:23', randomId(16));
-  check('VAT: off by default (a price is what is paid, Stripe adds nothing); the owner alone switches it on: each payment page asks Stripe for it, out of the price — a business may give its VAT number, a payment made once gets an invoice (what is paid by the month has them anyway)',
+  // (a bid, a place bought for good: paid once; the Game Pass: the one thing paid by the month)
+  const once = await buy('board:hoop', randomId(16), { bid: 300 }), good = await buy('gondola:24', randomId(16), { life: true }), month = await buy('pass', randomId(16));
+  check('VAT: off by default (a price is what is paid, Stripe adds nothing); the owner alone switches it on: each payment page asks Stripe for it, out of the price — a business may give its VAT number, a payment made once (a bid, a place bought for good) gets an invoice (the Game Pass, paid by the month, has them anyway)',
     at0?.on === false && nobody.status === 403 && plain.status === 200 && offForm?.get('line_items[0][price_data][tax_behavior]') === 'inclusive' && offForm.get('automatic_tax[enabled]') === null && offForm.get('invoice_creation[enabled]') === null
     && badCode.status === 400 && set?.on === true && set.code === 'txcd_10000000'
     && once.status === 200 && once.form?.get('automatic_tax[enabled]') === 'true' && once.form.get('tax_id_collection[enabled]') === 'true' && once.form.get('invoice_creation[enabled]') === 'true' && once.form.get('customer_creation') === 'always'
     && once.form.get('line_items[0][price_data][tax_behavior]') === 'inclusive' && once.form.get('line_items[0][price_data][product_data][tax_code]') === 'txcd_10000000' && once.form.get('line_items[0][price_data][unit_amount]') === '300'
-    && month.status === 200 && month.form?.get('mode') === 'subscription' && month.form.get('automatic_tax[enabled]') === 'true' && month.form.get('invoice_creation[enabled]') === null && month.form.get('customer_creation') === null,
-    { at0, nobody: nobody.status, offForm: offForm && Object.fromEntries([...offForm].filter(([k]) => /tax|invoice|customer_creation/.test(k))), badCode: badCode.status, set, once: once.form && Object.fromEntries([...once.form].filter(([k]) => /tax|invoice|customer_creation/.test(k))), month: month.form && Object.fromEntries([...month.form].filter(([k]) => /tax|invoice|customer_creation/.test(k))) });
-  // (the invoices of a place, for the owner: of a bid — the one its payment page made —, of what is paid by the month; one sent again)
-  pay(once.id); pay(month.id);
-  const tookBid = await confirm(once.id), tookMonth = await confirm(month.id);
-  const ofBid = json(await call('/api/invoices?slot=board:hoop')), ofMonth = json(await call('/api/invoices?slot=gondola:23'));
+    && good.status === 200 && good.form?.get('mode') === 'payment' && good.form.get('automatic_tax[enabled]') === 'true' && good.form.get('invoice_creation[enabled]') === 'true' && good.form.get('customer_creation') === 'always' && good.form.get('line_items[0][price_data][unit_amount]') === '19900'
+    && month.status === 200 && month.form?.get('mode') === 'subscription' && month.form.get('metadata[item]') === 'pass' && month.form.get('automatic_tax[enabled]') === 'true' && month.form.get('invoice_creation[enabled]') === null && month.form.get('customer_creation') === null,
+    { at0, nobody: nobody.status, offForm: offForm && Object.fromEntries([...offForm].filter(([k]) => /tax|invoice|customer_creation/.test(k))), badCode: badCode.status, set, once: once.form && Object.fromEntries([...once.form].filter(([k]) => /tax|invoice|customer_creation/.test(k))), good: good.form && Object.fromEntries([...good.form].filter(([k]) => /mode|tax|invoice|customer_creation/.test(k))), month: month.form && Object.fromEntries([...month.form].filter(([k]) => /tax|invoice|customer_creation/.test(k))) });
+  // (the invoices of a place, for the owner: of a bid — the one its payment page made —, of a place bought for good —
+  // found by its payment, which the place keeps —, of a place held by the month since before; one sent again)
+  // (…that last one paid on a payment page opened before places were sold for good only: Stripe has it, and the invoice of its month)
+  const before = { id: 'cs_before_g23', sub: 'sub_before_g23' };
+  stripe.sessions[before.id] = { id: before.id, status: 'open', payment_status: 'unpaid', amount_total: 2900, payment_intent: null, subscription: before.sub, customer: 'cus_before_g23', customer_details: { email: 'buyer@example.org' }, metadata: { item: 'gondola:23', device: randomId(16) } };
+  stripe.invoices[`in_${before.id}`] = { id: `in_${before.id}`, object: 'invoice', number: 'TEST-BEFORE', status: 'paid', total: 2900, total_excluding_tax: 2417, currency: 'usd', created: Math.floor(Date.now() / 1000), hosted_invoice_url: `https://invoice.stripe.test/i/in_${before.id}`, invoice_pdf: `https://pay.stripe.test/invoice/in_${before.id}/pdf`, subscription: before.sub, customer: 'cus_before_g23', payment_intent: null, lines: { object: 'list', has_more: false, data: [{ id: `il_${before.id}`, quantity: 1, amount: 2900 }] } };
+  // (the page of the Game Pass is not paid: its holder would be thanked by e-mail, and the e-mails of the pass are counted below)
+  pay(once.id); pay(good.id); pay(before.id);
+  const tookBid = await confirm(once.id), tookGood = await confirm(good.id), tookMonth = await confirm(before.id);
+  const ofBid = json(await call('/api/invoices?slot=board:hoop')), ofGood = json(await call('/api/invoices?slot=gondola:24')), ofMonth = json(await call('/api/invoices?slot=gondola:23'));
   const notOwner = await call('/api/invoices?slot=board:hoop', 'GET', null, { 'content-type': 'application/json' }), none = await call('/api/invoices?slot=board:milk');
   const sendBad = await call('/api/invoices', 'POST', { send: '../x' }), sent = json(await call('/api/invoices', 'POST', { send: ofBid?.invoices?.[0]?.id || 'in_none' }));
-  check('invoices: the owner sees those Stripe made of what a place was paid with — of a bid, of a place paid by the month —, with the VAT in them, their page and their PDF, and has one sent again; nobody else sees them',
-    tookBid?.given === true && tookMonth?.given === true && ofBid?.invoices?.length === 1 && ofBid.invoices[0].total === 300 && ofBid.invoices[0].tax === 50 && /^https:\/\/invoice\.stripe\.test\//.test(ofBid.invoices[0].url) && /pdf$/.test(ofBid.invoices[0].pdf) && ofBid.invoices[0].status === 'paid'
+  check('invoices: the owner sees those Stripe made of what a place was paid with — of a bid, of a place bought for good, of a place held by the month since before —, with the VAT in them, their page and their PDF, and has one sent again; nobody else sees them',
+    tookBid?.given === true && tookGood?.given === true && tookMonth?.given === true && ofBid?.invoices?.length === 1 && ofBid.invoices[0].total === 300 && ofBid.invoices[0].tax === 50 && /^https:\/\/invoice\.stripe\.test\//.test(ofBid.invoices[0].url) && /pdf$/.test(ofBid.invoices[0].pdf) && ofBid.invoices[0].status === 'paid'
+    && ofGood?.invoices?.length === 1 && ofGood.invoices[0].id === `in_${good.id}` && ofGood.invoices[0].total === 19900 && ofGood.invoices[0].tax === 19900 - Math.round(19900 / 1.2)
     && ofMonth?.invoices?.length === 1 && ofMonth.invoices[0].total === 2900 && notOwner.status === 403 && none.status === 404 && sendBad.status === 400 && sent?.ok === true && stripe.sent.includes(ofBid.invoices[0].id),
-    { tookBid, tookMonth, ofBid, ofMonth, notOwner: notOwner.status, none: none.status, sendBad: sendBad.status, sent, stripeSent: stripe.sent });
+    { tookBid, tookGood, tookMonth, ofBid, ofGood, ofMonth, notOwner: notOwner.status, none: none.status, sendBad: sendBad.status, sent, stripeSent: stripe.sent });
   // (a bid given back — outbid — while it has an invoice: given back by a credit note on that invoice, which makes the
   // refund and cancels the invoice; if Stripe refuses the credit note, the money goes back all the same, and the owner
   // is told the credit note is still to be made)
@@ -2289,6 +2350,73 @@ async function testAccounts({ port }) {
         && thanks[0].text.startsWith(`Thank you, ${eve}!`) && GAME_PASS.perks.every((p) => thanks[0].text.includes(p)) && /Look after it, or stop it/.test(thanks[0].text) && /\$19 a month/.test(thanks[0].text) && sober(thanks[0])
         && guest[0].text.startsWith('Thank you!') && /make an account/.test(guest[0].text) && sober(guest[0]),
         [passes, thanks.length, guest.length, all.map((m) => m.to), thanks[0]?.subject, sober(thanks[0]), sober(guest[0])]);
+
+      // ---- the Game Pass stopped: its holder is told by e-mail, once — when it is stopped to end with the month paid
+      // for (Stripe says so: customer.subscription.updated), or else when it ends: stopped at once, a month not paid —;
+      // at the address of their account, or else the one Stripe has for its customer; nothing without an address, and
+      // nothing for a room or a place held by the month
+      {
+        const STOP = /^Your Game Pass is stopped/, END = /^Your Game Pass has ended$/, admin = { authorization: `Bearer ${ADMIN_KEY}` };
+        const ends = Math.floor(Date.now() / 1000) + 20 * 86_400, day = new Date(ends * 1000).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+        const updated = (sub, more = {}) => ({ type: 'customer.subscription.updated', data: { object: { id: sub, object: 'subscription', status: 'active', customer: `cus_${sub.slice(4)}`, cancel_at_period_end: false, cancel_at: null, current_period_end: ends, ...more } } });
+        const deleted = (sub, reason) => ({ type: 'customer.subscription.deleted', data: { object: { id: sub, object: 'subscription', status: 'canceled', customer: `cus_${sub.slice(4)}`, ...(reason && { cancellation_details: { reason } }) } } });
+        const shopOf = async (dev) => json(await request(port, `/api/shop?device=${dev}`)), said = async (event) => (await hook(event)).status;
+        const from0 = outbox().length, stopMails = () => outbox().slice(from0).filter((m) => STOP.test(m.subject) || END.test(m.subject)); // (those of this part)
+        // (Eve, who has an account with an address: stopped on Stripe's page — Stripe says it twice)
+        const twice = [await said(updated('sub_cs_mail_1', { cancel_at_period_end: true })), await said(updated('sub_cs_mail_1', { cancel_at_period_end: true }))];
+        await until(() => to('eve@example.org', STOP).length > 0);
+        await sleep(200);
+        const stopped = to('eve@example.org', STOP), seen = await shopOf(e1);
+        // (kept after all: the mark goes; stopped again — another way Stripe says it, a day of its own —: told again)
+        const kept = await said(updated('sub_cs_mail_1')), keptSeen = await shopOf(e1);
+        await hook(updated('sub_cs_mail_1', { cancel_at: ends }));
+        await until(() => to('eve@example.org', STOP).length > 1);
+        // (…and when it ends, nothing more is said)
+        const gone = await said(deleted('sub_cs_mail_1', 'cancellation_requested'));
+        await sleep(300);
+        const after = await shopOf(e1);
+        check('e-mail: the Game Pass stopped to end with the month paid for — its holder is told once, at the address of their account, until when (Stripe saying it twice is once) —; the shop says it is stopped and until when, and it is still theirs; kept after all, the mark goes, and stopped again it is told again; when it then ends, nothing more is said',
+          twice.every((st) => st === 200) && stopped.length === 1 && stopped[0].subject === `Your Game Pass is stopped — it lasts until ${day}` && stopped[0].text.startsWith(`Thank you, ${eve}!`) && /nothing more will be charged/.test(stopped[0].text) && /Look after it, or keep it/.test(stopped[0].text) && sober(stopped[0])
+          && seen.pass?.stopped === true && seen.pass.ends === ends * 1000 && seen.pass.managed === true && (seen.notes || []).some((n) => /Game Pass is stopped/.test(n))
+          && kept === 200 && !!keptSeen.pass && !keptSeen.pass.stopped && !('ends' in keptSeen.pass) && to('eve@example.org', STOP).length === 2
+          && gone === 200 && after.pass === null && to('eve@example.org', END).length === 0,
+          [twice, stopped.map((m) => m.subject), seen.pass, seen.notes, kept, keptSeen.pass, to('eve@example.org', STOP).length, gone, after.pass, to('eve@example.org', END).length]);
+
+        // a guest: at the address Stripe has for its customer; one Stripe has none for: nothing leaves (the game says it
+        // at their next visit all the same) — and a newer version of Stripe's API, which says the end of the month paid
+        // for on the item of the subscription rather than on the subscription
+        Object.assign(stripe.customers, { cus_cs_mail_2: 'guest@example.org', cus_cs_mail_3: null, cus_cs_mail_5: 'now@example.org', cus_cs_mail_6: 'unpaid@example.org', cus_cs_mail_7: null, cus_place_stop: 'place@example.org' });
+        await hook(updated('sub_cs_mail_2', { cancel_at: ends }));
+        await until(() => to('guest@example.org', STOP).length > 0);
+        await hook(updated('sub_cs_mail_3', { cancel_at_period_end: true, current_period_end: undefined, items: { object: 'list', data: [{ id: 'si_x', current_period_end: ends }] } }));
+        await sleep(300);
+        const guestStop = to('guest@example.org', STOP), quiet = await shopOf(e4);
+        // stopped at once, a month that could not be paid — told when it ends; at once without an address: nothing
+        const [e5, e6, e7] = [randomId(16), randomId(16), randomId(16)];
+        for (const [id, dev] of [['cs_mail_5', e5], ['cs_mail_6', e6], ['cs_mail_7', e7]]) await hook(pass(id, dev));
+        const ended = [await said(deleted('sub_cs_mail_5', 'cancellation_requested')), await said(deleted('sub_cs_mail_6', 'payment_failed')), await said(deleted('sub_cs_mail_7', 'cancellation_requested'))];
+        await until(() => to('now@example.org', END).length > 0 && to('unpaid@example.org', END).length > 0);
+        await sleep(300);
+        const now = to('now@example.org', END), unpaid = to('unpaid@example.org', END), held = await Promise.all([e5, e6, e7].map(shopOf));
+        check('e-mail: a guest is told at the address Stripe has for them (asked of Stripe, kept nowhere) — and Stripe\'s newer way of saying the end of the month is read; without an address nothing leaves; a pass stopped at once, or ended for want of a payment, is told when it ends',
+          guestStop.length === 1 && guestStop[0].subject === `Your Game Pass is stopped — it lasts until ${day}` && guestStop[0].text.startsWith('Thank you!') && !/account "/.test(guestStop[0].text) && quiet.pass?.stopped === true && quiet.pass.ends === ends * 1000
+          && ended.every((st) => st === 200) && held.every((h) => h.pass === null) && now.length === 1 && /stopped, and has ended: nothing more will be charged/.test(now[0].text) && /Take it again/.test(now[0].text) && sober(now[0])
+          && unpaid.length === 1 && /the payment of a new month could not be taken/.test(unpaid[0].text),
+          [guestStop.map((m) => m.subject), quiet.pass, ended, held.map((h) => h.pass), now.map((m) => m.text.split('\n\n')[1]), unpaid.length]);
+
+        // a place held by the month since before, a room held so: what Stripe says of their subscriptions sends nothing
+        const roomy = randomId(16), roomyName = `Roomy ${randomId(3).replace(/[^A-Za-z0-9]/g, 'x')}`, made = await acct({ action: 'create', device: roomy, name: roomyName, password: 'correct horse', email: 'roomy@example.org' }, from(23));
+        await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_place_stop', payment_status: 'paid', subscription: 'sub_place_stop', customer: 'cus_place_stop', metadata: { item: 'gondola:12', device: randomId(16) } } } });
+        await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_stop', payment_status: 'paid', subscription: 'sub_room_stop', customer: 'cus_room_stop', metadata: { item: 'room', device: roomy, account: roomyName } } } });
+        const notPass = [await said(updated('sub_place_stop', { cancel_at_period_end: true })), await said(updated('sub_room_stop', { cancel_at_period_end: true })), await said(deleted('sub_room_stop', 'cancellation_requested'))];
+        await sleep(400);
+        const all = stopMails().map((m) => `${m.to} ${STOP.test(m.subject) ? 'stopped' : 'ended'}`).sort();
+        check('e-mail: nothing is said of a place or a room held by the month — stopped, or ended —; and of the Game Pass, each holder was told once a stop, at their address, and nobody else',
+          made.status === 200 && notPass.every((st) => st === 200) && to('place@example.org', /./).length === 0 && !to('roomy@example.org', /./).some((m) => STOP.test(m.subject) || END.test(m.subject))
+          && all.join() === ['eve@example.org stopped', 'eve@example.org stopped', 'guest@example.org stopped', 'now@example.org ended', 'unpaid@example.org ended'].join(),
+          all);
+        await request(port, '/api/sponsors?slot=gondola:12', { method: 'DELETE', headers: admin });
+      }
     }
   } else {
     check('e-mail: a host that cannot send any says so (the game then asks nobody for an address)', says.mail === false, says);
@@ -2313,7 +2441,7 @@ function testScoreLogic() {
     { scram, stack, run, bounds });
 }
 
-function testShopLogic() {
+async function testShopLogic() {
   const b64 = (text) => Buffer.from(text.padEnd(64)).toString('base64');
   {
     // (what a sponsor pays, for the wall of thanks: server/shop.js paysOf)
@@ -2344,6 +2472,22 @@ function testShopLogic() {
       && PRICES.hut * 2 === PRICES.gondola && PRICES.hutLife * 2 === PRICES.gondolaLife && p.hut === 1450 && p.hutLife === 9950 && !('room' in p) && !('board' in p)
       && same(month, { amount: 1450, monthly: true, total: 2900 }) && same(paysOf('hut:7', { paid: 9950 }, t0), { amount: 9950, monthly: false, total: 9950 }) && placeWords('hut:7') === 'Beach hut 7',
       [h7, life, p.hut, p.hutLife, month]);
+  }
+  {
+    // (sold for good: everything that was sold by the month but the Game Pass — server/catalog.js forLife: the backdrop,
+    // the gondolas, the beach huts, every sky village at the price of its height, the room; nothing else opens a
+    // subscription — even asked for, a payment page by the month of anything but the pass is refused)
+    const villages = SPONSORS.map((v) => `village:${sponsorId(v)}`), ids = ['tarp:shoot', 'gondola:1', 'gondola:24', 'hut:1', 'hut:26', 'room', ...villages];
+    const life = (id) => forLife(describeItem(id)), monthly = ['pass', 'hat:crown', 'jetpack', 'board:sky', 'board:sky-5', 'plaque:1', 'plaque:396', ...ids].filter((id) => describeItem(id)?.monthly);
+    const tiered = villages.every((id) => { const d = describeItem(id), k = VILLAGE_PRICES.indexOf(d.amount / 100); return k >= 0 && life(id)?.amount === VILLAGE_LIFE_PRICES[k] * 100 && life(id).monthly === false; });
+    const p = publicPrices(), refused = [];
+    for (const id of ['tarp:shoot', 'gondola:3', 'room']) { try { await createCheckout({ api: 'http://127.0.0.1:1', key: 'sk_test_x' }, { ...describeItem(id), currency: 'usd' }, 'a-device-of-sixteen', 'https://fair.example', async () => { throw new Error('asked'); }); } catch (err) { refused.push(err.message); } }
+    check('shop logic: everything that was sold by the month is sold for good — the backdrop $699, a gondola $199, a beach hut $99.50, a room $199, a village at the price of its height ($129 to $69,999) —; the Game Pass alone is sold by the month (and has no such version), and no payment page by the month is asked of Stripe for anything else',
+      ids.every((id) => life(id)?.life === true && life(id).monthly === false && life(id).item === id && / for good$/.test(life(id).name)) && life('tarp:shoot').amount === 69900 && life('gondola:9').amount === 19900 && life('hut:9').amount === 9950 && life('room').amount === 19900 && tiered
+      && VILLAGE_LIFE_PRICES[0] === 129 && VILLAGE_LIFE_PRICES[9] === 69999 && monthly.every((id) => id === 'pass' || !!life(id)) && life('pass') === null && life('hat:crown') === null && life('board:sky') === null && life('plaque:1') === null
+      && p.tarpLife === 69900 && p.villageLife.join() === VILLAGE_LIFE_PRICES.map((v) => v * 100).join() && p.village.length === 10 && refused.length === 3 && refused.every((m) => /Only the Game Pass is sold by the month/.test(m))
+      && describeItem('village:orka')?.forHire === false && describeItem('village:eagle-rest')?.forHire === true,
+      [ids.filter((id) => !life(id)), monthly, refused, p.tarpLife, p.villageLife]);
   }
   check('shop logic: text is one short line without markup; links are https and carry no name or password',
     cleanText('  <b>Hello</b>\n\tworld\u0000 ', 20) === 'b Hello /b world' && cleanText('x'.repeat(99), 28).length === 28 && cleanUrl('https://example.com/a?b=1') === 'https://example.com/a?b=1' && ['http://example.com', 'javascript:alert(1)', 'data:text/html,x', 'https://user:pw@example.com', 'https://localhost', 'ftp://example.com', ''].every((u) => cleanUrl(u) === ''), [cleanText('  <b>Hello</b>\n\tworld\u0000 ', 20)]);
@@ -2384,7 +2528,7 @@ async function testApiLogic() {
       && restMailer({ ...env, MAIL_FROM: '' }) === null && restMailer({ ...env, CLOUDFLARE_ACCOUNT_ID: 'nope' }) === null && restMailer({ ...env, CLOUDFLARE_EMAIL_TOKEN: 'short' }) === null && restMailer({}) === null
       && refused === 'Cloudflare e-mail: 10102 Sending domain not onboarded', [asked[0]?.url, body, refused]);
   }
-  testShopLogic();
+  await testShopLogic();
   testScoreLogic();
   const D = Date.UTC(2026, 10, 21, 12); // a Saturday
   check('scores: the day, the ISO week and the month of a date', JSON.stringify(periodKeys(D)) === '{"day":"2026-11-21","week":"2026-W47","month":"2026-11","all":"all"}' && periodKeys(Date.UTC(2027, 0, 1)).week === '2026-W53' && periodKeys(Date.UTC(2024, 11, 30)).week === '2025-W01', periodKeys(D));
@@ -3101,19 +3245,21 @@ async function testUserRooms(start, dist) {
     check('rooms of players: switched off, as delivered, nothing answers — no path, nothing sold, and such a name is no room',
       off.mine.status === 404 && off.enter.status === 404 && off.list.status === 404 && off.buy.status === 400 && off.door?.closed === 'own-abcdefgh' && !!off.prices && !('room' in off.prices), [off.mine.status, off.enter.status, off.list.status, off.buy.status, off.door, off.prices]);
 
-    // switched on: a room takes an account; it is bought by the month, and made when Stripe says it is paid
+    // switched on: a room takes an account; it is bought for good, paid once, and made when Stripe says it is paid —
+    // here, one paid by the month on a payment page opened before rooms were sold for good only: Stripe has it so
     await release({ userRooms: true });
-    const noAcct = await post('/api/checkout', { item: 'room', device: ada });
+    const noAcct = await post('/api/checkout', { item: 'room', device: ada, life: true });
     const acct = json(await post('/api/account', { action: 'create', device: ada, name: 'Ada', password: 'correct horse' }));
     stripe.asked.length = 0;
-    const buy = await post('/api/checkout', { item: 'room', device: ada }), form = stripe.asked[0]?.form;
+    const buy = await post('/api/checkout', { item: 'room', device: ada, life: true }), form = stripe.asked[0]?.form, byMonth = await post('/api/checkout', { item: 'room', device: ada });
     const before = json(await get(`/api/myroom?device=${ada}`));
     await paid('cs_room_1', 'sub_room_1', ada, 'Ada');
     const mine = json(await get(`/api/myroom?device=${ada}`)), id = mine?.room?.id || '';
-    const twice = await post('/api/checkout', { item: 'room', device: ada });
-    check('rooms of players: switched on, a room is bought by the month ($59) from a browser signed in to an account — one for each — and is there once Stripe says it is paid',
-      noAcct.status === 403 && json(noAcct)?.account === true && acct?.account?.name === 'Ada' && buy.status === 200 && form?.get('mode') === 'subscription' && form.get('line_items[0][price_data][unit_amount]') === '5900' && form.get('metadata[account]') === 'Ada'
-      && before?.room === null && before.price === 5900 && /^own-[a-z0-9]{8}$/.test(id) && mine.room.name === "Ada's room" && mine.room.state === 'live' && mine.room.locked === false && twice.status === 409, [noAcct.status, buy.status, before, mine, twice.status]);
+    const twice = await post('/api/checkout', { item: 'room', device: ada, life: true });
+    check('rooms of players: switched on, a room is sold for good ($199, once) to a browser signed in to an account — one for each; asked for by the month (a page of before) it says to load the page again; one paid by the month before rooms were sold for good is there once Stripe says it is paid, and has its subscription to look after',
+      noAcct.status === 403 && json(noAcct)?.account === true && acct?.account?.name === 'Ada' && buy.status === 200 && form?.get('mode') === 'payment' && form.get('line_items[0][price_data][unit_amount]') === '19900' && form.get('line_items[0][price_data][recurring][interval]') === null && form.get('metadata[life]') === '1' && form.get('metadata[account]') === 'Ada'
+      && byMonth.status === 409 && json(byMonth)?.reload === true && before?.room === null && before.life === 19900 && /^own-[a-z0-9]{8}$/.test(id) && mine.room.name === "Ada's room" && mine.room.state === 'live' && mine.room.locked === false && mine.room.managed === true && !mine.room.life && twice.status === 409 && /already have a room/.test(json(twice)?.error || ''),
+      [noAcct.status, buy.status, form && Object.fromEntries(form), byMonth.status, before, mine, twice.status]);
 
     // its owner names it and gives it a password; the door says that it is there, and locked
     const named = json(await post('/api/myroom', { device: ada, name: '  The   Clubhouse <3 ', password: 'sesame42' }));
@@ -3167,16 +3313,16 @@ async function testUserRooms(start, dist) {
     check('rooms of players: its owner empties its boards — the world keeps its own; the administrators see every room, with its owner',
       reset?.reset === true && emptied.room?.tops.day.length === 0 && emptied.tops.day.length === 3 && noKey.status === 403 && listed?.rooms.length === 1 && listed.rooms[0].id === id && listed.rooms[0].owner === 'Ada' && listed.rooms[0].locked === true && listed.max === 50, [reset, emptied?.room, noKey.status, listed]);
 
-    // the subscription ends: the room falls asleep — nobody gets in, nothing is lost; paid for again, it wakes as it was
+    // the subscription ends: the room falls asleep — nobody gets in, nothing is lost; paid for again — for good — it wakes as it was
     await hook({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_room_1' } } });
     const asleep = { mine: json(await get(`/api/myroom?device=${ada}`)), enter: await post('/api/room/enter', { room: id, device: ada }), door: json(await get(`/api/door?want=${id}`)), knock: await join(id, ada, 'Ada', host.ticket) };
     made.push(asleep.knock);
-    const again = await post('/api/checkout', { item: 'room', device: ada });
-    await paid('cs_room_2', 'sub_room_2', ada, 'Ada');
+    const again = await post('/api/checkout', { item: 'room', device: ada, life: true });
+    await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_room_2', payment_status: 'paid', amount_total: 19900, subscription: null, customer: 'cus_ada', metadata: { item: 'room', device: ada, account: 'Ada', life: '1' } } } });
     const woken = json(await get(`/api/myroom?device=${ada}`)), locked = await post('/api/room/enter', { room: id, device: guest });
-    check('rooms of players: when the subscription ends the room falls asleep — nobody gets in, its link says so, nothing is lost; paid for again it wakes as it was, with its name and its password',
+    check('rooms of players: when the subscription ends the room falls asleep — nobody gets in, its link says so, nothing is lost; paid for again, for good, it wakes as it was, with its name and its password — and never falls asleep again',
       asleep.mine?.room?.state === 'asleep' && asleep.mine.room.until > Date.now() + 29 * 86_400_000 && asleep.enter.status === 423 && json(asleep.enter)?.asleep === true && asleep.door?.asleep === id && /^main/.test(asleep.door.room) && asleep.knock.no === 'closed'
-      && again.status === 200 && woken?.room?.id === id && woken.room.state === 'live' && woken.room.name === 'The Clubhouse 3' && woken.room.locked === true && locked.status === 401, [asleep.mine, asleep.enter.status, asleep.door, asleep.knock.no, again.status, woken, locked.status]);
+      && again.status === 200 && woken?.room?.id === id && woken.room.state === 'live' && woken.room.life === true && woken.room.managed === false && woken.room.name === 'The Clubhouse 3' && woken.room.locked === true && locked.status === 401, [asleep.mine, asleep.enter.status, asleep.door, asleep.knock.no, again.status, woken, locked.status]);
 
     // switched off again: nothing answers any more — and nothing is lost: switched on, the room is there
     await release({ userRooms: false });

@@ -9,15 +9,20 @@
 //                                                      its sponsor pays, for the wall of thanks: see paysOf)
 //                                                      (pk: Stripe's publishable key, where the payment form can
 //                                                      be shown inside the game)
-//                                                      (pass: null | { since, until?, gift? } — the Game Pass;
+//                                                      (pass: null | { since, until?, gift?, managed?, stopped?,
+//                                                      ends? } — the Game Pass: stopped, it ends on `ends`, ms — 0
+//                                                      when Stripe did not say;
 //                                                      trial: { until } — the light jetpack, free for a day
 //                                                      after the first visit; now: the clock of the server)
 //   POST   /api/portal    { device }                   → { url }   Stripe's page to look after — or stop — the pass
 //   POST   /api/gift      { device, item } | { device, pass: days }   the administrator gives something away
-//   POST   /api/checkout  { item, device, bid?, embed? } → { url }   the payment page of Stripe for that item
+//   POST   /api/checkout  { item, device, bid?, life?, embed? } → { url }   the payment page of Stripe for that item
 //                                                      (bid, in cents: for the panel of a game, which is auctioned;
+//                                                      life: true — the backdrop, a gondola, a beach hut, a village,
+//                                                      a room: bought for good, the only way they are sold;
 //                                                      embed: the form inside the game, where it can be → { secret })
-//   POST   /api/stripe/webhook                         Stripe tells what was paid (signed: see stripe.js)
+//   POST   /api/stripe/webhook                         Stripe tells what was paid, and when the Game Pass is stopped
+//                                                      or ends (signed: see stripe.js)
 //   POST   /api/sponsor   { slot, device, title, subtitle, url, logo }   the holder of a place says what to show
 //   GET    /api/logo?slot=…                            the picture of a place (draft=1: the one awaiting approval)
 //   GET    /api/sponsors                               the administrator: every place, drafts included
@@ -47,9 +52,12 @@
 //
 // Kept: `own:<device>` → { items: [...], notes: [what happened while they were away] }; `slots` → { <slot>:
 // { by, sub, at, state: 'paid' | 'live', title, subtitle, url, logo (a version number, 0: none), draft: { title,
-// subtitle, url, logo }, bid (cents) and pay (the payment to give back): for an auctioned place } };
+// subtitle, url, logo }, bid (cents) and pay (the payment to give back): for an auctioned place — paid (cents),
+// life and pay: for a place bought for good } };
 // `logo:<slot>` and `logo:<slot>:draft` → { type, data (base64) }; `refunds` → the last hundred, [{ pay, amount,
-// at, why, ok, error }].
+// at, why, ok, error }]. The Game Pass: { sub, customer, since, stopped?, ends? } on the record of its holder (see
+// accounts.js), and `sub:<subscription>` → { device, account } — whose it is (stopped: when its holder was told it
+// is stopped — kept with the pass, which follows a browser that signs in, rather than there: see passStopped).
 import { allowed } from './api.js';
 import { describe, forLife, publicPrices, nextBid, AUCTION, CURRENCY, MAJOR_BOARDS, BOARD_PLACES } from './catalog.js';
 import { createCheckout, createPortal, verifyWebhook, refundPayment, endSubscription, fetchCheckout, buyerEmail, findInvoices, sendInvoice } from './stripe.js';
@@ -60,7 +68,7 @@ import { accountOf, addItem, holderOf, itemsOf, passLive, sameOwner } from './ac
 import { quietOnes } from './bans.js';
 import { PASS, TRIAL, itemOf } from './items.js';
 import { userRoomsOn, roomOfAccount, openRoom, sleepRoom } from './urooms.js';
-import { cleanEmail, mailLater, passMail, sponsorMail, ownerSaleMail, sponsorNoticeMail, ownerRefundMail } from './mail.js';
+import { cleanEmail, mailLater, passMail, passStopMail, sponsorMail, ownerSaleMail, sponsorNoticeMail, ownerRefundMail } from './mail.js';
 import { maskWords } from './decency.js';
 import { LEGAL } from '../src/app/legal.js';
 // (the list of the sales, and the refunds the owner makes from it: sales.js — told here of each sale and of each
@@ -181,10 +189,11 @@ export function brought(id, s, now) {
 
 /**
  * What was paid for becomes theirs (called from the webhook; safe to call twice). `customer`: who pays, at Stripe.
- * `once` (cents): it was bought for good — a gondola, a room — and this is what was paid: no subscription holds
- * it, and nothing ends it.
+ * `once` (cents): it was bought for good — a gondola, a backdrop, a village, a room — and this is what was paid: no
+ * subscription holds it, and nothing ends it. `pay`: that payment (a place keeps it: taken down, it can be given
+ * back — and its buyer's address found again, for the word they are sent).
  */
-export async function grant(ctx, item, device, sub = null, customer = null, account = '', once = 0) {
+export async function grant(ctx, item, device, sub = null, customer = null, account = '', once = 0, pay = '') {
   const what = describe(item);
   if (!what || !DEVICE.test(device || '')) return false;
   if (what.kind === 'room') {
@@ -211,7 +220,7 @@ export async function grant(ctx, item, device, sub = null, customer = null, acco
   if (what.auction) return false; // (an auctioned place is taken by a bid: takeBid)
   const slots = await slotsOf(ctx);
   if (slots[item] && !(await sameOwner(ctx.store, slots[item].by, device))) return false; // (somebody else got there first: for the administrator to sort out)
-  slots[item] = { ...(slots[item] || { state: 'paid', logo: 0 }), by: device, sub: typeof sub === 'string' ? sub : null, ...(typeof customer === 'string' && customer && { customer }), ...(once > 0 && { paid: once, life: true }), at: ctx.now() };
+  slots[item] = { ...(slots[item] || { state: 'paid', logo: 0 }), by: device, sub: typeof sub === 'string' ? sub : null, ...(typeof customer === 'string' && customer && { customer }), ...(once > 0 && { paid: once, life: true, ...(typeof pay === 'string' && /^pi_\w+$/.test(pay) && { pay }) }), at: ctx.now() };
   await ctx.store.put('slots', slots);
   return true;
 }
@@ -226,6 +235,64 @@ async function thankForPass(ctx, o, site) {
   const acct = await accountOf(ctx.store, o.metadata?.device);
   const to = acct?.email || cleanEmail(o.customer_details?.email || o.customer_email || '');
   if (to) mailLater(ctx, { to, ...passMail(site || '', acct?.name || '', { perks: PASS.perks, cents: PASS.price }) });
+}
+
+/**
+ * The Game Pass is stopped — or it ends — and its holder is told so by e-mail (mail.js passStopMail): `why` 'stopped'
+ * (it lasts until `until`, ms — the end of the month paid for; 0: not known), 'now' (stopped at once), 'unpaid' (the
+ * payment of a new month could not be taken), 'ended' (otherwise) — where the host sends e-mail and an address is
+ * known: the one of their account or, failing that, the one Stripe has for its customer (asked now, kept nowhere).
+ * It never stands in the way of what Stripe is answered: it goes on once the answer is given (`ctx.later`). Once per
+ * stop: the callers see to it (passStopped, and the end in the webhook).
+ */
+function tellPassStop(ctx, cfg, { device = '', account = '', customer = '', site = '', why = 'ended', until = 0 } = {}) {
+  if (!ctx.mail) return;
+  const work = (async () => {
+    try {
+      const acct = account ? await ctx.store.get(`acct:${String(account).toLowerCase()}`) : DEVICE.test(device || '') ? await accountOf(ctx.store, device) : null;
+      const to = cleanEmail(acct?.email || '') || (cfg?.key ? cleanEmail(await buyerEmail(cfg, { customer }, ctx.fetch || fetch)) : '');
+      if (to) mailLater(ctx, { to, ...passStopMail(await siteFor(ctx, site), acct?.name || '', { why, until }) });
+    } catch (err) { console.error('[shop] a word about the Game Pass', String(err?.message || err).slice(0, 160)); }
+  })();
+  ctx.later?.(work);
+}
+
+/** When a subscription that is stopped ends, as Stripe says it (ms) — `cancel_at`, or the end of the month paid for (on the subscription; on its item in the newer versions of Stripe's API) — or 0: not said. */
+function endsOf(o) {
+  const at = Number.isInteger(o.cancel_at) && o.cancel_at > 0 ? o.cancel_at : [o.current_period_end, o.items?.data?.[0]?.current_period_end].find((t) => Number.isInteger(t) && t > 0);
+  return at > 0 ? at * 1000 : 0;
+}
+
+/**
+ * Stripe says a subscription changed (customer.subscription.updated): when it is a Game Pass that is now stopped — its
+ * holder stopped it on Stripe's page ("Look after it, or stop it"), or the owner did in Stripe — to end with the month
+ * paid for, it is marked so on the record of its holder (`stopped`: when they were told; `ends`: when it ends — the shop
+ * says it), and they are told: in the game, and by e-mail. Once: Stripe saying it again, or saying something else of
+ * that subscription meanwhile, tells nobody twice; its end, later, says nothing more. Stopped no longer (kept after
+ * all), the mark goes — and a new stop is told again. Nothing for a room or a place held by the month, nor a gift.
+ * (The mark is kept with the pass rather than on `sub:<id>`, which a browser signing in writes again: accounts.js.)
+ */
+async function passStopped(ctx, cfg, o, site) {
+  const held = typeof o.id === 'string' && o.id ? await ctx.store.get(`sub:${o.id}`) : null;
+  // (a room's, or nobody's — a place held by the month has no such record —, or one that has ended or never began:
+  // its end is customer.subscription.deleted's)
+  if (!held || held.room || !['active', 'trialing', 'past_due'].includes(o.status)) return;
+  const stops = (Number.isInteger(o.cancel_at) && o.cancel_at > 0) || o.cancel_at_period_end === true, ends = stops ? endsOf(o) : 0;
+  const recs = [];
+  for (const key of [held.account && `acct:${held.account}`, held.device && `own:${held.device}`]) {
+    const rec = key ? await ctx.store.get(key) : null;
+    if (rec?.pass && rec.pass.sub === o.id) recs.push([key, rec]);
+  }
+  if (!recs.length) return;
+  const told = recs.some(([, rec]) => rec.pass.stopped > 0);
+  for (const [key, rec] of recs) {
+    const { stopped, ends: was, ...pass } = rec.pass;
+    const next = stops ? { ...pass, stopped: stopped || ctx.now(), ends } : pass;
+    if (stopped !== next.stopped || was !== next.ends) await ctx.store.put(key, { ...rec, pass: next });
+  }
+  if (!stops || told) return;
+  await leaveNote(ctx, held.device, `Your ${PASS.name} is stopped: it stays yours until the end of the month you paid for, and nothing more will be charged.`);
+  tellPassStop(ctx, cfg, { device: held.device, account: held.account, customer: (typeof o.customer === 'string' && o.customer) || recs[0][1].pass.customer || '', site, why: 'stopped', until: ends });
 }
 
 /** A word for a visitor who is not there: they are told the next time their browser asks about the shop. */
@@ -334,13 +401,14 @@ async function thankSponsor(ctx, o, site, sold) {
 async function completed(ctx, cfg, o, site) {
   const now = ctx.now();
   // (the figures: what came in, once — a bid that comes too late is given back at once, and counted as given back)
-  // (bought for good — a gondola, a room —: the payment page was asked for with `life`, and carries it)
+  // (bought for good — a gondola, a room —: the payment page was asked for with `life`, and carries it; one opened
+  // before everything of the kind was sold that way does not: it is the month it was)
   const named = describe(o.metadata?.item), sold = named && o.metadata?.life ? forLife(named) : named, fresh = sold ? await firstTime(ctx, o.id) : false; // (fresh: it is said for the first time)
   if (!sold) return false;
   if (fresh) await noteSale(ctx.store, { cents: Number.isInteger(o.amount_total) ? o.amount_total : 0, pass: sold.kind === 'pass' }, now).catch(() => {});
   const sale = await noteSold(ctx, cfg, o); // (the list of the sales: written before anything is given — a bid come too late is given back at once)
   const got = sold.auction ? await takeBid(ctx, cfg, o.metadata.item, o.metadata?.device, o.amount_total, o.payment_intent, site)
-    : await grant(ctx, o.metadata?.item, o.metadata?.device, o.subscription, o.customer, o.metadata?.account, sold.life ? (Number.isInteger(o.amount_total) && o.amount_total > 0 ? o.amount_total : sold.amount) : 0);
+    : await grant(ctx, o.metadata?.item, o.metadata?.device, o.subscription, o.customer, o.metadata?.account, sold.life ? (Number.isInteger(o.amount_total) && o.amount_total > 0 ? o.amount_total : sold.amount) : 0, o.payment_intent);
   if (fresh && !got && !sold.auction) await noteLost(ctx, sale); // (paid, and not given: the owner gives it back from that list)
   if (got && fresh && sold.kind === 'pass') await thankForPass(ctx, o, site);
   if (got && fresh && sold.kind === 'slot') await thankSponsor(ctx, o, site, sold).catch(() => {});
@@ -536,7 +604,8 @@ export async function shopRoute(req, ctx) {
       const holder = await holderOf(ctx.store, device);
       let first = holder.first;
       if (!first) { first = now; await holder.save({ first }); }
-      if (passLive(holder.pass, now)) pass = { since: holder.pass.since || 0, ...(holder.pass.gift && { gift: true, until: holder.pass.until }), ...(holder.pass.customer && { managed: true }) };
+      // (stopped: it goes on until `ends` — 0 when Stripe did not say —, and nothing more is charged: passStopped)
+      if (passLive(holder.pass, now)) pass = { since: holder.pass.since || 0, ...(holder.pass.gift && { gift: true, until: holder.pass.until }), ...(holder.pass.customer && { managed: true }), ...(holder.pass.stopped > 0 && { stopped: true, ends: holder.pass.ends || 0 }) };
       trial = { item: TRIAL.item, until: first + TRIAL.ms };
     }
     return out(200, { mode: cfg.mode || null, prices: publicPrices(), owned: mine ? await ownedBy(ctx, device) : [], slots: view, pass, trial, now, ...(notes.length && { notes }), ...(cfg.publishable && { pk: cfg.publishable }) });
@@ -573,9 +642,10 @@ export async function shopRoute(req, ctx) {
     const device = body?.device;
     if (!DEVICE.test(device || '')) return out(400, { error: 'Not a browser of the game.' });
     const holder = await holderOf(ctx.store, device);
-    // (`what: 'room'`: the subscription of their room, rather than the Game Pass)
+    // (`what: 'room'`: the subscription of their room, rather than the Game Pass; `what: '<a place>'`: of a place they
+    // hold by the month — a gondola, a backdrop, a village. Both are held so since before: what is sold of them now is
+    // sold for good, and has no subscription)
     const mine = body.what === 'room' && (await userRoomsOn(ctx)) && holder.account ? await roomOfAccount(ctx, holder.account) : null;
-    // (`what: '<a place>'`: the subscription of a place they hold by the month — a gondola, a backdrop, a village)
     const place = typeof body.what === 'string' && body.what.includes(':') ? (await slotsOf(ctx))[body.what] : null;
     const theirs = place && place.customer && (await selves(ctx, device)).has(place.by);
     const customer = theirs ? place.customer : body.what === 'room' ? (mine?.state === 'live' && mine.customer) || '' : place ? '' : passLive(holder.pass, now) ? holder.pass.customer || '' : '';
@@ -592,20 +662,28 @@ export async function shopRoute(req, ctx) {
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
     if (!cfg.mode) return out(501, { error: 'The shop is not open.' });
     if (limited('checkout')) return busy;
-    // (`life`: a gondola or a room bought for good, paid once, instead of held by the month — the buyer's choice)
-    const what = body?.life === true ? forLife(describe(body?.item)) : describe(body?.item), device = body?.device;
-    if (!what || !DEVICE.test(device || '') || itemOf(what.item)?.retired) return out(400, { error: 'Nothing of that name is sold.' }); // (what is retired is no longer sold)
-    // (a sky village is only for hire once the sky is open: the owner's switch)
-    if (what.item.startsWith('village:') && (await readRelease(ctx)).release.sky !== 'open') return out(400, { error: 'Nothing of that name is sold.' });
-    if (what.wall && !(await readRelease(ctx)).release.plaqueWall) return out(400, { error: 'Nothing of that name is sold.' }); // (the wall of the companions, while its switch is off)
+    const named = describe(body?.item), device = body?.device, none = out(400, { error: 'Nothing of that name is sold.' });
+    if (!named || !DEVICE.test(device || '') || itemOf(named.item)?.retired) return none; // (what is retired is no longer sold)
+    // (a sky village is only for hire once the sky is open — the owner's switch —, and while it is for hire: not one a
+    // company was given in sponsors.js, nor the one dressed as an example)
+    if (named.item.startsWith('village:') && (!named.forHire || (await readRelease(ctx)).release.sky !== 'open')) return none;
+    if (named.wall && !(await readRelease(ctx)).release.plaqueWall) return none; // (the wall of the companions, while its switch is off)
     // (…and the panel of a game that waits for its switch, once that game is on: its board does not exist before)
-    if (what.item.startsWith('board:')) { const sw = SCORE_BOARDS[what.game || what.item.slice(6)]?.release; if (sw && !(await readRelease(ctx)).release[sw]) return out(400, { error: 'Nothing of that name is sold.' }); }
+    if (named.item.startsWith('board:')) { const sw = SCORE_BOARDS[named.game || named.item.slice(6)]?.release; if (sw && !(await readRelease(ctx)).release[sw]) return none; }
+    if (named.kind === 'room' && !(await userRoomsOn(ctx))) return none; // (a room of one's own: while they are switched on)
+    // What was sold by the month — the backdrop, a gondola, a beach hut, a village, a room — is sold for good only, paid
+    // once (`life`, catalog.js forLife): a page that still offers it by the month (loaded before) is told to load again
+    // rather than sent to a payment page with a price it did not show. The Game Pass is the one thing sold by the month.
+    const good = named.kind === 'pass' ? null : forLife(named);
+    if (named.monthly && good && body.life !== true) return out(409, { error: 'This is now sold once and for good: load the page again to see its price.', reload: true });
+    const what = body.life === true ? good : named;
+    if (!what) return none; // (for good, what has no such way: the Game Pass, a thing to own, a bid, a plaque)
+    if (what.monthly && what.kind !== 'pass') return none; // (…and nothing but the pass opens a subscription)
     if (what.kind === 'own' && (await ownedBy(ctx, device)).includes(what.item)) return out(409, { error: 'You already have it.' });
     if (what.kind === 'pass') { const holder = await holderOf(ctx.store, device); if (passLive(holder.pass, now) && !holder.pass.gift) return out(409, { error: 'You already have the pass.' }); }
     let extra = {};
     if (what.kind === 'room') {
-      // a room of one's own: while they are switched on, for an account, one each
-      if (!(await userRoomsOn(ctx))) return out(400, { error: 'Nothing of that name is sold.' });
+      // a room of one's own: for an account, one each
       const acct = await accountOf(ctx.store, device);
       if (!acct) return out(403, { error: 'A room takes an account: create one first (it is free).', account: true });
       if ((await roomOfAccount(ctx, acct.name))?.state === 'live') return out(409, { error: 'You already have a room.' });
@@ -679,8 +757,12 @@ export async function shopRoute(req, ctx) {
     if (!event) return out(400, { error: 'Not from Stripe.' });
     const o = event.data?.object || {};
     await heard(ctx, cfg, event); // (the list of the sales: a month more, an end, a refund made in Stripe itself, a dispute)
-    if (event.type === 'checkout.session.completed' && (o.payment_status === 'paid' || o.payment_status === 'no_payment_required')) {
+    // (paid — or, with a way of paying that takes days, a bank transfer, paid later: the page was completed unpaid,
+    // and Stripe says when the money came)
+    if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && (o.payment_status === 'paid' || o.payment_status === 'no_payment_required')) {
       await completed(ctx, cfg, o, req.site);
+    } else if (event.type === 'customer.subscription.updated') {
+      await passStopped(ctx, cfg, o, req.site); // (the Game Pass stopped — to end with the month paid for — or kept after all)
     } else if (event.type === 'invoice.paid' && o.billing_reason === 'subscription_cycle') {
       // a month more of something held by the month (where Stripe is asked to tell of these): money in, nothing new sold
       if (Number.isInteger(o.amount_paid) && o.amount_paid > 0 && (await firstTime(ctx, o.id))) await noteSale(ctx.store, { cents: o.amount_paid }, now).catch(() => {});
@@ -694,12 +776,16 @@ export async function shopRoute(req, ctx) {
         if (await sleepRoom(ctx, held.room)) await leaveNote(ctx, held.device, 'Your room has fallen asleep: nobody can enter it. It is kept for thirty days — pay for it again and it wakes as it was.');
         await ctx.store.delete(`sub:${o.id}`);
       } else if (held) {
-        let ended = false;
+        let ended = false, told = false, customer = typeof o.customer === 'string' ? o.customer : '';
         for (const key of [held.account && `acct:${held.account}`, held.device && `own:${held.device}`]) {
           const rec = key ? await ctx.store.get(key) : null;
-          if (rec?.pass && rec.pass.sub === o.id) { await ctx.store.put(key, { ...rec, pass: null }); ended = true; }
+          if (rec?.pass && rec.pass.sub === o.id) { told ||= rec.pass.stopped > 0; customer ||= rec.pass.customer || ''; await ctx.store.put(key, { ...rec, pass: null }); ended = true; }
         }
         if (ended) await leaveNote(ctx, held.device, `Your ${PASS.name} has ended. Thank you for having held it!`);
+        // (…and by e-mail — unless they were told already that it was stopped, and until when: how it ended, as Stripe
+        // says — stopped at once, a new month that could not be paid, or otherwise)
+        const reason = o.cancellation_details?.reason, why = reason === 'cancellation_requested' ? 'now' : reason === 'payment_failed' ? 'unpaid' : 'ended';
+        if (ended && !told) tellPassStop(ctx, cfg, { device: held.device, account: held.account, customer, site: req.site, why });
         await ctx.store.delete(`sub:${o.id}`);
       }
     }
@@ -837,14 +923,15 @@ export async function shopRoute(req, ctx) {
       const id = query.get('slot') || '';
       if (!slots[id]) return out(404, { error: 'No such place.' });
       // The administrator takes a sponsor down. Nothing is given back by itself: the money is kept unless the
-      // owner says otherwise — `refund=1`: a bid is given back in full, and of a place paid by the month the month
-      // that is running. A place paid by the month stops being paid from now on in any case. A bid that was
-      // kept is written down with the refunds: the owner can still give it back later.
+      // owner says otherwise — `refund=1`: a bid, or a place bought for good, is given back in full, and of a place
+      // paid by the month the month that is running. A place paid by the month stops being paid from now on in any
+      // case. A payment that was kept is written down with the refunds: the owner can still give it back later.
       const gone = slots[id], back = query.get('refund') === '1', where = describe(id) ? placeOf(describe(id)) : id; // (where: in words — a place no longer sold keeps its name)
       if (back && !req.owner) return out(403, { error: 'Only the owner gives money back.' });
       let refunded = false, stopped = false, unstopped = '', uncredited = '';
-      if (gone.pay && back) refunded = await refund(ctx, cfg, gone.pay, gone.bid || 0, `removed from ${id}`, { place: where, reason: 'down', by: gone.by });
-      else if (gone.pay) await ctx.store.put('refunds', [...((await ctx.store.get('refunds')) || []), { pay: gone.pay, amount: gone.bid || 0, at: now, why: `taken down from ${id}`, ok: false, kept: true, by: gone.by }].slice(-100));
+      const once = gone.bid || gone.paid || 0; // (what was paid once: a bid, or a place bought for good)
+      if (gone.pay && back) refunded = await refund(ctx, cfg, gone.pay, once, `removed from ${id}`, { place: where, reason: 'down', by: gone.by });
+      else if (gone.pay) await ctx.store.put('refunds', [...((await ctx.store.get('refunds')) || []), { pay: gone.pay, amount: once, at: now, why: `taken down from ${id}`, ok: false, kept: true, by: gone.by }].slice(-100));
       if (gone.sub) {
         // (unstopped: why Stripe would not stop what is paid by the month — the owner must, in Stripe itself)
         if (!cfg.key) unstopped = 'Stripe is not set up on this server';
@@ -860,14 +947,15 @@ export async function shopRoute(req, ctx) {
       // and the owner, of the month given back of a place paid by the month — a bid given back has told them already,
       // in refund() —, or of a subscription Stripe would not stop: it may go on being charged)
       // (the links: the owner's own request is trusted with the address of the site, another administrator's is not)
-      if (gone.by !== 'admin') tellSponsor(ctx, cfg, { device: gone.by, pay: gone.pay || '', customer: gone.customer || '', site: req.owner ? req.site || '' : '', kind: 'down', place: where, cents: gone.bid || 0, refunded, monthly: !!gone.sub && stopped, plaque: what === 'plaque' });
+      if (gone.by !== 'admin') tellSponsor(ctx, cfg, { device: gone.by, pay: gone.pay || '', customer: gone.customer || '', site: req.owner ? req.site || '' : '', kind: 'down', place: where, cents: gone.pay ? once : 0, refunded, monthly: !!gone.sub && stopped, plaque: what === 'plaque' });
       if (gone.sub && (back || !stopped)) await tellOwnerRefund(ctx, { cents: describe(id)?.amount || 0, place: where, reason: 'down', monthly: true, ok: refunded, asked: back, unstopped: !stopped, uncredited, error: !stopped ? unstopped : refunded ? '' : 'Stripe gave nothing back for the month that was running' });
     } else if (!reading) return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST, DELETE' });
     return out(200, {
       ...taken,
       // (the money given back — and what was kept, or could not be given back: `kept`, `ok: false`)
       refunds: ((await ctx.store.get('refunds')) || []).slice(-30).reverse().map(({ by, ...r }) => r),
-      slots: Object.fromEntries(Object.entries(slots).map(([id, s]) => [id, { state: s.state, by: s.by, sub: !!s.sub, at: s.at, ...(s.bid && { bid: s.bid }), ...(s.paid && { paid: s.paid }), ...(brought(id, s, now) && { pays: brought(id, s, now) }), ...shown(id, s), draft: draftOf(id, s) }])),
+      // (pay: a payment the shop can give back — a bid, a place bought for good —; life: bought for good)
+      slots: Object.fromEntries(Object.entries(slots).map(([id, s]) => [id, { state: s.state, by: s.by, sub: !!s.sub, at: s.at, ...(s.bid && { bid: s.bid }), ...(s.paid && { paid: s.paid }), ...(s.pay && { pay: true }), ...(s.life && { life: true }), ...(brought(id, s, now) && { pays: brought(id, s, now) }), ...shown(id, s), draft: draftOf(id, s) }])),
     });
   }
   return null;

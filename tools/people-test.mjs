@@ -1,7 +1,8 @@
 // Checks of the two tabs of the back office that are the owner's alone — "People" (server/people.js) and "E-mails"
 // (server/mails.js, and the words of server/mail.js) — without a browser:
-//   · the words: every e-mail of the fair, built in ten thousand ways, still says byte for byte what it said before
-//     its words could be changed (tools/lib/mail-before.mjs is what it said); a sentence the owner types changes
+//   · the words: every e-mail of the fair that was there before its words could be changed, built in ten thousand
+//     ways, still says byte for byte what it said (tools/lib/mail-before.mjs is what it said) — and the one that came
+//     after, the Game Pass stopped, says what it is to say in each of its cases; a sentence the owner types changes
 //     that sentence and nothing else; what is typed is text, never markup; a sentence that cannot be used — a
 //     placeholder that does not exist, a line emptied that the message cannot do without — is not used at all;
 //   · the door every message leaves by, with a store in memory: a kind switched off does not leave, and the list
@@ -41,8 +42,23 @@ const SITE = 'https://fair.example';
     for (const part of ['subject', 'text', 'html']) if (was[part] !== is[part] && wrong.length < 5) wrong.push(`${kind} ${part} ${JSON.stringify(args).slice(0, 160)} ${firstDifference(String(was[part]), String(is[part]))}`);
   }
   const kinds = [...new Set(cases.map(([kind]) => kind))];
-  check(`the words: with nothing typed in the back office, each of the eight kinds of e-mail says what it said before — its subject, its plain text and its HTML, byte for byte, in ${cases.length} cases`,
+  check(`the words: with nothing typed in the back office, each of the eight kinds of e-mail that came before their words could be changed says what it said then — its subject, its plain text and its HTML, byte for byte, in ${cases.length} cases`,
     cases.length > 5000 && kinds.length === 8 && kinds.every((k) => Object.hasOwn(MAILS, k)) && !wrong.length, wrong);
+
+  // the one that came after: the Game Pass stopped — to end with the month paid for (the day it ends, when Stripe says
+  // it), at once, a new month not paid, otherwise; to an account, to a guest
+  {
+    const day = Date.UTC(2027, 2, 12, 9), make = (name, what) => mail.passStopMail(SITE, name, what);
+    const stopped = make('Ada', { why: 'stopped', until: day }), undated = make('Ada', { why: 'stopped' }), now = make('', { why: 'now' }), unpaid = make('Ada', { why: 'unpaid' }), ended = make('Ada', { why: 'ended' }), odd = make('Ada', { why: 'constructor' });
+    const all = [stopped, undated, now, unpaid, ended];
+    check('the words: the Game Pass stopped — a kind of its own, said in each of its cases: stopped, to end with the month paid for (and the day, when Stripe says it), stopped at once, a new month that could not be paid, ended otherwise; to an account and to a guest; nothing more will be charged, what it lends goes back, what was bought stays',
+      all.every((m) => m.kind === 'passStop' && Array.isArray(m.args) && m.html.includes('<table') && /nothing more will be charged/.test(m.text) && /What you bought yourself stays yours/.test(m.text) && m.text.includes(SITE))
+      && stopped.form === 'stopped' && stopped.subject === 'Your Game Pass is stopped — it lasts until 12 March 2027' && /until the end of the month you paid for — 12 March 2027\./.test(stopped.text) && /Look after it, or keep it/.test(stopped.text) && stopped.text.startsWith('Thank you, Ada!') && /account "Ada"/.test(stopped.text)
+      && undated.subject === 'Your Game Pass is stopped' && /until the end of the month you paid for\./.test(undated.text) && !/2027/.test(undated.text)
+      && now.form === 'now' && now.subject === 'Your Game Pass has ended' && now.text.startsWith('Thank you!') && /stopped, and has ended/.test(now.text) && /Take it again/.test(now.text) && !/keep it/.test(now.text) && !/account "/.test(now.text)
+      && unpaid.form === 'unpaid' && /could not be taken/.test(unpaid.text) && ended.form === 'ended' && /^Your Game Pass has ended: nothing more/m.test(ended.text) && odd.form === 'ended',
+      all.map((m) => [m.form, m.subject]));
+  }
 
   const one = mail.sponsorNoticeMail(SITE, 'Ada', { kind: 'outbid', place: 'the board of Mostly Up', cents: 700, refunded: true });
   check('the words: a builder says which kind it made, and with what — so that the door can write it again in the owner\'s words',
@@ -274,7 +290,7 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
 
   const silent = world({ mailer: false });
   const none = await silent.call('/api/mails'), cannot = await silent.call('/api/mails', { method: 'POST', body: { send: { kind: 'welcome', form: 'welcome' } } }), look = await silent.call('/api/mails', { method: 'POST', body: { preview: { kind: 'welcome', form: 'welcome' } } });
-  check('the back office: on a server that sends no e-mail the messages can still be read and their words changed — it says that none leaves, and sends no test', none.status === 200 && none.body.mail === false && none.body.kinds.length === 8 && cannot.status === 501 && look.status === 200 && look.body.html.includes('Welcome, Robin!'), [none.status, none.body.mail, cannot.status, look.status]);
+  check('the back office: on a server that sends no e-mail the messages can still be read and their words changed — it says that none leaves, and sends no test', none.status === 200 && none.body.mail === false && none.body.kinds.length === 9 && cannot.status === 501 && look.status === 200 && look.body.html.includes('Welcome, Robin!'), [none.status, none.body.mail, cannot.status, look.status]);
 }
 
 // ----------------------------------------------------------------------------- the accounts, a few hundred at a time
@@ -416,8 +432,8 @@ try {
   const mails = await ask('/api/mails');
   await until(() => outbox().some((m) => m.to === 'nina@example.org'));
   const invite = outbox().find((m) => m.to === 'nina@example.org');
-  check('E-mails: for the owner alone — the eight kinds of message, each with what it is, when it leaves and to whom, its sentences and their placeholders, its cases; the two that are always sent say why; the link mailed to Nina is on the list of what left',
-    refused.every((r) => r.status === 403 && !r.body?.kinds) && mails.status === 200 && mails.body.mail === true && mails.body.kinds.length === 8 && mails.body.kinds.every((k) => k.name && k.when && k.to && k.fields.length >= 7 && k.forms.length >= 1 && k.forms.every((f) => f.subject && f.fields.length >= 5) && Object.keys(k.vars).length >= 1)
+  check('E-mails: for the owner alone — the nine kinds of message, each with what it is, when it leaves and to whom, its sentences and their placeholders, its cases; the two that are always sent say why; the link mailed to Nina is on the list of what left',
+    refused.every((r) => r.status === 403 && !r.body?.kinds) && mails.status === 200 && mails.body.mail === true && mails.body.kinds.length === 9 && mails.body.kinds.every((k) => k.name && k.when && k.to && k.fields.length >= 7 && k.forms.length >= 1 && k.forms.every((f) => f.subject && f.fields.length >= 5) && Object.keys(k.vars).length >= 1)
     && mails.body.kinds.filter((k) => k.locked).map((k) => k.id).sort().join() === 'code,invite' && mails.body.kinds.find((k) => k.id === 'code').fields.find((f) => f.id === 'codeLine').own.code && mails.body.kinds.find((k) => k.id === 'welcome').fields.find((f) => f.id === 'lost').original.includes('“Forgot the password”')
     && !!invite && Object.keys(invite).sort().join() === 'at,html,subject,text,to' && mails.body.log[0].kind === 'invite' && mails.body.log[0].state === 'sent' && mails.body.log[0].whom.account === 'Nina' && mails.body.log[0].whom.email === 'nina@example.org'
     // (…and what was kept before the server was started is still there: a message that left, a kind switched off)
