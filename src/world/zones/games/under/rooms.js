@@ -805,7 +805,19 @@ export const SCREEN = {
   away: (name) => `${name} HAS STEPPED AWAY…`,
   cheer: (name) => `${name} 👏`,
   said: (name, text) => fitLine(`${name} (WATCHING): ${text}`.toUpperCase(), LINE_PX),
-  mapFoot: (found) => `FOUND ${found} OF 100 · M: BACK`,
+};
+
+/** The map page and its count page (§10): what they say. */
+export const MAP = {
+  foot: (found, time, touch) => `${found} OF 100 · ${time} · ${touch ? 'COUNT: TOP RIGHT' : '→ COUNT · M: BACK'}`,
+  down: (list) => `DOWN HERE: ${list.join(' · ')}`, here: 'HERE',
+  title: 'WHAT YOU FOUND',
+  tally: (n) => [`TINS ${n.t}/20 · BULBS ${n.b}/20 · COGS ${n.g}/20 · PAGES ${n.p}/30 · THINGS ${n.a}/8 · OPENER ${n.o}/1`, `FOUND ${n.found} OF 100 · ${n.time} BELOW`],
+  none: 'No page found yet. The world before left them lying about everywhere.',
+  lift: 'Back to the lift', over: 'Start over', sure: (what) => `${what}? Press again`,
+  keys: '↑ ↓ choose · Space: read it again, or press · ← the map · M: back to the cave',
+  lifted: 'Back at the foot of the lift. Everything you found is kept.',
+  started: 'The cave starts again, from the top of the ladder. Your best stays on the board.',
 };
 
 /** The keys, for plug (help.js): a keyboard, then a phone. */

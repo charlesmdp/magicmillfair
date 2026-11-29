@@ -36,6 +36,7 @@ export const BOARDS = {
   slide: 'Mostly Down', pond: 'The Endless Pond', boats: 'Harbor Heaven', hill: 'Jump the Logs', crack: 'Bouncy Rock', hollow: 'The Nuclear Cave',
   waves: 'Big Tsunami', lava: 'No Touch Lava!', hive: "Bee Fly", flip: 'Mostly Up & Down', spiral: 'Spiral of Death', cars: 'Karting Simulator', golf: 'Balthazar Golf',
   ages: "War Through the Ages", raft: "Wild River", walls: "Run the Walls", sneak: "Robots Can See You", mine: "Little Mine Train", coaster: "Hold the Rails!",
+  under: 'Still Humming',
 };
 /**
  * The big attractions: up to BOARD_PLACES sponsors each — the highest bid has the panel over the board of scores,

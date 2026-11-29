@@ -940,6 +940,19 @@ function endStep(run, E) {
 }
 /** The way up is over: "Back down" — on with the cave, where it ended (the express cages are lit). */
 export function backDown(run) { run.hold.night = false; }
+/**
+ * "Back to the lift" (the map's count page, asked twice): the robot stands at the foot of A1's ladder, where it first
+ * came down — the search proves it is never needed; it is there for a bug nobody found (§9).
+ */
+export function toLift(run) {
+  const st = startPoint(), b = run.b;
+  Object.assign(b, bodyAt(st.x, st.y), { face: b.face, held: b.held });
+  run.safe = { x: st.x, y: st.y }; run.hurt = null; run.act = null; run.touched.length = 0;
+  Object.assign(run.hold, { map: false, use: 0, read: 0, take: 0, pause: 0, slide: 0, intro: false });
+  run.room = ROOM.A1.n;
+  if (run.view !== run.room) { run.view = run.room; run.said.clear(); run.events.push({ type: 'room', room: run.room, back: true }); }
+  run.events.push({ type: 'save' });
+}
 
 /** A hazard is touched: back to the safe spot in 0.7 s; what was touched goes back to its place; a slip is counted. */
 function hurt(run, kind) {

@@ -38,6 +38,7 @@ import { countVisit } from './net/Visits.js';
 import { callApi, checkAdminKey, hasApi, noApi, sharedNow } from './net/api.js';
 import { formatTime } from './world/zones/games/course.js';
 import { formatScore as golfScore } from './world/zones/games/golf/score.js';
+import { formatScore as underScore } from './world/zones/games/under/score.js';
 import { buildGameSignposts } from './world/zones/games/Signposts.js';
 import { RemoteAvatars } from './net/RemoteAvatars.js';
 import { Benchmark } from './app/Benchmark.js';
@@ -1626,7 +1627,7 @@ async function boot() {
   const LAB_GAMES = {
     slide: 'slideRide', pond: 'pondRun', boats: 'boatRace', hill: 'hillClimb', crack: 'cleftClimb', hollow: 'hollowFlight',
     waves: 'wavesRun', lava: 'lavaRun', hive: 'hiveRun', flip: 'flipRun', spiral: 'spiralRun', cars: 'carsRun', golf: 'golfRun',
-    ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun',
+    ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun', under: 'underRun',
   };
   const labBusy = () => Object.values(LAB_GAMES).some((run) => !!app[run]?.());
   const applyRelease = (release, before) => {
@@ -1667,6 +1668,7 @@ async function boot() {
     sneak: { title: 'BEST TIMES', sub: 'through the alleys, unseen · fastest', at: [4.4, -0.5, 0] },
     mine: { title: 'BEST TIMES', sub: 'the whole line of the mine · fastest', at: [4.4, -0.5, 0] },
     coaster: { title: 'BEST TIMES', sub: 'round every mountain, on the rails · fastest', at: [4.4, -0.5, 0] },
+    under: { title: 'MOST FOUND', sub: 'everything found under the oasis · then the least time', format: underScore }, // (its stand where the game says: game.boardSpot)
   };
   const labSigns = { group: null, key: null, planted: new Set() };
   /** What follows the building of the extras that were switched on. */

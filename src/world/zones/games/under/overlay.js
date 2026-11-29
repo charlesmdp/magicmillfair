@@ -50,6 +50,19 @@ const CSS = `
 .under-cave .uc-acts button { padding: 8px 16px; border-radius: 999px; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.85); color: #f6e7b8; font: 700 13px/1 system-ui, sans-serif; }
 .under-cave .uc-acts button:hover { background: #f2c14e; color: #2a1d05; }
 .under-cave .uc-keys { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 12px/1.3 system-ui, sans-serif; color: #b7ab94; padding: 0 12px; }
+.under-cave .uc-tabs { position: absolute; top: 4px; right: 4px; display: none; gap: 4px; z-index: 2; }
+.under-cave .uc-tabs.on { display: flex; }
+.under-cave .uc-tabs button, .under-cave .uc-book button { padding: 4px 10px; border-radius: 999px; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.85); color: #f6e7b8; font: 700 clamp(10px, 1.3vw, 12px)/1.1 system-ui, sans-serif; }
+.under-cave .uc-tabs button.on, .under-cave .uc-book button.sel { background: #f2c14e; color: #2a1d05; }
+.under-cave .uc-book { position: absolute; inset: 0; display: none; flex-direction: column; gap: 4px; padding: 8px 12px 9px; background: #0b0910; color: #f6e7b8; overflow: hidden; }
+.under-cave .uc-book.on { display: flex; }
+.under-cave .uc-book h3 { margin: 0; padding-right: 130px; font: 800 clamp(10px, 1.4vw, 13px)/1.2 'Courier New', monospace; letter-spacing: 0.12em; color: #f2c14e; }
+.under-cave .uc-book .uc-tally { font: 700 clamp(10px, 1.4vw, 13px)/1.45 'Courier New', monospace; }
+.under-cave .uc-book .uc-sets { font: italic 500 clamp(10px, 1.4vw, 13px)/1.3 Georgia, serif; color: #ffd76a; }
+.under-cave .uc-book .uc-pages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
+.under-cave .uc-book .uc-pages button { border-width: 1px; border-color: rgba(242, 193, 78, 0.6); font-weight: 600; }
+.under-cave .uc-book .uc-pages i { font: italic 500 clamp(10px, 1.4vw, 13px)/1.3 Georgia, serif; color: #b7ab94; }
+.under-cave .uc-book .uc-do { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .under-cave .uc-band { display: none; }
 .under-cave.watch .uc-band { display: flex; position: absolute; left: 0; right: 0; bottom: 8px; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 10px; }
 .under-cave.watch .uc-gear { display: none; }
@@ -96,7 +109,7 @@ export class Overlay {
     const el = (this.el = document.createElement('div'));
     el.className = 'under-cave';
     el.innerHTML = `<div class="uc-top"><button type="button" class="uc-btn uc-out" title="Back up the lift" aria-label="Back up the lift">✕</button><b class="uc-room"></b><span class="uc-also"></span><span class="uc-watch"></span><span class="uc-gear"></span><b class="uc-count"></b><button type="button" class="uc-btn uc-map" title="The map (M)" aria-label="The map">▦</button></div>
-<div class="uc-stage"><canvas width="256" height="144"></canvas><div class="uc-line"></div><div class="uc-card"><b></b><p></p><small></small><div class="uc-acts"></div></div></div>
+<div class="uc-stage"><canvas width="256" height="144"></canvas><div class="uc-book"><h3></h3><div class="uc-tally"></div><div class="uc-sets"></div><div class="uc-pages"></div><div class="uc-do"></div></div><div class="uc-tabs"><button type="button" data-tab="map">MAP</button><button type="button" data-tab="count">COUNT</button></div><div class="uc-line"></div><div class="uc-card"><b></b><p></p><small></small><div class="uc-acts"></div></div></div>
 <canvas class="uc-mini" width="197" height="113"></canvas>
 <div class="uc-keys"></div>
 <div class="uc-band"><span class="uc-live">● LIVE</span><button type="button" class="uc-prev">◀</button><button type="button" class="uc-cheer">👏 CHEER</button><button type="button" class="uc-stop">✕ STOP WATCHING</button><button type="button" class="uc-next">▶</button></div>
@@ -109,8 +122,8 @@ export class Overlay {
     this.q = (s) => el.querySelector(s);
     this.mode = null;
     this.held = { left: false, right: false, up: false, down: false, jump: false };
-    this.pressed = { jump: false, up: false, down: false };
-    this.on = {}; // what the session or the watching does: leave(), map(), prev(), next(), cheer(), stop(), tap()
+    this.pressed = { jump: false, up: false, down: false, left: false, right: false };
+    this.on = {}; // what the session or the watching does: leave(), map(), tab(which), read(i), act(i), prev(), next(), cheer(), stop(), tap()
     this._lineHide = 0; this._cardHide = 0;
     // ---- the keys (by their place), while it is open
     const keyOf = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump' };
@@ -137,6 +150,7 @@ export class Overlay {
     el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !el.classList.contains('touch')) { el.classList.add('touch'); this.layout(); } });
     const click = (sel, what) => el.querySelector(sel).addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.on[what]?.(); e.currentTarget.blur(); });
     click('.uc-out', 'leave'); click('.uc-map', 'map'); click('.uc-prev', 'prev'); click('.uc-next', 'next'); click('.uc-cheer', 'cheer'); click('.uc-stop', 'stop');
+    el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.on.tab?.(b.dataset.tab); b.blur(); }));
     this.stage.addEventListener('pointerdown', (e) => { if (this.mode === 'watch') { e.preventDefault(); this.on.cheer?.(); } else this.on.tap?.(e); });
     this._resize = () => this.layout();
   }
@@ -182,6 +196,7 @@ export class Overlay {
     for (const k in this.held) this.held[k] = false;
     this.el.querySelectorAll('.uc-pad.held').forEach((b) => b.classList.remove('held'));
     clearTimeout(this._lineHide); clearTimeout(this._cardHide);
+    this.count(null); this.tabs(null);
   }
 
   /** Lays the picture out: as large as fits, in whole pixels where it can; on a phone held upright, the pads under it. */
@@ -243,8 +258,39 @@ export class Overlay {
   /** What was pressed since the last step (a tap is never lost), with what is held: the input of one step of the rules. */
   input() {
     const h = this.held, p = this.pressed;
-    const inp = { dir: (h.right ? 1 : 0) - (h.left ? 1 : 0), jump: h.jump || p.jump, up: h.up || p.up, down: h.down || p.down, pressUp: p.up, pressJump: p.jump };
-    p.jump = p.up = p.down = false;
+    const inp = { dir: (h.right ? 1 : 0) - (h.left ? 1 : 0), jump: h.jump || p.jump, up: h.up || p.up, down: h.down || p.down, pressUp: p.up, pressJump: p.jump, pressDown: p.down, pressLeft: p.left, pressRight: p.right };
+    p.jump = p.up = p.down = p.left = p.right = false;
     return inp;
+  }
+
+  /** The keys said under the picture (a computer's). */
+  hint(s) { const n = this.q('.uc-keys'); if (n.textContent !== s) n.textContent = s; }
+
+  /** The tabs over the picture while the map is open: 'map' or 'count' (the one shown), or null (none). */
+  tabs(which) { const t = this.q('.uc-tabs'); t.classList.toggle('on', !!which); t.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which)); }
+
+  /**
+   * The count page (§10) over the picture: { title, tally: [lines], sets: [lines], pages: [labels] (each read again:
+   * on.read(i)), none (said when there is no page yet), acts: [labels] (its two buttons: on.act(i)), sel (the one
+   * chosen with the keys: the pages, then the buttons) } — null shuts it. Built anew only when it changes.
+   */
+  count(c) {
+    const n = this.q('.uc-book');
+    if (!c) { n.classList.remove('on'); this._count = null; return; }
+    const key = JSON.stringify(c);
+    if (this._count === key) return;
+    this._count = key;
+    const div = (s) => Object.assign(document.createElement('div'), { textContent: s });
+    const btn = (label, sel, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (sel) b.className = 'sel'; b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); on(); b.blur(); }); return b; };
+    n.querySelector('h3').textContent = c.title;
+    n.querySelector('.uc-tally').replaceChildren(...c.tally.map(div));
+    n.querySelector('.uc-sets').replaceChildren(...c.sets.map(div));
+    const pages = n.querySelector('.uc-pages'), top = pages.scrollTop;
+    pages.replaceChildren(...(c.pages.length ? c.pages.map((p, i) => btn(p, i === c.sel, () => this.on.read?.(i))) : [Object.assign(document.createElement('i'), { textContent: c.none })]));
+    pages.scrollTop = top;
+    n.querySelector('.uc-do').replaceChildren(...c.acts.map((a, i) => btn(a, c.sel === c.pages.length + i, () => this.on.act?.(i))));
+    n.classList.add('on');
+    const sel = pages.querySelector('button.sel');
+    if (sel) { const a = sel.offsetTop - pages.offsetTop, b = a + sel.offsetHeight; if (a < pages.scrollTop) pages.scrollTop = a; else if (b > pages.scrollTop + pages.clientHeight) pages.scrollTop = b - pages.clientHeight; } // (the one chosen kept in view)
   }
 }

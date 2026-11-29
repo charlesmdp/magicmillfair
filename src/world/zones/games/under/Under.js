@@ -14,13 +14,14 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { canvasBoard } from '../Boards.js';
 import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
-import { ROOMS, ROOM_PX, originOf, newRun, advance, use, usable, backDown, stripOf, bitsOf, gearOf, foundOf, countOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
+import { ROOMS, ROOM_PX, THINGS, originOf, newRun, advance, use, usable, backDown, toLift, stripOf, bitsOf, gearOf, foundOf, countOf, hasThing, saveOf, readSave, freshSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt, setsOf } from './rules.js';
 import { tellOf } from './wire.js';
+import { scoreOf, hms } from './score.js';
 import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { drawClimb, drawEndWords, drawRide, WAY_UP } from './end.js';
 import { Watching } from './Watching.js';
-import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, OPENER, SETS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
+import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, SPEAKERS, TINS, BULBS, COGS, OPENER, SETS, GATE_LINES, WORDS, KEYS, MAP as MAP_WORDS, fitLine } from './rooms.js';
 import { GAMES } from '../../../../extras/mates.js';
 
 /** Where it stands (§14): the cage's middle on the bank south of the valley path; one goes in heading south. */
@@ -35,11 +36,16 @@ export const SCREEN = { x: -55.5, z: -10.5, yaw: Math.atan2(-Math.sin(TURN), -Ma
 export const SEATS = [[-59.5, -18.5], [-55.5, -19], [-51.5, -18.6]];
 export const MARQUEE = { x: -49.5, z: -13, yaw: Math.atan2(-Math.SQRT1_2, -Math.SQRT1_2) };
 export const WINCH = { x: -43.5, z: -14 };
+/** Its board of scores (§14: main.js stands it where the game says), its face to the path, west of the seats. */
+export const BOARD = { x: -67, z: -17.5, yaw: Math.PI };
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
 /** What a hazard sounds like (its kind: rules' HAZARD): acid fizzes, a live rail sparks, water shorts, steam hisses, the crusher bangs. */
 const HURT_SOUND = { [HAZARD.acid]: 'splash', [HAZARD.shards]: 'fail', [HAZARD.water]: 'splash', [HAZARD.steam]: 'squirt', [HAZARD.dark]: 'miss', [HAZARD.jet]: 'squirt', [HAZARD.crusher]: 'bang' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+/** The thirty pages' things, in the order of PAGES (the map's count page lists those found, to be read again). */
+const PAGE_THINGS = PAGES.map((q) => THINGS.find((t) => t.kind === 'p' && ROOMS[t.room].id === q.at && t.c === q.c && t.r === q.r));
+const bitCount = (g) => { let n = 0; for (; g; g >>= 1) n += g & 1; return n; };
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export class Under {
@@ -50,6 +56,7 @@ export class Under {
     this.group.name = 'under';
     this.session = null;
     this.below = 0; // how many are down there, as far as this browser knows (oneself included): the lamp, the wheel
+    this.boardSpot = BOARD; // (main.js stands the board of scores there: "STILL HUMMING — MOST FOUND")
   }
 
   // ----------------------------------------------------------------------------------------------- the gate
@@ -229,7 +236,7 @@ export class Under {
     this.marquee = { board, text: null };
   }
 
-  setBest() { /* the board of the cave is its own (step 8 of the spec) */ }
+  setBest() { /* (the cave keeps its own count: its save; its score is told to the board on leaving and at the end) */ }
   /** The cave's screen over the game (one for the page). */
   overlayOf() { return (this.overlay ||= new Overlay(this.app)); }
   near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 2.5 * 2.5; }
@@ -289,7 +296,11 @@ export class Under {
       else if (e.type === 'grown') io.play('boost', { volume: 0.3 });
       else if (e.type === 'lift') io.play(e.moving ? 'start' : 'land', { volume: 0.3 });
       else if (e.type === 'cage') io.play('teleport', { volume: 0.4 });
-      else if (e.type === 'end') { said.card = null; ov.card(null); ov.line(''); io.play('victory'); } // (the end: the rules walk the robot up to the handle — its words are drawn, _draw)
+      else if (e.type === 'end') { // (the end: the rules walk the robot up to the handle — its words are drawn, _draw; the score is told at once, and a run note asked anew for a better one later)
+        said.card = null; ov.card(null); ov.line(''); io.play('victory');
+        const s = told(scoreNow());
+        if (s) { app.underDone?.(s, run); app.fair?.boards?.under?.start?.(); }
+      }
       else if (e.type === 'mo') { said.card = 'read'; ov.card({ kind: WORDS.moKind, text: WORDS.mo, foot: on, dark: true }); io.play('pick'); }
       else if (e.type === 'night') { said.night = performance.now(); said.endCard = false; ov.card(null); }
       else if (e.type === 'sign') { said.card = 'read'; ov.card({ kind: 'A SIGN', text: SIGNS[e.room] || '', foot: on }); }
@@ -317,16 +328,63 @@ export class Under {
         if (fresh.length) { said.queue.push(...fresh.map((k) => SETS[k])); said.queueAt = performance.now() + ('tbg'.includes(e.kind) ? 2400 : 0); }
       }
     };
-    // (✕ and the ladder out of A1: the session is over — plug lets the robot go; E and Esc: plug's own way out.
-    // Either way everything found is kept. The score told on leaving is step 8 of the spec.)
-    const leaveNow = () => { if (!session.over) { session.over = true; session.score = 0; session.ended = true; } };
+    // The score (§13: score.js) is told to the board when one comes back up having found more than was told last
+    // (`told`, in the save), and at the end. ✕ and the ladder out of A1 (and the end's "Up the lift"): the session is
+    // over, with its score — plug tells it, then lets the robot go; E and Esc, plug's own way out: drop tells it.
+    // Either way everything found is kept.
+    const scoreNow = () => { const found = foundOf(run.p); return found > (run.save.told || 0) ? scoreOf(found, run.lastFind) : 0; };
+    const told = (score) => { if (score) { run.save.told = Math.floor(score / 1e6); write(); } return score; };
+    const leaveNow = () => { if (!session.over) { session.score = told(scoreNow()); session.over = true; session.ended = true; } };
     /** "Back down", after the end: the night shut, on with the cave (the express cages are lit). */
     const goDown = () => { backDown(run); run.b.held = true; said.endCard = false; ov.card(null); }; // (the press that said so is not a jump as play goes on)
     said.goDown = goDown; said.leave = () => leaveNow();
+    // the map (M, Tab or ▦) and its count page (§10): ← → from one to the other — or their tabs —; on the count page
+    // ↑ ↓ choose, Space reads a page found again or presses a button: "Back to the lift", "Start over", each asked twice
+    const book = (said.book = { page: 'map', sel: 0, ask: null, askAt: 0, reading: -1 });
+    const pagesFound = () => PAGE_THINGS.map((t, i) => (t && hasThing(run.p, t) ? i : -1)).filter((i) => i >= 0);
+    const unread = () => { if (book.reading >= 0) { book.reading = -1; ov.card(null); } };
+    const shut = () => { unread(); Object.assign(book, { page: 'map', sel: 0, ask: null }); ov.tabs(null); ov.count(null); ov.hint(touch ? '' : KEYS.hint); };
+    const asked = () => (book.ask && performance.now() - book.askAt < 4000 ? book.ask : null);
+    const startOver = () => {
+      const fresh = newRun(freshSave(today), worldClock() / 1000);
+      for (const k of Object.keys(run)) delete run[k];
+      Object.assign(run, fresh); // (the same run, anew: the session, the wire and the tune all read it)
+      Object.assign(said, { sets: [], queue: [], first: true, room: performance.now() + 1000, region: null, card: null, took: null, endCard: false });
+      Object.assign(view, { room: run.view, from: -1, at: -1, juice: null });
+      write();
+      ov.card({ kind: 'SERVICE LIFT No. 3', text: WORDS.arrive.replace(/^SERVICE LIFT No\. 3\. /, ''), dark: true }, 6500);
+      ov.line(MAP_WORDS.started, 4500);
+    };
+    const press = (i) => {
+      const found = pagesFound();
+      if (i < found.length) { const q = PAGES[found[i]]; book.reading = i; ov.card({ kind: q.kind, text: q.line, foot: on }); return; }
+      const what = i === found.length ? 'lift' : 'over';
+      if (asked() !== what) { book.ask = what; book.askAt = performance.now(); return; } // (asked once: the button says "…? Press again")
+      run.hold.map = false; shut();
+      if (what === 'lift') { toLift(run); run.b.held = true; ov.line(MAP_WORDS.lifted, 3500); } else startOver(); // (the press that said so is spent: no jump at the foot of the lift)
+    };
+    const mapKeys = (inp) => {
+      if (book.reading >= 0) { if (inp.pressUp || inp.pressJump || inp.pressDown || inp.pressLeft || inp.pressRight) unread(); return; }
+      if (inp.pressLeft) book.page = 'map'; else if (inp.pressRight) book.page = 'count';
+      if (book.page !== 'count') return;
+      const n = pagesFound().length + 2;
+      if (inp.pressDown) book.sel = Math.min(n - 1, book.sel + 1); else if (inp.pressUp) book.sel = Math.max(0, book.sel - 1);
+      if (inp.pressJump) press(book.sel);
+    };
+    /** What the count page shows now. */
+    const countPage = () => {
+      const p = run.p, n = { t: countOf(p, 't'), b: countOf(p, 'b'), g: countOf(p, 'g'), p: countOf(p, 'p'), a: bitCount(gearOf(p)), o: countOf(p, 'o'), found: foundOf(p), time: hms(run.time) };
+      return { title: MAP_WORDS.title, tally: MAP_WORDS.tally(n), sets: setsOf(p).map((k) => SETS[k]), pages: pagesFound().map((i) => PAGES[i].kind), none: MAP_WORDS.none, acts: [asked() === 'lift' ? MAP_WORDS.sure(MAP_WORDS.lift) : MAP_WORDS.lift, asked() === 'over' ? MAP_WORDS.sure(MAP_WORDS.over) : MAP_WORDS.over], sel: touch ? -1 : book.sel };
+    };
+    said.countPage = countPage;
     ov.on = {
       leave: () => leaveNow(),
       esc: () => app.labGames?.under?.leave(false),
-      map: () => { if (!run.hurt && !run.hold.end && !run.hold.night) run.hold.map = !run.hold.map; },
+      map: () => { if (!run.hurt && !run.hold.end && !run.hold.night) { run.hold.map = !run.hold.map; if (!run.hold.map) shut(); } },
+      tab: (which) => { if (run.hold.map) { unread(); book.page = which; book.ask = null; } },
+      read: (i) => { if (run.hold.map && book.reading < 0) press(i); },
+      act: (i) => { if (run.hold.map) { unread(); press(pagesFound().length + i); } },
+      tap: () => unread(),
     };
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: run, auto: false,
@@ -347,6 +405,8 @@ export class Under {
           const inp = ov.input();
           // (the way up, its card shown: ↑ or Space — back down into the cave)
           if (r.hold.night) { if (said.endCard && (inp.pressUp || inp.pressJump)) goDown(); return inp; }
+          // (the map open: its keys are the map's — nothing is used, read or dug meanwhile)
+          if (r.hold.map) { mapKeys(inp); return inp; }
           // (one of the eight just found, its card still up: ↑ or Space shuts it, as a page's — the press is spent there)
           if (said.card === 'ability' && ov.cardOn && r.hold.pause <= 0 && (inp.pressUp || inp.pressJump)) { said.card = null; ov.card(null); if (inp.pressJump) r.b.held = true; return { ...inp, up: false }; }
           // (↑ by something: read it, crank it, dig it, plant it… — on a ladder too: B3's floor hatch is cranked from D2's ladder under it)
@@ -382,6 +442,8 @@ export class Under {
         pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
         const R = ROOMS[run.view];
         session.line = `${TITLE} · ${R ? R.name : ''} · ${foundOf(run.p)} of ${TOTALS.all}`;
+        // (the map's pages: its tabs, the count page over the picture, the keys said under it)
+        if (run.hold.map && ov.mode === 'play') { ov.tabs(book.page); ov.count(book.page === 'count' ? countPage() : null); ov.hint(touch ? '' : book.page === 'count' ? MAP_WORDS.keys : KEYS.hint); }
         if (ov.mode === 'play') this._draw(run, view, said, now);
       },
       /** The camera looks straight down the shaft, narrowly: little to draw behind the screen of the cave. */
@@ -399,6 +461,7 @@ export class Under {
           strip.samples[3] = { ...strip.samples[3], pose: POSE.UP }; // (its newest sample: pose UP)
           if (k >= 0) app.presence?.sendThing?.(15, 0, [k, ...tellOf(strip, bitsOf(run.p, strip.room), gearOf(run.p), foundOf(run.p), !!run.save.ended)]);
         } catch { /* nobody to tell */ }
+        if (!session.over) { const s = told(scoreNow()); if (s) app.underDone?.(s, run); } // (E or Esc: the score told here — the visit's run note is still held)
         write();
         removeEventListener('pagehide', onHide);
         pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0;
@@ -506,14 +569,22 @@ export class Under {
     this.overlay.frame({ room: R.name, also: names.length ? `with ${names.join(', ')}` : '', watch, gear, count: `${foundOf(run.p)} OF ${TOTALS.all}` });
   }
 
-  /** The map page (M): the valley over the cave, the cave as one knows it, where one is. (Its count page and its buttons: step 8.) */
+  /**
+   * The map page (M, §10): the valley's skyline over the cave, the cave as one knows it, where one is and where the
+   * others down there are (blinking pixels in their colours), a line of who is where, and what is found in how long.
+   */
   _map(ctx, run, now) {
     ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, W, H);
-    drawSkyline(ctx, 30, 4, 197, now);
-    const o = originOf(run.room), robots = [{ room: run.room, x: run.b.x - o.x, y: run.b.y - o.y, color: this.app.me?.colorIndex ?? 0, steady: true }];
-    // (the others down there now: blinking pixels in their colours)
-    if (this.watching) for (const p of this.watching.players()) { const s = p.film.at(now * 1000, 0); if (s && p.state !== 'up') robots.push({ room: s.room, x: s.x, y: s.y, color: p.peer.color | 0 }); }
-    drawMap(ctx, 30, 25, run.p, robots, now);
-    text(ctx, SCREEN_WORDS.mapFoot(foundOf(run.p)), W / 2, H - 7, INK.text, { align: 'center' });
+    drawSkyline(ctx, 30, -3, 197, now); // (its three top rows, plain sky, above the picture)
+    const o = originOf(run.room), robots = [{ room: run.room, x: run.b.x - o.x, y: run.b.y - o.y, color: this.app.me?.colorIndex ?? 0, steady: true }], down = [];
+    if (this.watching) for (const p of this.watching.players()) {
+      const s = p.state !== 'up' && p.film.at(now * 1000, 0);
+      if (!s) continue;
+      robots.push({ room: s.room, x: s.x, y: s.y, color: p.peer.color | 0 });
+      down.push(`${p.name} — ${s.room === run.room ? MAP_WORDS.here : (ROOMS[s.room]?.name || '').toUpperCase()}`);
+    }
+    drawMap(ctx, 30, 16, run.p, robots, now);
+    if (down.length) text(ctx, fitLine(MAP_WORDS.down(down), 252), W / 2, 130, '#ffd76a', { align: 'center' });
+    text(ctx, MAP_WORDS.foot(foundOf(run.p), hms(run.time), this.overlay.touch), W / 2, down.length ? 137 : 133, INK.text, { align: 'center' });
   }
 }
