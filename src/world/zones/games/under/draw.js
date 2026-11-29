@@ -170,7 +170,6 @@ function tile(ctx, R, P, rows, c, r, bits) {
     case 'x': ctx.fillStyle = INK.rubble; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#5a554b'; ctx.fillRect(x + 1, y + 1, 3, 2); ctx.fillRect(x + 4, y + 4, 3, 3); ctx.fillStyle = '#9a948a'; ctx.fillRect(x + 4, y + 1, 2, 1); break;
     case 'h': ctx.fillStyle = '#6b7178'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x + 1, y + 1, 6, 1); ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 3, y + 2, 2, 5); break;
     case 'D': ctx.fillStyle = '#7d868e'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#4a5157'; ctx.fillRect(x + 1, y, 1, TS); ctx.fillRect(x + 6, y, 1, TS); break;
-    case 'L': ctx.fillStyle = '#56616b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = INK.stripe; ctx.fillRect(x, y, TS, 2); ctx.fillStyle = INK.stripe2; ctx.fillRect(x + (c % 2 ? 0 : 4), y, 4, 2); break;
     case '|': case 'L': ctx.fillStyle = '#3a3f45'; ctx.fillRect(x + (c % 3 === 0 ? 1 : c % 3 === 2 ? 6 : 3), y, 1, TS); break; // (the lift's track: its platform is drawn where it is, drawScene)
     case 'v': ctx.fillStyle = '#5a554b'; ctx.fillRect(x, y, TS, TS); ctx.fillStyle = '#2a2623'; for (let i = 1; i < 8; i += 2) ctx.fillRect(x + i, y + 1, 1, 6); break;
     case 's': case 'S': // a steam vent in the floor: a dark mouth in a plate striped yellow and black (what moves and hurts)

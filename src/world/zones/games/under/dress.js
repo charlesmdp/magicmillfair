@@ -238,8 +238,8 @@ const BACK = {
   },
   C2(ctx) {
     // LOST PROPERTY; shelves to the ceiling of umbrellas, gloves and hats, kept for forty years
-    f(ctx, '#1f2b4d', 106, 10, 82, 11); text(ctx, 'LOST PROPERTY', 147, 12, '#f3ead2', { align: 'center' });
-    for (const y of [40, 64, 88, 112]) {
+    f(ctx, '#1f2b4d', 106, 22, 82, 11); text(ctx, 'LOST PROPERTY', 147, 24, '#f3ead2', { align: 'center' }); // (under the room's name, which the top of the picture shows a moment)
+    for (const y of [48, 70, 92, 114]) {
       f(ctx, '#6b4a2a', 104, y, 112, 2); f(ctx, '#4a3420', 104, y + 2, 112, 1);
       for (let i = 0; i < 13; i++) {
         const x = 106 + i * 8 + Math.floor(rnd(y, i) * 3), q = rnd(i, y, 7);
