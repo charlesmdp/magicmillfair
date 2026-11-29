@@ -458,6 +458,7 @@ export class Under {
         const ask = !held() && !run.hold.night && usable(run.b, run.p, gearOf(run.p)).some((a) => a.what === 'end' || (a.id === 'switch' && !run.save.night));
         if (ask && !said.asked) { said.asked = true; ov.line(`${touch ? '▲' : '↑'} ${WORDS.ask}`, 2600); } else if (!ask) said.asked = false;
         if (run.up) leaveNow();
+        if (said.held !== held()) { said.held = held(); ov.q('.uc-out').disabled = said.held; } // (✕ dimmed while the end holds the robot: it does nothing then)
         // the robot, held in the shaft under the cage
         pl.pos.set(L.x, this.padY - L.shaft, L.z); pl.vel?.set(0, 0, 0);
         pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;

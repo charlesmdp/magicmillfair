@@ -24,7 +24,8 @@ const CSS = `
 .under-cave .uc-count { font: 800 13px/1 'Courier New', monospace; letter-spacing: 0.06em; white-space: nowrap; flex: none; }
 .under-cave button { font: inherit; color: inherit; cursor: pointer; }
 .under-cave .uc-btn { flex: none; width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid #f2c14e; background: rgba(12, 8, 18, 0.75); color: #f6e7c8; font: 700 16px/1 system-ui, sans-serif; }
-.under-cave .uc-btn:hover { background: #f2c14e; color: #2a1d05; }
+.under-cave .uc-btn:hover:not(:disabled) { background: #f2c14e; color: #2a1d05; }
+.under-cave .uc-btn:disabled { opacity: 0.35; cursor: default; }
 .under-cave .uc-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 3px solid #f2c14e; border-radius: 6px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6), inset 0 0 0 3px rgba(0, 0, 0, 0.4); background: #000; }
 .under-cave canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 .under-cave .uc-line { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); max-width: 92%; padding: 5px 12px; border-radius: 10px; background: rgba(10, 8, 14, 0.82); border: 1px solid rgba(242, 193, 78, 0.55); font: 600 clamp(11px, 1.6vw, 15px)/1.3 system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
@@ -185,6 +186,7 @@ export class Overlay {
       try { document.exitPointerLock?.(); } catch { /* not locked */ }
     }
     this.card(null); this.line('');
+    this.q('.uc-out').disabled = false; // (the end held it a moment: Under.js)
     this.layout();
   }
 

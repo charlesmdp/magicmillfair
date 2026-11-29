@@ -890,7 +890,7 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       for (const [tag, size] of [['computer', { width: 1000, height: 640 }], ['upright', { width: 390, height: 844 }], ['sideways', { width: 844, height: 390 }]]) {
         await page.setViewportSize(size);
         await page.evaluate((computer) => { const a = window.__mmf; a.labGames.under.leave(false); if (computer) document.querySelector('.under-cave')?.classList.remove('touch'); }, tag === 'computer'); // (the pads' scenes showed this page a finger: a computer never has)
-        await page.evaluate((save) => { const a = window.__mmf; localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, saveWith('A2', 18, 15, ['1', '2', '3']));
+        await page.evaluate((save) => { const a = window.__mmf; localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, saveWith('C1', 20, 11, ['1', '2', '3']));
         await frames(8);
         if (tag !== 'computer') await page.dispatchEvent('.under-cave', 'pointerdown', { pointerId: 98, pointerType: 'touch' }); // (a finger seen: a phone's cave)
         await frames(4);
@@ -915,18 +915,18 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       const tap = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(100); await page.keyboard.up(k); };
       const begin = async (save) => { await page.evaluate((save) => { const a = window.__mmf; a.labGames.under.leave(false); localStorage.setItem('mmf.under.save', JSON.stringify(save)); a.labGames.under.start(); }, save); await frames(8); };
       // (still there, in the middle of the end: the run on, its reach or Mo's note going on, no action offered)
-      const there = () => page.evaluate(() => { const r = window.__mmf.underRun()?.state; return { run: !!r, end: !!r?.hold.end, mo: !!r?.hold.mo, prompts: [...document.querySelectorAll('.prompt.on')].map((q) => q.textContent).join() }; });
+      const there = () => page.evaluate(() => { const r = window.__mmf.underRun()?.state; return { run: !!r, end: !!r?.hold.end, mo: !!r?.hold.mo, prompts: [...document.querySelectorAll('.prompt.on')].map((q) => q.textContent).join(), out: !!document.querySelector('.under-cave .uc-out')?.disabled }; });
       const toNight = async (pics, out = false) => {
         const asked = await waitFor(() => /Switch the fair off\?/.test(document.querySelector('.under-cave .uc-line.on')?.textContent || '') || null, 3000);
         await tap('ArrowUp');
         const reach = await waitFor(() => { const r = window.__mmf.underRun()?.state; return r?.hold.end && r.pose === 9 ? { x: +(r.b.x % 256).toFixed(1), t: r.hold.end.t } : null; }, 4000);
         // (the keys do nothing meanwhile — not even the way up the lift: Esc, E, L, ✕ —, during the reach and Mo's note)
         let stayed = null;
-        if (out) { await tap('Escape'); await tap('KeyE'); await tap('KeyL'); await page.click('.under-cave .uc-out'); await frames(4); stayed = [await there()]; }
+        if (out) { await tap('Escape'); await tap('KeyE'); await tap('KeyL'); await page.click('.under-cave .uc-out', { force: true }); await frames(4); stayed = [await there()]; } // (✕ dimmed then: clicked all the same)
         if (pics) { await waitFor(() => (window.__mmf.underRun()?.state.hold.end?.t > 3.4 ? true : null), 5000); await shoot('e1-end-words'); }
         const mo = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on'); return c && /Back in 5 minutes/.test(c.textContent) ? c.querySelector('b').textContent : null; }, 12000);
         if (pics) await shoot('e2-end-mo');
-        if (out) { await tap('Escape'); await tap('KeyE'); await page.click('.under-cave .uc-out'); await frames(4); stayed.push(await there()); }
+        if (out) { await tap('Escape'); await tap('KeyE'); await page.click('.under-cave .uc-out', { force: true }); await frames(4); stayed.push(await there()); }
         await tap('Space');
         if (pics) { await page.waitForTimeout(2400); await shoot('e3-end-climb'); }
         const last = await waitFor(() => { const c = document.querySelector('.under-cave .uc-card.on.acts'); return c ? c.querySelector('p').textContent : null; }, 12000);
@@ -952,7 +952,7 @@ if (!opt['no-browser'] && !opt['duo-only']) {
       await page.click('.under-cave .uc-card .uc-acts button:last-child');
       const gone = await waitFor(() => (!window.__mmf.underRun() && !document.querySelector('.under-cave.on') ? true : null), 4000);
       const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mmf.under.save') || 'null'); return s ? { ended: s.ended, at: s.at?.room } : null; });
-      check('the end, played: by the switch "↑ Switch the fair off?"; ↑ — the robot stops a pixel short of the red handle and steps back (Esc, E, L and ✕ doing nothing meanwhile, nor during Mo\'s note: no action offered), Mo\'s last note opens as a card, Space shuts it, the way up climbs into the night and its card says what was found ("You found 9 of 100 things…") with "Back down" and "Up the lift"; "Back down" goes on with the cave, the express cage then rides 4 s to the Lift Foot; "Up the lift" goes back up, the end kept in the save', one.asked && one.reach && one.stayed?.length === 2 && one.stayed[0].run && one.stayed[0].end && one.stayed[1].run && one.stayed[1].mo && one.stayed.every((q) => q.prompts === '') && one.mo === 'MO\'S LAST NOTE' && /^You found 9 of 100 things, in \d+ min, with 0 slips\. Mo's chair is empty/.test(one.last || '') && one.card?.acts.join() === 'Back down,Up the lift' && one.card.low && down && !down.night && !down.card && down.ended && rode && rode.ground && Math.abs(rode.x - 92) < 1 && two.reach && !!gone && kept?.ended === true && kept.at === 'G4', { one: { ...one, last: one.last?.slice(0, 44) }, down, rode, two: { reach: two.reach, mo: two.mo }, gone, kept });
+      check('the end, played: by the switch "↑ Switch the fair off?"; ↑ — the robot stops a pixel short of the red handle and steps back (Esc, E, L and ✕ doing nothing meanwhile, nor during Mo\'s note: no action offered, ✕ dimmed), Mo\'s last note opens as a card, Space shuts it, the way up climbs into the night and its card says what was found ("You found 9 of 100 things…") with "Back down" and "Up the lift"; "Back down" goes on with the cave, the express cage then rides 4 s to the Lift Foot; "Up the lift" goes back up, the end kept in the save', one.asked && one.reach && one.stayed?.length === 2 && one.stayed[0].run && one.stayed[0].end && one.stayed[1].run && one.stayed[1].mo && one.stayed.every((q) => q.prompts === '' && q.out) && one.mo === 'MO\'S LAST NOTE' && /^You found 9 of 100 things, in \d+ min, with 0 slips\. Mo's chair is empty/.test(one.last || '') && one.card?.acts.join() === 'Back down,Up the lift' && one.card.low && down && !down.night && !down.card && down.ended && rode && rode.ground && Math.abs(rode.x - 92) < 1 && two.reach && !!gone && kept?.ended === true && kept.at === 'G4', { one: { ...one, last: one.last?.slice(0, 44) }, down, rode, two: { reach: two.reach, mo: two.mo }, gone, kept });
     }
     if (PICS) {
       // (pictures only: the lamp's disc in B4's dark, the jets of B1 and the crusher of D4 on the shared clock)
