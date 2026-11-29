@@ -27,7 +27,9 @@
 // - of the page, only the three things come back: its words cleaned as a sponsor's own are (cleanText of
 //   shop.js: one line, no markup), its icon as the bytes of a picture — told by its first bytes, not by what the
 //   site says it is. The browser redraws that picture on a canvas: only pixels are ever sent to /api/sponsor;
-// - how often: LIMITS.peek for one address, LIMITS.peekDay for everybody together (api.js).
+// - how often: LIMITS.peek for one address, LIMITS.peekDay for everybody together (api.js);
+// - and what it may cost: the page is read in a few passes, each going on from where the one before stopped —
+//   a comment, a script or a tag that never ends costs what it is long, once, whatever the page holds (readPage).
 // (On Cloudflare a Worker cannot reach a private network at all. On a Node host, a public name that points at a
 // private address is stopped by the certificate it would have to show for that name — and by nothing else.)
 import { allowed, LIMITS } from './api.js';
@@ -111,8 +113,16 @@ const spelled = (text) => String(text).replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]
   const code = e[0] !== '#' ? (Object.hasOwn(NAMED, e) ? NAMED[e] : -1) : /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return code < 0 ? all : code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : ' ';
 });
+const READ = 2000; // characters of a value that are read at the most (the form is given 600 of them at the most, and keeps 28 or 40)
+/**
+ * Markup taken out of words: each tag a space. (Only up to the last `>`: a `<` after it opens no tag — and, searched
+ * all the same, each such `<` would have the rest searched again.)
+ */
+const unmarked = (text) => { const end = text.lastIndexOf('>') + 1; return text.slice(0, end).replace(/<[/!?]?[a-z][^>]*>/gi, ' ') + text.slice(end); };
 /** Words read on a page, made fit to show as a sponsor's own are: whatever markup they hold taken out, one line, decent. */
-const words = (text) => maskWords(cleanText(String(text ?? '').replace(/<[/!?]?[a-z][^>]*>/gi, ' ').replace(/\ufffd/g, ''), 600));
+const words = (text) => maskWords(cleanText(unmarked(String(text ?? '').slice(0, READ)).replace(/\ufffd/g, ''), 600));
+/** …and whether there are any (what words() would give is not nothing: a word masked is still there, as ********). */
+const anyWords = (text) => cleanText(unmarked(String(text ?? '').slice(0, READ)).replace(/\ufffd/g, ''), 600) !== '';
 
 /**
  * Words cut to the room there is: whole when they fit; otherwise as far as the last sentence that fits, or the
@@ -146,7 +156,96 @@ export function nameIn(title, host = '') {
   return own[0] > 0 ? own[1] : GENERIC.test(parts[0]) ? parts[parts.length - 1] : parts[0];
 }
 
-const TAG = /<(meta|link|base)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+// A page is a stranger's: it is read in a few passes, each going on from where the one before stopped, so that what
+// never ends — a comment, a script, a tag, a title — costs what it is long, once (searched for its end from each
+// place it might start, as a regular expression would, a page of them costs its length times their number). What
+// is found is what those regular expressions found: /<!--[\s\S]*?-->/g, then
+// /<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi taken out; /<(meta|link|base)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi
+// and /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i read. (No position is ever found in a copy written in lower case: a
+// letter such as İ is two in lower case, and every cut after it would fall in the wrong place.)
+const BLOCKS = { script: /<\/script\s*>/gi, style: /<\/style\s*>/gi, noscript: /<\/noscript\s*>/gi, template: /<\/template\s*>/gi, svg: /<\/svg\s*>/gi };
+const blockStart = (names) => new RegExp(`<(${names.join('|')})\\b`, 'gi');
+
+/**
+ * The text of a page without what is not what the page says of itself: its comments, then its scripts, style
+ * sheets, <noscript>, <template> and <svg> — each a space. One that is never closed is left where it is (and so is
+ * every other of its kind after it: none of them can be closed either).
+ */
+function plainOf(html) {
+  let text = '', at = 0;
+  for (let i = html.indexOf('<!--'); i >= 0; i = html.indexOf('<!--', at)) {
+    const end = html.indexOf('-->', i + 4);
+    if (end < 0) break;
+    text += `${html.slice(at, i)} `;
+    at = end + 3;
+  }
+  text += html.slice(at);
+  let out = '', from = 0, names = Object.keys(BLOCKS), start = blockStart(names);
+  for (let m; (m = start.exec(text));) {
+    const name = m[1].toLowerCase(), close = BLOCKS[name];
+    close.lastIndex = m.index + m[0].length;
+    const shut = close.exec(text);
+    if (!shut) {
+      // (never closed: nor is any other of that name further on — it is not looked for again)
+      names = names.filter((n) => n !== name);
+      if (!names.length) break;
+      start = blockStart(names);
+      start.lastIndex = m.index + 1;
+      continue;
+    }
+    out += `${text.slice(from, m.index)} `;
+    from = start.lastIndex = shut.index + shut[0].length;
+  }
+  return out + text.slice(from);
+}
+
+const TAG = /<(?:meta|link|base)\b/gi; // (each of them five characters long)
+/**
+ * The <meta>, <link> and <base> tags of a page: [[name, what is written in it]…]. A tag ends at its first `>`
+ * outside quotes ("…" or '…'); one whose `>`, or whose closing quote, never comes is no tag — and the next one is
+ * looked for from the next letter, which may be inside it. The places a tag went through that never ended are
+ * written down (`dead`): any tag that comes to one of them never ends either, so that a page of tags that never end
+ * costs what it is long.
+ */
+function tagsOf(text) {
+  const tags = [];
+  let dead = null;
+  // where the tag whose words begin at `first` ends: the place of its `>`, or -1 (`mark`: the places it goes
+  // through are written down as dead — it is known not to end)
+  const walk = (first, mark) => {
+    for (let i = first; i < text.length;) {
+      if (dead && dead[i]) return -1;
+      const c = text.charCodeAt(i);
+      if (c === 62) return i; // >
+      if (mark) dead[i] = 1;
+      if (c === 34 || c === 39) { const q = text.indexOf(c === 34 ? '"' : "'", i + 1); if (q < 0) return -1; i = q + 1; } else i++;
+    }
+    return -1;
+  };
+  for (TAG.lastIndex = 0; TAG.test(text);) {
+    const at = TAG.lastIndex - 5, from = TAG.lastIndex, end = walk(from, false);
+    if (end >= 0) { tags.push([text.slice(at + 1, from).toLowerCase(), text.slice(from, end)]); TAG.lastIndex = end + 1; continue; }
+    dead ||= new Uint8Array(text.length);
+    walk(from, true);
+    TAG.lastIndex = at + 1;
+  }
+  return tags;
+}
+
+const TITLE = /<title\b/gi, TITLE_END = /<\/title\s*>/gi;
+/**
+ * What the first <title> of a page holds, up to the first </title> after it — READ characters of it at the most
+ * ('' without one: a title that is never closed is no title, and none after it can be closed either).
+ */
+function titleOf(text) {
+  TITLE.lastIndex = 0;
+  const m = TITLE.exec(text), open = m ? text.indexOf('>', m.index + m[0].length) : -1;
+  if (open < 0) return '';
+  TITLE_END.lastIndex = open + 1;
+  const end = TITLE_END.exec(text);
+  return end ? text.slice(open + 1, Math.min(end.index, open + 1 + READ)) : '';
+}
+
 const ATTR = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
 /** The attributes of a tag: { name: value } (names in lower case; the first of a name counts, as in a browser). */
 function attrs(text) {
@@ -155,8 +254,9 @@ function attrs(text) {
   return a;
 }
 
-/** The largest side a `sizes` attribute declares ("16x16 32x32" → 32), 0 when it declares none. */
-const declared = (sizes) => Math.max(0, ...String(sizes || '').toLowerCase().split(/\s+/).map((s) => { const m = /^(\d+)x(\d+)$/.exec(s); return m ? Math.max(Number(m[1]), Number(m[2])) : 0; }));
+/** The largest side a `sizes` attribute declares ("16x16 32x32" → 32), 0 when it declares none (its first 200 characters are read). */
+const declared = (sizes) => Math.max(0, ...String(sizes || '').slice(0, 200).toLowerCase().split(/\s+/).map((s) => { const m = /^(\d+)x(\d+)$/.exec(s); return m ? Math.max(Number(m[1]), Number(m[2])) : 0; }));
+const ICONS = 64; // the icons of a page that are looked at, at the most (a page names a handful)
 
 /** A picture written into the page itself (`data:image/…`), as bytes — or null. */
 function inlined(href) {
@@ -165,22 +265,25 @@ function inlined(href) {
   try { return /;base64$/i.test(m[1]) ? Uint8Array.from(atob(m[2].replace(/\s+/g, '')), (c) => c.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(m[2])); } catch { return null; }
 }
 
+// (the <meta> that are read: the first of each name that holds words counts — a page has dozens of others)
+const SAID_OF_ITSELF = new Set(['og:site_name', 'og:title', 'description', 'og:description', 'twitter:description', 'og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image']);
+
 /**
  * What a page says of itself. `html`: its text (its top is enough); `at`: its address (a URL). → { name, line (as
  * written, not cut yet), from: { name, line }, icons: [{ url | bytes, from }] — the best first }.
  */
 export function readPage(html, at) {
   // (what is in a comment, a script or a style sheet is not what the page says of itself)
-  const text = String(html || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const text = plainOf(String(html || ''));
   const meta = Object.create(null), links = [];
   let base = at;
-  for (const m of text.matchAll(TAG)) {
-    const tag = m[1].toLowerCase(), a = attrs(m[2]);
-    if (tag === 'meta') { const k = String(a.property || a.name || '').toLowerCase().trim(); if (k && typeof a.content === 'string' && !(k in meta) && words(a.content)) meta[k] = a.content; }
+  for (const [tag, written] of tagsOf(text)) {
+    const a = attrs(written);
+    if (tag === 'meta') { const k = String(a.property || a.name || '').toLowerCase().trim(); if (SAID_OF_ITSELF.has(k) && typeof a.content === 'string' && !(k in meta) && anyWords(a.content)) meta[k] = a.content; }
     else if (tag === 'link' && a.rel && a.href) links.push(a);
     else if (tag === 'base' && a.href && base === at) { try { base = new URL(a.href, at); } catch { /* not an address */ } }
   }
-  const title = words(spelled(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(text)?.[1] || ''));
+  const title = words(spelled(titleOf(text)));
   const host = at.hostname.replace(/^www\./, '');
   const [name, nameFrom] = meta['og:site_name'] ? [words(meta['og:site_name']), 'og:site_name']
     : meta['og:title'] && nameIn(words(meta['og:title']), host) ? [nameIn(words(meta['og:title']), host), 'og:title']
@@ -191,19 +294,22 @@ export function readPage(html, at) {
   // apple-touch-icon that declares nothing is 180 pixels a side, a PNG 32; an SVG has no size at all, and counts for
   // more than the small ones only: not every browser draws every SVG —, (1) the picture it shows when it is shared,
   // (2) its other icons, (3) the one every site may have at its root
-  const icons = [];
+  const icons = [], named = new Set(); // (named: the addresses already among them — an icon named twice is one)
   const add = (href, from, rank, size) => {
     const bytes = /^\s*data:/i.test(href) ? inlined(href.trim()) : null;
     let url = null;
     if (!bytes) { try { url = siteUrl(new URL(href, base).href); } catch { /* not an address */ } }
-    if ((bytes || url) && !icons.some((i) => url && i.url?.href === url.href)) icons.push({ ...(bytes ? { bytes } : { url }), from, rank, size, n: icons.length });
+    if (bytes || (url && !named.has(url.href))) { if (url) named.add(url.href); icons.push({ ...(bytes ? { bytes } : { url }), from, rank, size, n: icons.length }); }
   };
+  let looked = 0;
   for (const a of links) {
+    const rel = a.rel.toLowerCase().split(/\s+/), touch = rel.includes('apple-touch-icon') || rel.includes('apple-touch-icon-precomposed');
+    if ((!touch && !rel.includes('icon')) || looked++ >= ICONS) continue;
     // (what kind of picture it names: what it says it is, the ending of its address, or what it is written with)
-    const rel = a.rel.toLowerCase().split(/\s+/), kind = `${String(a.type || '').toLowerCase()} .${(/\.([a-z0-9]+)(?:[?#]|$)/i.exec(a.href)?.[1] || '').toLowerCase()} ${(/^\s*data:(image\/[a-z+]+)/i.exec(a.href)?.[1] || '').toLowerCase()}`;
+    const kind = `${String(a.type || '').toLowerCase()} .${(/\.([a-z0-9]+)(?:[?#]|$)/i.exec(a.href)?.[1] || '').toLowerCase()} ${(/^\s*data:(image\/[a-z+]+)/i.exec(a.href)?.[1] || '').toLowerCase()}`;
     const svg = /svg/.test(kind), png = /png/.test(kind), size = declared(a.sizes);
-    if (rel.includes('apple-touch-icon') || rel.includes('apple-touch-icon-precomposed')) add(a.href, 'apple-touch-icon', 0, (size || 180) + 0.5);
-    else if (rel.includes('icon')) add(a.href, 'icon', svg || png ? 0 : 2, size || (svg ? 100 : png ? 32 : 0));
+    if (touch) add(a.href, 'apple-touch-icon', 0, (size || 180) + 0.5);
+    else add(a.href, 'icon', svg || png ? 0 : 2, size || (svg ? 100 : png ? 32 : 0));
   }
   for (const k of ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image']) if (meta[k]) { add(meta[k], 'og:image', 1, 0); break; }
   add('/favicon.ico', 'favicon.ico', 3, 0);
@@ -233,8 +339,10 @@ export function pictureType(b) {
   if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 && b[4] >= 1 && b[4] <= 64 && b[5] === 0) return 'image/x-icon';
   if (s(0, 2) === 'BM' && b[6] === 0 && b[7] === 0 && b[8] === 0 && b[9] === 0) return 'image/bmp';
   if (s(4, 4) === 'ftyp' && /^avi[fs]$/.test(s(8, 4))) return 'image/avif';
-  // (an SVG is text: its first tag, after what may stand before it — a declaration, a doctype, comments)
-  if (/^\ufeff?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*|<!doctype[^>]*>\s*)*<svg[\s>]/i.test(new TextDecoder().decode(b.subarray(0, 4096)))) return 'image/svg+xml';
+  // (an SVG is text: its first tag, after what may stand before it — a declaration, a doctype, comments. A comment
+  // ends at its first -->, and nowhere else: one that could run on into the next would give a few dozen comments
+  // more ways of being read than there are seconds in a year, and each of them would be tried)
+  if (/^\ufeff?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*|<!doctype[^>]*>\s*)*<svg[\s>]/i.test(new TextDecoder().decode(b.subarray(0, 4096)))) return 'image/svg+xml';
   return '';
 }
 
@@ -277,16 +385,27 @@ const SAID = {
 };
 const room = (asked, most) => { const n = Math.floor(Number(asked)); return n >= 8 && n <= most ? n : most; };
 
-/** Answers POST /api/sponsor/peek; returns nothing for any other path. */
-export async function peekRoute(req, ctx) {
-  if (req.path !== '/api/sponsor/peek') return null;
-  if (req.method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
-  const now = ctx.now();
-  if (!allowed(ctx.limiter, 'peek', req.client, now) || !ctx.limiter.allow('peek:day', ...LIMITS.peekDay, now)) return out(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
+/** May this address have a site read once more — and may everybody together, today? (Counted, whatever the answer.) */
+export const mayPeek = (limiter, client, now = Date.now()) => allowed(limiter, 'peek', client, now) && limiter.allow('peek:day', ...LIMITS.peekDay, now);
+
+/**
+ * What the form is told, once the limits are passed (`body`: what it sent, { url, name?, line? }): the three things
+ * found, or why there are none — an answer, { status, body }. The Worker of Cloudflare answers with it itself (the
+ * notebook only says whether the address may ask: see the top of this file), the Node server through peekRoute.
+ */
+export async function peekAnswer(body, fetcher = fetch) {
   try {
-    return out(200, { ok: true, ...(await peek(req.body?.url, { fetcher: ctx.fetch || fetch, name: room(req.body?.name, PEEK.name), line: room(req.body?.line, PEEK.line) })) });
+    return out(200, { ok: true, ...(await peek(body?.url, { fetcher, name: room(body?.name, PEEK.name), line: room(body?.line, PEEK.line) })) });
   } catch (err) {
     const [status, error] = SAID[err instanceof Refused ? err.why : 'unreachable'] || SAID.unreachable;
     return out(status, { error });
   }
+}
+
+/** Answers POST /api/sponsor/peek; returns nothing for any other path. */
+export async function peekRoute(req, ctx) {
+  if (req.path !== '/api/sponsor/peek') return null;
+  if (req.method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+  if (!mayPeek(ctx.limiter, req.client, ctx.now())) return out(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
+  return peekAnswer(req.body, ctx.fetch || fetch);
 }

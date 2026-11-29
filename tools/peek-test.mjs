@@ -4,7 +4,8 @@
 // on a page that only has a title, icons named by relative addresses, a site that sends elsewhere (three times, not
 // four; never somewhere the server will not go), every address that is refused before anything is fetched, a page
 // that is too big, a site that is too slow, markup in what a page says of itself, what goes with a request (nothing
-// of anybody), what comes back (never the page), and how often one address may ask.
+// of anybody), what comes back (never the page), what a page made to keep the server busy costs (milliseconds), and
+// how often one address may ask.
 // usage: node tools/peek-test.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -267,6 +268,42 @@ sites.set('https://slow-icon.example/favicon.ico', sites.get('https://deaf.examp
   const stalls = await quick('https://stalls.example/'), deaf = await quick('https://deaf.example/'), icon = await quick('https://slow-icon.example/');
   check('…whether it never answers, answers and then says nothing more, or does not even listen when it is let go of; an icon that is too slow costs the icon, not the words',
     stalls.why === 'slow' && stalls.took < 900 && deaf.why === 'slow' && deaf.took < 900 && icon.got?.name === 'Slow Icon' && icon.got.line === 'The words are quick' && icon.got.icon === null && icon.took < 1200, { stalls, deaf, icon: { ...icon, got: icon.got && [icon.got.name, icon.got.icon] } });
+}
+
+// ============================================================================= what a stranger's page may cost
+// (the page is a stranger's, and the server reads it while every other call waits: read with regular expressions,
+// as they were once, each of these pages took from seconds to over a minute — and the icon of 40 comments, hours)
+const fill = (unit, size) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+const NOISY = await sharp({ create: { width: 96, height: 96, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer();
+const BOMB = '<!--a-->'.repeat(40) + 'x'.repeat(20);
+sites.set('https://trap.example/', html(`<html><head><title>Trap | Nothing Here</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent(BOMB)}"></head></html>`));
+sites.set('https://trap.example/favicon.ico', picture(Buffer.from('<!--a-->'.repeat(500)), 'image/svg+xml'));
+sites.set('https://inline-big.example/', html(`<html><head><title>Big Inline</title><link rel="icon" type="image/png" href="data:image/png;base64,${b64(NOISY)}"></head></html>`));
+{
+  const at = new URL('https://trap.example/'), N = PEEK.page, many = (unit) => { let s = '', i = 0; while (s.length < N) s += unit(i++); return s; };
+  const shapes = {
+    'a <meta that never ends': fill('<meta', N), 'a quote that never ends': fill('<meta "', N), 'attributes out of step with the quotes': `<meta '${fill(' x="', N - 20)}'>`,
+    'a description of <a': `<meta name="description" content="${fill('<a', N - 50)}">`, 'a shared title of <a': `<meta property="og:title" content="${fill('<a', N - 50)}">`,
+    'comments that never end': fill('<!--', N), 'scripts, styles and SVGs that never end': fill('<script<style<noscript<template<svg', N),
+    'titles that never end': fill('<title>', N), 'a title of <a': `<title>${fill('<a', N - 20)}</title>`, 'a long sizes': `<link rel=icon href=/a.png sizes="${fill('1x1 ', N - 60)}">`,
+    'icons by the thousand': many((i) => `<link rel=icon href=/i${i.toString(36)}.png>`), 'metas by the thousand, each of markup': many((i) => `<meta name=k${i} content="${'<a'.repeat(40)}">`),
+  };
+  const took = Object.entries(shapes).map(([name, page]) => { const t = performance.now(); readPage(page, at); return [name, Math.round(performance.now() - t)]; });
+  check(`a page made to keep the server busy is read in milliseconds — 400 KB of what never ends, of markup, of tags by the thousand (${Object.keys(shapes).length} of them, each well under a quarter of a second)`,
+    took.every(([, ms]) => ms < 250), Object.fromEntries(took));
+  const enc = (s) => new TextEncoder().encode(s);
+  const bombs = [['40 comments', BOMB], ['4 KB of comments', '<!--a-->'.repeat(512)], ['comments that never end', '<!--'.repeat(1024)], ['doctypes', '<!doctype'.repeat(455)]].map(([name, s]) => { const t = performance.now(); return [name, pictureType(enc(s)), +(performance.now() - t).toFixed(2)]; });
+  const honest = ['<!--x--> <!--y--> <svg viewBox="0 0 1 1"/>', '﻿<?xml version="1.0"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x">\n<!-- by hand -->\n<svg>'].map((s) => pictureType(enc(s.padEnd(32))));
+  const t = performance.now(), trap = await press('https://trap.example/'), ms = Math.round(performance.now() - t);
+  check('an icon of comments and nothing else is no picture, and is told so at once however many they are (each one more once doubled the time); an SVG behind its comments and doctype is still one — and a half-kilobyte page with such an icon is answered at once',
+    bombs.every(([, type, spent]) => type === '' && spent < 10) && honest.every((type) => type === 'image/svg+xml') && trap.status === 200 && trap.body.name === 'Trap' && trap.body.icon === null && ms < 1000, { bombs, honest, trap: [trap.status, trap.body.name, trap.body.icon, ms] });
+  const I = 'İ', dotted = new URL('https://dotted.example/');
+  const a = readPage(`<html><head><meta name="keywords" content="${I.repeat(3)}"><!-- a comment --><title>Acme Bikes | Handmade</title><meta name="description" content="We make bikes by hand."></head>`, dotted);
+  const b = readPage(`<html><head><title>T${I.repeat(4)} | Acme</title><script>var a = 1;</script><meta property="og:site_name" content="Acme Bikes"><meta name="description" content="Bikes by hand."></head>`, dotted);
+  const inline = (await press('https://inline-big.example/')).body;
+  check(`…and nothing a page says of itself is lost for it: a letter that is two in lower case (İ) moves nothing that comes after it, and an icon written into the page is read whatever its size (this one ${NOISY.length} bytes)`,
+    a.name === 'Acme Bikes' && a.line === 'We make bikes by hand.' && b.name === 'Acme Bikes' && b.line === 'Bikes by hand.' && NOISY.length > 16_000 && inline.icon?.data === b64(NOISY) && inline.from.icon === 'icon' && fetchedOf('inline-big.example').length === 1,
+    { a: [a.name, a.line], b: [b.name, b.line], inline: [inline.icon?.type, inline.from.icon, fetchedOf('inline-big.example')] });
 }
 
 // ============================================================================================== how often, and the way in
