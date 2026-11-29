@@ -1,21 +1,32 @@
 // Is there a server behind this site — the game's small API (server/routes.js) — or only files? Asked once,
-// with a plain GET, so that a site of plain files is not sent requests it can only answer with errors.
+// with a plain GET, so that a site of plain files is not sent requests it can only answer with errors. A server
+// that could not be reached, or that was in trouble (5xx), is not taken for none: it is asked again AGAIN_MS
+// later — and later still while it does not answer (twice as long each time, five minutes at the most).
 
 let asked = null, ahead = 0, none = false; // (`ahead`: how far the server's clock is ahead of this device's, ms; `none`: asked, and there is no server)
+const AGAIN_MS = 30_000;
+let again = AGAIN_MS;
 
 /** Resolves to what the server says of itself ({ ok, npc, admin, shop, time }), or to null when there is none. */
 export function hasApi() {
   if (!asked) {
     const sent = Date.now();
+    let unsure = false; // (out of reach, or in trouble: asked again later)
     asked = fetch(`${import.meta.env.BASE_URL}api/status`)
       .then(async (res) => {
+        if (res.status >= 500) unsure = true;
         const body = res.ok && /json/.test(res.headers.get('content-type') || '') ? await res.json() : null;
         // (the answer was written about half way between the question and its arrival)
         if (body && body.ok === true && Number.isFinite(body.time)) ahead = body.time - (sent + Date.now()) / 2;
         return body && body.ok === true ? body : null;
       })
-      .catch(() => null);
-    asked.then((body) => { none = !body; });
+      .catch(() => { unsure = true; return null; });
+    asked.then((body) => {
+      none = !body;
+      if (body || !unsure) return;
+      setTimeout(() => { asked = null; hasApi(); }, again);
+      again = Math.min(again * 2, 300_000);
+    });
   }
   return asked;
 }
