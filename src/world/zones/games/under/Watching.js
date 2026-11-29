@@ -14,9 +14,9 @@ import { hatOf } from '../../../../../server/items.js';
 import { worldClock } from '../gates.js';
 import { GAMES } from '../../../../extras/mates.js';
 import { keysHelp } from '../../../../extras/help.js';
-import { ROOMS, ROOM_PX, POSE, GEAR, newRun, advance, routeBot, darkAtRoom, readSave, SAVE_KEY, foundOf, gearOf, TOTALS, UNDER } from './rules.js';
+import { ROOMS, ROOM_PX, POSE, GEAR, newRun, advance, routeBot, darkAtRoom, readSave, SAVE_KEY, foundOf, gearOf, TOTALS, UNDER, liftOfHeads, hurtKindAt } from './rules.js';
 import { Ear, BEACON, featured, SLOT, TICK } from './wire.js';
-import { drawScene, drawMap, drawSkyline, text, bubble, textWidth, INK } from './draw.js';
+import { drawScene, drawMap, drawSkyline, text, bubble, textWidth, burstOf, INK } from './draw.js';
 import { REGIONS, ABILITIES, WORDS, KEYS, SCREEN } from './rooms.js';
 
 const W = ROOM_PX.w, H = ROOM_PX.h;
@@ -83,7 +83,9 @@ export class Watching {
     const said = this.said.get(p.id), peer = p.peer;
     const robot = { id: p.id, x: s.x, y: s.y, pose: s.pose, face: s.face, color: peer.color | 0, hat: hatOf(peer.flags | 0), gear: s.gear, name: name ? p.name : null, nameColor: hex(AVATAR_COLORS[peer.color | 0] ?? 0xffffff), alpha, t: s.t / 1000, mark, dots: s.dry > 300, seed: p.id * 0.37 };
     if (said && performance.now() - said.at < 4000) robot.say = said.text;
-    return { s, robot, lamp: s.gear & GEAR.lamp ? { x: s.x, y: s.y - 9 } : null };
+    if (s.pose === POSE.HURT) robot.burst = burstOf(hurtKindAt(s.room, s.x, s.y, s.gear, s.bits, s.t / 1000), s.room); // (the wire says only HURT: what hurt it, from where it is)
+    // (its lift, where its film's headers have it — at rest, or on its way since the gesture that sent it)
+    return { s, robot, lamp: s.gear & GEAR.lamp ? { x: s.x, y: s.y - 9 } : null, lift: liftOfHeads(p.film.heads, s.t) };
   }
 
   /** The others in a room of one's own cave, as drawn now (about half a second behind): robots, their lamps. */
@@ -167,7 +169,7 @@ export class Watching {
       if (!r) { this._snow(ctx); return true; }
       const others = [], lamps = r.lamp ? [r.lamp] : [];
       for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.7 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
-      drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps });
+      drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps, lift: r.lift, riders: [r.robot] });
       for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
       if (r.s.pose === POSE.READ) text(ctx, SCREEN.reading(p.name), W / 2, 6, INK.text, { align: 'center', shadow: '#000' });
       if (D.banner && t - D.banner.at < 3000) this._banner(ctx, D.banner.lines);
@@ -393,7 +395,7 @@ export class Watching {
     if (r.s.pose === POSE.UP || p.state === 'up') { w.upAt ??= t; r.robot.pose = POSE.UP; r.robot.up = Math.min(1, (t - w.upAt) / 800); r.robot.rope = true; }
     const others = [], lamps = r.lamp ? [r.lamp] : [];
     for (const q of players) if (q !== p && q.state === 'live') { const o = this.robotOf(q, now, { alpha: 0.6 }); if (o && o.s.room === r.s.room) { others.push(o.robot); if (o.lamp) lamps.push(o.lamp); } }
-    drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps });
+    drawScene(ctx, { room: r.s.room, bits: r.s.bits, t: r.s.t / 1000, robots: [...others, r.robot], lamps, lift: r.lift, riders: [r.robot] });
     for (const o of [...others, r.robot]) if (o.say) bubble(ctx, o.say, o.x, o.y - 26);
     if (w.upAt !== null) {
       const up = SCREEN.wentUp(p.name);

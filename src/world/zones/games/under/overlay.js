@@ -68,6 +68,7 @@ const CSS = `
 body.under-open #ui .stick-zone, body.under-open #ui .pads { display: none !important; }
 body.under-open #ui .prompts, body.under-open #ui .chat, body.under-open #ui .emotes { z-index: 16; } /* (the game's notes stay under the cave: it says its own on its picture) */
 body.under-open #ui.touch .prompts { top: calc(54px + var(--safe-t, 0px)); bottom: auto; right: calc(10px + var(--safe-r, 0px)); left: auto; }
+@media (orientation: landscape) { body.under-open #ui.touch .prompts { left: calc(10px + var(--safe-l, 0px)); right: auto; align-items: flex-start; } } /* (held sideways the top right corner is the picture's: the column over the cross is free) */
 body.under-open #ui:not(.touch) .prompts { bottom: calc(26px + var(--safe-b, 0px)); }
 body.under-watch #ui .prompts { display: none !important; } /* (watching: the band has the same buttons) */
 `;

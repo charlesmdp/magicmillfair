@@ -10,7 +10,7 @@
 // robot — its body in its owner's colour, its hat, what it wears of the eight, its umbrella open, hanging, swimming,
 // cranking —; the others, see-through, with their names; dark zones; the map of the cave.
 import { AVATAR_COLORS } from '../../../../player/Character.js';
-import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn } from './rules.js';
+import { ROOMS, ROOM, RW, RH, OBJECTS, ROOM_PX, POSE, GEAR, movingAt, roomAtCell, THINGS, has, GC, GR, LIFT, vineTilesIn, liftBitOf } from './rules.js';
 import { lineWidth, wrap } from './rooms.js';
 
 const TS = 8, W = ROOM_PX.w, H = ROOM_PX.h;
@@ -342,21 +342,55 @@ function robotSprite(look) {
   return cv;
 }
 
+/** The burst a hazard's kind (rules' HAZARD) makes in a room (§9): 'sparks' (water, a live rail, live coils), 'fizz' (acid), 'shards' (broken glass), 'puff' (steam — and a kind not known), 'flat' (the crusher), 'dark' (no zap: the robot backs out). */
+export function burstOf(kind, room) {
+  if (kind === 1) return 'fizz';
+  if (kind === 2) return ['C4', 'G3'].includes(ROOMS[room]?.id) ? 'shards' : 'sparks';
+  if (kind === 3) return 'sparks';
+  if (kind === 5) return 'dark';
+  if (kind === 7) return 'flat';
+  return 'puff';
+}
+/** A hazard's burst round a robot frozen in it — its sprite's top-left at (x, y), the feet at (x + 8, y + 19); `k` 0 → 1 over the freeze. */
+function burst(ctx, kind, x, y, k, t) {
+  const cx = x + 8, cy = y + 13;
+  if (kind === 'sparks') { // yellow and white sparks leaping off it, flickering
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + Math.floor(t * 20) * 0.37, d = 4 + ((i * 5 + Math.floor(t * 30)) % 7);
+      ctx.fillStyle = i % 3 ? INK.spark : '#ffffff';
+      ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.8), i % 2 ? 2 : 1, 1);
+    }
+    if (Math.floor(t * 24) & 1) { ctx.fillStyle = 'rgba(255, 228, 92, 0.35)'; ctx.fillRect(x + 3, y + 6, 10, 14); }
+  } else if (kind === 'fizz') { // green bubbles fizzing up off it, its feet in the green
+    ctx.fillStyle = 'rgba(143, 224, 58, 0.45)'; ctx.fillRect(x + 4, y + 13, 8, 7);
+    for (let i = 0; i < 6; i++) { const q = (k * 1.4 + i / 6 + t * 0.8) % 1; ctx.fillStyle = i % 2 ? INK.bubble : INK.acid; ctx.fillRect(Math.round(cx - 5 + ((i * 7) % 11)), Math.round(y + 19 - q * 18), i % 3 ? 1 : 2, i % 3 ? 1 : 2); }
+  } else if (kind === 'shards') { // slivers of glass flung out
+    for (let i = 0; i < 6; i++) { const a = -0.3 - i * 0.5, d = 3 + k * 9 + (i % 3); ctx.fillStyle = i % 2 ? '#dff4ff' : '#9fc6d8'; ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(y + 17 + Math.sin(a) * d), 2, 1); ctx.fillRect(Math.round(cx - Math.cos(a) * d), Math.round(y + 17 + Math.sin(a) * d), 1, 2); }
+  } else if (kind === 'puff') { // a puff of steam swelling round it
+    for (let i = 0; i < 6; i++) { const a = i * 1.05, d = 3 + k * 6, r = 2 + Math.round(k * 2); ctx.fillStyle = `rgba(238, 244, 247, ${0.85 - k * 0.4})`; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - r, Math.round(cy + Math.sin(a) * d * 0.8) - r, r * 2, r * 2); }
+  } else if (kind === 'flat') { // flattened: three stars turn over it
+    for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; ctx.fillStyle = i % 2 ? '#ffffff' : INK.spark; ctx.fillRect(Math.round(cx + Math.cos(a) * 6), Math.round(y + 12 + Math.sin(a) * 2), 1, 1); }
+  }
+}
 /**
  * A robot in a scene: { x, y (room px: the middle of its feet, its feet), pose, face, color, hat, gear, name?,
- * alpha?, t (s, for what blinks and turns), mark? (a line over it: "▼ BOB"), say? (a line over its head) }.
+ * alpha?, t (s, for what blinks and turns), mark? (a line over it: "▼ BOB"), say? (a line over its head), burst? (hurt:
+ * what hurt it, burstOf), hurtT? (s since it was hurt) }.
  */
 export function drawRobot(ctx, r) {
-  const t = r.t || 0, frame = POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
+  const t = r.t || 0, hurt = r.pose === POSE.HURT, dark = hurt && r.burst === 'dark', flat = hurt && r.burst === 'flat';
+  const frame = dark ? `run${Math.floor(r.x / 5) & 3}` : flat ? 'stand' : POSE_FRAMES(r.pose, r.x, t), blink = r.pose === POSE.STAND && (t + (r.seed || 0)) % 3.1 < 0.12;
   if (r.pose === POSE.UP && r.up !== undefined && r.up >= 1) return;
   const cv = robotSprite({ color: r.color | 0, hat: r.hat | 0, gear: r.gear | 0, frame, face: r.face < 0 ? -1 : 1, blink });
   const a = r.alpha ?? 1, x = Math.round(r.x) - 8, y = Math.round(r.y) - 19 - (r.pose === POSE.UP ? Math.round((r.up || 0) * 40) : 0);
   ctx.save();
   ctx.globalAlpha = a * (r.pose === POSE.BACK ? 0.45 + 0.55 * (Math.floor(t * 16) & 1) : 1);
-  // (the juice, drawn only: a squash for the frame it lands, a stretch for the frame it leaves the ground — about its feet)
-  if (r.squash) { const sx = r.squash > 0 ? 1.25 : 0.8, sy = r.squash > 0 ? 0.78 : 1.2, fx = Math.round(r.x), fy = Math.round(r.y); ctx.drawImage(cv, Math.round(fx - 8 * sx), Math.round(fy - 19 * sy), Math.round(16 * sx), Math.round(24 * sy)); }
+  // (the juice, drawn only: a squash for the frame it lands, a stretch for the frame it leaves the ground — about its
+  // feet; under the crusher, flattened)
+  const squash = flat ? 2 : r.squash;
+  if (squash) { const sx = squash === 2 ? 1.5 : squash > 0 ? 1.25 : 0.8, sy = squash === 2 ? 0.34 : squash > 0 ? 0.78 : 1.2, fx = Math.round(r.x), fy = Math.round(r.y); ctx.drawImage(cv, Math.round(fx - 8 * sx), Math.round(fy - 19 * sy), Math.round(16 * sx), Math.round(24 * sy)); }
   else ctx.drawImage(cv, x, y);
-  if (r.pose === POSE.HURT) { ctx.fillStyle = INK.spark; for (let i = 0; i < 4; i++) ctx.fillRect(x + 8 + Math.round(Math.cos(t * 9 + i * 1.6) * 7), y + 12 + Math.round(Math.sin(t * 9 + i * 1.6) * 6), 1, 1); }
+  if (hurt && !dark) burst(ctx, r.burst || 'sparks', x, y, r.hurtT !== undefined ? Math.min(1, r.hurtT / 0.35) : (t * 2.5) % 1, t);
   if (r.pose === POSE.GLIDE) { // the umbrella, open over the hat, its handle down to the hand
     const cx = x + 8, top = y - 1;
     ctx.fillStyle = '#1a1a22'; ctx.fillRect(cx - 6, top + 1, 12, 2); ctx.fillRect(cx - 4, top, 8, 1); ctx.fillRect(cx - 2, top - 1, 4, 1);
@@ -418,14 +452,16 @@ function stillOf(room, bits) {
 let dark = null;
 const C3 = ROOM.C3.n, C5 = ROOM.C5.n;
 /**
- * Where the lift's platform is drawn in a room (room px of its top), or null: `lift` the world px of its top when one
- * knows it (one's own run); else where its bit says it rests — or, for whoever watches a rider, under the rider's feet.
+ * Where the lift's platform is drawn in a room (room px of its top), or null: `lift` the world px of its top — one's
+ * own run knows it; whoever watches has it from the film's headers (rules' liftOfHeads: where its bit says it rests,
+ * on its way since the bit changed) —, else where its bit says it rests (C3's, mirrored in C5). `riders`: the robots
+ * whose lift it is (the one watched): standing on it, its platform is under their feet, as their samples have it.
  */
-function platformAt(room, bits, lift, robots) {
+function platformAt(room, bits, lift, riders) {
   if (room !== C3 && room !== C5) return null;
   const oy = ROOMS[room].cell.r * RH * TS, x0 = LIFT.x0 - ROOMS[room].cell.c * RW * TS;
-  let y = lift ?? (room === C3 ? (LIFT.k >= 0 && (bits >>> LIFT.k) & 1 ? LIFT.bottom : LIFT.top) : LIFT.bottom);
-  if (lift === undefined || lift === null) for (const r of robots || []) if (r.x - 3 >= x0 && r.x + 3 <= x0 + LIFT.x1 - LIFT.x0 && r.y + oy > LIFT.top && r.y + oy < LIFT.bottom && (r.pose === POSE.STAND || r.pose === POSE.RUN || r.pose === POSE.USE)) y = r.y + oy;
+  let y = lift ?? (liftBitOf(room, bits) ? LIFT.bottom : LIFT.top);
+  for (const r of riders || []) if (r.x - 3 >= x0 && r.x + 3 <= x0 + LIFT.x1 - LIFT.x0 && r.y + oy > LIFT.top && r.y + oy < LIFT.bottom && (r.pose === POSE.STAND || r.pose === POSE.RUN || r.pose === POSE.USE)) y = r.y + oy;
   const ry = y - oy;
   return ry > -TS && ry < ROOM_PX.h ? { x: x0, y: ry, w: LIFT.x1 - LIFT.x0 } : null;
 }
@@ -454,7 +490,8 @@ function moving(ctx, m, t) {
 /**
  * Draws a scene: { room, bits, t (shared s), robots: [as drawRobot], ox, oy (where the room is drawn: a slide),
  * lamps: [{ x, y }] (room px: the head lamps in the room — one's own and the others', §15.7), lift (world px of the
- * platform's top, when one knows it) }.
+ * platform's top, when one knows it), riders (whoever watches: the robot whose lift it is — standing on it, the
+ * platform is under its feet) }.
  */
 export function drawScene(ctx, s) {
   const ox = Math.round(s.ox || 0), oy = Math.round(s.oy || 0);
@@ -462,7 +499,7 @@ export function drawScene(ctx, s) {
   ctx.save();
   ctx.translate(ox, oy);
   // the lift's platform where it is
-  const plat = platformAt(s.room, s.bits >>> 0, s.lift, s.robots);
+  const plat = platformAt(s.room, s.bits >>> 0, s.lift, s.riders);
   if (plat) {
     const y = Math.round(plat.y);
     ctx.fillStyle = '#56616b'; ctx.fillRect(plat.x, y, plat.w, TS);

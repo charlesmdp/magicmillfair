@@ -16,7 +16,7 @@ import { ANIM } from '../../../../player/Character.js';
 import { worldClock } from '../gates.js';
 import { ROOMS, ROOM_PX, originOf, newRun, advance, use, stripOf, bitsOf, gearOf, foundOf, saveOf, readSave, SAVE_KEY, routeBot, POSE, GEAR, UNDER, TOTALS, HAZARD, geigerAt } from './rules.js';
 import { tellOf } from './wire.js';
-import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, INK } from './draw.js';
+import { drawScene, drawMap, drawSkyline, text, bubble, ability, geigerDial, burstOf, INK } from './draw.js';
 import { Overlay } from './overlay.js';
 import { Watching } from './Watching.js';
 import { TITLE, LINE, REGIONS, ABILITIES, PAGES, SIGNS, TINS, BULBS, COGS, GATE_LINES, WORDS, KEYS, SCREEN as SCREEN_WORDS } from './rooms.js';
@@ -413,7 +413,8 @@ export class Under {
     J.dust = J.dust.filter((d) => d.life > 0);
     const shook = J.shake > 0;
     if (shook) { J.shake -= dt; ctx.save(); ctx.translate(Math.floor(t / 40) % 2 ? 1 : -1, 0); }
-    if (run.hurt && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; }
+    // (hurt: frozen where it was caught, in a burst that says what it was; out of the dark it backs, in its own pose)
+    if (run.hurt) { me.burst = burstOf(run.hurt.kind, run.room); me.hurtT = run.hurt.t; if (run.hurt.kind !== HAZARD.dark && run.hurt.t < UNDER.hurt.freeze + UNDER.hurt.out) { me.x = run.hurt.x - o.x; me.y = run.hurt.y - o.y; } }
     // (the others down there in this room, about half a second behind: see-through, their names; their lamps light it too)
     const others = this.watching ? this.watching.othersIn(view.room) : { robots: [], lamps: [] };
     // (somebody comes into one's room: a soft chime, and its name blinks once)

@@ -91,7 +91,8 @@ const dedupe = (list) => { const seen = new Set(); return list.filter((p) => { c
  * after 8, 20, 40 or 70 steps; reverse after 20 or 40; for direction 0: stay, then press ±1 after 20, 45, 90, 150 or
  * 240 steps — vents and long glides). From L: step off ±1, jumps off (the same holds; for direction 0 a late ±1 at 60
  * or 150). From H: let go, ± a direction, the umbrella held or not. From W: swim up (10–60 steps) then jump out, and
- * swim sideways.
+ * swim sideways. And, wider than the spec's list, from S: walk 6–60 steps then jump within the coyote time (held as
+ * above, or held with a turn at 40–120), and a jump turned late (60–160 steps): 388 programs from S in all.
  */
 export const PROGRAMS = (() => {
   const S = [], L = [], H = [], W = [], INF = 1e9;
@@ -111,6 +112,12 @@ export const PROGRAMS = (() => {
   }
   for (const d of [-1, 0, 1]) for (const n of [10, 30, 60]) for (const hold of [6, 20, INF]) W.push(program(n + 600, n + 4, (i) => (i < n ? { dir: d, up: true } : { dir: d, jump: i - n < hold }), `swim up ${d} ${n} jump ${hold === INF ? 'always' : hold}`));
   for (const d of [-1, 1]) for (const n of [20, 40, 90]) { W.push(program(n, n, () => ({ dir: d }), `swim ${d} ${n}`)); W.push(program(n, n, () => ({ dir: d, up: true }), `swim ${d} up ${n}`)); }
+  // (wider than the spec's list, which a check of step 3 found blind to two ways a player plays — and three things
+  // were taken without their key by them: a jump within the coyote time after walking off an edge (6–60 steps of
+  // walking), and a turn late in a jump or a glide (60–160 steps))
+  for (const d of [-1, 1]) for (const n of [6, 10, 14, 18, 22, 26, 30, 34, 38, 44, 50, 60]) for (const hold of [6, 20, 45, INF]) S.push(program(n + 600, n + 4, (i) => (i < n ? { dir: d } : { dir: d, jump: i - n < hold }), `coyote ${d} walk ${n} hold ${hold === INF ? 'always' : hold}`));
+  for (const d of [-1, 1]) for (const run of [0, 12]) for (const hold of [6, 20, 45, INF]) for (const k of [60, 90, 120, 160]) S.push(program(run + 600, run + 4, (i) => (i < run ? { dir: d } : { dir: i - run < k ? d : -d, jump: i - run < hold }), `jump ${d} run ${run} hold ${hold === INF ? 'always' : hold} reverse ${k}`));
+  for (const d of [-1, 1]) for (const n of [10, 14, 18, 22, 26, 30, 34, 40]) for (const k of [40, 60, 90, 120]) S.push(program(n + 600, n + 4, (i) => (i < n ? { dir: d } : { dir: i - n < k ? d : -d, jump: true }), `coyote ${d} walk ${n} held, reverse ${k}`));
   return [dedupe(S), dedupe(L), dedupe(H), dedupe(W)];
 })();
 export const decode = (v, inp) => { inp.dir = (v & 3) - 1; inp.jump = (v & 4) !== 0; inp.up = (v & 8) !== 0; inp.down = (v & 16) !== 0; return inp; };
@@ -229,7 +236,7 @@ export function edgesOf(key, st, memo) {
   const base = keyOf(pl.kind, pl.x, pl.y, 0);
   for (let j = 0; j < progs.length; j++) {
     let e = null;
-    const mk = ((base * 20 + (row - LROW0)) * 256 + j) * 4 + g;
+    const mk = ((base * 20 + (row - LROW0)) * 1024 + j) * 4 + g; // (a program of its kind: fewer than 1024 — S has 388)
     if (memo) {
       const m = memo.map.get(mk);
       if (m && idsOf(st.ids, m.q) === m.i) { e = m; memo.hits++; }
@@ -526,7 +533,7 @@ export function playCave({ now = 1000, memo = new Memo(), maxTime = 3 * 3600, lo
     const want = path[n - 1][1].to, got = full[full.length - 1].kind === 'program' ? landed : keyNow();
     if (!ok || run.slips > before || (got !== want && path[n - 1][1].prog !== -2)) {
       missed++;
-      const [f, e] = path[0], fk = `e${f}>${e.to}:${e.prog}`;
+      const [f, e] = path[n - 1], fk = `e${f}>${e.to}:${e.prog}`; // (the edge whose end was wanted: of a walk merged with the program after it, the program)
       fails.set(fk, (fails.get(fk) || 0) + 1);
       log?.(`missed: ${nameOf(f)} → ${nameOf(e.to)} (${e.prog >= 0 ? PROGRAMS[placeOf(f).kind][e.prog].what : e.prog}) — at ${got >= 0 ? nameOf(got) : '?'}${run.slips > before ? ' (a slip)' : ''}`);
     }

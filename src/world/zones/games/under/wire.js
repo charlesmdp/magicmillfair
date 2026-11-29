@@ -40,7 +40,7 @@ const AT_HEAD = [POSE.TAKE, POSE.USE, POSE.READ];
 export class Film {
   constructor() {
     this.samples = new Map(); // absolute tick → { tick, room, x, y, pose, face }
-    this.heads = []; // [{ tick, bits, gear, found, done }] in the order of their ticks: what of it is taken, held, found
+    this.heads = []; // [{ tick, room, bits, gear, found, done }] in the order of their ticks: what of it is taken, held, found
     this.t = null; // the playback clock (ms of the shared clock)
     this.delay = 650;
     this.newest = -Infinity; // the newest tick held
@@ -71,7 +71,7 @@ export class Film {
     // (the headers take effect at the gesture that caused them — a TAKE, a USE, a READ — else at the newest sample)
     let at = abs;
     for (let i = 0; i < 4; i++) if (AT_HEAD.includes(m.samples[i].pose)) { at = abs - 3 + i; break; }
-    const head = { tick: at, bits: m.bits, gear: m.gear, found: m.found, done: m.done };
+    const head = { tick: at, room: m.room, bits: m.bits, gear: m.gear, found: m.found, done: m.done };
     const j = this.heads.findIndex((h) => h.tick > at);
     if (j < 0) this.heads.push(head); else this.heads.splice(j, 0, head);
     this.lastPose = m.samples[3].pose;

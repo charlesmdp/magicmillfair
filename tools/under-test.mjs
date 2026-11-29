@@ -95,6 +95,37 @@ const play = (room, x, y, p, drive, n = 600, stop = null) => {
   // the buffer: a jump pressed 14 steps before landing jumps on landing; 17 before, it does not
   const buffer = (early) => { let landed = -1, jumped = false; const o = R.originOf(ROOM.A1.n), env = R.envOf(R.freshProgress()), b = R.bodyAt(o.x + 68, o.y + 100, 'free'); b.ground = false; let land = -1; { const c = { ...b }; for (let i = 0; i < 200; i++) { R.step(c, { dir: 0, jump: false, up: false, down: false }, env); if (c.ground) { land = i; break; } } } for (let i = 0; i < 200; i++) { const press = i === land - early; R.step(b, { dir: 0, jump: press, up: false, down: false }, env); if (b.ground && landed < 0) landed = i; if (landed >= 0 && b.vy < -50) { jumped = true; break; } if (landed >= 0 && i > landed + 4) break; } return jumped; };
   check('a press of jump is kept 15 steps: pressed 13 steps before the step that lands, it jumps as the feet touch (a hop: it was let go); 14 before, not', buffer(13) && !buffer(14), `${buffer(13)} / ${buffer(14)}`);
+  // a head that meets a ceiling: met as it crosses into the tile, not a step late — a running jump under every dry
+  // 3-tile ceiling of the cave (with and without the springs) keeps its speed across (80 px/s until a wall is right
+  // ahead), never moves backwards, and never has its body inside a solid tile
+  const ceilings = (() => {
+    const out = { jumps: 0, bumped: 0, back: [], inside: [], slowed: [] };
+    for (const kinds of [[], ['1']]) {
+      const env = R.envOf(withGear(...kinds)), solid = env.solid;
+      for (const room of ROOMS) for (let r = 4; r < RH; r++) for (let c = 2; c < RW - 2; c++) {
+        const tx = room.cell.c * RW + c, ty = room.cell.r * RH + r, row = (y, dx = 0) => [-1, 0, 1].every((e) => solid(tx + e + dx, y));
+        if (!row(ty) || !row(ty - 4) || [1, 2, 3].some((d) => [-1, 0, 1].some((e) => solid(tx + e, ty - d) || env.water(tx + e, ty - d)))) continue;
+        for (const dir of [1, -1]) {
+          const b = R.bodyAt(tx * TS + 4, ty * TS, 'free'), at = `${room.id} ${c},${r} ${dir > 0 ? '→' : '←'}${kinds.length ? ' springs' : ''}`;
+          b.vx = dir * U.run; b.face = dir; out.jumps++;
+          let hit = false;
+          for (let i = 0; i < 60; i++) {
+            const x0 = b.x, vy0 = b.vy;
+            R.step(b, { dir, jump: true, up: false, down: false }, env);
+            if (vy0 < 0 && b.vy === 0 && !b.ground) hit = true;
+            if ((b.x - x0) * dir < -1e-9) out.back.push(at);
+            const rows = [Math.floor((b.y - BH) / TS), Math.floor((b.y - 1e-6) / TS)], cols = [Math.floor((b.x - 3) / TS), Math.floor((b.x + 3 - 1e-6) / TS)];
+            if (rows.some((ry) => cols.some((cx) => solid(cx, ry)))) out.inside.push(at);
+            if (Math.abs(b.vx) < U.run - 1e-9 && !rows.some((ry) => solid(Math.floor((b.x + dir * 3.01) / TS), ry))) out.slowed.push(at);
+            if (b.ground && i > 3) break;
+          }
+          if (hit) out.bumped++;
+        }
+      }
+    }
+    return out;
+  })();
+  check(`a head meets a ceiling as it crosses into it: ${ceilings.jumps} running jumps under the cave's dry 3-tile ceilings (with and without the springs) bump it, keep 80 px/s across until a wall is right ahead, never move backwards, never have the body inside a solid tile`, ceilings.jumps >= 100 && ceilings.bumped === ceilings.jumps && !ceilings.back.length && !ceilings.inside.length && !ceilings.slowed.length, { jumps: ceilings.jumps, bumped: ceilings.bumped, back: ceilings.back.slice(0, 4), inside: ceilings.inside.slice(0, 4), slowed: ceilings.slowed.slice(0, 4) });
   // climbing: 48 px/s
   const climb = (() => { const o = R.originOf(ROOM.A2.n), env = R.envOf(R.freshProgress()), b = R.bodyAt(o.x + 164, o.y + 80, 'ladder'); for (let i = 0; i < 120; i++) R.step(b, { dir: 0, jump: false, up: true, down: false }, env); return o.y + 80 - b.y; })();
   check('a ladder is climbed at 48 px/s', Math.abs(climb - 48) < 0.1, `${climb.toFixed(2)} px in a second`);
@@ -233,11 +264,29 @@ const at = (room, c, r) => ({ x: R.originOf(ROOM[room].n).x + c * TS, y: R.origi
   env.t = null;
   check('the hazards on the clock: each steam jet and the crusher leave a window of at least 1.2 s to pass, and a safe tile to wait on within 3 tiles on each side', windows.length === 7 && windows.every((w) => w.window >= 1.2 && w.safe), windows);
 }
+{
+  // a hazard's burst says what it was (§9), for whoever watches too — the wire says only HURT: at each of a run's HURT
+  // samples, what hurtKindAt reads from where the robot is, the room's tiles and the clock is what hurt it — acid, the
+  // live rail, live coils, glass, water, the steam wall, the dark (backing out of it), a jet, the crusher
+  const CASES = [['A4', 15, 15, ['1'], -1], ['C3', 20, 16, ['1'], 1], ['B4', 7, 14, ['1', '3'], 1], ['C4', 19, 14, ['1'], 1], ['E4', 2, 12, ['1'], 1], ['D2', 24, 14, ['1', '3'], 1], ['B4', 26, 14, ['1'], -1], ['B1', 13, 11, ['1'], 0], ['D4', 16, 15, ['1', '3'], 0]];
+  const got = [], wrong = [];
+  for (const [room, c, r, kinds, dir] of CASES) {
+    const run = runAt(room, c * TS + 4, r * TS, kinds);
+    let kind = 0, read = 0;
+    for (let i = 0; i < 120 * 8 && !(kind && !run.hurt); i++) {
+      R.advance(run, (run.k + 1.5) * U.step, () => ({ dir: kind ? 0 : dir, jump: false, up: false, down: false }));
+      for (const e of run.events) if (e.type === 'hurt' && !kind) kind = e.kind;
+      if (run.hurt && run.pose === W.POSE.HURT && run.k % R.STEPS_PER_TICK === 0) { const s = R.sampleOf(run, 0), k = R.hurtKindAt(s.room, s.x, s.y, R.gearOf(run.p), R.bitsOf(run.p, s.room), run.k * U.step); read++; if (k !== kind) wrong.push(`${room} ${c},${r}: ${k} for ${kind}`); }
+    }
+    got.push(`${room}:${kind}×${read}`);
+  }
+  check('a hazard\'s burst says what it was, for whoever watches too (the wire says only HURT): at every HURT sample of a robot caught in acid, on the live rail, on live coils, in glass, in water, in the steam wall, backing out of the dark, in a jet and under the crusher, what is read from where it is, the tiles and the clock is what hurt it', wrong.length === 0 && got.every((g) => !/:0×|×0$/.test(g)) && new Set(got.map((g) => g.split(':')[1].split('×')[0])).size === 7, { got: got.join(' '), wrong: wrong.slice(0, 4) });
+}
 
 // ------------------------------------------------------------------------------------------------ the search
 // §16.1.3: places × programs played through the game's own step, in rounds, from A1 with nothing (search.js). The keys
 // of §7 (what a thing needs beyond entering its room), and what each room takes to enter, as the spec's table has them.
-const KEYS7 = { 'A1 2,5': 'S', 'A1 9,14': 'G', 'A2 29,5': 'S', 'A2 2,7': 'U', 'A2 8,13': 'G', 'A2 18,16': 'W', 'A3 8,3': 'V', 'A3 16,11': 'S', 'A3 1,16': 'L', 'A4 9,6': 'S', 'B1 3,10': 'G', 'B2 23,13': 'L', 'B3 13,2': 'V', 'B3 18,13': 'G', 'B4 12,3': 'L', 'B4 16,10': 'L+M', 'B4 6,13': 'L', 'C1 9,3': 'M', 'C1 18,10': 'L', 'C2 29,2': 'U', 'C3 3,13': 'G', 'C4 13,2': 'U', 'C4 25,13': 'M', 'C4 30,15': 'G', 'D1 22,2': 'V', 'D2 14,13': 'G', 'D2 29,13': 'K', 'D3 5,16': 'W', 'E1 29,13': 'G', 'E1 24,16': 'W', 'E2 17,12': 'M', 'E4 14,9': 'M or W', 'E4 30,14': 'W', 'E4 14,16': 'W', 'F3 28,5': 'U', 'F3 3,14': 'L', 'G1 21,2': 'V', 'G1 23,2': 'V', 'G1 10,9': 'S', 'G2 10,4': 'U+L', 'G2 28,11': 'L', 'G2 2,14': 'L+U', 'G3 24,4': 'M', 'G3 11,14': 'W' }; // (every other thing: —)
+const KEYS7 = { 'A1 2,5': 'S', 'A1 9,14': 'G', 'A2 29,5': 'S', 'A2 2,7': 'U', 'A2 8,13': 'G', 'A2 18,16': 'W', 'A3 8,3': 'V', 'A3 16,11': 'S', 'A3 1,16': 'L', 'A4 8,6': 'S', 'B1 3,10': 'G', 'B2 23,13': 'L', 'B3 13,2': 'V', 'B3 18,13': 'G', 'B4 12,3': 'L', 'B4 16,10': 'L+M', 'B4 6,13': 'L', 'C1 8,3': 'M', 'C1 18,10': 'L', 'C2 29,2': 'U', 'C3 3,13': 'G', 'C4 13,2': 'U', 'C4 25,13': 'M', 'C4 30,15': 'G', 'D1 22,2': 'V', 'D2 14,13': 'G', 'D2 29,13': 'K', 'D3 5,16': 'W', 'E1 29,13': 'G', 'E1 24,16': 'W', 'E2 17,12': 'M', 'E4 14,9': 'M or W', 'E4 30,14': 'W', 'E4 14,16': 'W', 'F3 28,5': 'U', 'F3 3,14': 'L', 'G1 21,2': 'V', 'G1 23,2': 'V', 'G1 10,9': 'S', 'G2 8,4': 'U+L', 'G2 28,11': 'L', 'G2 2,14': 'L+U', 'G3 24,4': 'M', 'G3 11,14': 'W' }; // (every other thing: —)
 const ENTER = { B1: 'S', B2: 'S', B3: 'S', B4: 'S', C1: 'S', C2: 'S', C3: 'S', C4: 'S', C5: 'K', D1: 'L', D2: 'S', D3: 'S', D4: 'S', E1: 'K', E2: 'K', E3: 'K', E4: 'K', F1: 'W', F2: 'W', F3: 'W+K', G2: 'G', G3: 'L+U', G4: 'M' }; // (D2–D4: S + (L or U))
 const LETTER = { S: 1, U: 2, L: 3, K: 4, M: 5, W: 6, V: 7, G: 8 };
 const needs = (key) => (!key || / or /.test(key) ? [] : key.split('+').map((k) => LETTER[k.trim()]));
@@ -251,6 +300,13 @@ const searchSecs = (Date.now() - searchT0) / 1000;
   const small = THINGS.filter((t) => 'tbgpo'.includes(t.kind)), eight = THINGS.filter((t) => t.kind >= '1' && t.kind <= '8');
   for (const r of A.rounds) console.log(`      round ${String(r.round).padStart(2)}: ${String(r.places).padStart(4)} places, ${String(r.rooms).padStart(2)} rooms, holding [${r.abilities.join('')}] — then ${r.gained.join(', ') || 'nothing'}`);
   check(`check A — the cave can be finished: from A1 with nothing, the search takes all eight abilities, all 91 small things (7 dug) and the switch, in all 28 rooms (${A.rounds.length} rounds, ${last.places} places; the ten runs of A, B and C in ${searchSecs.toFixed(0)} s on one core)`, A.ended && eight.every((t) => found.has(t.n)) && small.every((t) => found.has(t.n)) && small.length === 91 && A.rooms.size === 28 && found.size === 100, { found: found.size, rooms: A.rooms.size, places: A.rounds.map((r) => r.places).join(' ') });
+  // (the rounds held, against a regression of the search: each round's places within 3 % of its own figures, the rooms
+  // of each, the round each of the eight and the switch come in — they differ from the judge's of §16.1.3 by design:
+  // what a round gains is used from the next, eleven rounds, the switch in the tenth)
+  const PLACES = [164, 506, 732, 953, 1437, 1497, 1497, 1570, 1570, 1745, 1779], IN_ROOMS = [5, 13, 17, 22, 24, 25, 25, 25, 25, 28, 28];
+  const WHEN = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 4, 7: 6, 8: 8, E: 10 }, came = {};
+  for (const r of A.rounds) for (const g of r.gained) { const m = /^ability (\d)$/.exec(g); if (m) came[m[1]] = r.round; else if (/^end /.test(g)) came.E = r.round; }
+  check('…its rounds as they were: each round\'s places within 3 % of 164 506 732 953 1437 1497 1497 1570 1570 1745 1779, its rooms 5 13 17 22 24 25 25 25 25 28 28, the springs in round 1, the lamp and the umbrella in 2, the crank in 3, the magnets and the casing in 4, the seeds in 6, the counter in 8, the switch in 10', A.rounds.length === PLACES.length && A.rounds.every((r, i) => Math.abs(r.places - PLACES[i]) <= 0.03 * PLACES[i] && r.rooms === IN_ROOMS[i]) && Object.entries(WHEN).every(([k, v]) => came[k] === v), { places: A.rounds.map((r) => r.places).join(' '), rooms: A.rounds.map((r) => r.rooms).join(' '), came });
   const lost = {}, wrong = [];
   for (const { without, res } of runs.slice(1, 9)) {
     const n = without[0], got = new Set(res.found);
@@ -412,6 +468,39 @@ const record = (t0, secs, { seed = 7, stall = null, until = null } = {}) => {
   };
   const slow = keeps(5), fast = keeps(60);
   check('…played back at 5 frames a second as at 60, its clock keeps within 150 ms of the shared clock less its delay, and never leaps', slow.off <= 150 && fast.off <= 150 && slow.leaps === 0 && fast.leaps === 0, { '5 fps': slow, '60 fps': fast });
+}
+{
+  // whoever watches sees the lift where the player has it (§15.6, "as they see it"): a ride down from C3, with a jump
+  // off the platform half-way, told as the game tells it — the watcher's lift, from its film's headers (where its bit
+  // says it rests, on its way since the gesture that sent it), within half a tick of the player's at the same shared
+  // time; and in the Service Shaft the bits say where it rests (C3's bit mirrored), so that a shaft whose lift is up
+  // shows no platform
+  let s = 5;
+  const rand = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const run = runAt('C3', 13 * TS + 4, 14 * TS, ['1', '4']), T0 = run.k * U.step * 1000, rec = [], deliveries = [];
+  let next = T0 + 300 + rand() * 80, airborne = 0;
+  for (let i = 0; i < 120 * 7; i++) {
+    const t = i * U.step;
+    R.advance(run, (run.k + 1.5) * U.step, (r) => { if (i === 60) R.use(r); return { dir: 0, jump: t > 1.8 && t < 2.1, up: false, down: false }; });
+    const ms = run.k * U.step * 1000;
+    rec.push({ ms, lift: run.lift.y });
+    if (!run.b.ground) airborne++;
+    if (ms >= next) { const strip = R.stripOf(run); deliveries.push({ at: ms + rand() * 200, d: JSON.parse(JSON.stringify(W.tellOf(strip, R.bitsOf(run.p, strip.room), R.gearOf(run.p), R.foundOf(run.p), false))) }); next = ms + 320 + rand() * 80; }
+  }
+  deliveries.sort((a, b) => a.at - b.at);
+  const real = (ms) => { const i = Math.max(0, Math.min(rec.length - 2, Math.floor((ms - rec[0].ms) * 0.12))), a = rec[i], b = rec[i + 1]; return a.lift + (b.lift - a.lift) * Math.max(0, Math.min(1, (ms - a.ms) / (b.ms - a.ms))); };
+  const film = new W.Film();
+  let di = 0, worst = 0, frames = 0, rooms = new Set();
+  for (let ms = T0 + 200; ms < deliveries[deliveries.length - 1].at; ms += 1000 / 60) {
+    while (di < deliveries.length && deliveries[di].at <= ms) film.push(W.readTold(deliveries[di++].d), ms);
+    const st = film.at(ms, 1 / 60);
+    if (!st || st.t < rec[0].ms) continue;
+    frames++; rooms.add(ROOMS[st.room].id);
+    worst = Math.max(worst, Math.abs(R.liftOfHeads(film.heads, st.t) - real(st.t)));
+  }
+  const shaft = (bottom) => { const r = runAt('C5', 16 * TS + 4, 15 * TS, ['1', '4']); if (bottom) R.setObject(r.p, R.LIFT.room, R.LIFT.k); const f = new W.Film(), strip = R.stripOf(r); f.push(W.readTold(W.tellOf(strip, R.bitsOf(r.p, strip.room), R.gearOf(r.p), 0, false)), r.k * U.step * 1000); return R.liftOfHeads(f.heads, f.at(r.k * U.step * 1000 + 1000, 0).t); };
+  const up = shaft(false), down = shaft(true);
+  check(`whoever watches sees the lift where the player has it: a ride down from C3 with a jump off the platform half-way (${airborne} steps in the air), told as the game tells it — the watcher's lift within ${(U.crank.lift * W.TICK / 2000).toFixed(1)} px (half a tick) of the player's at the same shared time; the Service Shaft's bits say where it rests (up in C3: no platform in the shaft; down: at its bottom stop)`, frames > 300 && rooms.has('C3') && rooms.has('C5') && airborne > 30 && worst <= (U.crank.lift * W.TICK) / 2000 + 1e-6 && up === R.LIFT.top && down === R.LIFT.bottom, { frames, rooms: [...rooms].join(' '), worst: +worst.toFixed(2), shaftUp: up - R.LIFT.top, shaftDown: down - R.LIFT.top });
 }
 
 // ------------------------------------------------------------------------------------------------- the director

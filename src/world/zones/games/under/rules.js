@@ -115,10 +115,17 @@ export function objectsOf(room) {
     } else if (k === 'S' || (k === 'L' && !list.some((o) => o.kind === 'L'))) list.push({ kind: k, c, r, cells: [[c, r]] });
   }
   for (const [into, from, c, r] of VINES_INTO) if (into === R.id) list.push({ kind: '*', c, r, cells: [[c, r]], of: from });
+  if (R.id === LIFT_INTO[0]) list.push({ kind: 'L', c: LIFT_INTO[2], r: LIFT_INTO[3], cells: [[LIFT_INTO[2], LIFT_INTO[3]]], of: LIFT_INTO[1] });
   return list;
 }
 /** The vines that grow out of a room into the one above: [into, from, soil c, soil r]. */
 const VINES_INTO = [['G1', 'G2', 22, 8], ['G2', 'G3', 4, 5]];
+/**
+ * The lift of the Platform rides down into the Service Shaft: its bit (where it rests) is told in C5 too, as an object
+ * of C5 that mirrors C3's (bitsOf sets it) — whoever watches a robot in the shaft sees where its lift is. [into, from,
+ * c, r (its bottom stop)].
+ */
+const LIFT_INTO = ['C5', 'C3', 12, 14];
 /** The objects of every room, by its number. */
 export const OBJECTS = ROOMS.map((r) => objectsOf(r.n));
 
@@ -176,8 +183,8 @@ export function gearOf(p) {
   return g;
 }
 const ABILITY_THINGS = THINGS.filter((t) => t.kind >= '1' && t.kind <= '8');
-/** The bits of a room as the wire carries them (10 at the most). */
-export const bitsOf = (p, room) => p.rooms[room] & 1023;
+/** The bits of a room as the wire carries them (10 at the most) — in the Service Shaft, with the lift's bit mirrored from the Platform's. */
+export const bitsOf = (p, room) => (p.rooms[room] & 1023) | (room === LIFT_MIRROR.room && LIFT.k >= 0 && has(p, LIFT.room, LIFT.k) ? 1 << LIFT_MIRROR.k : 0);
 /** How many of a kind are found ('t', 'b', 'g', 'p'). */
 export const countOf = (p, kind) => THINGS.reduce((n, t) => n + (t.kind === kind && hasThing(p, t) ? 1 : 0), 0);
 export const TOTALS = { t: 20, b: 20, g: 20, p: 30, o: 1, abilities: 8, E: 1, all: 100 };
@@ -202,6 +209,32 @@ export const LIFT = (() => {
  */
 export const CAGES = [];
 for (const R of ROOMS) for (let r = 0; r < RH; r++) for (let c = 0; c < RW; c++) if (R.rows[r][c] === 'C') CAGES.push({ room: R.n, c, r, tx: R.cell.c * RW + c, ty: R.cell.r * RH + r });
+/** The lift's bit as the Service Shaft tells it: { room, k } (its object mirroring C3's). */
+const LIFT_MIRROR = { room: ROOM[LIFT_INTO[0]].n, k: OBJECTS[ROOM[LIFT_INTO[0]].n].findIndex((o) => o.kind === 'L' && o.of === LIFT_INTO[1]) };
+/** Where the lift rests by the bits a room is told with (1 at the bottom, 0 at the top), or null for a room that does not see it (C3's own bit, C5's mirror). */
+export const liftBitOf = (room, bits) => (room === LIFT.room ? (bits >>> LIFT.k) & 1 : room === LIFT_MIRROR.room ? (bits >>> LIFT_MIRROR.k) & 1 : null);
+/**
+ * Where a watched player's lift is (world px of its top) at `t` (ms of the shared clock), from the headers of its film
+ * ([{ tick, room, bits }] in the order of their ticks): where its bit says it rests and, when the film saw that bit
+ * change, on its way there at 48 px/s since the header that changed it (the gesture that sent it: pose USE); before
+ * the first header, as the first has it (as the film's headAt). Null when no header was told in C3 or C5.
+ */
+export function liftOfHeads(heads, t) {
+  let v = null, at = null;
+  for (const h of heads) {
+    const b = liftBitOf(h.room, h.bits);
+    if (b === null) continue;
+    const from = (h.tick - 0.5) * TICK_MS; // (the press lies within the tick before the sample of its gesture: from half a tick earlier, the error halved)
+    if (from > t) { if (v === null) v = b; break; }
+    if (v !== null && b !== v) at = from;
+    v = b;
+  }
+  if (v === null) return null;
+  const to = v ? LIFT.bottom : LIFT.top;
+  if (at === null) return to;
+  const d = (U.crank.lift * (t - at)) / 1000;
+  return v ? Math.min(to, LIFT.top + d) : Math.max(to, LIFT.bottom - d);
+}
 const SWITCH = THINGS.find((t) => t.kind === 'E');
 /** Has one reached the switch (the end)? */
 export const ended = (p) => has(p, SWITCH.room, SWITCH.k);
@@ -506,7 +539,7 @@ export function step(b, inp, env) {
     if (onP && b.y <= P.y + 0.5 && ny >= P.y && P.y < land) land = P.y;
     if (land < Infinity) { ny = land; b.vy = 0; b.ground = true; b.drop = -1; b.umb = false; if (b.mode === 'swim') b.mode = 'free'; }
   } else if (b.vy < 0) {
-    const k = Math.ceil((b.y - BH) / TS - 1e-9) - 1; // (the row over the head)
+    const k = Math.floor((b.y - BH) / TS + 1e-9) - 1; // (the row over the head's own row, wherever the head lies in it: met as the head crosses into it, not a step late)
     if (ny - BH < (k + 1) * TS) {
       const hit = [];
       for (let tx = a; tx <= c; tx++) if (solid(tx, k)) hit.push(tx);
@@ -574,6 +607,31 @@ export function movingAt(room, t, bits = 0) {
   });
   if (CRUSHER && CRUSHER.room === room) out.push({ kind: 'crusher', x: CRUSHER.c * TS, y: crusherTop(t) - oy * TS, w: 2 * TS, h: 2 * TS, rod: CRUSHER.r * TS });
   return out;
+}
+
+/**
+ * What hurt a robot seen hurt (pose HURT) with its feet at room px (x, y) of a room, for whoever watches it — the wire
+ * says only HURT: its hazard's kind (HAZARD), from the room's tiles under its body (grown by a pixel), what moves at
+ * shared time t (s), its gear and its room's bits; 0 if nothing is found there.
+ */
+export function hurtKindAt(room, x, y, gear, bits, t) {
+  const R = ROOMS[room];
+  if (!R) return 0;
+  const x0 = x - BW / 2 - 1, x1 = x + BW / 2 + 1, y0 = y - BH - 1, y1 = y + 1;
+  for (let r = Math.floor(y0 / TS); r <= Math.floor(y1 / TS); r++) for (let c = Math.floor(x0 / TS); c <= Math.floor(x1 / TS); c++) {
+    const k = R.rows[r]?.[c], h = k === 'a' ? HAZARD.acid : k === '^' ? HAZARD.shards : WATER.includes(k) && k && !(gear & GEAR.casing) ? HAZARD.water : 0;
+    if (!h) continue;
+    const b = BOX[h];
+    if (x0 < c * TS + b[2] && x1 > c * TS + b[0] && y0 < r * TS + b[3] && y1 > r * TS + b[1]) return h;
+  }
+  for (const m of movingAt(room, t, bits)) {
+    if (!(x0 < m.x + m.w && x1 > m.x && y0 < m.y + m.h + (m.kind === 'crusher' ? 2 * TS : 0) && y1 > m.y)) continue;
+    if (m.kind === 'wall') return HAZARD.steam;
+    if (m.kind === 'crusher') return HAZARD.crusher;
+    if (m.kind === 'jet' && m.u < U.jets.on + U.hurt.freeze + 0.1) return HAZARD.jet; // (on, or off since the robot was caught in it)
+  }
+  if (!(gear & GEAR.lamp) && R.dark.some(([c0, r0, c1, r1]) => x1 + 4 > c0 * TS && x0 - 4 < (c1 + 1) * TS && y1 + 4 > r0 * TS && y0 - 4 < (r1 + 1) * TS)) return HAZARD.dark; // (out of the dark it backs: within 4 px of it)
+  return 0;
 }
 
 // --------------------------------------------------------------------------------------------- what ↑ reaches
