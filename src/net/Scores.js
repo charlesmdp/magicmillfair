@@ -2,7 +2,7 @@
 // server/scores.js), in this browser otherwise (a site served as plain files has nowhere to write).
 // Four lists per board — today, this week, this month, all time — each [{ name, score }], best first.
 import { BOARDS, periodKeys } from '../../server/scores.js';
-import { callApi } from './api.js';
+import { callApi, hasApi } from './api.js';
 import { deviceId } from './device.js';
 
 // A score made without an account is on the list of the day only: the server gives a note with it, good for
@@ -12,6 +12,70 @@ const claims = {
   get() { try { return (JSON.parse(sessionStorage.getItem(CLAIMS)) || []).filter((c) => c && typeof c.note === 'string' && c.until > Date.now()); } catch { return []; } },
   set(list) { try { sessionStorage.setItem(CLAIMS, JSON.stringify(list.slice(-20))); } catch { /* private mode */ } },
 };
+
+// A score the server could not take for the moment — it was busy (many players on one network: 429), or out of
+// reach — is sent again when it says, until the note of its run would have expired; kept for the session
+// meanwhile, so that a page that loads itself again (a new version online) still sends it (Scores.resume()).
+const UNSENT = 'mmf.unsent';
+const unsent = {
+  get() { try { return (JSON.parse(sessionStorage.getItem(UNSENT)) || []).filter((u) => u && typeof u.body?.run === 'string' && u.until > Date.now()); } catch { return []; } },
+  set(list) { try { sessionStorage.setItem(UNSENT, JSON.stringify(list.map(({ id, body, until, next, tries }) => ({ id, body, until, next, tries })))); } catch { /* private mode, or full */ } },
+};
+// (`later`: what the page that made the score wants told of it — gone with that page; `heard`: what a page loaded
+// again wants told of those it found waiting)
+const queue = [];
+let heard = null, timer = 0, draining = false;
+
+/** Sends a score: { status, said, wait } — `wait`: the server is busy or out of reach, ask again in so many seconds (0: it answered). */
+async function send(body) {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}api/scores`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const said = /json/.test(res.headers.get('content-type') || '') ? await res.json().catch(() => null) : null;
+    return { status: res.status, said, wait: res.status === 429 || res.status >= 500 ? retryAfter(res) : 0 };
+  } catch { return { status: 0, said: null, wait: 30 }; }
+}
+// (what the server asks — a minute, as a rule —, between five seconds and ten minutes)
+const retryAfter = (res) => { const s = Number(res.headers.get('retry-after')); return Number.isFinite(s) && s > 0 ? Math.min(600, Math.max(5, s)) : 30; };
+// (the server's reason, as a player reads it: "Not a score: the time does not match the run." → "the time does not match the run")
+const reasonOf = (error) => (typeof error === 'string' && error.replace(/^Not a score:?\s*/i, '').replace(/\.$/, '').trim()) || 'the fair did not take it';
+
+/** What became of a score the server answered (see Scores.submit()); `again`: it was sent before, and no answer came back. */
+async function outcome(sent, { status, said }, again = false) {
+  const board = sent.board, score = sent.score;
+  // (…and the first time it did arrive, only the answer was lost on the way: it is there)
+  if (again && status === 400 && /already counted/.test(said?.error || '')) return { board, score, tops: await new Scores(board).tops(), shared: true, counted: true };
+  if (status >= 200 && status < 300 && said && (said.tops || said.top)) {
+    if (said.guest && typeof said.claim === 'string') claims.set([...claims.get().filter((c) => c.board !== board), { board, note: said.claim, until: Date.now() + 29 * 60_000 }]);
+    return { board, score, tops: Scores._tops(said), rank: said.rank, best: said.best, shared: true, ...(said.guest && { guest: true, day: said.day || 0, would: said.would || {} }), ...(said.room?.tops && { room: Scores._tops(said.room) }) };
+  }
+  if (status === 409 && said?.taken === true) return { board, score, tops: await new Scores(board).tops(), rank: 0, best: false, shared: true, taken: true };
+  return { board, score, tops: null, refused: reasonOf(said?.error) };
+}
+
+/** The scores that wait are sent again as each falls due; told once the server has answered, or once too late. */
+function wake() {
+  clearTimeout(timer);
+  timer = queue.length ? setTimeout(drain, Math.max(1000, Math.min(...queue.map((u) => u.next)) - Date.now())) : 0;
+}
+async function drain() {
+  if (draining) return; // (one at a time: wake() comes again once it is over)
+  draining = true;
+  try {
+    for (const u of [...queue]) {
+      if (u.next > Date.now()) continue;
+      const r = u.until > Date.now() ? await send(u.body) : null;
+      // (…and each time a little later than the server says, up to ten minutes: a fair that stays busy is asked less)
+      if (r?.wait) { u.tries = (u.tries || 0) + 1; u.next = Date.now() + Math.min(600, r.wait * 2 ** Math.min(4, u.tries)) * 1000; continue; }
+      queue.splice(queue.indexOf(u), 1);
+      const told = r ? { ...(await outcome(u.body, r, true)), late: true } : { board: u.body.board, score: u.body.score, tops: null, lost: true };
+      try { (u.later || heard)?.(told); } catch { /* the page's own trouble */ }
+    }
+  } finally {
+    draining = false;
+    unsent.set(queue);
+    wake();
+  }
+}
 
 const PERIODS = ['day', 'week', 'month', 'all'];
 // The room one is in, when it is a room a player made (server/urooms.js): its boards are asked for, and written
@@ -60,6 +124,8 @@ export class Scores {
   /** …with those of the room one is in, when it is a room a player made: { world: { sky: …, … }, room: null | { sky: …, … } }. */
   static async everywhere() {
     const asked = where, body = await callApi(`api/scores?board=all&device=${deviceId()}${roomQuery()}`), world = {};
+    // (a server that did not answer this time: world null — what the boards show stays, never this browser's own lists in its place)
+    if (!body && (await hasApi())) return { world: null, room: null };
     for (const id of Object.keys(BOARDS)) world[id] = body && body.boards && body.boards[id] ? Scores._tops(body.boards[id]) : new Scores(id)._local();
     const theirs = asked && body?.room?.id === asked.id && body.room.boards ? Object.fromEntries(Object.entries(body.room.boards).map(([id, b]) => [id, Scores._tops(b)])) : null;
     return { world, room: theirs };
@@ -70,19 +136,43 @@ export class Scores {
   /** …and those of the room one is in, when it is a room a player made: { tops, room: null | { day, week, month, all } }. */
   async both() {
     const asked = where, body = await callApi(`api/scores?board=${this.board}&device=${deviceId()}${roomQuery()}`);
+    if (!body && (await hasApi())) return { tops: null, room: null }; // (see everywhere())
     return { tops: body ? Scores._tops(body) : this._local(), room: asked && body?.room?.id === asked.id ? Scores._tops(body.room) : null };
   }
 
   /**
    * A run begins: the server notes when (a score only counts with that note) and draws the seed of the game —
    * what is left to chance in a game of the booths comes from it, so that the server can play the game again.
-   * Resolves to { seed } (null: no server, or none given). Never throws, need not be awaited.
+   * Resolves to { seed } (null: no server, or none given). Never throws, need not be awaited. The note is this
+   * browser's: the score must come from it.
    */
   async start() {
     this.run = null;
-    const body = await callApi('api/run', { method: 'POST', body: { board: this.board } });
+    if (!(await hasApi())) return null;
+    const ask = async () => {
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}api/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: this.board, device: deviceId() }) });
+        return { body: res.ok && /json/.test(res.headers.get('content-type') || '') ? await res.json() : null, again: res.status === 429 || res.status >= 500 };
+      } catch { return { body: null, again: true }; }
+    };
+    let { body, again } = await ask();
+    // (refused — busy — or out of reach: asked once more, three seconds later; a note that came later than that
+    // would no longer fit the game it is for)
+    if (!body && again) { await new Promise((ok) => setTimeout(ok, 3000)); ({ body } = await ask()); }
     this.run = body && typeof body.run === 'string' ? body.run : null;
+    // (the server forgets a note an hour after the longest run its board believes: a score is sent again until a minute before)
+    this.until = Date.now() + BOARDS[this.board].max + 3600_000 - 60_000;
     return this.run && Number.isInteger(body.seed) ? { seed: body.seed } : null;
+  }
+
+  /**
+   * A page loaded again (a new version online) sends the scores the one before could not send yet; `told(result)`
+   * hears what became of each — what submit() resolves to, with `late`, its `board` and its `score`. Called once.
+   */
+  static resume(told) {
+    heard = told;
+    for (const u of unsent.get()) if (!queue.some((q) => q.id === u.id)) queue.push({ ...u, next: u.next || Date.now() });
+    wake();
   }
 
   /**
@@ -105,24 +195,27 @@ export class Scores {
    * the server would not take it — that name is the name of somebody's account. `log`: the game as it was
    * played (a game of the booths: see Booths.js), which the server plays again before it believes a great score.
    * `room`: the lists of the room it was made in, when that is a room a player made.
+   * Where there is a server, the lists are never this browser's own (`tops` is null when the server did not
+   * give them) — and: `waiting`, the server was busy or out of reach: the score is sent again when it says, and
+   * `later(result)` hears what became of it (`late`; `counted`: it had arrived the first time, only the answer was
+   * lost; `lost`: too late, the note of its run has expired);
+   * `refused`: not counted, and why (the server's reason).
    */
-  async submit(name, score, log = null) {
-    const run = this.run;
+  async submit(name, score, log = null, later = null) {
+    const run = this.run, until = this.until || 0;
     this.run = null;
-    let body = null, taken = false;
-    if (run) {
-      // (asked without callApi: a refusal has something to say here)
-      try {
-        const res = await fetch(`${import.meta.env.BASE_URL}api/scores`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: this.board, name, score, run, device: deviceId(), ...(typeof log === 'string' && { log }), ...(where && { room: where.id, member: where.member }) }) });
-        const said = /json/.test(res.headers.get('content-type') || '') ? await res.json() : null;
-        if (res.ok) body = said; else taken = res.status === 409 && said?.taken === true;
-      } catch { /* no server within reach */ }
+    if (await hasApi()) {
+      // (no note: the start of this game could not be noted, and nothing can count it)
+      if (!run) return { board: this.board, score, tops: null, refused: 'the fair was too busy to note when this game began' };
+      const body = { board: this.board, name, score, run, device: deviceId(), ...(typeof log === 'string' && { log }), ...(where && { room: where.id, member: where.member }) };
+      const r = await send(body);
+      if (!r.wait) return outcome(body, r);
+      queue.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, body, until, next: Date.now() + r.wait * 1000, tries: 0, later });
+      unsent.set(queue);
+      wake();
+      return { board: this.board, score, tops: null, waiting: true };
     }
-    if (body && (body.tops || body.top)) {
-      if (body.guest && typeof body.claim === 'string') claims.set([...claims.get().filter((c) => c.board !== this.board), { board: this.board, note: body.claim, until: Date.now() + 29 * 60_000 }]);
-      return { tops: Scores._tops(body), rank: body.rank, best: body.best, shared: true, ...(body.guest && { guest: true, day: body.day || 0, would: body.would || {} }), ...(body.room?.tops && { room: Scores._tops(body.room) }) };
-    }
-    if (taken) return { tops: await this.tops(), rank: 0, best: false, shared: true, taken: true };
+    // (no server: the score is this browser's to keep)
     const all = local.get(this.board);
     const mine = all.filter((e) => e.name.toLowerCase() === name.toLowerCase());
     const best = !mine.some((e) => (this.asc ? e.score <= score : e.score >= score));

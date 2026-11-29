@@ -37,7 +37,7 @@
 //        directory(), keep(), tell(room, message), maxPlayers: the rooms and their door (door.js) }
 // An answer is { status, body, headers }, or { status, bytes, headers } for a picture.
 import { allowed } from './api.js';
-import { BOARDS, PERIODS, addScore, cleanScore, removeScore, runFits, topsOf, topsWith, wouldRank, wouldEnter } from './scores.js';
+import { BOARDS, PERIODS, SHOWN, addScore, beyondBots, cleanScore, removeScore, runFits, topsOf, topsWith, wouldRank, wouldEnter } from './scores.js';
 import { replayable, replay, agrees } from './replay.js';
 import { randomId, sign, verify } from './token.js';
 import { cleanName } from './protocol.js';
@@ -64,6 +64,8 @@ const out = (status, body, headers = {}) => ({ status, body, headers });
 export { localDay, visit };
 
 const DEVICE = /^[A-Za-z0-9_-]{16,64}$/;
+const browserOf = (d) => (typeof d === 'string' && DEVICE.test(d) ? d : ''); // (the browser a request names: '' for none, or not one)
+const FLAGGED = 200; // the scores the server did not believe, kept for the owner (the newest)
 
 // (who is kept out, and how: bans.js)
 export { banned, addBan };
@@ -98,6 +100,9 @@ export async function route(req, ctx) {
   // (every e-mail leaves by one door, whoever sends it: its switch, the owner's words, the list of what left — mails.js)
   mailDoor(ctx);
   const limited = (name) => !allowed(ctx.limiter, name, client, now);
+  // (the scores, the notes of their runs, the claims and the visits: counted for the browser that sends them — as
+  // tightly as a player ever needs —, then for its address, far more widely: a class on its school's one address)
+  const crowded = (name, device) => !allowed(ctx.limiter, `${name}/browser`, device || client, now) || limited(name);
   const busy = out(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
 
   if (path === '/api/status') return out(200, { ok: true, ...ctx.flags, time: now, ...(await releaseNews(ctx)) });
@@ -164,7 +169,7 @@ export async function route(req, ctx) {
 
   if (path === '/api/visit') {
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
-    if (limited('visit')) return busy;
+    if (crowded('visit', browserOf(body?.device))) return busy;
     if (!body || !DEVICE.test(body.device || '')) return out(400, { error: 'Not a visit.' });
     const today = localDay(now, body.tz);
     // (the days in a row are those of the account, for a browser that is signed in)
@@ -180,19 +185,19 @@ export async function route(req, ctx) {
 
   if (path === '/api/run') {
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
-    if (limited('run')) return busy;
+    const device = browserOf(body?.device);
+    if (crowded('run', device)) return busy;
     if (!body || !Object.hasOwn(BOARDS, body.board) || (await shut(body.board))) return out(400, { error: 'Unknown board.' });
     // (with the seed of the game: what a game of the booths leaves to chance is drawn from it — the server can
     // then play the game again from what the page wrote down: replay.js)
     // (…and with the version online: a game that began before a delivery and ended after it was played by rules
-    // that may have changed since)
+    // that may have changed since; and with the browser that asked: the score must come from it — `d`, '' for none)
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    return out(200, { run: await sign(await ctx.secret(), { b: body.board, t: now, n: randomId(9), s: seed, v: await versionNow() }), seed });
+    return out(200, { run: await sign(await ctx.secret(), { b: body.board, t: now, n: randomId(9), s: seed, v: await versionNow(), d: device }), seed });
   }
 
   if (path === '/api/scores' || path === '/api/scores/claim') {
     await newEra(ctx);
-    const browser = (d) => (typeof d === 'string' && DEVICE.test(d) ? d : '');
     // (kept out in silence: what they score is theirs to see alone — most of the time nobody is, and nothing is looked up)
     const hushed = async (device) => (await anyQuiet(ctx)) && (await keptOut(ctx, client, device)) === 'quiet';
     const shadowOf = async (device) => (device ? (await ctx.store.get(`shadow:${device}`)) || null : null);
@@ -200,13 +205,16 @@ export async function route(req, ctx) {
     if (path === '/api/scores/claim') {
       // an account has just been made: the scores of the last half hour, made as a guest, count for it after all
       if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
-      if (limited('scores')) return busy;
-      const device = browser(body?.device), acct = device ? await accountOf(ctx.store, device) : null;
+      const device = browserOf(body?.device);
+      if (crowded('claim', device)) return busy;
+      const acct = device ? await accountOf(ctx.store, device) : null;
       if (!acct) return out(403, { error: 'Sign in first.' });
       const hush = await hushed(device), own = hush ? (await shadowOf(device)) || {} : null, claimed = [], boards = {};
       for (const token of Array.isArray(body.claims) ? body.claims.slice(0, 20) : []) {
         const c = typeof token === 'string' ? await verify(await ctx.secret(), token) : null;
         if (!c || c.c !== 1 || !Object.hasOwn(BOARDS, c.b) || !Number.isFinite(c.s) || !(c.x > now) || typeof c.n !== 'string' || (await shut(c.b))) continue;
+        // (good in the browser that made the score, and no other — a claim from before claims named theirs: its last half hour)
+        if (Object.hasOwn(c, 'dv') && c.dv !== device) continue;
         if (await used(ctx, `claim:${c.n}`, c.x)) continue;
         if (hush) own[c.b] = addScore(own[c.b], c.b, { name: acct.name, score: c.s }, now).state;
         else {
@@ -222,7 +230,7 @@ export async function route(req, ctx) {
     }
 
     if (method === 'GET' || method === 'HEAD') {
-      const board = query.get('board') || 'sky', device = browser(query.get('device')), own = await shadowOf(device);
+      const board = query.get('board') || 'sky', device = browserOf(query.get('device')), own = await shadowOf(device);
       const from = async (key, id) => { const stored = await ctx.store.get(key); return own?.[id] ? topsWith(stored, own[id], id, now) : topsOf(stored, now); };
       const show = (id) => from(`board:${id}`, id);
       // (asked from a room a player made, with the note of a member: the boards of that room come with the world's)
@@ -246,15 +254,18 @@ export async function route(req, ctx) {
       return out(200, { board, removed, ...topsOf(state, now) });
     }
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD, POST, DELETE' });
-    if (limited('scores')) return busy;
+    const device = browserOf(body?.device);
+    if (crowded('scores', device)) return busy;
     const score = cleanScore(body);
     if (!score || (await shut(score.board))) return out(400, { error: 'Not a score.' });
     const note = await verify(await ctx.secret(), score.run);
     const why = runFits(note, score, now);
     if (why) return out(400, { error: `Not a score: ${why}.` });
+    // (the note of the run belongs to the browser that asked for it — a note from before notes named theirs: its last hours)
+    if (Object.hasOwn(note, 'd') && note.d !== device) return out(400, { error: 'Not a score: the run was started in another browser.' });
     // whose score: that of the account this browser is signed in to — or a guest's, who is on the list of the
     // day only, and never under the name of an account
-    const device = browser(body.device), acct = device ? await accountOf(ctx.store, device) : null, guest = !acct;
+    const acct = device ? await accountOf(ctx.store, device) : null, guest = !acct;
     const name = acct ? acct.name : score.name;
     if (guest && (await isAccountName(ctx.store, name))) return out(409, { error: 'That name belongs to an account: sign in to play under it, or pick another name.', taken: true });
     if (await used(ctx, note.n, note.t + BOARDS[score.board].max + 3600_000)) return out(400, { error: 'Not a score: this run was already counted.' });
@@ -263,13 +274,16 @@ export async function route(req, ctx) {
     const inRoom = (await memberOf(ctx, body.room, device, body.member)) ? body.room : '';
     const roomKey = inRoom ? `uboard:${inRoom}:${score.board}` : '', roomStored = inRoom ? await ctx.store.get(roomKey) : null;
     let added, tops, theirs = null;
-    // A game that would enter the first five of one of its lists — the world's, or those of the room it was made
-    // in — is played again by the server (replay.js), from
-    // the seed of its note and what the page wrote down of the game. A score that does not come out of it is
-    // refused without a word — its author sees it on the board, nobody else does — and listed for the owner
-    // (GET /api/flagged): a name, a score, the reason. Nothing of the game itself is kept, believed or not.
+    // A game that would be among the ten shown of one of its lists — the world's, or those of the room it was made
+    // in; all four, a guest's too, whose score a claim can take there later — is played again by the server
+    // (replay.js), from the seed of its note and what the page wrote down of the game. A score that does not come
+    // out of it — or that is better than any of its game's bots ever did (beyondBots(): the games the server
+    // cannot play again) — is refused without a word: its author sees it on the board, nobody else does, and it is
+    // listed for the owner (GET /api/flagged): a name, a score, the reason. Nothing of the game itself is kept,
+    // believed or not.
     let doubt = '';
-    if (replayable(score.board) && (wouldEnter(stored, score.board, score.score, periods, 5, now) || (inRoom && wouldEnter(roomStored, score.board, score.score, periods, 5, now)))) {
+    const shown = (state) => wouldEnter(state, score.board, score.score, PERIODS, SHOWN, now);
+    if (replayable(score.board) && (shown(stored) || (inRoom && shown(roomStored)))) {
       let played = null, broke = false;
       try { played = Number.isInteger(note.s) ? replay(score.board, note.s, body.log) : null; } catch { broke = true; }
       if (!agrees(score.board, score.score, played)) {
@@ -277,13 +291,20 @@ export async function route(req, ctx) {
         if (typeof note.v === 'string' && note.v !== (await versionNow())) doubt += ' (a delivery came during this game: its rules may have changed)';
       }
     }
+    doubt ||= beyondBots(stored, score.board, name, score.score, periods, now);
     if (doubt) {
-      const kept = ((await ctx.store.get('flagged')) || []).slice(-39);
-      kept.push({ id: randomId(6), board: score.board, name, score: score.score, at: now, why: doubt, guest, ...(inRoom && { room: inRoom }) });
-      await ctx.store.put('flagged', kept);
+      // (the newest FLAGGED; a name the server keeps doubting on one board is listed once there, with its best)
+      const asc = BOARDS[score.board].order === 'asc', same = (f) => f.board === score.board && !!f.guest === guest && f.name.toLowerCase() === name.toLowerCase();
+      const was = (await ctx.store.get('flagged')) || [];
+      if (!was.some((f) => same(f) && (asc ? f.score <= score.score : f.score >= score.score))) {
+        const kept = was.filter((f) => !same(f)).slice(1 - FLAGGED);
+        kept.push({ id: randomId(6), board: score.board, name, score: score.score, at: now, why: doubt, guest, ...(inRoom && { room: inRoom }) });
+        await ctx.store.put('flagged', kept);
+      }
     }
     // (…and a score that is not believed is kept apart like those of a visitor kept out in silence: theirs to see)
-    if (doubt || (await hushed(device))) {
+    const hush = !doubt && (await hushed(device));
+    if (doubt || hush) {
       const own = (await shadowOf(device)) || {};
       added = addScore(own[score.board], score.board, line, now, periods);
       if (device) await ctx.store.put(`shadow:${device}`, { ...own, [score.board]: added.state });
@@ -299,8 +320,9 @@ export async function route(req, ctx) {
     }
     return out(200, {
       board: score.board, ...tops, rank: added.rank, best: added.best,
-      // (a guest: where they stand today, where they would stand with an account — and a note to claim it with)
-      ...(guest && { guest: true, day: added.day, would: wouldRank(stored, score.board, score.score, now), claim: await sign(await ctx.secret(), { c: 1, b: score.board, s: score.score, x: now + CLAIM_MS, n: randomId(9), ...(inRoom && { r: inRoom }) }) }),
+      // (a guest: where they stand today, where they would stand with an account — and, when the score is believed,
+      // a note to claim it with, in this browser alone)
+      ...(guest && { guest: true, day: added.day, would: wouldRank(stored, score.board, score.score, now), ...(!doubt && !hush && { claim: await sign(await ctx.secret(), { c: 1, b: score.board, s: score.score, x: now + CLAIM_MS, n: randomId(9), dv: device, ...(inRoom && { r: inRoom }) }) }) }),
       // (the boards of the room it was made in)
       ...(theirs && { room: { id: inRoom, ...theirs } }),
     });

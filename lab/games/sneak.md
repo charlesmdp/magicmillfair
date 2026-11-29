@@ -44,7 +44,8 @@ crouches. Nothing else: no fighting, and the robots never chase.
 after run; only where a robot *looks* is turned for a moment by a noise, in the browser of who made it. Several
 slip through at once and see each other (a robot that sees a friend catches the friend: each browser keeps its
 own meter). Score: the time from the first step to the door, ten seconds added for each time caught
-(`sneak: { order: 'asc', min: 20_000, max: 1800_000 }`).
+(`sneak: { order: 'asc', min: 26_000, max: 1800_000 }`: under the shortest way, at a run — 27 s; a run quicker
+than its player's 2:05 waits for the owner).
 
 **The view.** From high behind (17.5 m up, 61° down), looking along the yard, following softly, never turning:
 on a wide screen the whole width of the yard is in the picture; on a telephone held upright the camera is

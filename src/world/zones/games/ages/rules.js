@@ -455,9 +455,9 @@ export function warRun(seed = 1, play = acePlay, secs = W.limit + 5) {
 
 /**
  * The board of scores of the game: the time of the victory (ms). The most: the second after which a war is called
- * off. The least: under anything that was ever found — the quickest of some two thousand ways of playing takes more
- * than two minutes (tools/ages-test.mjs looks for quicker ones, and counts what the rules alone forbid: a base
- * cannot fall in under half a minute whatever one does).
+ * off. The least: well under anything that was ever found — three quarters of the quickest of some two thousand
+ * ways of playing, which takes more than two minutes (tools/ages-test.mjs looks for quicker ones, and counts what
+ * the rules alone forbid: a base cannot fall in under half a minute whatever one does).
  */
-export const BOARD = { order: 'asc', min: 80_000, max: W.limit * 1000 };
+export const BOARD = { order: 'asc', min: 95_000, max: W.limit * 1000 };
 

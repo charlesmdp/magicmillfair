@@ -171,10 +171,10 @@ let bots = [];
 {
   // ---- its board
   const least = Math.floor(SHORTEST / S.run) * 1000, best = Math.min(...bots.map((b) => b.time));
-  const line = { order: 'asc', min: 20_000, max: 1800_000 };
+  const line = { order: 'asc', min: 26_000, max: 1800_000 };
   check('the board of scores in rules.js: its least under what the shortest way takes at a run, its most over the limit of a run', BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.min < least && BOARD.min < best * 0.5 && BOARD.max >= S.limit * 1000, `${SHORTEST.toFixed(0)} m as the crow flies: ${fmt(least)} at a run; ${JSON.stringify(BOARD)}`);
   { const B = SERVER.sneak || {}; check('the server keeps its board by the same line (server/scores.js), behind its switch', B.order === BOARD.order && B.min === BOARD.min && B.max === BOARD.max && B.release === 'sneak', JSON.stringify(B)); }
-  console.log(`      for the board of scores: sneak: { order: 'asc', min: 20_000, max: 1800_000 }`);
+  console.log(`      for the board of scores: sneak: { order: 'asc', min: 26_000, max: 1800_000 }`);
 }
 void sight; void DOOR;
 done();

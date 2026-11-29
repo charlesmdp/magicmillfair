@@ -239,8 +239,8 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   check('a score is written "31 strokes (2:07)"', formatScore(31127) === '31 strokes (2:07)' && formatScore(9005) === '9 strokes (0:05)' && formatScore(81999) === '81 strokes (16:39)', formatScore(31127));
   const st = botRound(0, 0), fromRound = st.score;
   check('the score of a round is what its strokes and its time say, and lies on the board', fromRound === scoreOf(st.total, st.time) && fromRound >= BOARD.min && fromRound <= BOARD.max, `${fromRound} = ${formatScore(fromRound)}`);
-  const line = { order: 'asc', min: HOLES.length * 1000, max: HOLES.length * G.most * 1000 + 999 };
-  check(`the board of scores in rules.js is the one these rounds give: nine holes in one at least (no hole can be, but no fewer could ever be), ${G.most} strokes on all nine at most, the fewer the better`, BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.min <= fromRound && fromRound < BOARD.max, JSON.stringify(BOARD));
+  const line = { order: 'asc', min: HOLES.length * 2 * 1000, max: HOLES.length * G.most * 1000 + 999 };
+  check(`the board of scores in rules.js is the one these rounds give: two strokes a hole at least (no stroke plays a hole in one go), ${G.most} strokes on all nine at most, the fewer the better`, BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.min <= fromRound && fromRound < BOARD.max, JSON.stringify(BOARD));
   { const S = SERVER.golf || {}; check('the server keeps its board by the same line (server/scores.js), behind its switch', S.order === BOARD.order && S.min === BOARD.min && S.max === BOARD.max && S.release === 'golf' && S.unit === 'strokes', JSON.stringify(S)); }
   console.log(`      for the board of scores (server/scores.js): golf: { order: '${line.order}', min: ${line.min}, max: ${line.max}, unit: 'strokes' }`);
 }

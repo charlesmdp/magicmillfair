@@ -66,7 +66,7 @@ export const START = index(0, 0);
  */
 const EATEN = Math.max(...HIVE.drone.first) + (N - 1) * HIVE.drone.every;
 export const BOUND = EATEN + HIVE.capped + HIVE.throw / HIVE.g + Math.sqrt((2 * (HIVE.levels[0] + (HIVE.throw * HIVE.throw) / (2 * HIVE.g))) / HIVE.g);
-export const BOARD = { order: 'desc', min: 6000, max: Math.ceil(BOUND / 10) * 10_000 };
+export const BOARD = { order: 'desc', min: 6000, max: Math.ceil(BOUND) * 1000 };
 const RIM = CELLS.map((_, i) => i).filter((i) => NEAR[i].length < 6);
 
 /** How far (x, z) is from the middle of a cell, as its sides count it: within APOTHEM, one is over the cell. */

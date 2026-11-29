@@ -50,9 +50,10 @@ touched, in the powder or the steam age. A newcomer (one look a second, brawlers
 a heavy one, four seconds to see that the next age is lit, no turret) wins all forty in 3:41 to 5:42 (half
 under 4:33), in the atom age. A clumsy one (any of the six buttons, lit or not, every two seconds or so) wins
 three of forty; who hammers the first button loses every war in a little over three minutes; who does nothing
-loses in 1:47 to 1:53. For the game's boards: `ages: { order: 'asc', min: 80_000, max: 900_000 }` — a war is
+loses in 1:47 to 1:53. For the game's boards: `ages: { order: 'asc', min: 95_000, max: 900_000 }` — a war is
 called off after a quarter of an hour; the least is not a proof: the rules alone forbid a victory before 31 s,
-and the quickest of 320 wars played 160 other ways took 2:08.
+and the quickest of 320 wars played 160 other ways took 2:08 — it is three quarters of the quickest victory
+(the server keeps a victory quicker than its player's 2:07 for the owner to look at).
 
 What it adds to the world (only when it is on): one group, `ages` — the stage, the two bases in their five
 dresses (two of them shown), the arch —, one box that keeps one from walking through the table; while a war is

@@ -1454,13 +1454,13 @@ what is done is to make cheating pointless or tedious — and the checks that co
 - **scores belong to accounts.** Everybody plays and sees their score, but a visitor without an account is on
   the list **of the day** only; the week, the month and all time take an account (free: a name and a
   password). A score that would be among the ten of one of those lists is told so — *You would be #3 this
-  week — create an account to keep it* — and the server gives a note with it, good for half an hour: once
-  the account is made, the page hands the note back and the score counts after all (nothing is kept about
-  the guest meanwhile). With an account, a score goes under **the name of the account**, whatever name the
-  robot goes by: nobody else can write under it — a guest who plays under the name of somebody's account is
-  told to sign in or to pick another name. The boards from before this rule were written under free names:
-  they were put away as they were (`board0:<id>` in the notebook — shown nowhere, deleted by nobody), and
-  the lists started again;
+  week — create an account to keep it* — and the server gives a note with it, good for half an hour in that
+  browser: once the account is made, the page hands the note back and the score counts after all (nothing is
+  kept about the guest meanwhile; a score the server does not believe comes without one). With an account, a
+  score goes under **the name of the account**, whatever name the robot goes by: nobody else can write under
+  it — a guest who plays under the name of somebody's account is told to sign in or to pick another name. The
+  boards from before this rule were written under free names: they were put away as they were (`board0:<id>`
+  in the notebook — shown nowhere, deleted by nobody), and the lists started again;
 - **so many connections from one address**: 30 in one room, 60 in all, 120 new ones a minute — wide on
   purpose (a school, a café or a phone network share one address), and the owner's to change in the back
   office (0 switches one off). A connection over one of them is told which, and comes in as soon as there is
@@ -1476,21 +1476,36 @@ what is done is to make cheating pointless or tedious — and the checks that co
   arcade cabinet — are written so that the server can play a game again: what a game leaves to chance comes
   from a **seed** the server draws with the note of the run, and the page writes down what the player did
   (every step of the pointer at a booth, when one flapped, which keys were down: from a hundred characters
-  to some sixty kilobytes) and sends it with the score. When the score would enter **the first five of one
-  of its lists**, the server plays the game again — the rules of a game are the very code the page runs,
-  with nothing to show (`server/replay.js`) — and wants the game to end, with that very score. A score that
-  does not come out of its game is refused **without a word**: its author sees it on the board, nobody else
-  does, and it waits in the back office (*Scores the server did not believe*) with the reason — *played
-  again, it gives 742*, *no game came with it* — for the owner to take onto the board or to let go.
-  **Nothing of a game is kept**, believed or not: a name, a score, the reason. So that a game goes the same
-  way on every machine, its rules use a sine, a cosine and dice of their own (`core.js`), steps of a written
-  length, and nothing a browser is free to round its own way;
+  to some sixty kilobytes) and sends it with the score. When the score would be **among the ten shown of one
+  of its four lists** (a guest's too: a claim can take it there), the server plays the game again — the
+  rules of a game are the very code the page runs, with nothing to show (`server/replay.js`) — and wants the
+  game to end, with that very score. A score that does not come out of its game is refused **without a
+  word**: its author sees it on the board, nobody else does, and it waits in the back office (*Scores the
+  server did not believe*) with the reason — *played again, it gives 742*, *no game came with it* — for the
+  owner to take onto the board or to let go. **Nothing of a game is kept**, believed or not: a name, a
+  score, the reason. So that a game goes the same way on every machine, its rules use a sine, a cosine and
+  dice of their own (`core.js`), steps of a written length, and nothing a browser is free to round its own
+  way;
 - a score only counts with the note of its run: a token signed by the server when the run starts (`POST
-  /api/run`), which says when. A climb announced as 150 seconds must arrive at least 130 seconds after its
-  note; a 45-second game cannot be over in 10; a note counts once. Posting a made-up score therefore takes
-  as long as playing, and cannot be hurried;
-- what is believed is bounded per game (`BOARDS` in `server/scores.js`: nobody climbs in under 100 seconds),
-  and posts are rate-limited per address;
+  /api/run`), which says when, and for which browser. A climb announced as 150 seconds must arrive at least
+  130 seconds after its note; a 45-second game cannot be over in 10; a note counts once, from the browser that
+  asked for it. Posting a made-up score therefore takes as long as playing, and cannot be hurried;
+- what is believed is bounded per game (`BOARDS` in `server/scores.js`): what the rules of each game prove
+  nobody can beat, or three quarters of the best its bots ever did — nobody climbs in under 112 seconds, and a
+  round of golf takes two strokes a hole at the least. **Better than any of the game's own bots** (`fast`: a
+  climb under 150 s, a race under 54 s…), a score is kept apart like one the referee did not believe — its
+  author sees it, nobody else — and waits in the back office, *faster than any bot*, for the owner to take or
+  let go. Still Humming is held to the pace of its finds: never quicker than half its bot's fastest pace,
+  and, quicker than its bot over its whole route — or more found since the last score than the time since
+  then allows —, it waits for the owner too;
+- posts are counted by browser (eight scores a minute, ninety an hour) and by address, far more widely —
+  sixty a minute, 2,400 an hour: a class of thirty behind its school's one address, each with a game a
+  minute, all gets through (the notes of the runs, the claims and the visits likewise: `LIMITS` in
+  `server/api.js`). A score the fair turns away for a moment (it is busy, or out of reach) is kept by the page
+  and sent again when the server says, until its note would have expired: *the fair is busy (many players on
+  your network): your score will be sent in a moment*, then *sent after all*. A score the server does not
+  take is *not counted*, with its reason; where there is a server, a board never shows the browser's own
+  lists instead;
 - the game's own secret codes disqualify a run in the browser itself;
 - the administrator can take any line off a board (`DELETE /api/scores?board=…&name=…` with the key) and
   ban whoever posted it.
@@ -1781,7 +1796,7 @@ answers, and a name of that kind is no room. Switched on:
 - **its own boards of scores, next to the world's**: a score made in the room goes on both (with the ticket
   comes the note of a *member*, good for twelve hours, which the page sends with its scores), and each board
   of the fair then shows the room on the left and the world on the right — today, and of all time. A score
-  that would enter the first five of the room is played again by the referee like any other;
+  that would be among the ten shown of the room is played again by the referee like any other;
 - **its owner** renames it, sets or removes its password, empties its boards, and **puts a visitor out** —
   out of the room, back to the rooms of the fair, and not into this one again for an hour (by the browser the
   door let in: the relay remembers it for as long as the room is awake; a password changed keeps somebody
@@ -1837,6 +1852,7 @@ notebook, with the rest. No new Durable Object class: such a room is a room like
 | `npm run bake:statue` | sculpts the golden dog and its companions again (`-- --preview=dog.png` also draws them from six sides, `-- --cell=0.012` makes a finer mesh) |
 | `npm test` | 295 checks of the Node server, the protocol (chat included), the interpolation, full rooms, the API (leaderboards, limits, what a stranger can send: bodies too long, Stripe's door, the ways of asking, floods of names and of waves) and the shop (a stand-in for Stripe, forged webhooks, pictures that are not pictures, the Game Pass from the subscription to its end, the free day, the administrator's presents, a plaque from the payment to the engraving, everything sold for good but the Game Pass — a page of before that asks for the month is told to load again, a place held by the month since before goes on until its subscription ends —, a place bought for good taken down with its payment given back, a payment that takes days, the e-mails of what happens to what a sponsor paid for, bids said twice at once, the VAT, invoices and credit notes), the accounts (and the code mailed to set a new password, the e-mail of the Game Pass stopped — once, until when —, or ended), the rooms that players make (bought for good, entered with a ticket, their own boards, asleep when one held by the month is unpaid, freed) |
 | `npm run test:cf` | the same protocol and API checks against the Cloudflare version (in its local runtime), plus its own: files and headers, rooms going to sleep, ghost connections, a picture answered from the cache (225 in all) |
+| `node tools/scores-test.mjs` | the boards of scores against a class, a script and a forger, without a server or a browser (the game's own `route()` over a store in memory, the real limiter, a clock moved by hand): thirty pupils behind one address get every game of an hour on the boards while one browser is held to its own budget; no claim for a score the server does not believe, and a claim or the note of a run good in its own browser alone; places six to ten played again; under each board's floor a score refused, better than its bots kept for the owner (Still Humming: the pace of its finds); then the page's side — a score the fair is too busy for sent again by itself and told, a page loaded again meanwhile included, a refusal with its reason, no board drawn from the browser's own lists (17 checks) |
 | `npm run test:update` | a delivery from end to end, in the real game: two builds, a visitor in the world, the owner at the back office (`/admin`: the switches, the boards of what is new taken away and put back, a word to every room, a line refused, somebody kept out, the figures, two games of the lab thrown on — fetched and built as the game runs, each played by its own bot, its time on its board; each with its stand, its panel for a sponsor, its star on the map and its planks at the forks —, the sky villages stage by stage), every page asked to refresh but never in the middle of a sentence, then the server replaced by the next version — the page says so, refreshes, comes back at the same spot, and puts no card of what is new in the way (the boards by the poppy field say it); and a plain build leaves nothing of the game on the page (16 checks) |
 | `node tools/extras-test.mjs`, `node tools/slide-test.mjs`, `node tools/pond-test.mjs`, `node tools/boats-test.mjs`, `node tools/hill-test.mjs`, `node tools/crack-test.mjs`, `node tools/hollow-test.mjs`, `node tools/games-test.mjs` | the lab's own checks of its extras and of each of its games — the last one plays them in the running game, in a browser (see `lab/INTEGRATION.md`) |
 | `node tools/people-test.mjs` | the owner's two tabs of the back office, without a browser: every e-mail that was there before its words could be changed, built in 10,668 ways, still says byte for byte what it said then, and the one that came after (the Game Pass stopped) says what it is to say in each of its cases; a sentence typed changes that sentence and nothing else; what is typed is never markup; a broken placeholder breaks no message; the door every message leaves by (a kind switched off, the two that are always sent, the list of what left: two hundred lines, no address but the owner's); the accounts read a few hundred at a time; and, on the Node server, the list, its filters, its pages, the table for a spreadsheet — for the owner and nobody else (37 checks) |
@@ -1920,14 +1936,15 @@ Game and multiplayer
 - **The Sky Stones**: the course is fixed (the same stones for everyone, every time). A bot proves that
   every jump can be made; whether people find the top as hard as intended — or too hard — is unknown until
   they try. Times are measured by each player's own browser and sent as they are: a cheater can post any
-  time the server finds believable. The cheat codes of the game itself disqualify a run; nothing more.
+  time the server finds believable — a little worse than the best of the game's own bots goes on the board
+  (better waits for the owner). The cheat codes of the game itself disqualify a run; nothing more.
 - **The referee** (a great score played again by the server) was only ever tried with Chromium. The rules of
   the games are written to give the same digits in every browser, but no game was played in Safari or in
   Firefox here: if one of them ever disagreed, an honest score would wait in the back office instead of
   going on its board — nobody is told anything, the owner takes it. The same can happen to a game that began
   before a delivery and ended after it, when the delivery changed the rules of that very game (the reason
   then says so). And playing a long game again costs the server a few milliseconds of processor: only scores
-  that would enter the first five of a list are played again.
+  that would be among the ten shown of a list are played again.
 - **The boulder, the shark** follow each visitor's own clock: two visitors standing side by side see the
   boulder in the same place only as far as their devices agree on the time (usually within a second).
 - **The welcome and the thank-you were never opened in a real mail reader**: they were looked at in a

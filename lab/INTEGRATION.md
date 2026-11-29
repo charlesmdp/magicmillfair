@@ -134,7 +134,8 @@ there is shows as a gauge at the end of the line of the run.
 
 The boats are seen only by who races: each visitor has a race of their own (showing them to others would take a
 message of the game's network, which an extra cannot add). The extra calls `app.boatsDone?.(ms, place)`; for the
-game's boards `boats: { order: 'asc', min: 37_000, max: 1800_000 }` (the checks print the rule).
+game's boards `boats: { order: 'asc', min: 37_000, max: 1800_000 }` (the checks print the rule; a time better than
+the helm of a boat that sails by itself, 45.98 s, waits for the owner: `fast` in `server/scores.js`).
 
 ## Jump the Logs
 
@@ -157,8 +158,9 @@ were not drawn.
 clock of the world and the climbs leave together, so friends who take the same start run side by side with the
 same logs coming at them. The action at the gate says which start is next and in how long.
 
-The extra calls `app.hillDone?.(ms)`. For the game's boards: `hill: { order: 'asc', min: 9000, max: 600_000 }`
-(the checks print the rule).
+The extra calls `app.hillDone?.(ms)`. For the game's boards: `hill: { order: 'asc', min: 18_000, max: 600_000 }`
+(run flat out with nothing in the way: 18.3 s; a time better than the bot's best start, 19.3 s, waits for the
+owner — `fast` in `server/scores.js`).
 
 ## Bouncy Rock
 
@@ -185,7 +187,9 @@ water, `fallsRibbon`); a walkway on piles from the sand of the beach to a landin
 between the needles — and, so that one can walk there, `collision.addPlatform` (the planks), `collision.addArea`
 (a polygon round them) and two `collision.addBox` (the feet of the needles).
 
-The extra calls `app.crackDone?.(ms)`. For the game's boards: `crack: { order: 'asc', min: 7000, max: 1800_000 }`.
+The extra calls `app.crackDone?.(ms)`. For the game's boards: `crack: { order: 'asc', min: 9000, max: 1800_000 }`
+(three quarters of the best of the climber that reads the cleft, 12.7 s; a better time than that waits for the
+owner — `fast` in `server/scores.js`).
 
 ## The Nuclear Cave
 
@@ -223,8 +227,9 @@ shadow and is not in the shadow pass): The Start Hall, The Lantern Gallery, The 
 Screw (once and a quarter round a pillar, going down, under glow-worms), The Lake, The Curtains, The Narrows, The
 Crystal Hall, The Way Home.
 
-The extra calls `app.hollowDone?.(ms, knocks)`. For the game's boards: `hollow: { order: 'asc', min: 15_000, max: 600_000 }`
-(the bot's clean lap is 22.1 s; the checks print the rule). The flyer of another visitor is seen where the game
+The extra calls `app.hollowDone?.(ms, knocks)`. For the game's boards: `hollow: { order: 'asc', min: 16_000, max: 600_000 }`
+(the bot's clean lap is 22.1 s — the least is three quarters of it, a better lap waits for the owner: `fast` in
+`server/scores.js`; the checks print the rule). The flyer of another visitor is seen where the game
 puts it, as for the slide: each has a flight of their own in the same cave.
 
 ## The keys of a game, at any time
@@ -280,8 +285,9 @@ Three lines make it part of the game's server:
 
 The slide keeps one's best time in the browser and shows it on a board of its own. For the game's boards:
 
-- `server/scores.js`, in `BOARDS`: `slide: { order: 'asc', min: 30_000, max: 3600_000 }` (`tools/slide-test.mjs`
-  prints the rule from the course as it stands). `server/catalog.js`: its name. `lab/worker.js` does this for
+- `server/scores.js`, in `BOARDS`: `slide: { order: 'asc', min: 55_000, max: 3600_000 }` — three quarters of its
+  fastest bot, 74.6 s, a time better than which waits for the owner (`fast`); `tools/slide-test.mjs` prints the
+  rule from the course as it stands. `server/catalog.js`: its name. `lab/worker.js` does this for
   the lab's server.
 - `src/main.js`: `app.slideDone = (ms) => scoreGame('slide', SLIDE.name, ms, formatTime(ms))` — the extra calls
   it when a run ends — after `fair.boards.slide = new Scores('slide')` and the like, as for the race.

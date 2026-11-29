@@ -1043,7 +1043,7 @@ async function testRelease(start, dist) {
       && set.rooms === 2 && toAnn?.r?.slide === true && toAnn.v === 'abc1234' && toBob?.r?.sky === 'soon', [nobody.status, wrongKey.status, wrong.status, res.status, set, toAnn, toBob]);
     // the board of the slide, now that it is released: a note, a score
     const run = await call('/api/run', { board: 'slide' });
-    const posted = await call('/api/scores', { board: 'slide', name: 'Otter', score: 41000, run: await sign(SCORE_SECRET, { b: 'slide', t: Date.now() - 42000, n: randomId(9) }) });
+    const posted = await call('/api/scores', { board: 'slide', name: 'Otter', score: 81000, run: await sign(SCORE_SECRET, { b: 'slide', t: Date.now() - 82000, n: randomId(9) }) });
     const open = json(await call('/api/scores?board=all'));
     check('release: the board of a game waits for its switch — no note, no score, not listed; once released it takes a time',
       shut.run.status === 400 && shut.board.status === 404 && shut.all?.boards && !('slide' in shut.all.boards) && 'sky' in shut.all.boards
@@ -1051,7 +1051,7 @@ async function testRelease(start, dist) {
     // the lab's five other games: a switch each, and a board that waits for it — a time for four of them (the
     // less the better), how long one held for the three ponds (the more the better: never longer than the run lasted)
     {
-      const LAB = { pond: 20_000, boats: 40_000, hill: 34_000, crack: 9_000, hollow: 20_000 }, ids = Object.keys(LAB);
+      const LAB = { pond: 20_000, boats: 50_000, hill: 34_000, crack: 14_000, hollow: 25_000 }, ids = Object.keys(LAB);
       const note = (b, ago) => sign(SCORE_SECRET, { b, t: Date.now() - ago, n: randomId(9) });
       // (what an address may post is counted: each of these scores comes from an address of its own)
       let who = 150;
@@ -1078,7 +1078,7 @@ async function testRelease(start, dist) {
     // time of the machine may be well over what the run lasted (each fall adds to it), never a run shorter than
     // the machine takes
     {
-      const NEW = { waves: 30_000, lava: 40_000, hive: 30_000, flip: 90_000, spiral: 200_000, cars: 30_000, golf: 31_127 }, ids = Object.keys(NEW);
+      const NEW = { waves: 30_000, lava: 40_000, hive: 30_000, flip: 90_000, spiral: 200_000, cars: 40_000, golf: 31_127 }, ids = Object.keys(NEW);
       const note = (b, ago) => sign(SCORE_SECRET, { b, t: Date.now() - ago, n: randomId(9) });
       let who = 200;
       const post = (body) => request(port, '/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from: `127.0.0.${who++}` });
@@ -1086,7 +1086,7 @@ async function testRelease(start, dist) {
       for (const b of ids) before.runs.push((await call('/api/run', { board: b })).status);
       const on = json(await call('/api/release', { set: Object.fromEntries(ids.map((b) => [b, true])) }, ADMIN_KEY));
       const posted = {};
-      for (const b of ids) posted[b] = json(await post({ board: b, name: `New ${b}`, score: NEW[b], run: await note(b, NEW[b] + 2500) }));
+      for (const b of ids) posted[b] = json(await post({ board: b, name: `New ${b}`, score: NEW[b], run: await note(b, (b === 'golf' ? (NEW[b] % 1000) * 1000 : NEW[b]) + 2500) })); // (the golf: strokes × 1000 + the seconds of the round)
       // (the machine: twenty-two falls put a time at two and a half minutes, a hundred seconds after the start —
       // believed; a time told a minute after the start is not: the machine takes longer than that)
       const falls = json(await post({ board: 'flip', name: 'Clumsy', score: 150_000, run: await note('flip', 100_000) }));
@@ -1216,7 +1216,8 @@ async function testApi({ port }) {
   const fresh = json(res)?.run, mine = await verify(SCORE_SECRET, fresh);
   const noBoard = await post('/api/run', { board: 'nope' }), tooBig = await post('/api/run', `{"board":"sky","pad":"${'x'.repeat(6000)}"}`);
   check('api: POST /api/run hands out a signed note of the start; unknown boards and oversized bodies are refused', res.status === 200 && mine?.b === 'sky' && Math.abs(mine.t - Date.now()) < 5000 && noBoard.status === 400 && tooBig.status === 413, [res.status, mine, noBoard.status, tooBig.status]);
-  // eight posts a minute per address. A score needs the note of its run, old enough for the time it claims.
+  // eight posts a minute per browser (a page that names none: one for its address). A score needs the note of its
+  // run, old enough for the time it claims.
   const refused = [];
   refused.push((await post('/api/scores', { board: 'sky', name: 'Nobody', score: 240000 })).status); // 1: no note
   refused.push((await post('/api/scores', { board: 'sky', name: 'Hasty', score: 240000, run: fresh })).status); // 2: a 240 s climb, seconds after its start
@@ -1239,10 +1240,11 @@ async function testApi({ port }) {
   for (let hand = 1; hand < 20 && !(gallery && gallery.score >= 10); hand++) gallery = playBooth('shoot', 5150, hand);
   res = await post('/api/scores', { board: 'shoot', name: 'Dana', score: gallery.score, run: await sign(SCORE_SECRET, { b: 'shoot', t: Date.now() - 50000, n: randomId(9), s: 5150 }), log: gallery.log, device: dev.dana }); // 8
   check('api: a board of points — not before the game has lasted, then recorded', soon.status === 400 && res.status === 200 && gallery.score >= 10 && json(res).tops.day[0].score === gallery.score && json(res).rank === 1, [soon.status, res.status, res.body.toString().slice(0, 120)]);
+  for (let i = 0; i < 4; i++) await post('/api/scores', { board: 'sky', name: 'Nobody', score: 240000 }); // (no note: refused, and counted)
   res = await post('/api/scores', { board: 'sky', name: 'Carol', score: 210000, run: await note('sky', 215000) });
   const limited = res.status;
   res = await request(port, '/api/scores?board=sky');
-  check('api: a ninth POST within the minute is turned away; the board is unchanged', limited === 429 && json(res)?.tops.all.length === 2 && json(res).tops.all[0].name === 'Bob', [limited, res.body.toString().slice(0, 160)]);
+  check('api: a ninth POST within the minute from one browser (here: none named, at one address) is turned away; the board is unchanged', limited === 429 && json(res)?.tops.all.length === 2 && json(res).tops.all[0].name === 'Bob', [limited, res.body.toString().slice(0, 160)]);
   res = await request(port, '/api/scores?board=all');
   const every = json(res)?.boards || {};
   check('api: every board in one request (the four booths, the race, the climb, the flying theatre)', res.status === 200 && ['sky', 'race', 'wing', 'shoot', 'mole', 'milk', 'bell'].every((id) => every[id] && ['day', 'week', 'month', 'all'].every((p) => Array.isArray(every[id].tops[p]))) && every.sky.tops.all[0].name === 'Bob' && every.shoot.tops.all[0].score === gallery.score && !every.race.tops.all.length, [res.status, res.body.toString().slice(0, 200)]);
@@ -3181,13 +3183,15 @@ async function testReplay(start, dist) {
     let moles = null;
     for (let hand = 1; hand < 12 && !(moles && moles.score >= 20); hand++) moles = playBooth('mole', 77, hand);
     const whack = json(await post('/api/scores', { board: 'mole', name: 'Whacker', score: moles.score, run: await noteOf('mole', 50000, 77), log: moles.log, device: randomId(16) }));
-    // …and a score that changes nothing at the top of a board is not played again: five better ones stand above it
+    // …and a guest's score with no game behind it, under five better ones, is played again all the same: a claim could
+    // take it onto the lists of the week, the month and all time, where it would be seen (here they are empty; a score
+    // that would be seen nowhere is not played again: tools/scores-test.mjs)
     for (let k = 0; k < 5; k++) { const g = playBooth('bell', 900 + k, 2); await post('/api/scores', { board: 'bell', name: `Top ${k}`, score: g.score, run: await noteOf('bell', 6000, 900 + k), log: g.log, device: randomId(16) }); }
     const small = json(await post('/api/scores', { board: 'bell', name: 'Small', score: 5, run: await noteOf('bell', 6000, 1), device: randomId(16) }));
     const last = await board('bell'), still = json(await request(port, '/api/flagged', { headers: key }))?.flagged || [];
-    check('replay: a game with a clock is believed the same way (a log of some forty kilobytes); a score that would not enter the first five of a list is not played again',
+    check('replay: a game with a clock is believed the same way (a log of some forty kilobytes); a guest\'s score with no game behind it is played again below the first five too — a claim could take it where it would be seen — and comes with no claim',
       whack?.day === 1 && moles.score >= 20 && moles.log.length > 20000 && moles.log.length < 80000 && (await board('mole'))?.day[0]?.name === 'Whacker'
-      && last.day.length === 8 && last.day[7].name === 'Small' && small?.day === 8 && still.length === 1, [whack?.day, moles.score, moles.log.length, last?.day.map((e) => e.name), still.length]);
+      && last.day.length === 7 && !last.day.some((e) => e.name === 'Small') && small?.day === 8 && !('claim' in small) && still.length === 2 && /no game came with it/.test(still.find((f) => f.name === 'Small')?.why || ''), [whack?.day, moles.score, moles.log.length, last?.day.map((e) => e.name), small?.day, still.map((f) => f.name)]);
     // the flying theatre and the arcade cabinet: when one flapped, which keys were down — a few hundred characters, and
     // believed the same way. A column more than was flown, a flight cut before its end: not believed.
     let flight = null, runner = null;
@@ -3205,7 +3209,7 @@ async function testReplay(start, dist) {
     check('replay: a flight and a run at the arcade are believed the same way (what was flapped, what was pressed: a few hundred characters); a column more than was flown, a flight cut before its end, are not — and a game a delivery came in the middle of says so',
       flight.over && flight.score === 12 && runner.over && runner.score >= 400 && flight.log.length < 600 && runner.log.length < 2000 && flew?.day === 1 && ran?.day === 1
       && wings.day.map((e) => `${e.name}:${e.score}`).join() === 'Flyer:12' && runs.day.map((e) => e.name).join() === 'Runner' && more?.day === 1 && short?.day >= 1 && late?.day === 1
-      && said('Higher') === 'played again, it gives 12' && said('Shorter') === 'played again, it gives 12 and does not end' && said('Late') === `played again, it gives ${runner.score} (a delivery came during this game: its rules may have changed)` && end.length === 4,
+      && said('Higher') === 'played again, it gives 12' && said('Shorter') === 'played again, it gives 12 and does not end' && said('Late') === `played again, it gives ${runner.score} (a delivery came during this game: its rules may have changed)` && end.length === 5,
       [flight.score, flight.log.length, runner.score, runner.log.length, flew?.day, ran?.day, wings?.day, runs?.day, end.map((f) => `${f.name}: ${f.why}`)]);
   } finally {
     await server.stop();

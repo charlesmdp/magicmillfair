@@ -8,7 +8,7 @@
 //   replay(board, seed, logText)    → { score, over, steps, seconds } or null (not a log, not such a game)
 //   agrees(board, claimed, played)  does the game end, and with the score that was claimed?
 //
-// A score is only replayed when it would enter the first five of one of its lists (routes.js): replaying costs a
+// A score is only replayed when it would be among the ten shown of one of its lists (routes.js): replaying costs a
 // few milliseconds of processor, and most scores change nothing on a board.
 //
 // What a replay proves: that this score comes out of a game really played with that seed, to its end — the

@@ -645,6 +645,7 @@ async function boot() {
   // each board then shows the room next to the world.
   const roomOf = (id) => (presence?.inOwn && fair.roomTops[id] ? { name: presence.label, lists: fair.roomTops[id] } : null);
   const refreshBoards = () => Scores.everywhere().then(({ world: all, room }) => {
+    if (!all) return; // (the server did not answer this time: the boards stay as they are)
     fair.tops = all; fair.roomTops = room || {};
     world.games.setScores(lists(all.sky), roomOf('sky'));
     for (const id in fair.stands) fair.stands[id].setScores(all[id], roomOf(id));
@@ -686,6 +687,7 @@ async function boot() {
   liveScore = async (peer, id) => {
     if (!GAMES[id] || !peer) return;
     const before = fair.tops[id], { tops, room: theirs } = await boardOf(id).both(), [title, format] = GAMES[id];
+    if (!tops) return; // (the server did not answer this time)
     showBoard(id, tops, theirs);
     const at = rankOf(tops.day, peer.name);
     if (at < 0) return; // (kept in their browser only, or beaten since)
@@ -711,18 +713,30 @@ async function boot() {
     hud.note(line, 10000);
     hud.addChat('✦', 5, line, true);
   };
+  // What became of a score (src/net/Scores.js): on the board — then `onBoard(r)` says where —, or not yet: the fair is
+  // busy (many players behind one address, a school's), and the score is sent again by itself and told once it is
+  // there (r.late); or not counted, and why. Where there is a server, the boards only ever show what it says.
+  const toldScore = (id, text, r, onBoard) => {
+    if (r.waiting) return hud.note(`${text} — the fair is busy (many players on your network): your score will be sent in a moment`, 8000);
+    if (r.lost) return hud.note(`${text} — not counted: the fair stayed too busy to take it`, 8000);
+    if (r.refused) return hud.note(`${text} — not counted: ${r.refused}`, 8000);
+    if (r.tops) showBoard(id, r.tops, r.room);
+    if (r.counted) return hud.note(`${text} — sent after all`, 8000); // (it had arrived the first time: only the answer was lost)
+    if (r.taken) return nameTaken(text);
+    if (r.shared) presence?.sendScore(id);
+    onBoard(r);
+  };
+  const sentLate = (r) => (r.late ? 'sent after all: ' : '');
   /** The game is over: its score goes on the board (a time for the race, points for a booth). */
   const scoreGame = (id, title, score, text, log = null) => {
-    fair.boards[id].submit(name, score, log).then((r) => {
-      const { tops, rank: place, best, shared } = r;
-      showBoard(id, tops, r.room);
-      if (r.taken) return nameTaken(text);
-      if (shared) presence?.sendScore(id);
-      hud.note(`${text} — ${best ? whereOf(r) : 'your best stands'}${shared ? '' : ' (kept in this browser only)'}`, 8000);
+    const done = (r) => toldScore(id, text, r, () => {
+      const { rank: place, best, shared } = r;
+      hud.note(`${text} — ${sentLate(r)}${best ? whereOf(r) : 'your best stands'}${shared ? '' : ' (kept in this browser only)'}`, 8000);
       const shown = r.guest ? r.day : place;
       if (shown && shown <= 10 && best) hud.addChat('✦', 5, `${title}: ${name} — ${text} (#${shown}${r.guest ? ' today' : ''})`, true);
       offerAccount(r);
     });
+    fair.boards[id].submit(name, score, log, done).then(done);
   };
   // A game starts: the server notes when, and draws the seed of the game — what is left to chance in it comes from
   // that seed, so that the server can play the game again (server/replay.js). Without a server there is nothing
@@ -882,16 +896,14 @@ async function boot() {
       rank.play('dragon', me.root);
       presence?.sendEmote(emoteIndex('dragon'));
       if (!clean) { hud.note(`${formatTime(ms)} — but a cheat was on: not recorded`, 7000); return; }
-      skyScores.submit(name, ms).then((r) => {
-        const { tops, rank: place, best, shared } = r;
-        showBoard('sky', tops, r.room);
-        if (r.taken) return nameTaken(formatTime(ms));
-        if (shared) presence?.sendScore('sky');
-        hud.note(`${formatTime(ms)} — ${best ? whereOf(r) : 'your best time stands'}${shared ? '' : ' (kept in this browser only)'}`, 8000);
+      const done = (r) => toldScore('sky', formatTime(ms), r, () => {
+        const { rank: place, best, shared } = r;
+        hud.note(`${formatTime(ms)} — ${sentLate(r)}${best ? whereOf(r) : 'your best time stands'}${shared ? '' : ' (kept in this browser only)'}`, 8000);
         const shown = r.guest ? r.day : place;
         hud.addChat('✦', 5, `${CLIMB.name}: ${name} reached the top in ${formatTime(ms)}${shown ? ` (#${shown}${r.guest ? ' today' : ''})` : ''}`, true);
         offerAccount(r);
       });
+      skyScores.submit(name, ms, null, done).then(done);
     },
   };
   // the sky villages: one is carried there from the Sky Gate, and back through the ring of each village
@@ -1764,6 +1776,11 @@ async function boot() {
     }
     world.zones.push({ update: () => { for (const id in LAB_GAMES) { const now = !!app[LAB_GAMES[id]]?.(); if (now && !on[id]) fair.boards[id].start(); on[id] = now; } } });
   }
+  // (the scores a page loaded again found waiting — the fair was busy when they were made —: sent, then told)
+  Scores.resume((r) => {
+    const [title, format] = GAMES[r.board] || [GAME_NAMES[r.board] || r.board, String];
+    toldScore(r.board, `${title}: ${format(r.score)}`, r, () => hud.note(`${title}: ${format(r.score)} — sent after all: ${whereOf(r)}`, 8000));
+  });
   // a village for hire: what it brings, what it costs — once, for good — and the way to take it
   const hireVillage = (v) => {
     if (!shop.open) { hud.note('Hiring opens soon. Come back shortly!', 5200); return; }

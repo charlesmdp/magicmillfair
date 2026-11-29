@@ -43,8 +43,8 @@ export const GOLF = {
   wait: { tee: 0.9, lost: 0.9, holed: 1.5, picked: 1.2 }, // s: before one may aim, before the ball is back, before the next hole
   cycle: 1386, // s: after so long everything that moves is back where it was (the clock of the world is read modulo this)
 };
-/** The board of scores: strokes × 1000 + seconds (at most 999). Nine holes in one each, at best; nine times nine strokes, at worst. */
-export const BOARD = { order: 'asc', min: 9000, max: 81999 };
+/** The board of scores: strokes × 1000 + seconds (at most 999). Two strokes a hole at best (no stroke plays a hole in one go); nine times nine strokes, at worst. */
+export const BOARD = { order: 'asc', min: 18_000, max: 81999 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const hash = (n, k = 0) => { const s = Math.sin(n * 127.1 + k * 311.7 + 74.7) * 43758.5453; return s - Math.floor(s); };

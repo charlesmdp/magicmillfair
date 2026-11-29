@@ -138,7 +138,7 @@ const height = await ground();
     longest = Math.max(longest, st.time);
   }
   check('sixty players that push the stick and the jump at random: all in the sea before that second, none ever off the wax sideways', astray === 0 && longest > 5000 && longest / 1000 < bound, `the luckiest held ${fmt(longest)}`);
-  const line = { order: 'desc', min: Math.floor(Math.min(idle, hammer) / 1000) * 1000, max: Math.ceil(bound / 10) * 10_000 };
+  const line = { order: 'desc', min: Math.floor(Math.min(idle, hammer) / 1000) * 1000, max: Math.ceil(bound) * 1000 };
   check('the board of scores in rules.js is the one these runs give: its least what one gets by not playing, its most the bound of a run', BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.max > most, JSON.stringify(BOARD));
   { const S = SERVER.hive || {}; check('the server keeps its board by the same line (server/scores.js), behind its switch', S.order === BOARD.order && S.min === BOARD.min && S.max === BOARD.max && S.release === 'hive' && S.each === 1 && S.unit === 'time', JSON.stringify(S)); }
   console.log(`      for the board of scores: hive: { order: 'desc', min: ${line.min}, max: ${String(line.max).replace(/000$/, '_000')} }`);

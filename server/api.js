@@ -24,11 +24,21 @@ export class Limiter {
   }
 }
 
-/** How often one address may do what (per route). */
+/**
+ * How often one address may do what (per route). The scores, the notes of their runs, the claims of a guest's
+ * scores and the visits are counted twice (routes.js): for the browser that sends them, under `<route>/browser`
+ * (a page that names none counts as one browser for its address), then for the address — far more widely: a
+ * class of thirty on its school's one address, each with a game a minute, all gets through.
+ */
 export const LIMITS = {
-  scores: [[8, 60_000], [90, 3600_000]], // a climb takes minutes, a game at a booth less than one
-  run: [[30, 60_000], [400, 3600_000]], // a note for each start (the start plate of the climb is left often)
-  visit: [[10, 60_000], [60, 3600_000]],
+  scores: [[60, 60_000], [2400, 3600_000]], // (a class: thirty games a minute, more in a burst, for an hour)
+  'scores/browser': [[8, 60_000], [90, 3600_000]], // a climb takes minutes, a game at a booth less than one
+  run: [[120, 60_000], [4800, 3600_000]],
+  'run/browser': [[30, 60_000], [400, 3600_000]], // a note for each start (the start plate of the climb is left often)
+  claim: [[60, 60_000], [600, 3600_000]],
+  'claim/browser': [[4, 60_000], [20, 3600_000]], // the scores of a guest who has just made an account, handed in at once
+  visit: [[60, 60_000], [600, 3600_000]], // (a class opens the game in the same minute)
+  'visit/browser': [[10, 60_000], [60, 3600_000]],
   door: [[120, 60_000], [2400, 3600_000]], // which room: asked when a page opens, changes room or is turned away (a school shares one address)
   checkout: [[12, 60_000], [60, 3600_000]], // a payment page asked for (a few bids in a row are not a flood)
   portal: [[6, 60_000], [30, 3600_000]], // the page where a subscription is looked after

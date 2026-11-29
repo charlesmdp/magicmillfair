@@ -466,5 +466,5 @@ export function botRun(now = 0, o = {}, onStep = null) {
 
 /** The least a run can take, m: from the start to each core and gate in their order, as the crow flies. */
 export const SHORTEST = (() => { const way = [SAVES[0], SAVES[1], CORES[0], SAVES[2], SAVES[3], CORES[1], SAVES[4], CORES[2], DOOR]; let d = 0; for (let i = 1; i < way.length; i++) d += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); return d; })();
-/** Its board of scores (server/scores.js): the time from the first step to the door, the seconds of each time caught added. */
-export const BOARD = { order: 'asc', min: 20_000, max: 1800_000 };
+/** Its board of scores (server/scores.js): the time from the first step to the door, the seconds of each time caught added — never under the shortest way, at a run (SHORTEST at 5.2 m/s: 27 s). */
+export const BOARD = { order: 'asc', min: 26_000, max: 1800_000 };

@@ -28,7 +28,7 @@ import * as R from '../src/world/zones/games/under/rules.js';
 import * as W from '../src/world/zones/games/under/wire.js';
 import * as SR from '../src/world/zones/games/under/search.js';
 import * as SC from '../src/world/zones/games/under/score.js';
-import { BOARDS as SERVER_BOARDS } from '../server/scores.js';
+import { BOARDS as SERVER_BOARDS, beyondBots, cleanScore } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { PAGES, SIGNS, ABILITIES, REGIONS, SCREEN, MAP, lineWidth, LINE_PX } from '../src/world/zones/games/under/rooms.js';
 
@@ -464,8 +464,8 @@ if (opt.full) {
   let fastest = { pace: Infinity, k: 0, time: 0 };
   bot.finds.forEach((f, i) => { if (f.time / (i + 1) < fastest.pace) fastest = { pace: f.time / (i + 1), k: i + 1, time: f.time }; });
   const last = bot.finds[bot.finds.length - 1], score = SC.scoreOf(bot.finds.length, last.time), B = SERVER_BOARDS.under;
-  check(`the cave's own bot plays a fresh cave from A1 to the switch on the real rules — ${bot.finds.length} found, the switch at ${hms(bot.endTime ?? 0)} of the cave's clock, ${bot.slips} slips, ${bot.waits} waits for a jet's or the crusher's window; its fastest pace ${fastest.pace.toFixed(2)} s a find (find no. ${fastest.k} at ${fastest.time.toFixed(1)} s), its score (${SC.formatScore(score)}) within the bounds of the board, as server/scores.js has it`, bot.ended && bot.endTime !== null && bot.finds.length >= 98 && B && score >= B.min && score <= B.max, { found: bot.finds.length, switchAt: bot.endTime && hms(bot.endTime), lastFind: hms(last.time), slips: bot.slips, waits: bot.waits, missed: bot.missed, score, stopped: bot.stuck });
-  console.log(`      the bot's pace, for the server's line (spec §13, ⚑ not added): refuse secs < found × ${(fastest.pace / 2).toFixed(2)} (half its fastest pace, as §13 has it); over its whole route it took ${(last.time / bot.finds.length).toFixed(2)} s a find`);
+  check(`the cave's own bot plays a fresh cave from A1 to the switch on the real rules — ${bot.finds.length} found, the switch at ${hms(bot.endTime ?? 0)} of the cave's clock, ${bot.slips} slips, ${bot.waits} waits for a jet's or the crusher's window; its fastest pace ${fastest.pace.toFixed(2)} s a find (find no. ${fastest.k} at ${fastest.time.toFixed(1)} s), its score (${SC.formatScore(score)}) within the bounds of the board, as server/scores.js has it, and believed there as it is (the pace of its finds)`, bot.ended && bot.endTime !== null && bot.finds.length >= 98 && B && score >= B.min && score <= B.max && !!cleanScore({ board: 'under', name: 'Bot', score }) && beyondBots(null, 'under', 'Bot', score) === '' && B.pace?.least <= (fastest.pace / 2) * 1000, { found: bot.finds.length, switchAt: bot.endTime && hms(bot.endTime), lastFind: hms(last.time), slips: bot.slips, waits: bot.waits, missed: bot.missed, score, stopped: bot.stuck });
+  console.log(`      the bot's pace, for the server's line (spec §13; server/scores.js, \`pace\`): refuse secs < found × ${(fastest.pace / 2).toFixed(2)} (half its fastest pace, as §13 has it); over its whole route it took ${(last.time / bot.finds.length).toFixed(2)} s a find (quicker than that: for the owner to look at)`);
 }
 {
   // the score (§13, §16.1.10): packed and read back; the board's line as the server has it; its name in the catalog

@@ -201,8 +201,9 @@ behind, towards the beach; the comb over one's head is hidden, those below are d
 a hole.
 
 The bot holds 61 to 75 s over the twelve seeds of the checks; who stands still is in the sea in 6.5 s. A run
-has an end whatever one does: the bees have landed on every cell by 76 s. For the game's boards:
-`hive: { order: 'desc', min: 6000, max: 90_000 }`.
+has an end whatever one does: the bees have landed on every cell by 76 s, and one is in the sea by 81 s at the
+very latest. For the game's boards: `hive: { order: 'desc', min: 6000, max: 81_000 }` (a run held longer than
+the bot's best, 74.8 s, waits for the owner).
 
 What it does not do: the broken cells are each player's own — another visitor is seen running on whole combs
 and falling through solid wax, and friends do not break each other's cells (reading the place of the other
@@ -403,8 +404,10 @@ tools/golf-test.mjs` prints what they score):
 - the **clumsy** one (4° and nine hundredths, looks less closely): **29 to 46, mean 40.4**; it finishes 8.5
   holes of 9 within the nine strokes.
 
-For the game's boards: `golf: { order: 'asc', min: 9000, max: 81999, unit: 'strokes' }` (nine holes in one at
-least — none can be, but nothing below it could ever be —, nine strokes on all nine at most).
+For the game's boards: `golf: { order: 'asc', min: 18_000, max: 81999, unit: 'strokes' }` (two strokes a hole at
+least — no stroke plays a hole in one go —, nine strokes on all nine at most); the server also wants the seconds
+of a round to be no fewer than its rules wait (24 s), and a round better than the perfect one's (20 strokes in
+81 s) waits for the owner (`fast`, see the boards' notes in `server/scores.js`).
 
 What nobody knows yet: **no person has played these holes** — everything above is bots and pictures. The
 gauge's feel at 11 m, whether the stages read as a plan or as a wall one runs into, whether the camera's lift
