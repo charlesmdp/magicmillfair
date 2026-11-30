@@ -160,7 +160,8 @@ export class Shop {
 
   /**
    * The holder of a place says what to show there (`screen`: a sky village's — the picture of its site, for its
-   * computer; the one sent before stays without it). Resolves to null, or to what is wrong.
+   * computer; the one sent before stays without it, as long as the site is the same one: the server lets go of the
+   * picture of a site that is no longer the village's). Resolves to null, or to what is wrong.
    */
   async fill(slot, { title, subtitle, url, logo, screen }, key) {
     const res = await ask('api/sponsor', { method: 'POST', key, body: { slot, device: deviceId(), title, subtitle, url, ...(logo ? { logo } : { keepLogo: true }), ...(screen && { screen }) } });
@@ -323,17 +324,18 @@ async function screenBlob(blob, top) {
 
 /**
  * A picture of their site the sponsor chose for the computer of their sky village — or the one their site shares, as
- * screenFile made it —, as the server is sent it: base64, or null. One this browser has made already (the size of the
- * screen, light enough) goes as it is.
+ * screenFile made it —, as the server is sent it: base64, or null. One this browser made itself (screenFile's: known
+ * by what it is called, what it weighs and when it was made) goes as it is; anything chosen by hand is drawn again,
+ * whatever its size — only its pixels leave this browser, never what a file says of who made it, or where.
  */
 export async function screenData(file) {
   if (!file || !KINDS.test(file.type) || file.size > 12_000_000) return null;
-  if (/^image\/(jpeg|webp)$/.test(file.type) && file.size <= SCREEN.most) {
-    try { const b = await createImageBitmap(file), same = b.width === SCREEN.w && b.height === SCREEN.h; b.close?.(); if (same) return await base64Of(file); } catch { return null; }
-  }
+  if (MADE.has(madeMark(file)) && file.size <= SCREEN.most) return base64Of(file);
   const made = await screenBlob(file, true);
   return made ? base64Of(made) : null;
 }
+/** The pictures screenFile made in this page — each by its name, weight, kind and moment: a form hands back a File that may not be the very object it was given. */
+const MADE = new Set(), madeMark = (file) => `${file.name}|${file.size}|${file.type}|${file.lastModified}`;
 
 /**
  * The picture a sponsor's site shares, as the server relayed its bytes ({ type, data: base64 }: server/peek.js), made
@@ -343,7 +345,10 @@ export async function screenFile(shot) {
   if (!shot || typeof shot.data !== 'string' || !KINDS.test(shot.type || '') || shot.data.length > 900_000) return null;
   try {
     const made = await screenBlob(new Blob([Uint8Array.from(atob(shot.data), (c) => c.charCodeAt(0))], { type: shot.type }), false);
-    return made ? new File([made], `top-of-your-site.${made.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: made.type }) : null;
+    if (!made) return null;
+    const file = new File([made], `top-of-your-site.${made.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: made.type });
+    MADE.add(madeMark(file));
+    return file;
   } catch { return null; }
 }
 

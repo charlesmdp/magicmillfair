@@ -338,6 +338,9 @@
       // (how many times its site was opened from the game: counted for a place that has a site)
       const clicks = s.url ? `${(s.clicks || 0).toLocaleString('en-US')} click${s.clicks === 1 ? '' : 's'} on its site` : '';
       const row = item(title, [s.subtitle, s.url, clicks, paid(s), `since ${when(s.at)}`].filter(Boolean).join(' · '), button('Edit', 'ghost small', () => editSponsor(id, s)), ...down(id, s));
+      // (a sky village: the picture of its site, as its computer shows it to whoever arrives — in sight here like the
+      // rest of what a sponsor shows; a click opens it whole)
+      if (s.screen) { const a = el('a', 'shot'), img = el('img'); a.href = s.screen; a.target = '_blank'; a.rel = 'noopener'; a.title = 'The picture on its computer — open it whole'; img.alt = 'The picture on its computer'; img.loading = 'lazy'; img.src = s.screen; a.append(img); row.prepend(a); }
       if (s.logo) { const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = s.logo; row.prepend(img); }
       (plaque ? done : live).append(row);
     }
@@ -374,6 +377,9 @@
     $('sponsor-edit-site-row').hidden = plaque; // (a plaque never carries a link)
     $('sponsor-edit-logo-row').hidden = village; // (a village sign shows no picture)
     $('sponsor-edit-logo').value = '';
+    // (a village whose computer shows a picture of its site: it can be taken off — the page the fair draws comes back)
+    $('sponsor-edit-screen-row').hidden = !(village && s.screen);
+    $('sponsor-edit-screen-off').checked = false;
     $('sponsor-edit-error').hidden = true;
     $('sponsor-edit-save').disabled = false;
     d.showModal();
@@ -397,7 +403,7 @@
     if (!editing) return;
     // (everything is read now, before the picture is made small: what is sent is what the dialog said when Save was pressed)
     const d = $('sponsor-edit'), { id, was, n } = editing, err = $('sponsor-edit-error'), save = $('sponsor-edit-save'), file = id.startsWith('village:') ? null : $('sponsor-edit-logo').files[0];
-    const set = { title: $('sponsor-edit-name').value.trim(), subtitle: $('sponsor-edit-line').value.trim(), ...(!id.startsWith('plaque:') && { url: $('sponsor-edit-site').value.trim() }) };
+    const set = { title: $('sponsor-edit-name').value.trim(), subtitle: $('sponsor-edit-line').value.trim(), ...(!id.startsWith('plaque:') && { url: $('sponsor-edit-site').value.trim() }), ...(!$('sponsor-edit-screen-row').hidden && $('sponsor-edit-screen-off').checked && { screen: false }) };
     const still = () => d.open && editing?.n === n; // (closed, or opened on another place meanwhile: this save is forgotten)
     save.disabled = true;
     err.hidden = true;

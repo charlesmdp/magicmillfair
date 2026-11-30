@@ -1059,9 +1059,15 @@ picture of your site (its top)*): *Fill it in from my site* brings the one the s
 AVIF of 600 KB at the most, fetched in the same six seconds as the icon), or the sponsor chooses one from their own
 computer; either way **the browser** redraws it for the screen (`screenData`, `screenFile` in `src/net/Shop.js`:
 1024 × 576, a WebP or a JPEG under 88 KB — a picture of a whole page keeps its top, the one a site shares is kept
-whole) and only those pixels are sent. The server keeps it as it keeps a logo, under a name of its own
+whole) and only those pixels are sent (a file chosen by hand is always drawn again, whatever its size: nothing a
+file says of who made it leaves the browser). The server keeps it as it keeps a logo, under a name of its own
 (`screen:<slot>`, served by `GET /api/logo?slot=…&of=screen`; `screen` in what `/api/shop` says of the village),
-shown at once, kept when its holder writes again without one, gone with the place. Without a picture the screen
+shown at once, kept when its holder writes again without one — **as long as the site is the same one**: the day the
+village's site becomes another (or none) and no picture of that one comes with it, the server lets go of the picture
+(the picture of one site is never shown under the address of another) —, gone with the place. Like everything a
+sponsor shows it is in sight in the back office (`/admin#sponsors`: beside the logo, a click opens it whole), and
+*Edit* can **take it off** there (`screen: false` in `POST /api/sponsors`, and in `POST /api/sponsor` for its
+holder). Without a picture the screen
 shows a page the fair draws: the name of the village on its colour, its logo, its line, its address. Stepping up
 to the desk offers **Open acme.com on its computer**: the site in a new tab, counted for its holder as at its sign.
 The desk is made when a village first has a site (one small mesh and a quad; its screen painted within 150 m, its
@@ -1723,7 +1729,8 @@ notebook, the one object that every purchase, every score, every door of a room 
 for. A stranger needs no account to send it something, so what they send must cost it little, and nothing it
 reads may take long:
 - **a body is read no further than its path allows**, and before anything else: 4,096 letters for most calls,
-  180,000 for what a sponsor sends (its picture with it: the form keeps that under 90 KB), 262,144 for
+  250,000 for what a sponsor sends (its pictures with it — a logo and, for a sky village, the picture of its
+  site: the form keeps each under 90 KB), 262,144 for
   Stripe, 400,000 for a score (the log of a long game), 48,000 for the owner's e-mails. A body that says
   (Content-Length) it is longer than that many letters can be — three bytes a letter at the most — is
   answered 413 at once, unread; one that does not say is read as it comes and let go of beyond that; then, as

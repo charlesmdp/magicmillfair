@@ -1458,9 +1458,9 @@ try {
     await take();
     const villageForm = await form();
     const villageShut = await shut();
-    check('a sky village for sale, bought from the window of the villages: its card — one of fifty, the name of its buyer on the map, a place online for a team, private if they like, for good — and its button leads to the form',
+    check('a sky village for sale, bought from the window of the villages: its card — one of fifty, the name of its buyer on the map, a place online for a team, private if they like, for good — and its button leads to the form: its name, its line, its site, its logo — and a picture of its site, for its computer',
       /^Buy it · \$\d+$/.test(chosen.label) && village?.eyebrow === `${chosen.name} · a village in the sky · 1 of 50` && village.perks.join() === 'ONLY 50 EXIST,YOUR NAME ON THE MAP,A PLACE ONLINE FOR YOUR TEAM,PRIVATE IF YOU LIKE,LIFETIME,BACKLINK FROM A VIRAL GAME'
-      && village.tag === `${chosen.label.split('· ')[1]} · paid once · yours for good` && villageForm?.title === `Buy ${chosen.name} · ${chosen.label.split('· ')[1]}` && villageForm.fields === 4 && villageShut, JSON.stringify({ chosen, village, villageForm }));
+      && village.tag === `${chosen.label.split('· ')[1]} · paid once · yours for good` && villageForm?.title === `Buy ${chosen.name} · ${chosen.label.split('· ')[1]}` && villageForm.fields === 5 && /a picture of it for the computer/.test(villageForm.lead) && villageShut, JSON.stringify({ chosen, village, villageForm }));
     // the Jetpack Lite out of breath: the note says only that; the Jetpack is offered on its own, at the bottom of the
     // screen — its button opens the payment at once (here it only says which: nothing is sold) —, then not again for
     // five minutes; never to who has the Jetpack, never while a window is open, never while the shop is closed

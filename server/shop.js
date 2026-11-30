@@ -26,12 +26,14 @@
 //   POST   /api/sponsor   { slot, device, title, subtitle, url, logo, screen? }   the holder of a place says what to show
 //                                                      (screen: a sky village only — a picture of the top of its site,
 //                                                      for the computer one finds there on arriving: kept until another
-//                                                      comes, as the logo is with keepLogo)
+//                                                      comes, until `screen: false` lets go of it, or until its site
+//                                                      becomes another without a picture of that one)
 //   GET    /api/logo?slot=…                            the picture of a place (draft=1: the one awaiting approval;
 //                                                      of=screen: the picture of the site of a sky village)
 //   GET    /api/sponsors                               the administrator: every place, drafts included
 //   POST   /api/sponsors  { slot, approve } | { slot, set: { title, subtitle, url, logo, screen?, bg, paid } }   (bg: the colour of the panel, #rrggbb;
-//                                                      paid: what a sponsor entered by hand has paid, in cents — 0: not said)
+//                                                      paid: what a sponsor entered by hand has paid, in cents — 0: not said;
+//                                                      screen: false takes the picture of a village's site off its computer)
 //   DELETE /api/sponsors?slot=…                        the administrator frees a place
 //   GET    /api/tax  ·  POST /api/tax { on, code }      the owner: the VAT on each sale (Stripe Tax) → { on, code, refused }
 //   GET    /api/invoices?slot=…  ·  POST { send }       the owner: the invoices Stripe made of what a place was paid with; one sent again
@@ -110,6 +112,9 @@ export function cleanUrl(text) {
     return u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.') && u.href.length <= 200 ? u.href : '';
   } catch { return ''; }
 }
+
+/** The site a link leads to — its host, "www." aside —, '' for none: what tells one site from another. */
+const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
 
 /** A picture someone sent, as base64: { type, data } if it is a PNG, a JPEG or a WebP of a reasonable size; null otherwise. */
 export function cleanLogo(base64) {
@@ -643,6 +648,7 @@ async function publish(ctx, slots, id) {
   if (s.draft.logo > 0) { await ctx.store.put(`logo:${id}`, await ctx.store.get(`logo:${id}:draft`)); s.logo = s.draft.logo; }
   else if (s.draft.logo === 0) { await ctx.store.delete(`logo:${id}`); s.logo = 0; }
   if (s.draft.screen > 0) { await ctx.store.put(`screen:${id}`, await ctx.store.get(`screen:${id}:draft`)); s.screen = s.draft.screen; await ctx.store.delete(`screen:${id}:draft`); }
+  else if (s.draft.screen === 0) { await ctx.store.delete(`screen:${id}`); delete s.screen; } // (let go of: its computer shows the page the fair draws)
   Object.assign(s, { state: 'live', title: s.draft.title, subtitle: s.draft.subtitle, url: s.draft.url });
   await ctx.store.delete(`logo:${id}:draft`);
   s.draft = null;
@@ -900,7 +906,9 @@ export async function shopRoute(req, ctx) {
     if (!draft.title) return out(400, { error: 'A name is needed.' });
     if (!plaque && body.url && !draft.url) return out(400, { error: 'The link must start with https://' });
     // (a sky village: a picture of the top of its site too, for the computer one finds there on arriving — the same
-    // rules as a logo; looked at before anything is written. Kept until another comes)
+    // rules as a logo; looked at before anything is written. Kept until another comes — or until its holder lets go
+    // of it (`screen: false`), or its site becomes another without a picture of that one: the picture of one site is
+    // never shown under the address of another)
     const screen = id.startsWith('village:') && body.screen ? cleanLogo(body.screen) : null;
     if (id.startsWith('village:') && body.screen && !screen) return out(400, { error: SCREEN_REFUSED });
     if (body.logo) {
@@ -910,6 +918,7 @@ export async function shopRoute(req, ctx) {
       draft.logo = now;
     } else if (body.keepLogo && (s.draft?.logo || s.logo)) draft.logo = s.draft?.logo || -1; // (-1: the picture already shown stays)
     if (screen) { await ctx.store.put(`screen:${id}:draft`, screen); draft.screen = now; }
+    else if (s.screen > 0 && (body.screen === false || hostOf(draft.url) !== hostOf(s.url))) draft.screen = 0;
     s.draft = draft;
     // A sponsor is shown at once — the owner looks afterwards, and takes down what should not be there (the
     // page /admin). A plaque for a companion waits for the fair to have looked at it.
@@ -997,7 +1006,7 @@ export async function shopRoute(req, ctx) {
         // (a sky village — the one dressed as an example too —: the picture of its site, for its computer)
         const screen = id.startsWith('village:') && body.set.screen ? cleanLogo(body.set.screen) : null;
         if (id.startsWith('village:') && body.set.screen && !screen) return out(400, { error: SCREEN_REFUSED });
-        const was = body.was && typeof body.was === 'object' ? body.was : null, cur = slots[id];
+        const was = body.was && typeof body.was === 'object' ? body.was : null, cur = slots[id], siteWas = hostOf(cur?.url);
         if (was) {
           // (an edit is of the place as it was: if it changed hands, was let go, or its sponsor changed it meanwhile, nothing is written)
           if (!cur) return out(409, { error: 'This place has been let go since you opened it: nothing was changed.' });
@@ -1016,6 +1025,8 @@ export async function shopRoute(req, ctx) {
           s.logo = now;
         }
         if (screen) { await ctx.store.put(`screen:${id}`, screen); s.screen = now; }
+        // (taken off by the administrator — `screen: false` —, or its site is another now and no picture of that one came)
+        else if (s.screen > 0 && (body.set.screen === false || hostOf(url) !== siteWas)) { await ctx.store.delete(`screen:${id}`); delete s.screen; }
       } else {
         const s = slots[id];
         if (!s || !s.draft) return out(404, { error: 'Nothing awaits approval there.' });

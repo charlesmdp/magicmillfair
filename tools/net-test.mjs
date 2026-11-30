@@ -1798,15 +1798,40 @@ async function testShop({ port }) {
       // (a gondola is no village: the picture of a site sent with its words is not kept)
       await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_screen_car', payment_status: 'paid', subscription: null, customer: 'cus_screen_car', amount_total: 19900, metadata: { item: 'gondola:17', device: ivy, life: '1' } } } });
       const car = await ask('/api/sponsor', { slot: 'gondola:17', device: ivy, title: 'Acme Car', subtitle: '', url: 'https://acme.example/', screen: PNG }, '127.0.0.71'), carNow = json(await request(port, '/api/shop')).slots['gondola:17'];
+      // …a picture is of ONE site: its holder writes again with another site and no picture of it → the picture goes
+      // (the page the fair draws comes back), with one → that one is shown; the same site at another page, or with
+      // "www.", keeps it; `screen: false` lets go of it — the holder's word, or the administrator's —, and so does the
+      // administrator changing the site of the village dressed as an example
+      const shop1 = async (id = low) => json(await request(port, '/api/shop')).slots[id];
+      const moved = await fill({ url: 'https://rockets.example/' }), afterMove = await shop1(), oldPic = await request(port, withShot.screen);
+      const anew = await fill({ url: 'https://rockets.example/', screen: PNG }), withNew = await shop1();
+      const samePlace = await fill({ url: 'https://www.rockets.example/pricing' }), stillThere = await shop1();
+      const letGo = await fill({ url: 'https://www.rockets.example/pricing', screen: false }), bare = await shop1(), barePic = await request(port, withNew?.screen || '/api/logo?slot=none&of=screen');
+      const noSite = await fill({ url: 'https://www.rockets.example/pricing', screen: PNG }).then(() => fill({ url: '' })), siteless = await shop1();
+      const demoOff = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat', subtitle: 'Live chat', url: 'https://orka.chat', screen: false } }, admin), demoBare = await shop1('village:orka');
+      const demoBack = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat', subtitle: 'Live chat', url: 'https://www.orka.chat/pricing', screen: PNG } }, admin), demoSame = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat', subtitle: 'Live chat', url: 'https://orka.chat' } }, admin), demoKept = await shop1('village:orka');
+      const demoMoved = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat', subtitle: 'Live chat', url: 'https://another.example' } }, admin), demoGone = await shop1('village:orka');
+      check('a sky village: the picture on its computer is of one site — its holder writes again with another site and no picture: it goes (nothing is served under its old name); with a picture of the new one, that one is shown; the same site at another page, or with "www.", keeps it; "screen: false" lets go of it, the holder\'s word or the administrator\'s; a village left with no site keeps none; the administrator changing the site of the example lets go of its picture too',
+        moved.status === 200 && afterMove?.url === 'https://rockets.example/' && !('screen' in (afterMove || {})) && oldPic.status === 404
+        && anew.status === 200 && /of=screen/.test(withNew?.screen || '')
+        && samePlace.status === 200 && stillThere?.url === 'https://www.rockets.example/pricing' && stillThere.screen === withNew.screen
+        && letGo.status === 200 && !('screen' in (bare || {})) && bare.url === 'https://www.rockets.example/pricing' && !!bare.logo && barePic.status === 404
+        && noSite.status === 200 && siteless?.url === '' && !('screen' in siteless)
+        && demoOff.status === 200 && !('screen' in (demoBare || {})) && demoBare?.title === 'orka.chat'
+        && demoBack.status === 200 && demoSame.status === 200 && /of=screen/.test(demoKept?.screen || '') && demoKept.url === 'https://orka.chat/'
+        && demoMoved.status === 200 && demoGone?.url === 'https://another.example/' && !('screen' in demoGone),
+        [moved.status, afterMove, oldPic.status, anew.status, withNew, samePlace.status, stillThere, letGo.status, bare, barePic.status, noSite.status, siteless, demoOff.status, demoBare, demoBack.status, demoSame.status, demoKept, demoMoved.status, demoGone]);
+      // (…and it goes with the place: the village has one again when it is let go)
+      const lastShot = await fill({ url: 'https://acme.example/', screen: PNG }), last = await shop1();
       await request(port, `/api/sponsors?slot=${low}`, { method: 'DELETE', headers: admin });
-      const gone = withShot?.screen ? await request(port, withShot.screen) : null;
+      const gone = last?.screen ? await request(port, last.screen) : null;
       check('a sky village: the picture of its site, for its computer — sent as its logo is, shown at once under a name of its own (of=screen), kept when its holder writes again without one; what is no picture is refused and changes nothing; the village dressed as an example takes the administrator\'s; no other place keeps one; let go, the village loses it',
         !mine?.screen && shot.status === 200 && /^\/api\/logo\?slot=village%3A[a-z0-9-]+&of=screen&v=\d+$/.test(withShot?.screen || '') && withShot.screen !== withShot.logo && screenPic?.status === 200 && screenPic.headers['content-type'] === 'image/png' && /public/.test(screenPic.headers['cache-control'] || '')
         && again.status === 200 && kept?.screen === withShot.screen && kept.subtitle === 'Rockets, friendlier' && !!kept.logo
         && notOne.status === 400 && /picture of your site/.test(json(notOne)?.error || '') && after?.screen === withShot.screen && after.subtitle === 'Rockets, friendlier'
         && demoShot.status === 200 && /of=screen/.test(demoNow?.screen || '')
         && car.status === 200 && carNow?.state === 'live' && !('screen' in (carNow || {}))
-        && gone?.status === 404,
+        && lastShot.status === 200 && /of=screen/.test(last?.screen || '') && gone?.status === 404,
         [mine?.screen, shot.status, withShot, screenPic?.status, again.status, kept, notOne.status, json(notOne), demoShot.status, demoNow, car.status, carNow, gone?.status]);
       await request(port, '/api/sponsors?slot=gondola:17', { method: 'DELETE', headers: admin });
     }

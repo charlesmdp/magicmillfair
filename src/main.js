@@ -1258,7 +1258,7 @@ async function boot() {
       // (what awaits approval is painted where it would go for the administrator, who has to see it to say yes
       // or no — and for the holder of a plaque, who sees theirs as it will be)
       const d = (who.admin && !place.village && pending[id]?.draft) || (place.plaque && view?.mine && view.draft) || null;
-      const key = d ? `?${d.title}|${d.subtitle}|${d.logo}|${d.keep ? 1 : 0}` : live ? `${view.title}|${view.subtitle}|${view.logo}|${view.bg || ''}|${view.url ? view.clicks || 0 : ''}|${view.screen || ''}` : view && (place.plaque || place.village) ? `taken${view.mine ? '!' : ''}` : '';
+      const key = d ? `?${d.title}|${d.subtitle}|${d.logo}|${d.keep ? 1 : 0}` : live ? `${view.title}|${view.subtitle}|${view.logo}|${view.bg || ''}|${view.url || ''}|${view.url ? view.clicks || 0 : ''}|${view.screen || ''}` : view && (place.plaque || place.village) ? `taken${view.mine ? '!' : ''}` : '';
       if ((shown.get(id) || '') === key) continue;
       shown.set(id, key);
       if (d) place.set({ title: d.title, subtitle: d.subtitle, url: d.url, bg: view?.bg || '', pending: true, logo: d.logo ? await loadImage(who.admin ? d.logo : ownDraft(d.logo), who.admin ? who.key : '') : d.keep && live ? await loadImage(view.logo) : null });
@@ -1343,9 +1343,9 @@ async function boot() {
           : byHand ? 'What you save is shown to everyone at once. The colour behind it is yours to choose.' : 'It is shown at once, to everyone. Keep it short — it is painted on a sign — and fit for a fair: what is not is taken down.', [
         { key: 'title', label: isPlaque ? 'Their name (22 letters at most)' : isVillage ? 'Its name (22 letters at most)' : 'Your name (28 letters at most)', value: was.title || '', max: isVillage || isPlaque ? 22 : 28 },
         { key: 'subtitle', label: isPlaque ? 'A few words (40 letters at most) — "Still steals socks", or "2009–2024, he loved the sea"' : isVillage ? 'A line under it (34 letters at most)' : 'A line under it (40 letters at most)', value: was.subtitle || '', max: isVillage ? 34 : 40 },
-        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40, shot: isVillage }) }]),
+        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40, shot: isVillage, shows: view.screen ? view.url : '' }) }]),
         { key: 'logo', label: isPlaque ? 'Their picture (PNG, JPEG or WebP) — leave empty to keep the one you sent' : 'Your logo (PNG, JPEG or WebP) — leave empty to keep the one you sent', type: 'file' },
-        ...(isVillage ? [SCREEN_FIELD(view.screen ? 'leave empty to keep the one it shows' : 'optional')] : []),
+        ...(isVillage ? [SCREEN_FIELD(view.screen ? 'leave empty to keep the one it shows (it goes if your site becomes another)' : 'optional')] : []),
         ...(byHand && !isVillage && !isPlaque ? [{ key: 'bg', label: 'The colour of the panel behind it', type: 'color', value: view.bg || '#fbf7ec' }] : []),
         // (a sponsor who paid some other way: what they paid ranks them on the wall of thanks)
         ...(byHand && !isPlaque && !view.pays?.monthly && !view.bid ? [{ key: 'paid', label: 'What they paid, in dollars — for the wall of thanks (empty: not said)', value: pending[id]?.paid ? String(pending[id].paid / 100) : '', max: 9 }] : []),
@@ -1373,7 +1373,9 @@ async function boot() {
   const FOUND_IN = { 'og:site_name': 'from its name', 'og:title': 'from its title', title: 'from its title', address: 'from its address', description: 'from its description', 'og:description': 'from its description', 'apple-touch-icon': 'its touch icon', icon: 'its icon', 'og:image': 'the picture it shares', 'twitter:image': 'the picture it shares', 'favicon.ico': 'its favicon' };
   /** What was typed for the address of a site, as an address: "acme.com" is https://acme.com ('' when it is none). */
   const siteAddress = (typed) => { const t = String(typed || '').trim().replace(/^http:\/\//i, 'https://'); return !t || /\s/.test(t) ? '' : /^https:\/\//i.test(t) ? t : /^[^/:@]+\.[^/:@]+/.test(t) && !/^[a-z][a-z0-9+.-]*:/i.test(t) ? `https://${t}` : ''; };
-  const fromSite = ({ name = 28, line = 40, logo = true, enter = false, shot = false } = {}) => ({
+  // (`shows`: the site whose picture a village's computer shows now, '' for none — that picture stays while the site
+  // is the same one, and goes with it otherwise: the note says which)
+  const fromSite = ({ name = 28, line = 40, logo = true, enter = false, shot = false, shows = '' } = {}) => ({
     label: 'Fill it in from my site', busy: 'Reading your site…', enter,
     hint: `One press, and the fair reads ${((r) => `${r.slice(0, -1).join(', ')} and ${r[r.length - 1]}`)(['your name', 'a line', logo && 'your icon', shot && 'the picture it shares'].filter(Boolean))} from your site. Everything stays yours to change.`,
     run: async (typed) => {
@@ -1387,7 +1389,7 @@ async function boot() {
       return {
         value: got.url || url, values: { title: got.name, subtitle: got.line }, files: { logo: file, ...(shot && { screen }) },
         from: { title: FOUND_IN[got.from?.name] || 'from your site', subtitle: FOUND_IN[got.from?.line] || 'from your site', logo: FOUND_IN[got.from?.icon] || 'from your site', screen: FOUND_IN[got.from?.shot] || 'from your site' },
-        say: `${has.length ? `Read on ${host}: ${has.length > 2 ? `${has.slice(0, -1).join(', ')} and ${has[has.length - 1]}` : has.join(' and ')}.` : `Nothing to read on ${host}.`}${logo && !file ? ' No usable icon found: upload yours.' : ''}${shot && !screen ? ' No picture shared: its computer shows your logo and your address — or upload a picture of your site.' : ''}${has.length ? ' Change whatever you like — nothing is saved yet.' : ' Fill it in by hand.'}`,
+        say: `${has.length ? `Read on ${host}: ${has.length > 2 ? `${has.slice(0, -1).join(', ')} and ${has[has.length - 1]}` : has.join(' and ')}.` : `Nothing to read on ${host}.`}${logo && !file ? ' No usable icon found: upload yours.' : ''}${shot && !screen ? (shows && siteWords(shows).toLowerCase() === siteWords(got.url || url).toLowerCase() ? ' No picture shared: its computer keeps the one it shows — or upload another.' : ' No picture shared: its computer shows your logo and your address — or upload a picture of your site.') : ''}${has.length ? ' Change whatever you like — nothing is saved yet.' : ' Fill it in by hand.'}`,
       };
     },
   });
@@ -2015,7 +2017,7 @@ async function boot() {
     const id = `village:${v.id}`;
     if (!forSale(v)) { hud.note(`${v.name} is not for sale.`, 5000); return; }
     if (!(await sponsorPitch('village', { price: money(v.life), name: v.name, of: sky.villages.length }))) return;
-    const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`, formWords('it', { asks: 'Its name (on its sign and over the map), a line under it, your logo and a link to your site' }), sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
+    const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`, formWords('it', { asks: 'Its name (on its sign and over the map), a line under it, your logo, a link to your site and a picture of it for the computer that greets whoever arrives' }), sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     // (who may come: anybody, or those who have its password — asked before the payment, kept with what it shows)
     const gate = await gateAtPurchase(v);

@@ -780,7 +780,9 @@ export class SkyZone {
     // and if it cannot be had, the page the fair draws)
     if (v.screen !== d.wanted) {
       d.wanted = v.screen; d.picture = null;
-      if (v.screen) loadImage(v.screen).then((img) => { if (img && d.wanted === v.screen && !d.gone) { d.picture = img; d.stale = true; } });
+      // (the address asked for is kept: a late answer for a picture replaced since, or for a holder gone since, is not painted)
+      const want = v.screen;
+      if (want) loadImage(want).then((img) => { if (img && d.wanted === want && !d.gone) { d.picture = img; d.stale = true; } });
     }
     ctx.save();
     ctx.scale(k, k);
