@@ -455,7 +455,7 @@ eleventh medallion: the **mushroom cloud**, of light too, for those who found ev
   the light one, three tenths of a second — three metres or so — once every fifteen seconds), eighteen **hats** (crown, wizard hat, top hat, cowboy hat, straw hat,
   cap, beanie, pirate hat, Viking helmet, chef's hat, a cap whose propeller turns, party hat — and a halo that
   floats over the head and glows, a jester's hat with a bell on each of its three tails, antlers of ten points,
-  a sombrero wider than the shoulders, a graduation cap with its gold tassel, a traffic cone), eighteen **paint jobs** drawn by the
+  a sombrero wider than the shoulders, a graduation cap with its gold tassel, a traffic cone), twenty-two **paint jobs** drawn by the
   material of the robot itself (gold plating: facets and gold dust that glitters; chrome: a mirror with the
   sky, the horizon and the grass in it; an atomic glow: a dark shell with green veins that breathe; candy
   paint: lacquered stripes in five flavours, turning slowly; galaxy: a night sky with nebulas that drift and
@@ -467,7 +467,10 @@ eleventh medallion: the **mushroom cloud**, of light too, for those who found ev
   running along them, lamps that blink; deep frost: blocks of blue ice, snow on what faces the sky; the last
   sunset: a sky from the first stars down to the embers, the sun going into the sea on the chest; tiger;
   woodland camouflage with a star stencilled on the chest; a rust bucket: old paint that flakes, rust, rivets
-  that weep) and a
+  that weep; polka dots: cream dots in staggered rows on the red of the fair's awning; a chequered flag: black and
+  white squares of eight centimetres; the last cow: white, black patches, a pink muzzle; a blueprint: a fine grid and
+  a bolder one in white on blue, and a circle with its centre lines on the chest — these last four, like the circuit
+  board, are drawn flat on each face of the body: `pFlat` in `SurfaceMaterial.js`) and a
   **box of fireworks** (V: a rocket goes up and bursts). The four **trails** (stardust, confetti, bubbles,
   fallout) are no longer sold: whoever bought one keeps it, wears it, and still finds it in their shop.
   Everybody sees what you wear and leave behind you; none of it helps at the games. The first shelf is the
@@ -486,7 +489,7 @@ eleventh medallion: the **mushroom cloud**, of light too, for those who found ev
   the twenty-four hours that follow a first visit (the shop tags it *Free today* and says how long is
   left; a line in the chat says so on the first visit). After that, pressing jump in the air says — kindly, at the bottom of
   the screen — that everybody gets a free jetpack for 24 hours and that this day is over, with the three ways to keep flying
-  and their prices (the Jetpack Lite, $5; the Jetpack, $30; the Game Pass, $19 a month, which gives the light one): the line
+  and their prices (the Jetpack Lite, $5; the Jetpack, $30; the Game Pass, $19 a month, which comes with the Jetpack): the line
   carries a **See them in the shop** button that opens the item shop.
 - **Four sizes**: Settings → *Your robot* asks for a size next to the colour — *Pocket* (a tenth smaller),
   *Classic* (everybody's), *Jumbo* (a tenth bigger) or *Titan* (a fifth bigger). Everybody around sees it. The
@@ -534,11 +537,11 @@ fireworks: the item shop says so and lets everything be put on. With a key, the 
 
 | What | Price | |
 |---|---|---|
-| **The Game Pass**: every hat, the light jetpack, four sizes, two more rows of colours | $19 a month — the one thing sold by the month | the first shelf of the item shop (O) |
+| **The Game Pass**: every hat, every rare paint job (nine), the jetpack, four sizes, two more rows of colours | $19 a month — the one thing sold by the month | the first shelf of the item shop (O) |
 | The jetpack | $30, once | the item shop |
 | The light jetpack (a small tank, one go every fifteen seconds; free for the first day) | $5, once | the item shop |
 | A hat (each of the eighteen) | $9.99, once | the item shop |
-| A paint job: gold plating, holographic, marble and gold, galaxy, chrome, tuxedo, meltdown, plasma, circuit board, atomic glow, mirror ball, deep frost, last sunset, candy paint, tiger, camouflage, hazard stripes, rust bucket | $19, $18, $17, $16, $15, $15, $14, $13, $13, $12, $12, $12, $11, $9, $9, $8, $7, $7, once | the item shop |
+| A paint job: gold plating, holographic, marble and gold, galaxy, chrome, tuxedo, meltdown, plasma, circuit board, atomic glow, mirror ball, deep frost, last sunset — and the nine of the *rare* shelf, which the Game Pass lends: candy paint, tiger, last cow, blueprint, camouflage, polka dots, chequered flag, hazard stripes, rust bucket | $19, $18, $17, $16, $15, $15, $14, $13, $13, $12, $12, $12, $11 — $9, $9, $9, $9, $8, $8, $8, $7, $7, once | the item shop |
 | The box of fireworks (never empty) | $15, once | the item shop |
 | The sponsor's panel over the board of a game (fourteen of them) | an auction, from $1 (see below) | step up to the board ("Sponsor this game · from $1"), or the shelf *Sponsor a game* of the item shop |
 | The backdrop of the shooting gallery | $699, once, for good | at the counter side of Bullseye Alley |
@@ -582,9 +585,13 @@ fair a few cents), and the rules of the auction are three lines of `server/catal
 
 **The Game Pass** is a subscription ($19 a month, `PASS` in `server/items.js`: the price, the lines of the
 card and its last words — *Atomic Oasis is not made by a multinational, but by a guy on a couch*). For as
-long as it runs, its holder wears every hat of the shop (the cards say *With your pass*; a hat that is
-bought stays after the pass), flies with the light jetpack, picks the size of the robot among four, and its colour
-among thirty-two instead of sixteen. One line of the card is a promise: the weather of where
+long as it runs, its holder wears every hat of the shop and every paint job of the *rare* shelf — nine of them:
+candy paint, hazard stripes, tiger, camouflage, rust bucket, polka dots, chequered flag, last cow, blueprint — (the
+cards say *With your pass*; what is bought stays after the pass), flies with the jetpack — the real one: a second
+and a half of thrust —, picks the size of the robot among four, and its colour among thirty-two instead of sixteen.
+What it lends is one function, `passGives` in `server/items.js` — every `hat:`, the two jetpacks, every paint whose
+`rarity` is `'rare'`: a rare paint added later comes with the pass by itself — read by the shop of the game (what is
+*lent*) and by the server (`server/wardrobe.js`: what the others may see a visitor wear). One line of the card is a promise: the weather of where
 one lives, with its day and its night, is to come. Its banner, at the top of the shop, says *What is inside* without being
 opened: the five, in a few words each (`PASS.summary`) — two columns beside its ticket, a word more under
 each; a column of five on a phone. The card of the shop then reads *Look after it, or stop

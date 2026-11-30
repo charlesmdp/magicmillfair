@@ -104,8 +104,8 @@ try {
   const shelves = await page.evaluate(() => ({ titles: [...document.querySelectorAll('.shop .shelf h3')].map((h) => h.textContent), cards: document.querySelectorAll('.shop .card').length, hats: document.querySelectorAll('.shop .card[data-item^="hat:"]').length, paints: document.querySelectorAll('.shop .card[data-item^="paint:"]').length, mode: document.querySelector('.shop .mode').textContent }));
   const crown = await card('hat:crown'), jet = await card('jetpack'), lite = await card('jetlite'), gold = await card('paint:gold'), bubbles = await card('trail:bubbles'), lava = await card('paint:lava'), fire = await card('fireworks'), tuxedo = await card('paint:tuxedo'), cone = await card('hat:cone');
   const device = await page.evaluate(() => localStorage.getItem('mmf.device'));
-  check('the item shop: its own icon, shelves of cards with a picture and a price — two jetpacks ($30, $5), eighteen hats, eighteen paints, fireworks; the trails are no longer sold: nobody who has not bought one sees them',
-    shelves.titles.join() === 'Game Pass,Gear,Paint jobs,Just for fun,Hats,Sponsor a game' && shelves.cards >= 41 && shelves.hats === 18 && shelves.paints === 18 && /Test mode/.test(shelves.mode) && crown?.tag === '$9.99' && crown.picture && /legendary/.test(crown.cls)
+  check('the item shop: its own icon, shelves of cards with a picture and a price — two jetpacks ($30, $5), eighteen hats, twenty-two paints, fireworks; the trails are no longer sold: nobody who has not bought one sees them',
+    shelves.titles.join() === 'Game Pass,Gear,Paint jobs,Just for fun,Hats,Sponsor a game' && shelves.cards >= 41 && shelves.hats === 18 && shelves.paints === 22 && /Test mode/.test(shelves.mode) && crown?.tag === '$9.99' && crown.picture && /legendary/.test(crown.cls)
     && jet?.tag === '$30' && lite?.tag === 'Free today' && gold?.tag === '$19' && !bubbles && lava?.tag === '$14' && lava.picture && fire?.tag === '$15' // (the light jetpack: a taste of it on the first day)
     && tuxedo?.tag === '$15' && tuxedo.picture && /epic/.test(tuxedo.cls) && cone?.tag === '$9.99' && cone.picture, // (…and those that came after the first dozen and the first nine)
     JSON.stringify({ shelves, crown, jet, lite, gold, bubbles, lava, fire, tuxedo, cone }));
@@ -760,7 +760,7 @@ try {
     await Promise.all([p3.waitForURL('https://checkout.stripe.test/**', { timeout: 20000 }), p3.click('.shop .detail .acts .buy')]);
     const form3 = asked[0];
     check('the Game Pass has its own shelf, and its banner says what is inside without being opened — five lines, each in sight, none cut off —; opened: what it gives, a word from who makes the game, $19 a month — paid on Stripe as a subscription',
-      inside3.shown && inside3.head === 'What is inside' && inside3.lines.length === 5 && inside3.lines.every((l) => l.seen && !l.cut) && phone3.length === 5 && phone3.every(Boolean) && inside3.lines.map((l) => l.what).join() === 'Every hat,The Jetpack Lite,Four sizes,16 more colours,Your own weather' && inside3.picked !== 'pass'
+      inside3.shown && inside3.head === 'What is inside' && inside3.lines.length === 5 && inside3.lines.every((l) => l.seen && !l.cut) && phone3.length === 5 && phone3.every(Boolean) && inside3.lines.map((l) => l.what).join(' | ') === 'Every hat | Every rare paint | The Jetpack | 4 sizes, 16 colours | Your own weather' && inside3.picked !== 'pass'
       && tag0 === '$19 a month' && liteTag === 'Free today' && offer3.acts.join() === 'Get the pass · $19 a month' && offer3.perks === 5 && /guy on a couch/.test(offer3.why)
       && form3?.get('mode') === 'subscription' && form3.get('line_items[0][price_data][unit_amount]') === '1900' && form3.get('line_items[0][price_data][recurring][interval]') === 'month' && form3.get('metadata[item]') === 'pass' && form3.get('metadata[device]') === dev3,
       JSON.stringify({ inside3, phone3, tag0, liteTag, offer3, form: form3?.toString().slice(0, 220) }));
@@ -784,9 +784,9 @@ try {
     const passTag = await card3('pass'), held3 = await pick3('pass');
     await p3.keyboard.press('Escape');
     await frames3(4);
-    const with3 = await p3.evaluate(() => { const a = window.__mmf; return { color: a.me.colorIndex, size: a.me.size, hat: a.me.look.hat, lite: a.shop.lent('jetlite'), pass: a.shop.hasPass, told: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).join(' | ') + ' ' + document.querySelector('.hud .note').textContent }; });
-    check('with the pass: black and the largest size are picked on the welcome card, every hat can be worn without being bought, the light jetpack is lent; the pass says it is active',
-      paid3 === 200 && card1.colours === 32 && card1.sizes === 'Pocket,Classic,Jumbo,Titan' && with3.color === 16 && Math.abs(with3.size - 1.2) < 0.01 && hatTag === 'With your pass' && hat3.acts.join() === 'Equip,Keep it · $9.99' && with3.hat === 9 && with3.lite === 'pass' && with3.pass && passTag === 'Active' && /Look after it/.test(held3.acts.join()),
+    const with3 = await p3.evaluate(() => { const a = window.__mmf; return { color: a.me.colorIndex, size: a.me.size, hat: a.me.look.hat, lite: a.shop.lent('jetlite'), jet: a.shop.lent('jetpack'), tank: a.player.tank, cow: a.shop.lent('paint:cow'), rust: a.shop.lent('paint:rust'), gold: a.shop.lent('paint:gold'), fire: a.shop.lent('fireworks'), pass: a.shop.hasPass, told: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).join(' | ') + ' ' + document.querySelector('.hud .note').textContent }; });
+    check('with the pass: black and the largest size are picked on the welcome card, every hat can be worn without being bought, the jetpack — the real one, a second and a half of thrust — and the light one are lent, and so are the paints of the rare shelf (the last cow, the rust bucket: yes; gold plating, the fireworks: no); the pass says it is active',
+      paid3 === 200 && card1.colours === 32 && card1.sizes === 'Pocket,Classic,Jumbo,Titan' && with3.color === 16 && Math.abs(with3.size - 1.2) < 0.01 && hatTag === 'With your pass' && hat3.acts.join() === 'Equip,Keep it · $9.99' && with3.hat === 9 && with3.lite === 'pass' && with3.jet === 'pass' && Math.abs(with3.tank - 1.5) < 0.01 && with3.cow === 'pass' && with3.rust === 'pass' && with3.gold === null && with3.fire === null && with3.pass && passTag === 'Active' && /Look after it/.test(held3.acts.join()),
       JSON.stringify({ paid3, card1, with3: { ...with3, told: with3.told.slice(-160) }, hatTag, hat3, passTag, held3 }));
     // stopped on Stripe's page, to end with the month paid for (Stripe says so: customer.subscription.updated): the card
     // of the pass says it is stopped and until when — and that it can still be kept —, and it is still theirs
@@ -807,7 +807,7 @@ try {
     const ended3 = await tell({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_pass_shop' } } });
     await p3.evaluate(() => window.__mmf.refreshShop());
     await frames3(6);
-    const after3 = await p3.evaluate(() => { const a = window.__mmf; return { color: a.me.colorIndex, size: a.me.size, hat: a.me.look.hat, pass: a.shop.hasPass, lite: a.shop.lent('jetlite'), told: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).filter((t) => /has ended/.test(t)).length }; });
+    const after3 = await p3.evaluate(() => { const a = window.__mmf; return { color: a.me.colorIndex, size: a.me.size, hat: a.me.look.hat, pass: a.shop.hasPass, lite: a.shop.lent('jetlite'), jet: a.shop.lent('jetpack'), cow: a.shop.lent('paint:cow'), tank: a.player.tank, told: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).filter((t) => /has ended/.test(t)).length }; });
     // …and a day later the taste of the jetpack is over too: asked for in the air, it says where to get one
     await p3.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 25 * 3600_000; });
     await p3.evaluate(() => window.__mmf.refreshShop());
@@ -826,7 +826,7 @@ try {
     const shopOpen3 = await p3.waitForSelector('.shop.on', { timeout: 10000 }).then(() => true).catch(() => false);
     await third.close();
     check('when the subscription ends the pass is handed back (colour, size, hat) and they are told; a day after the first visit the free jetpack is over, and asking for it says so kindly, at the bottom of the screen — the three ways to keep flying, with their prices — and opens the item shop',
-      ended3 === 200 && after3.color === 0 && after3.size === 1 && after3.hat === 0 && !after3.pass && after3.lite === 'trial' && after3.told === 1 && over3.lent === null && !over3.canFly && said3.noJet
+      ended3 === 200 && after3.color === 0 && after3.size === 1 && after3.hat === 0 && !after3.pass && after3.lite === 'trial' && after3.jet === null && after3.cow === null && after3.tank < 1 && after3.told === 1 && over3.lent === null && !over3.canFly && said3.noJet
       && /^We give everyone a free jetpack for 24 hours, but it looks like your day is over\./.test(note3) && /Jetpack Lite \(\$5\)/.test(note3) && /the Jetpack \(\$30\)/.test(note3) && /Game Pass \(\$19 a month\)/.test(note3) && /\[See them in the shop\] \(low\)$/.test(note3) && shopOpen3,
       JSON.stringify({ ended3, after3, over3, said3, note3, shopOpen3 }));
   }

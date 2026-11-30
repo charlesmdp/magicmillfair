@@ -15,7 +15,7 @@ export const FIREWORK = 31;
 // twenty-nine bits are what was sold when a wardrobe fitted in thirty-one: the twelve hats and the nine paints of
 // then, in their places for good. What came after — and what will come — takes the bits from 31 up, in the order
 // it came: a hat or a paint added to the end of its list finds its bit by itself. A number holds fifty-three
-// bits: room for twenty-two things after the pass, fifteen of them taken (a test counts).
+// bits: room for twenty-two things after the pass, nineteen of them taken (a test counts).
 const FIRST_HATS = 12, FIRST_PAINTS = 9;
 const hat = (h) => `hat:${h}`, paint = (p) => `paint:${p}`;
 const SEEN = ['jetpack', 'jetlite', 'fireworks', ...HAT_IDS.slice(1, 1 + FIRST_HATS).map(hat), ...PAINTS.slice(1, 1 + FIRST_PAINTS).map(paint), ...TRAILS.slice(1).map((t) => `trail:${t}`), ...PETS.slice(1).map((p) => `pet:${p}`)];

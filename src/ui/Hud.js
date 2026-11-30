@@ -150,7 +150,7 @@ export class Hud {
   _robotUI(colours, sizes, hint, plain = false) {
     const ui = { colours: [], sizes: [], hint, plain, row: null, box: sizes, label: sizes.previousElementSibling?.tagName === 'LABEL' ? sizes.previousElementSibling : null };
     const locked = (b) => b.classList.contains('locked');
-    const why = () => { if (hint) { hint.hidden = false; hint.textContent = 'That comes with the Game Pass ($19 a month, in the item shop): two more rows of colours, four sizes, every hat, the Jetpack Lite.'; } this.emit('wantpass'); };
+    const why = () => { if (hint) { hint.hidden = false; hint.textContent = 'That comes with the Game Pass ($19 a month, in the item shop): two more rows of colours, four sizes, every hat, every rare paint job, the Jetpack.'; } this.emit('wantpass'); };
     colours.textContent = '';
     AVATAR_COLORS.forEach((c, i) => {
       const b = el('button');

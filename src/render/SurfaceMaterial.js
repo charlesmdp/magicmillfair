@@ -389,6 +389,63 @@ void pSunset(vec3 q, float w, float t, inout Paint P) {
   P.glow = col * 0.5 + vec3(1.0, 0.75, 0.3) * disc * 0.6 + vec3(1.0, 0.5, 0.15) * path * sea * 0.8 + vec3(1.0, 0.95, 0.85) * star * 2.4;
   P.rim = mix(vec3(1.0, 0.4, 0.12), vec3(0.4, 0.25, 1.0), smoothstep(0.9, 1.4, y)) * 0.4;
 }
+
+// (a face of the body laid flat — the two of its three measures that run along it, as the circuit board has them: a
+// pattern drawn with them keeps its shape on every face)
+vec2 pFlat(vec3 q, vec3 n) { vec3 an = abs(n); return an.y > max(an.x, an.z) ? q.xz : an.x > an.z ? q.zy : q.xy; }
+// (metres from the nearest line of a grid that has one line every so many metres)
+float pLine(float u, float every) { return abs(fract(u / every + 0.5) - 0.5) * every; }
+
+// 19 · polka dots: the red of the awning of the fair, cream dots of six centimetres in staggered rows on every face
+void pDots(vec3 q, vec3 n, float w, inout Paint P) {
+  vec2 uv = pFlat(q, n) / 0.105;
+  uv.x += 0.5 * mod(floor(uv.y), 2.0);
+  float d = length(fract(uv) - 0.5) * 0.105;
+  vec3 red = mix(vec3(0.5, 0.012, 0.028), vec3(0.6, 0.02, 0.04), pNoise(q * 5.0));
+  P.albedo = mix(red, vec3(0.9, 0.78, 0.56), pIn(d - 0.03, w)) * (0.93 + 0.14 * pNoise(q * 55.0));
+  P.rough = 0.55; P.spec = 0.3;
+  P.rim = vec3(1.0, 0.3, 0.25) * 0.25;
+}
+
+// 20 · chequered flag: black and white squares of eight centimetres on every face
+void pCheck(vec3 q, vec3 n, float w, inout Paint P) {
+  vec2 uv = pFlat(q, n) / 0.08, tri = abs(fract(uv * 0.5) - 0.5) * 2.0; // (each: 1 to 0 to 1 over two squares)
+  float e = max(w / 0.08, 0.01);
+  vec2 k = smoothstep(0.5 - e, 0.5 + e, tri);
+  P.albedo = mix(vec3(0.014), vec3(0.86, 0.85, 0.8), mix(k.x, 1.0 - k.x, k.y)) * (0.92 + 0.16 * pNoise(q * 60.0));
+  P.rough = 0.42; P.spec = 0.45;
+}
+
+// 21 · the last cow: white, black patches of its own with an edge of hair, a pink muzzle under the eyes
+void pCow(vec3 q, float w, inout Paint P) {
+  vec3 c = q * 3.1 + vec3(3.7, 0.0, 9.2);
+  c += 0.35 * vec3(pNoise(c * 2.3 + 5.0), pNoise(c * 2.3 + 17.0), pNoise(c * 2.3 + 29.0));
+  float e = max(w * 3.1 * 1.5, 0.015);
+  float spot = smoothstep(0.53 - e, 0.53 + e, pNoise(c) + (pNoise(q * 34.0) - 0.5) * 0.05);
+  vec3 col = mix(vec3(0.84, 0.82, 0.75), vec3(0.016, 0.014, 0.013), spot);
+  if (pHead(q)) col = mix(col, vec3(0.75, 0.33, 0.32), smoothstep(0.2, 0.3, q.z) * (1.0 - smoothstep(1.12, 1.19, q.y)));
+  P.albedo = col * (0.9 + 0.2 * pNoise(q * 70.0));
+  P.rough = 0.8; P.spec = 0.1;
+}
+
+// 22 · blueprint: its own plans, drawn on it in white on blue — a fine grid and a bolder one on every face (each fades
+// before its lines are closer than a few pixels), and on the chest a circle with its centre lines, as on a drawing
+void pBlueprint(vec3 q, vec3 n, float w, inout Paint P) {
+  vec2 uv = pFlat(q, n);
+  float fine = max(pIn(pLine(uv.x, 0.04) - 0.0011, w), pIn(pLine(uv.y, 0.04) - 0.0011, w)) * saturate((0.04 / w - 4.0) / 5.0);
+  float bold = max(pIn(pLine(uv.x, 0.2) - 0.0028, w), pIn(pLine(uv.y, 0.2) - 0.0028, w)) * saturate((0.2 / w - 4.0) / 5.0);
+  float ink = max(fine * 0.33, bold * 0.8);
+  if (abs(q.x) < 0.2 && q.z > 0.05 && q.y > 0.5 && q.y < 0.9) {
+    vec2 sp = vec2(q.x, q.y - 0.7);
+    float r = length(sp);
+    ink = max(ink, max(pIn(abs(r - 0.085) - 0.003, w), pIn(abs(r - 0.03) - 0.002, w) * 0.85));
+    ink = max(ink, max(pIn(abs(sp.x) - 0.0016, w), pIn(abs(sp.y) - 0.0016, w)) * step(r, 0.115) * step(0.45, fract(r / 0.022)) * 0.9); // (dashed)
+  }
+  vec3 blue = mix(vec3(0.012, 0.07, 0.3), vec3(0.02, 0.105, 0.39), pNoise(q * 4.0));
+  P.albedo = mix(blue, vec3(0.8, 0.87, 0.95), ink) * (0.94 + 0.12 * pNoise(q * 48.0));
+  P.rough = 0.7; P.spec = 0.15;
+  P.rim = vec3(0.3, 0.55, 1.0) * 0.3;
+}
 `;
 
 const FRAG = /* glsl */ `
@@ -442,7 +499,11 @@ void main() {
   {
     float pw = max(length(fwidth(pq)), 1e-5), pt = uPaint.y; // (what a pixel is worth on the body, in metres: edges are drawn over one)
     vec3 pN = normalize(vNormal), pV = normalize(cameraPosition - vWorld);
-    if (pk > 17.5) pSunset(pq, pw, pt, P);
+    if (pk > 21.5) pBlueprint(pq, normalize(vObjN), pw, P);
+    else if (pk > 20.5) pCow(pq, pw, P);
+    else if (pk > 19.5) pCheck(pq, normalize(vObjN), pw, P);
+    else if (pk > 18.5) pDots(pq, normalize(vObjN), pw, P);
+    else if (pk > 17.5) pSunset(pq, pw, pt, P);
     else if (pk > 16.5) pMarble(pq, pw, pV, pt, P);
     else if (pk > 15.5) pCircuit(pq, normalize(vObjN), pw, pt, P);
     else if (pk > 14.5) pHolo(pq, pN, pV, pt, P);

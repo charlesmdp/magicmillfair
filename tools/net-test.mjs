@@ -28,7 +28,7 @@ import { describe as describeItem, forLife, publicPrices, PRICES, BOARDS as GAME
 import { visit, localDay } from '../server/routes.js';
 import { cleanTalk, oneSentence, PERSONAS, REPLY_MAX, REPLY_WORDS } from '../server/npc.js';
 import { wardrobeFrom, fitLook, fitKit, fitColor, mayLight, HAT_IDS, FIREWORK, WARDROBE_BITS } from '../server/wardrobe.js';
-import { ITEMS, PASS as GAME_PASS, PAINTS, KIT_MAX, HAT_BITS, packKit, unpackKit, hatOf, withHat } from '../server/items.js';
+import { ITEMS, PASS as GAME_PASS, PAINTS, KIT_MAX, HAT_BITS, packKit, unpackKit, hatOf, withHat, passGives, passPaints } from '../server/items.js';
 import { __make as gameOf, replay, agrees } from '../server/replay.js';
 import { sessionOf, packLog, rngOf } from '../src/world/zones/games/core.js';
 import { flightOf, flightLog } from '../src/world/zones/games/WingRules.js';
@@ -1430,25 +1430,27 @@ async function testShop({ port }) {
     const hats = fs.readFileSync(path.join(ROOT, 'src/player/Cosmetics.js'), 'utf8').split('export const HATS = [')[1].split('];')[0].match(/id: '([a-z]+)'/g).map((s) => s.slice(5, -1));
     const sold = ITEMS.map((it) => it.id).filter((id) => id.startsWith('hat:')).map((id) => id.slice(4));
     const fresh = wardrobeFrom([], false, 0, now), old = wardrobeFrom([], false, now - 2 * 86_400_000, now);
-    check('wardrobe: the rules — a hat needs to be owned (or the pass), a flame needs a jetpack (or the pass, or the free day), the sizes and the second rows of colours come with the pass, paints and trails are bought; the numbers of the hats are those of the game',
+    check('wardrobe: the rules — a hat needs to be owned (or the pass), a flame needs a jetpack (or the pass, or the free day), the sizes and the second rows of colours come with the pass, paints and trails are bought — but the pass lends the paints of the rare shelf (hazard stripes: yes; gold plating: no); the numbers of the hats are those of the game',
       HAT_IDS.join() === hats.join() && sold.every((h) => HAT_IDS.includes(h)) && FIREWORK === 31
       && fitLook(CROWN | 16, none, now) === 0 && fitLook(CROWN, w(['hat:crown']), now) === CROWN && fitLook(CROWN, w(['hat:cap']), now) === 0 && fitLook(CROWN | 16 | (3 << 8), w([], true), now) === (CROWN | 16 | (3 << 8))
       && fitLook(16, w(['jetlite']), now) === 16 && fitLook(16, { m: 0, t: now + 5 }, now) === 16 && fitLook(16, { m: 0, t: now - 5 }, now) === 0 && fitLook(0x1000 | (4 << 1), w(['hat:party']), now) === (0x1000 | (4 << 1))
       && fitLook(0x2000 | 0x400 | 32 | 64 | 128 | 1, none, now) === (0x2000 | 0x400 | 32 | 64 | 128 | 1) && fitLook(CROWN | 16 | (2 << 8), true, now) === (CROWN | 16 | (2 << 8)) && fitLook(CROWN, undefined, now) === CROWN
       && fitKit(packKit({ paint: 1, trail: 2, pet: 1 }), w(['paint:gold'])) === packKit({ paint: 1 }) && fitKit(packKit({ paint: 1, trail: 2 }), w(['trail:confetti'], true)) === packKit({ trail: 2 }) && fitKit(packKit({ paint: 7 }), w(['paint:gold'])) === 0
+      && fitKit(packKit({ paint: 7, trail: 1 }), w([], true)) === packKit({ paint: 7 }) && fitKit(packKit({ paint: 1 }), w([], true)) === 0 && fitLook(16, w([], true), now) === 16 && fitLook(16, none, now) === 0
       && fitColor(20, none) === 4 && fitColor(20, w([], true)) === 20 && fitColor(7, none) === 7 && fitColor(31, undefined) === 31
       && !mayLight(none) && mayLight(w(['fireworks'])) && mayLight(true) && fresh.left === 24 * 3600_000 && old.left === 0,
       { hats, HAT_IDS, fresh, old });
     // (more than fifteen of each: what was widened, and that nothing of before moved)
     const all = w([...HAT_IDS.slice(1).map((h) => `hat:${h}`), ...PAINTS.slice(1).map((p) => `paint:${p}`), 'jetpack', 'jetlite', 'fireworks', 'trail:stardust', 'trail:confetti', 'trail:bubbles', 'trail:fallout', 'pet:pup'], true);
     const oldRead = (f) => ((f >> 1) & 7) | (((f >> 12) & 1) << 3); // (how a browser of before the fifth bit reads a hat)
-    check('wardrobe: eighteen hats and eighteen paints — the hat has a fifth bit, the paint two more, every number of before means what it meant, a browser of before finds no hat and no paint where it knows none, each is sold, shows for who has it and for nobody else, and a wardrobe still fits in a number',
-      HAT_IDS.length === 19 && PAINTS.length === 19 && WARDROBE_BITS === 46 && Number.isSafeInteger(all.m) && all.m < 2 ** WARDROBE_BITS
+    check('wardrobe: eighteen hats and twenty-two paints — the hat has a fifth bit, the paint two more, every number of before means what it meant, a browser of before finds no hat and no paint where it knows none, each is sold, shows for who has it — or, the nine of the rare shelf, for who holds the pass — and for nobody else, and a wardrobe still fits in a number',
+      HAT_IDS.length === 19 && PAINTS.length === 23 && WARDROBE_BITS === 50 && Number.isSafeInteger(all.m) && all.m < 2 ** WARDROBE_BITS
+      && passPaints().join() === 'paint:candy,paint:hazard,paint:tiger,paint:camo,paint:rust,paint:dots,paint:check,paint:cow,paint:blueprint' && passGives('jetpack') && passGives('jetlite') && !passGives('fireworks') && !passGives('paint:gold') && !passGives('trail:confetti')
       && HAT_IDS.every((h, i) => hatOf(withHat(0xffff & ~HAT_BITS, i)) === i && (withHat(0, i) & ~HAT_BITS) === 0 && (i > 15 || withHat(0, i) === (((i & 7) << 1) | (((i >> 3) & 1) << 12))) && (i < 13 || oldRead(withHat(0, i)) > 12) && (!i || ITEMS.some((it) => it.id === `hat:${h}` && it.group === 'hats')))
       && PAINTS.every((p, i) => unpackKit(packKit({ paint: i, trail: 3, pet: 1 })).paint === i && packKit({ paint: i, trail: 7, pet: 1 }) <= KIT_MAX && (i > 15 ? packKit({ paint: i }) > 255 : packKit({ paint: i }) === i) && (!i || ITEMS.some((it) => it.id === `paint:${p}` && it.group === 'paint' && it.price >= 700 && it.price <= 1900)))
       && [...Array(256).keys()].every((k) => { const u = unpackKit(k); return u.paint === (k & 15) && u.trail === ((k >> 4) & 7) && u.pet === (k >> 7) && packKit(u) === k; })
       && HAT_IDS.slice(1).every((h, i) => fitLook(withHat(16, i + 1), w([`hat:${h}`]), now) === withHat(0, i + 1) && fitLook(withHat(32, i + 1), none, now) === 32 && fitLook(withHat(0, i + 1), w([], true), now) === withHat(0, i + 1) && fitLook(withHat(0, i + 1), all, now) === withHat(0, i + 1))
-      && PAINTS.slice(1).every((p, i) => fitKit(packKit({ paint: i + 1, trail: 1 }), w([`paint:${p}`])) === packKit({ paint: i + 1 }) && fitKit(packKit({ paint: i + 1 }), w([], true)) === 0 && fitKit(packKit({ paint: i + 1, trail: 4, pet: 1 }), all) === packKit({ paint: i + 1, trail: 4, pet: 1 }))
+      && PAINTS.slice(1).every((p, i) => fitKit(packKit({ paint: i + 1, trail: 1 }), w([`paint:${p}`])) === packKit({ paint: i + 1 }) && fitKit(packKit({ paint: i + 1 }), w([], true)) === (passGives(`paint:${p}`) ? packKit({ paint: i + 1 }) : 0) && fitKit(packKit({ paint: i + 1 }), none) === 0 && fitKit(packKit({ paint: i + 1, trail: 4, pet: 1 }), all) === packKit({ paint: i + 1, trail: 4, pet: 1 }))
       && fitLook(withHat(0, 25), all, now) === 0 && fitKit(packKit({ paint: 40 }), all) === 0 && fitLook(0x8000 | CROWN, w(['hat:crown']), now) === (0x8000 | CROWN)
       && w(['hat:crown', 'paint:gold', 'jetpack']).m === 1 + 2 ** 8 + 2 ** 15 && w([], true).m === 2 ** 30 && w(['hat:cone']).m === 2 ** 36 && w(['hat:cone', 'hat:cone', 'paint:sunset']).m === 2 ** 36 + 2 ** 45,
       { bits: WARDROBE_BITS, all: all.m, read: [13, 14, 15, 16, 17, 18].map((i) => oldRead(withHat(0, i))) });

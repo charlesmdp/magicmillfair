@@ -4,6 +4,14 @@
 // a board each (see zones/games/Notices.js), the others stay here as the history of the place.
 export const NEWS = [
   {
+    date: '30 November 2026',
+    items: [
+      ['The Game Pass grows', 'It now lends every rare paint job — nine of them — and the Jetpack, the real one: a second and a half of thrust. Every hat, four sizes and sixteen more colours, as before. In the item shop (O).'],
+      ['Four new paint jobs', 'Polka dots, Chequered flag, Last cow and Blueprint: four rare paints for your robot, in the item shop (O) — or all of them with the Game Pass.'],
+      ['A computer in the sky villages', 'A village in the sky that has a site now has a computer by the way in: the top of the site on its screen. Step up to it, and the site opens.'],
+    ],
+  },
+  {
     date: '29 November 2026',
     items: [
       ['Yours for good', 'A gondola of the big wheel, a beach hut, the backdrop of the shooting gallery, a sky village, a room of your own: each is now paid once, and yours for good. The Game Pass alone is by the month.'],

@@ -977,7 +977,7 @@ async function boot() {
     if (!who.admin || !to?.dev) return;
     if (!shop.open) { hud.note('The shop is not open: everything is free already.', 5000); return; }
     const options = [
-      { label: `${PASS.name} — 30 days`, note: 'Every hat, the Jetpack Lite, the four sizes, the extra colours', what: { pass: 30 }, color: [0.95, 0.76, 0.3] },
+      { label: `${PASS.name} — 30 days`, note: 'Every hat, every rare paint, the Jetpack, the four sizes, the extra colours', what: { pass: 30 }, color: [0.95, 0.76, 0.3] },
       { label: `${PASS.name} — a year`, note: 'The same, for 365 days', what: { pass: 365 }, color: [0.95, 0.76, 0.3] },
       ...ITEMS.map((it) => ({ label: it.name, note: `${it.group} · ${price(it.price)} in the shop`, what: { item: it.id } })),
     ];
@@ -3013,7 +3013,7 @@ async function boot() {
             const lite = price(shop.cost('jetlite')), full = price(shop.cost('jetpack')), pass = `${price(PASS.price)} a month`;
             hud.offer(touch
               ? `We give everyone a free jetpack for 24 hours, but it looks like your day is over. Feel free to get one in the shop: the Jetpack Lite (${lite}), the Jetpack (${full}) or the ${PASS.name} (${pass}).`
-              : `We give everyone a free jetpack for 24 hours, but it looks like your day is over. Feel free to get one in the item shop: the Jetpack Lite (${lite}), the Jetpack (${full}) — or the ${PASS.name} (${pass}), which comes with the Jetpack Lite.`,
+              : `We give everyone a free jetpack for 24 hours, but it looks like your day is over. Feel free to get one in the item shop: the Jetpack Lite (${lite}), the Jetpack (${full}) — or the ${PASS.name} (${pass}), which comes with the Jetpack.`,
             'See them in the shop', () => openShop(), 22000, 'Not now', { low: true });
           } else hud.note(`Your free day with the jetpack is over. The Jetpack Lite (${price(shop.cost('jetlite'))}) and the Jetpack (${price(shop.cost('jetpack'))}) are in the item shop (O).`, 5000);
         }

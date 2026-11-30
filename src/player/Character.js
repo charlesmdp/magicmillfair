@@ -314,8 +314,8 @@ export class Character {
    * A paint job over the colour of the avatar: 0 none, 1 gold plating, 2 chrome, 3 atomic glow (it pulses),
    * 4 candy (it drifts through the rainbow), 5 meltdown, 6 plasma, 7 hazard stripes, 8 mirror ball, 9 galaxy,
    * 10 tuxedo (the head keeps the colour of the robot), 11 camouflage, 12 tiger, 13 rust bucket, 14 deep frost,
-   * 15 holographic, 16 circuit board, 17 marble and gold, 18 last sunset — the numbers of PAINTS in
-   * server/items.js.
+   * 15 holographic, 16 circuit board, 17 marble and gold, 18 last sunset, 19 polka dots, 20 chequered flag, 21 the
+   * last cow, 22 blueprint — the numbers of PAINTS in server/items.js.
    */
   setPaint(paint = 0) {
     if (paint === (this.paint || 0)) return;

@@ -11,9 +11,10 @@
 // Nothing here changes how well anybody plays against the others: the two jetpacks are for wandering (the
 // games do without them), the rest is for show.
 //
-// The Game Pass (PASS) is not owned: it is held by the month. While it lasts its holder has every hat (those
-// that come later too) and the light jetpack, picks the size of their robot among four, and its colour among two more
-// rows. And everybody has the light jetpack for a day after their first visit (TRIAL): a taste of it.
+// The Game Pass (PASS) is not owned: it is held by the month. While it lasts its holder has every hat and every
+// paint job of the "rare" shelf (those that come later too) and the Jetpack — the real one, and the light one with
+// it —, picks the size of their robot among four, and its colour among two more rows (passGives). And everybody has
+// the light jetpack for a day after their first visit (TRIAL): a taste of it.
 export const ITEMS = [
   { id: 'jetpack', name: 'Jetpack', price: 3000, group: 'gear', rarity: 'legendary', blurb: 'Jump again in the air and fly: a second and a half of thrust, refilled every time you land. For the rooftops, the cliffs and the showing off.' },
   { id: 'jetlite', name: 'Jetpack Lite', price: 500, group: 'gear', rarity: 'rare', blurb: 'The same idea with a small tank: a third of a second of thrust, and fifteen seconds to get its breath back. Enough for a ledge, a wall, a second thought.' },
@@ -56,6 +57,10 @@ export const ITEMS = [
   { id: 'paint:tiger', name: 'Tiger', price: 900, group: 'paint', rarity: 'rare', blurb: 'Orange, black stripes, a white belly. The last tiger on Earth is a robot, and frankly it is an improvement: this one waves.' },
   { id: 'paint:camo', name: 'Camouflage', price: 800, group: 'paint', rarity: 'rare', blurb: 'Four shades of woodland and a star stencilled on the chest. Nobody will see you coming. Everybody will hear you: you are made of tin.' },
   { id: 'paint:rust', name: 'Rust bucket', price: 700, group: 'paint', rarity: 'rare', blurb: 'Old paint that flakes, rust in bloom, rivets that weep orange. You look left out in the rain since the war — and you paid for it.' },
+  { id: 'paint:dots', name: 'Polka dots', price: 800, group: 'paint', rarity: 'rare', blurb: 'Red, with cream dots from top to toe: the awning of the fair, worn as a suit. Clowns everywhere feel seen.' },
+  { id: 'paint:check', name: 'Chequered flag', price: 800, group: 'paint', rarity: 'rare', blurb: 'Black and white squares, all over. You have not won anything: you just look like the finish line.' },
+  { id: 'paint:cow', name: 'Last cow', price: 900, group: 'paint', rarity: 'rare', blurb: 'White, with black patches that are nobody else\u2019s, and a pink muzzle. The last cow on Earth is a robot. It gives no milk, only opinions.' },
+  { id: 'paint:blueprint', name: 'Blueprint', price: 900, group: 'paint', rarity: 'rare', blurb: 'Your own plans, drawn on you in white on blue: a grid, a circle with its centre lines, as on the drawing. Somebody wrote "do not build" in the margin. They built you anyway.' },
 
   { id: 'trail:fallout', name: 'Fallout trail', price: 1200, group: 'trails', retired: true, rarity: 'epic', blurb: 'Green sparks float up behind you wherever you run. Perfectly safe. Probably.' },
   { id: 'trail:confetti', name: 'Confetti trail', price: 900, group: 'trails', retired: true, rarity: 'rare', blurb: 'Every step is a parade: paper of all colours flutters behind you.' },
@@ -68,17 +73,22 @@ export const PASS = {
   id: 'pass', name: 'Game Pass', price: 1900,
   perks: [
     'Every hat of the shop — and every hat to come',
-    'The Jetpack Lite, for as long as you hold the pass',
-    'Four sizes for your robot: Pocket, Classic, Jumbo and Titan',
-    'Two more rows of colours for your robot, black included',
+    'Every rare paint job — nine of them, and those to come',
+    'The Jetpack — the real one — for as long as you hold the pass',
+    'Four sizes and two more rows of colours for your robot, black included',
     'Coming: the weather of where you live, with its day and its night',
   ],
   why: 'It keeps the servers on and pays one entrepreneur: Atomic Oasis is not made by a multinational, but by a guy on a couch. Thank you for real.',
   // (the same five, in a few words each — [what, a word more]: the card that offers it, its banner in the shop)
-  summary: [['Every hat', 'and every hat to come'], ['The Jetpack Lite', 'while you hold the pass'], ['Four sizes', 'from Pocket to Titan'], ['16 more colours', 'black included'], ['Your own weather', 'coming soon']],
+  summary: [['Every hat', 'and every hat to come'], ['Every rare paint', 'nine, and those to come'], ['The Jetpack', 'the real one'], ['4 sizes, 16 colours', 'black included'], ['Your own weather', 'coming soon']],
 };
-/** What a holder of the pass has without owning it. */
-export const passGives = (id) => id === 'jetlite' || (typeof id === 'string' && id.startsWith('hat:'));
+/**
+ * What a holder of the pass has without owning it: every hat, the two jetpacks (the real one, and the light one with
+ * it), and the paint jobs of the "rare" shelf — `rarity: 'rare'` above: one added there later comes with the pass too.
+ */
+export const passGives = (id) => id === 'jetpack' || id === 'jetlite' || (typeof id === 'string' && (id.startsWith('hat:') || (id.startsWith('paint:') && BY_ID.get(id)?.rarity === 'rare')));
+/** The paint jobs the pass lends (their ids), in the order of the shop. */
+export const passPaints = () => ITEMS.filter((it) => it.group === 'paint' && it.rarity === 'rare').map((it) => it.id);
 /**
  * The sizes of a robot. The first four are the choice of who holds the Game Pass: Classic (everybody's),
  * Pocket (a tenth smaller), Jumbo (a tenth bigger), Titan (a fifth bigger). The others are nobody's choice:
@@ -103,7 +113,7 @@ export const itemOf = (id) => BY_ID.get(id);
 // What an avatar shows besides its hat travels as one small number, its "kit" (see packKit): the paint,
 // the trail, and a place kept for a companion. Never reorder these lists: append (the numbers travel, and are
 // what a browser of an older version of the game knows).
-export const PAINTS = ['none', 'gold', 'chrome', 'atomic', 'candy', 'lava', 'plasma', 'hazard', 'disco', 'galaxy', 'tuxedo', 'camo', 'tiger', 'rust', 'frost', 'holo', 'circuit', 'marble', 'sunset'];
+export const PAINTS = ['none', 'gold', 'chrome', 'atomic', 'candy', 'lava', 'plasma', 'hazard', 'disco', 'galaxy', 'tuxedo', 'camo', 'tiger', 'rust', 'frost', 'holo', 'circuit', 'marble', 'sunset', 'dots', 'check', 'cow', 'blueprint'];
 export const TRAILS = ['none', 'stardust', 'confetti', 'bubbles', 'fallout']; // (no longer sold: see `retired` above)
 export const PETS = ['none', 'pup'];
 /**
