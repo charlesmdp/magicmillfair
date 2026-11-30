@@ -108,7 +108,7 @@ export const FAQ = () => {
           `everything else is paid once and kept for good: a gondola of the big wheel (${usd(PRICES.gondolaLife)}), a beach hut (${usd(PRICES.hutLife)}; there are ${HUT_COUNT}), the backdrop of ${g('shoot')} (${usd(PRICES.tarpLife)}), and, when the Sky Gate is open, a village in the sky (from ${usd(VILLAGE_LIFE_PRICES[0] * 100)}).`],
       ] },
       { q: 'What do I get?', a: [
-        'Your name, a line, your logo and a link at your place, in sight of everybody who plays; your name on the wall of thanks; a line on the public page of the sponsors, with a link to your site that anybody — and any search engine — can follow (it is marked "sponsored", as search engines ask of paid links: no ranking is promised); and the count of the clicks on your link.',
+        'Your name, a line, your logo and a link at your place, in sight of everybody who plays; your name on the wall of thanks; a line on the public page of the sponsors, with a link to your site that anybody — and any search engine — can follow (it is marked "sponsored", as search engines ask of paid links: no ranking is promised); and the count of the clicks on your link, from the game and from that page. What you put in and that count are shown beside your name, on the wall of thanks and on the page of the sponsors.',
       ] },
       { q: 'What can my place link to?', a: [
         'The address of your product\'s site, or your X @handle. No chat or invite links, no adult content, no gambling, no link shorteners — and whatever follows a "?" is taken off. The rules for sponsors say it all: they are at /rules.',

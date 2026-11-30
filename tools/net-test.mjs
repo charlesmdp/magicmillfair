@@ -11,6 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { Track, wrapAngle } from '../src/net/interp.js';
@@ -26,6 +27,7 @@ import { rankSponsors, placeWords } from '../src/app/thanks.js';
 import { crowd, crowdPlaces, crowdCount, COMPANIES } from '../src/app/crowd.js';
 import { describe as describeItem, forLife, publicPrices, PRICES, BOARDS as GAMES } from '../server/catalog.js';
 import { visit, localDay } from '../server/routes.js';
+import { CLICK_SCRIPT } from '../server/pages.js';
 import { cleanTalk, oneSentence, PERSONAS, REPLY_MAX, REPLY_WORDS } from '../server/npc.js';
 import { wardrobeFrom, fitLook, fitKit, fitColor, mayLight, HAT_IDS, FIREWORK, WARDROBE_BITS } from '../server/wardrobe.js';
 import { ITEMS, PASS as GAME_PASS, PAINTS, KIT_MAX, HAT_BITS, packKit, unpackKit, hatOf, withHat, passGives, passPaints } from '../server/items.js';
@@ -1939,18 +1941,28 @@ async function testPage({ port }) {
     const links = [...html.matchAll(/<a\s[^>]*>/g)].map((m) => m[0]), outward = links.filter((a) => /href="https?:/.test(a));
     const logo = /<img src="(\/api\/logo\?slot=gondola%3A18&#38;v=\d+)"/.exec(html)?.[1]?.replace(/&#38;/g, '&'), picture = logo ? await request(port, logo) : null;
     const tom = html.indexOf('Tom &#38; Jerry &#34;Q&#34; Co'), sandy = html.indexOf('<span class="name">Sandy Toes Page</span>');
-    check('page: /sponsors is plain HTML for everybody — every sponsor of the wall with its name, its line, where it is and its logo (the picture of its place, which loads), the most generous first; a sponsor with a site links to it, one without is named; no plaque; a link back to the game; every word escaped; no script',
+    check('page: /sponsors is plain HTML for everybody — every sponsor of the wall with its name, its line, where it is and its logo (the picture of its place, which loads), the most generous first; a sponsor with a site links to it, one without is named; no plaque; a link back to the game; every word escaped; what each has put in is beside it ("$50", or "partner of the fair" when nothing is known); one script, the few lines of the page itself, and the place a click is counted on is on the link',
       filled.every((r) => r.status === 200) && page.status === 200 && /^text\/html; charset=utf-8$/.test(page.headers['content-type'] || '') && html.startsWith('<!doctype html>') && html.includes('<html lang="en">') && html.includes('<title>The sponsors of Atomic Oasis</title>')
       && tom > 0 && sandy > tom && html.includes('<p class="line">Cats &#38; mice</p>') && /Gondola 18 · tom\.example/.test(html) && /Beach hut 23/.test(html) && !html.includes('Rexpage') && !html.includes('<Co>')
-      && picture?.status === 200 && picture.headers['content-type'] === 'image/png' && links.some((a) => a.includes('href="/"')) && !/<script/i.test(html) && html.includes(`<link rel="canonical" href="${here}/sponsors">`),
+      && picture?.status === 200 && picture.headers['content-type'] === 'image/png' && links.some((a) => a.includes('href="/"')) && (html.match(/<script/gi) || []).length === 1 && html.includes(`<script>${CLICK_SCRIPT}</script>`) && html.includes(`<link rel="canonical" href="${here}/sponsors">`)
+      && html.includes('<p class="gives"><b>$50</b></p>') && html.includes('<p class="gives"><span>partner of the fair</span></p>') && /<a class="name" href="https:\/\/tom\.example\/" rel="sponsored noopener" target="_blank" data-slot="gondola:18">/.test(html) && !/class="clicks"/.test(html),
       [filled.map((r) => r.status), page.status, page.headers['content-type'], tom, sandy, logo, picture?.status, html.slice(0, 200)]);
     check('page: each link to a sponsor says it was paid for — rel="sponsored noopener", as search engines ask — and is a plain link a crawler follows (its address without what followed a "?": no affiliate, referral or tracking address)',
       outward.length >= 1 && outward.every((a) => /rel="sponsored noopener"/.test(a)) && outward.some((a) => a.includes('href="https://tom.example/"')) && !/tom\.example\/\?/.test(html), outward.slice(0, 4));
     const policy = page.headers['content-security-policy'] || '';
-    check('page: kept a few minutes by browsers and by Cloudflare (public, max-age=300), whatever follows a "?"; a HEAD has the headers and no body; no script may run, nothing from elsewhere loads, it is never framed; anything but reading it is refused',
-      page.headers['cache-control'] === 'public, max-age=300' && /default-src 'none'/.test(policy) && /img-src 'self'/.test(policy) && !/script-src/.test(policy) && /frame-ancestors 'none'/.test(policy) && page.headers['x-content-type-options'] === 'nosniff'
+    check('page: kept a few minutes by browsers and by Cloudflare (public, max-age=300), whatever follows a "?"; a HEAD has the headers and no body; no script may run but its own (named by its hash), which may speak to this site only; nothing from elsewhere loads, it is never framed; anything but reading it is refused',
+      page.headers['cache-control'] === 'public, max-age=300' && /default-src 'none'/.test(policy) && /img-src 'self'/.test(policy) && policy.includes(`script-src 'sha256-${createHash('sha256').update(CLICK_SCRIPT).digest('base64')}'`) && !/unsafe-inline'?;? ?script|script-src[^;]*(unsafe|\*|https?:)/.test(policy) && /connect-src 'self'(;|$)/.test(policy) && /frame-ancestors 'none'/.test(policy) && page.headers['x-content-type-options'] === 'nosniff'
       && head.status === 200 && head.body.length === 0 && /^text\/html/.test(head.headers['content-type'] || '') && again.status === 200 && again.body.toString().includes('Sandy Toes Page') && posted.status === 405,
       [page.headers['cache-control'], policy, head.status, head.body.length, again.status, posted.status]);
+    // a link opened from the page tells the fair as the game does (what the page's script sends: POST /api/click, the
+    // place in a few letters, from this very site) — counted on the place, once in ten minutes for the same visitor
+    const said = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
+    const beacon = async (slot, origin = here) => { const res = await request(port, '/api/click', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8', origin }, body: JSON.stringify({ slot }) }); return { status: res.status, json: said(res) }; };
+    const c1 = await beacon('gondola:18'), c2 = await beacon('gondola:18'), cNone = await beacon('hut:23'), cFar = await beacon('gondola:18', 'https://elsewhere.example');
+    const counted = said(await request(port, '/api/shop'))?.slots?.['gondola:18']?.clicks, shownClicks = (await request(port, '/sponsors')).body.toString();
+    check(`page: a link opened from the page is counted on its place as one opened from the game is — once in ten minutes for the same visitor; a place without a link counts nothing; another site cannot count in a visitor's name${CF ? '' : '; the page then says "1 click"'}`,
+      c1.status === 200 && c1.json?.clicks === 1 && c2.status === 200 && c2.json?.clicks === 1 && cNone.status === 404 && cFar.status === 403 && counted === 1 && (CF || shownClicks.includes('<p class="gives"><b>$50</b><span class="clicks">1\u00a0click</span></p>')),
+      [c1.status, c1.json, c2.json, cNone.status, cFar.status, counted, /class="clicks"/.test(shownClicks)]);
     // (on Cloudflare the Worker answers from Cloudflare's cache while the page is fresh: a change shows within five
     // minutes, and the notebook is not asked meanwhile; the Node server writes it each time)
     await post('/api/sponsors', { slot: 'hut:23', set: { title: 'Sandy Toes Renamed', subtitle: '', url: '' } }, admin);
@@ -1967,10 +1979,10 @@ async function testPage({ port }) {
     const pv = await request(port, '/sponsors?preview=100'), ph = pv.body.toString(), pvHead = await request(port, '/sponsors?preview=100', { method: 'HEAD' });
     const twenty = (await request(port, '/sponsors?preview=20')).body.toString(), realAfter = await request(port, '/sponsors'), real = realAfter.body.toString();
     const rowsOf = (h) => (h.match(/<li[ >]/g) || []).length, outs = [...ph.matchAll(/<a\s[^>]*href="(https?:[^"]*)"/g)].map((m) => m[1]), top = rankSponsors(crowd(100).slots, GAMES)[0].name;
-    check('page: /sponsors?preview=100 is the same page with a hundred imaginary sponsors — those the game shows the administrator with ?crowd=100 —, the most generous first; it says at its top that it is a preview; their logos are drawn in the page (nothing fetched), their links lead to sites that cannot exist (.invalid); never kept, never listed (noindex), no script; the real page stays as it was — on Cloudflare, in its cache too',
+    check('page: /sponsors?preview=100 is the same page with a hundred imaginary sponsors — those the game shows the administrator with ?crowd=100 —, the most generous first; it says at its top that it is a preview; their logos are drawn in the page (nothing fetched), their links lead to sites that cannot exist (.invalid); never kept, never listed (noindex), no script and nothing counted (no place on its links); what each has put in and its clicks are shown as on the real one; the real page stays as it was — on Cloudflare, in its cache too',
       pv.status === 200 && /^text\/html; charset=utf-8$/.test(pv.headers['content-type'] || '') && pv.headers['cache-control'] === 'no-store' && pv.headers['x-robots-tag'] === 'noindex, nofollow' && /default-src 'none'/.test(pv.headers['content-security-policy'] || '')
       && ph.includes('<meta name="robots" content="noindex, nofollow">') && !ph.includes('rel="canonical"') && /<b>Preview<\/b> — 100 imaginary sponsors/.test(ph) && rowsOf(ph) === 100 && rowsOf(twenty) === 20
-      && ph.indexOf(top.replace(/&/g, '&#38;')) > 0 && ph.indexOf(top.replace(/&/g, '&#38;')) < ph.indexOf('<li class="top2"') && (ph.match(/<svg /g) || []).length >= 85 && !/<img /.test(ph) && !/<script/i.test(ph)
+      && ph.indexOf(top.replace(/&/g, '&#38;')) > 0 && ph.indexOf(top.replace(/&/g, '&#38;')) < ph.indexOf('<li class="top2"') && (ph.match(/<svg /g) || []).length >= 85 && !/<img /.test(ph) && !/<script/i.test(ph) && !/data-slot/.test(ph) && !/script-src|connect-src/.test(pv.headers['content-security-policy'] || '') && (ph.match(/<p class="gives"><b>\$[\d,.]+<\/b>/g) || []).length === 100 && /<span class="clicks">[\d,]+\u00a0clicks?<\/span>/.test(ph)
       && outs.length >= 80 && outs.every((u) => /^https:\/\/[a-z0-9-]+\.invalid\/$/.test(u)) && !ph.includes('Tom &#38; Jerry') && !ph.includes('Sandy Toes')
       && pvHead.status === 200 && pvHead.body.length === 0 && pvHead.headers['cache-control'] === 'no-store'
       && realAfter.status === 200 && /Sandy Toes/.test(real) && !/imaginary/.test(real) && realAfter.headers['cache-control'] === 'public, max-age=300',

@@ -15,7 +15,11 @@
 // Who is on it: whoever the wall of thanks thanks, in its order (src/app/thanks.js, from what GET /api/shop shows
 // a visitor: liveSlots in shop.js) — the panels of the games, the backdrop, the gondolas, the beach huts, the sky
 // villages; not the plaques of the companions (they are for pets, by people). Nothing a sponsor wrote is trusted:
-// every word is escaped, and the page runs no script at all.
+// every word is escaped. Beside each: what it has put in, and how often its site was opened from the fair (what the
+// wall of thanks says in the game: rankSponsors). The page runs one script, its own, of a few lines (CLICK_SCRIPT): a
+// link opened from the page is counted as one opened from the game is (POST /api/click) — a direct link still, for
+// people and search engines alike. The headers let that script run and no other (its hash), and let it tell this
+// site and no other. The pages of words (/rules, /faq) run none at all.
 //
 // The same page with imaginary sponsors — a hundred made-up companies on every place (src/app/crowd.js: the very ones
 // the game shows the administrator with ?crowd=100) — is /sponsors?preview=100: for the owner to see a full one.
@@ -51,9 +55,20 @@ function initials(name) {
 }
 
 /**
+ * What the page of the sponsors runs — all of it: a link to a sponsor's site that is opened (the left button, the
+ * middle one, the keyboard) is counted on the place that gave the link, as in the game (POST /api/click { slot }: the
+ * same address counts once every ten minutes for a place, wherever the click came from). The link itself is left
+ * alone — it opens the sponsor's site directly. Without scripts the page works all the same, and nothing is counted.
+ */
+export const CLICK_SCRIPT = "function c(e){var a=e.target&&e.target.closest&&e.target.closest('a[data-slot]');if(a&&(e.type==='click'||e.button===1))try{navigator.sendBeacon('/api/click',JSON.stringify({slot:a.getAttribute('data-slot')}))}catch(x){}}addEventListener('click',c);addEventListener('auxclick',c);";
+/** "1 click", "1,204 clicks" — nothing for none (as the wall of thanks of the game: a sponsor nobody has opened yet is not told so in public). */
+const clickWords = (n) => (n > 0 ? `${Math.floor(n).toLocaleString('en-US')}\u00a0click${Math.floor(n) === 1 ? '' : 's'}` : '');
+
+/**
  * The page of the sponsors. `rows`: what rankSponsors() gives (the most generous first); `site`: the address of the
  * site ('' when it is not known: the page then names nothing by its whole address). `preview`: { n, marks } — the page
- * with imaginary sponsors (crowdPage): their logos are `marks` (src/app/crowd.js), written in SVG.
+ * with imaginary sponsors (crowdPage): their logos are `marks` (src/app/crowd.js), written in SVG; nothing is counted
+ * there (no script, no place named on a link).
  */
 export function sponsorsHtml(rows, site = '', preview = null) {
   const n = rows.length, title = preview ? 'Preview: the sponsors of Atomic Oasis' : 'The sponsors of Atomic Oasis';
@@ -63,9 +78,14 @@ export function sponsorsHtml(rows, site = '', preview = null) {
     const mark = drawn ? `<span class="mark drawn">${markSvg(drawn, 56)}</span>`
       : r.logo && !preview ? `<span class="mark"><img src="${esc(r.logo)}" alt="" width="56" height="56" loading="lazy" decoding="async"></span>`
         : (() => { const m = initials(r.name); return `<span class="mark mono" style="background:hsl(${m.hue} 52% 40%)" aria-hidden="true">${esc(m.letters)}</span>`; })();
-    const name = r.url ? `<a class="name" href="${esc(r.url)}" rel="sponsored noopener" target="_blank">${esc(r.name)}</a>` : `<span class="name">${esc(r.name)}</span>`;
+    // (data-slot: the place a click is counted on — the one that gave the link; see CLICK_SCRIPT)
+    const name = r.url ? `<a class="name" href="${esc(r.url)}" rel="sponsored noopener" target="_blank"${preview || !r.first ? '' : ` data-slot="${esc(r.first)}"`}>${esc(r.name)}</a>` : `<span class="name">${esc(r.name)}</span>`;
     const meta = [r.where, r.site].filter(Boolean).map(esc).join(' · ');
-    return `<li${i < 3 ? ` class="top${i + 1}"` : ''}><span class="rank" aria-hidden="true">${i + 1}</span>${mark}<div class="who">${name}${r.tagline ? `<p class="line">${esc(r.tagline)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
+    // (what it has put in, as the wall of thanks says it: "$1,200", "$29" over "a month · $87 so far", or "partner of
+    // the fair" — and, under it, how often its site was opened)
+    const more = r.figure ? [r.unit, r.note].filter(Boolean).join(' · ') : r.note, opened = r.url ? clickWords(r.clicks) : '';
+    const gives = r.figure || more || opened ? `<p class="gives">${r.figure ? `<b>${esc(r.figure)}</b>` : ''}${more ? `<span>${esc(more)}</span>` : ''}${opened ? `<span class="clicks">${esc(opened)}</span>` : ''}</p>` : '';
+    return `<li${i < 3 ? ` class="top${i + 1}"` : ''}><span class="rank" aria-hidden="true">${i + 1}</span>${mark}<div class="who">${name}${r.tagline ? `<p class="line">${esc(r.tagline)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}</div>${gives}</li>`;
   };
   const list = n
     ? `<ol class="list" role="list">${rows.map(item).join('')}</ol>`
@@ -102,7 +122,7 @@ h1 em { font-style: normal; color: var(--cream); }
 .play:hover { background: #ffd46b; }
 a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 .list { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; }
-.list li { display: grid; grid-template-columns: 28px 56px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px 12px 10px; border-radius: 14px; background: rgba(20, 14, 46, 0.72); border: 1px solid var(--line); }
+.list li { display: grid; grid-template-columns: 28px 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px 12px 10px; border-radius: 14px; background: rgba(20, 14, 46, 0.72); border: 1px solid var(--line); }
 .list li.top1 { border-color: #f2c14e; } .list li.top2 { border-color: #c9d1dc; } .list li.top3 { border-color: #d6915a; }
 .rank { color: var(--dim); font: 800 15px/1 system-ui, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
 .top1 .rank { color: #f2c14e; } .top2 .rank { color: #c9d1dc; } .top3 .rank { color: #d6915a; }
@@ -122,6 +142,10 @@ a.name:hover { color: var(--gold); }
 a.name::after { content: ' \\2197' / ''; color: var(--gold); font-weight: 600; }
 .line { margin: 2px 0 0; color: var(--dim); overflow-wrap: anywhere; }
 .meta { margin: 3px 0 0; color: var(--dim); font-size: 13px; opacity: 0.88; overflow-wrap: anywhere; }
+.gives { margin: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.gives b { font: 800 22px/1 Georgia, 'Times New Roman', serif; color: #ffd24a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gives span { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.gives .clicks { color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .none { margin: 28px 0 0; padding: 18px; border-radius: 14px; border: 1px solid var(--line); text-align: center; color: var(--dim); }
 .join { margin: 30px 0 0; padding: 16px 18px; border-radius: 14px; border: 1px dashed rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.07); }
 .join h2 { margin: 0 0 6px; font: 700 20px/1.2 Georgia, 'Times New Roman', serif; color: var(--gold); }
@@ -129,9 +153,12 @@ a.name::after { content: ' \\2197' / ''; color: var(--gold); font-weight: 600; }
 footer { margin-top: 30px; color: var(--dim); font-size: 13px; text-align: center; }
 footer a { color: var(--gold); }
 @media (max-width: 480px) {
-  .list li { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding-left: 12px; }
+  .list li { grid-template-columns: 46px minmax(0, 1fr); gap: 6px 12px; padding-left: 12px; }
   .rank { display: none; }
   .mark { width: 46px; height: 46px; }
+  .gives { grid-column: 2; flex-direction: row; align-items: baseline; gap: 7px; text-align: left; }
+  .gives b { font-size: 18px; }
+  .gives span { white-space: normal; }
 }
 </style>
 </head>
@@ -141,7 +168,7 @@ ${preview ? `<div class="preview" role="note"><p><b>Preview</b> — ${preview.n}
 <main>
 <header>
 <h1>Thanks to them, <em>Atomic Oasis</em> is free</h1>
-<p class="lead">${n ? `${n === 1 ? 'One company keeps' : `${n} companies keep`} the fair open to everybody, for nothing — the most generous first. Each name opens its site, in a new tab.` : 'The fair is open to everybody, for nothing: its sponsors keep it that way.'}</p>
+<p class="lead">${n ? `${n === 1 ? 'One company keeps' : `${n} companies keep`} the fair open to everybody, for nothing — the most generous first. Each name opens its site, in a new tab; beside it, what it has put in, and how many times its site was opened from the fair.` : 'The fair is open to everybody, for nothing: its sponsors keep it that way.'}</p>
 <a class="play" href="/">Play Atomic Oasis</a>
 </header>
 ${list}
@@ -150,11 +177,12 @@ ${list}
 <p>In the game, walk to the Trading Post at the foot of the pier: the panel of a game goes to the highest bid; a gondola of the big wheel, a beach hut and more are bought once and kept for good. Every sponsor is listed on this page, with a link to their site. What a place may show and link to: <a href="/rules">the rules for sponsors</a>.</p>
 </section>
 <footer>
-<p>${preview ? 'In the real page, these are paid links: every company on it pays for its place at the fair. Here, none of them exists.' : 'These are paid links: every company on this page pays for its place at the fair.'}</p>
+<p>${preview ? 'In the real page, these are paid links: every company on it pays for its place at the fair. Here, none of them exists.' : 'These are paid links: every company on this page pays for its place at the fair. The clicks are those counted in the game and on this page: a number, and nothing about who clicked.'}</p>
 <p><a href="/">Atomic Oasis</a> · <a href="/rules">The rules for sponsors</a> · <a href="/faq">Questions and answers</a> · <a href="/opendata/">The game in figures</a></p>
 </footer>
 </main>
-</body>
+${preview ? '' : `<script>${CLICK_SCRIPT}</script>
+`}</body>
 </html>
 `;
 }
@@ -292,13 +320,25 @@ ${['/', '/faq', '/sponsors', '/rules', '/opendata/'].map((p) => `  <url><loc>${e
 </urlset>
 `;
 
-// (no script runs on the page of the sponsors, and nothing but the fair's own pictures is loaded; it may not be framed.
-// The sites it links to are told the visit came from the fair — the address of the site, never the page)
+// (no script runs on the pages of words, nor on the preview of the sponsors, and nothing but the fair's own pictures is
+// loaded; none may be framed. The sites they link to are told the visit came from the fair — the address of the site,
+// never the page)
+const POLICY = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const PAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'Content-Type': 'text/html; charset=utf-8',
-  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': POLICY,
   'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
 };
+// (the page of the sponsors runs its own few lines — CLICK_SCRIPT, named by its hash: no other script may run, whatever
+// got into the page — and they may speak to this site only: the click they count)
+let sponsorsPolicy = null;
+async function sponsorsHeaders() {
+  if (!sponsorsPolicy) {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(CLICK_SCRIPT)));
+    sponsorsPolicy = `${POLICY}; script-src 'sha256-${btoa(String.fromCharCode(...hash))}'; connect-src 'self'`;
+  }
+  return { ...PAGE_HEADERS, 'Content-Security-Policy': sponsorsPolicy };
+}
 
 /**
  * The page of the sponsors with `asked` imaginary sponsors (/sponsors?preview=100: crowdCount — from 1 to 100) — the very
@@ -329,5 +369,5 @@ export async function pagesRoute(req, ctx) {
   if (req.path === '/faq') return { status: 200, bytes: bytes(faqHtml(site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
   if (req.query?.has('preview')) return crowdPage(req.query.get('preview'), site); // (imaginary sponsors: see crowdPage)
   const rows = rankSponsors(await liveSlots(ctx), GAME_NAMES);
-  return { status: 200, bytes: bytes(sponsorsHtml(rows, site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}` } };
+  return { status: 200, bytes: bytes(sponsorsHtml(rows, site)), headers: { ...(await sponsorsHeaders()), 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}` } };
 }

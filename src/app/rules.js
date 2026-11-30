@@ -29,7 +29,7 @@ export const RULES = () => {
     after: {
       title: 'After you pay',
       rules: [
-        'Your place is public: your name, your line and your logo are shown in the game and on the page of the sponsors, and a click opens the address or the profile you gave — without its query parameters.',
+        'Your place is public: your name, your line and your logo are shown in the game and on the page of the sponsors, and a click opens the address or the profile you gave — without its query parameters. What you paid for your place is public too — the wall of thanks and the page of the sponsors list the most generous first, each with its amount — and so is the number of times your link was opened.',
         'A completed payment is what makes a place yours. The panel of a game goes to the highest bid that has been paid; a place sold for good is yours once it is paid.',
         'On the panel of a game, a bid that is outbid is refunded in full, automatically. Apart from that, payments are not refundable.',
         'By paying you agree to these rules, to the Terms of use and to the Privacy policy of the game — including the requirement that what you list shows valid company details.',
@@ -69,7 +69,7 @@ export const RULES = () => {
         ['your name and how to reach you;', 'the listing: the place, and the name it shows;', 'the address it leads to;', 'what the problem is;', 'a statement that what you say is accurate, and that you are entitled to act.'],
       ] },
       { title: 'No endorsement, no promise of results', text: [
-        'A place is a place: we promise no number of visitors, clicks, sign-ups or sales, and no ranking anywhere. On the page of the sponsors your link is marked as a paid one (rel="sponsored"), as search engines ask. The clicks shown on a place are those the game counted.',
+        'A place is a place: we promise no number of visitors, clicks, sign-ups or sales, and no ranking anywhere. On the page of the sponsors your link is marked as a paid one (rel="sponsored"), as search engines ask. The clicks shown on a place are those counted in the game and on the page of the sponsors.',
       ] },
       { title: 'Availability and changes', text: [
         'The game changes: a place may be redrawn, moved or renamed, and the game may be unavailable for a while. "For good" means for as long as the game exists. If a kind of place is closed, we move your listing to a comparable one where we can.',
