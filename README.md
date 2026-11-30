@@ -1043,13 +1043,30 @@ the browser while the buyer is at Stripe's, and puts it up the moment the villag
 the panels (the administrator takes down what should not be there); the server cuts the name and the line to the
 sign. The village then wears it: the name on its sign, over the Mega map and in the welcome on arriving, the line
 under it, **the logo on its sign and on its board** (where the "for sale" board stood), its site at both ("Visit
-…", each opening counted for it as at any place). Its holder changes it at its sign (*Set up your village*) or
+…", each opening counted for it as at any place) — and on its computer (below). Its holder changes it at its sign (*Set up your village*) or
 from the window of the villages; the administrator fills in any village by hand there (*Fill this place in*), as
 any place. A village is sold once the sky is open — before that the server sells none —, and never one that is not
 for hire (one given to a company in `sponsors.js`, the one dressed as an example). Without the shop, a village is
 given to a company by editing its line in `src/world/layout/sponsors.js` (name, motto, colours, web address): it
 then stops being for hire. (Its roofs and its flag keep the colours of its line in `sponsors.js`: a buyer's
 colours are put there by hand.)
+
+**A computer greets whoever arrives.** A village that has a site has a desk beside the way from its ring, a large
+monitor on it turned to whoever comes through: on its screen, **the top of the site** as a browser shows it — a bar
+with its address and, under it, a picture of the page. That picture is the fifth field of a village's form (*A
+picture of your site (its top)*): *Fill it in from my site* brings the one the site shows when it is shared
+(`og:image`, else `twitter:image` — `shot: true` in `POST /api/sponsor/peek`; a PNG, a JPEG, a WebP, a GIF or an
+AVIF of 600 KB at the most, fetched in the same six seconds as the icon), or the sponsor chooses one from their own
+computer; either way **the browser** redraws it for the screen (`screenData`, `screenFile` in `src/net/Shop.js`:
+1024 × 576, a WebP or a JPEG under 88 KB — a picture of a whole page keeps its top, the one a site shares is kept
+whole) and only those pixels are sent. The server keeps it as it keeps a logo, under a name of its own
+(`screen:<slot>`, served by `GET /api/logo?slot=…&of=screen`; `screen` in what `/api/shop` says of the village),
+shown at once, kept when its holder writes again without one, gone with the place. Without a picture the screen
+shows a page the fair draws: the name of the village on its colour, its logo, its line, its address. Stepping up
+to the desk offers **Open acme.com on its computer**: the site in a new tab, counted for its holder as at its sign.
+The desk is made when a village first has a site (one small mesh and a quad; its screen painted within 150 m, its
+picture thrown away past 220 m — 1024 × 640, half that on a phone), and nothing stands there before: no desk, and
+nothing to walk into (`_desk` in `SkyZone.js`). Only a sky village has one.
 
 **Private, if its buyer likes.** Right after what it will show, the form asks who may come — *Anyone*, or *Password
 only* (only those who have it), and then the password, typed twice (6 to 60 characters: a typo is caught) — before the

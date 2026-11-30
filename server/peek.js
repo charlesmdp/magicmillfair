@@ -1,14 +1,17 @@
 // A sponsor's form fills itself from the sponsor's own site. The sponsor types the address of their site and
 // presses "Fill it in from my site": this server reads that one page and answers with the three things the page
-// says of itself — a name, a line, an icon — and nothing else of it. The form is filled with them, every field
-// still theirs to change; nothing is kept here, and nothing is saved until they save the form as before
-// (shop.js: /api/sponsor).
+// says of itself — a name, a line, an icon — and nothing else of it (and, for the form of a sky village, a fourth:
+// the picture it shows when it is shared, for the screen of the computer in the village). The form is filled with
+// them, every field still theirs to change; nothing is kept here, and nothing is saved until they save the form as
+// before (shop.js: /api/sponsor).
 //
-//   POST /api/sponsor/peek { url, name?, line? }  → { ok, url, name, line, icon: { type, data (base64) } | null,
-//                                                     from: { name, line, icon } }
+//   POST /api/sponsor/peek { url, name?, line?, shot? }  → { ok, url, name, line, icon: { type, data (base64) } | null,
+//                                                     shot?: { type, data } | null, from: { name, line, icon, shot? } }
 //        (name, line: how many letters the form has room for — 28 and 40 as /api/sponsor keeps them, or fewer)
+//        (shot: true — a sky village's form —: the picture it shares is looked for too, og:image or twitter:image)
 //        (from: where each was found — 'og:site_name' | 'og:title' | 'title' | 'address'; 'description' |
-//         'og:description'; 'apple-touch-icon' | 'icon' | 'og:image' | 'favicon.ico' — '' for what was not)
+//         'og:description'; 'apple-touch-icon' | 'icon' | 'og:image' | 'favicon.ico'; 'og:image' | 'twitter:image'
+//         — '' for what was not)
 //
 // What is looked for (readPage): the name the site gives itself (og:site_name), or else the title of the page
 // without its tail ("Acme Bikes | Handmade since 1980" → "Acme Bikes"); its description, cut to the room there is
@@ -21,12 +24,14 @@
 //   `.local`, `.internal`, `.test` or the like (siteUrl);
 // - a page that sends elsewhere is followed three times at the most, and each address it sends to is checked
 //   the same way before anything goes there;
-// - six seconds for the page, six more for its icon; 400 KB of the page are read and no more (what a page says
-//   of itself is at its top), 600 KB for an icon (a heavier one is left where it is);
+// - six seconds for the page, six more for its icon — and for the picture it shares, fetched beside the icons in
+//   those same six seconds; 400 KB of the page are read and no more (what a page says of itself is at its top),
+//   600 KB for an icon or for the picture it shares (a heavier one is left where it is);
 // - nothing of anybody goes with the request: no cookie, no address of the game, a plain User-Agent;
-// - of the page, only the three things come back: its words cleaned as a sponsor's own are (cleanText of
-//   shop.js: one line, no markup), its icon as the bytes of a picture — told by its first bytes, not by what the
-//   site says it is. The browser redraws that picture on a canvas: only pixels are ever sent to /api/sponsor;
+// - of the page, only the three things come back (four for a sky village): its words cleaned as a sponsor's own
+//   are (cleanText of shop.js: one line, no markup), its icon — and the picture it shares — as the bytes of a picture,
+//   told by its first bytes, not by what the site says it is (the picture it shares: a PNG, a JPEG, a WebP, a GIF or
+//   an AVIF). The browser redraws those pictures on a canvas: only pixels are ever sent to /api/sponsor;
 // - how often: LIMITS.peek for one address, LIMITS.peekDay for everybody together (api.js);
 // - and what it may cost: the page is read in a few passes, each going on from where the one before stopped —
 //   a comment, a script or a tag that never ends costs what it is long, once, whatever the page holds (readPage).
@@ -272,7 +277,8 @@ const SAID_OF_ITSELF = new Set(['og:site_name', 'og:title', 'description', 'og:d
 
 /**
  * What a page says of itself. `html`: its text (its top is enough); `at`: its address (a URL). → { name, line (as
- * written, not cut yet), from: { name, line }, icons: [{ url | bytes, from }] — the best first }.
+ * written, not cut yet), from: { name, line }, icons: [{ url | bytes, from }] — the best first —, shot: { url | bytes,
+ * from } | null — the picture it shows when it is shared (og:image, else twitter:image), as it is }.
  */
 export function readPage(html, at) {
   // (what is in a comment, a script or a style sheet is not what the page says of itself)
@@ -297,11 +303,14 @@ export function readPage(html, at) {
   // more than the small ones only: not every browser draws every SVG —, (1) the picture it shows when it is shared,
   // (2) its other icons, (3) the one every site may have at its root
   const icons = [], named = new Set(); // (named: the addresses already among them — an icon named twice is one)
+  // (a picture it names: { url } — or { bytes }, written into the page itself —; null where the server will not go)
+  const where = (href) => {
+    if (/^\s*data:/i.test(href)) { const bytes = inlined(href.trim()); return bytes ? { bytes } : null; }
+    try { const url = siteUrl(new URL(href, base).href); return url ? { url } : null; } catch { return null; } // (not an address)
+  };
   const add = (href, from, rank, size) => {
-    const bytes = /^\s*data:/i.test(href) ? inlined(href.trim()) : null;
-    let url = null;
-    if (!bytes) { try { url = siteUrl(new URL(href, base).href); } catch { /* not an address */ } }
-    if (bytes || (url && !named.has(url.href))) { if (url) named.add(url.href); icons.push({ ...(bytes ? { bytes } : { url }), from, rank, size, n: icons.length }); }
+    const pic = where(href);
+    if (pic && !(pic.url && named.has(pic.url.href))) { if (pic.url) named.add(pic.url.href); icons.push({ ...pic, from, rank, size, n: icons.length }); }
   };
   let looked = 0;
   for (const a of links) {
@@ -313,10 +322,14 @@ export function readPage(html, at) {
     if (touch) add(a.href, 'apple-touch-icon', 0, (size || 180) + 0.5);
     else add(a.href, 'icon', svg || png ? 0 : 2, size || (svg ? 100 : png ? 32 : 0));
   }
-  for (const k of ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image']) if (meta[k]) { add(meta[k], 'og:image', 1, 0); break; }
+  const SHARED = ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image'];
+  for (const k of SHARED) if (meta[k]) { add(meta[k], 'og:image', 1, 0); break; }
   add('/favicon.ico', 'favicon.ico', 3, 0);
   icons.sort((a, b) => a.rank - b.rank || b.size - a.size || a.n - b.n);
-  return { name, line: lineFrom ? words(meta[lineFrom]) : '', from: { name: nameFrom, line: lineFrom === 'twitter:description' ? 'description' : lineFrom }, icons: icons.map(({ url, bytes, from }) => (bytes ? { bytes, from } : { url, from })) };
+  // the picture it shows when it is shared, whole — for the screen of the computer of a sky village: the first of them
+  // the server may go to
+  const sharedBy = SHARED.find((k) => meta[k] && where(meta[k])), shot = sharedBy ? { ...where(meta[sharedBy]), from: sharedBy === 'twitter:image' ? 'twitter:image' : 'og:image' } : null;
+  return { name, line: lineFrom ? words(meta[lineFrom]) : '', from: { name: nameFrom, line: lineFrom === 'twitter:description' ? 'description' : lineFrom }, icons: icons.map(({ url, bytes, from }) => (bytes ? { bytes, from } : { url, from })), shot };
 }
 
 /** The text of a page from its bytes: in the alphabet its site, or the page itself, says it is written in (UTF-8 otherwise). */
@@ -350,30 +363,46 @@ export function pictureType(b) {
 
 const base64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
+/** The pictures a site may share that are taken for the screen of a sky village's computer (the browser redraws them). */
+const SHOT_KINDS = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+
 /**
  * What the site at `address` says of itself: { url, name, line, icon: { type, data } | null, from: { name, line,
- * icon } }. Throws (a Refused: `why` says what stood in the way) when the address is not one to go to, or the
- * page cannot be had. `fetcher`: fetch, or what stands in for it; `timeout`: ms for the page, and again for its icon.
+ * icon } } — and, `shot`: the form of a sky village asks for it, the picture it shares too (`shot`, `from.shot`).
+ * Throws (a Refused: `why` says what stood in the way) when the address is not one to go to, or the page cannot be
+ * had. `fetcher`: fetch, or what stands in for it; `timeout`: ms for the page, and again for its pictures.
  */
-export async function peek(address, { fetcher = fetch, timeout = PEEK.timeout, name = PEEK.name, line = PEEK.line } = {}) {
+export async function peek(address, { fetcher = fetch, timeout = PEEK.timeout, name = PEEK.name, line = PEEK.line, shot = false } = {}) {
   const first = siteUrl(address);
   if (!first) throw new Refused('address');
   const page = await fetchOne(fetcher, first, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', PEEK.page, timeout);
   if (page.type && !/^(text\/(html|plain|xml)|application\/(xhtml\+xml|xml))\b/.test(page.type)) throw new Refused('page'); // (a picture, a PDF: not a page)
   const said = readPage(pageText(page.bytes, page.type), page.url);
-  // its icon: the best that can be had, and is a picture — a few are tried, within one delay for them all
+  // its pictures, within one delay for them all: a picture asked for twice — the one it shares may be one of its
+  // icons too — is fetched once
+  const until = Date.now() + timeout, fetched = new Map();
+  const picture = (c) => {
+    if (c.bytes) return Promise.resolve({ bytes: c.bytes, over: c.bytes.length > PEEK.icon });
+    if (!fetched.has(c.url.href)) { const got = fetchOne(fetcher, c.url, 'image/*,*/*;q=0.5', PEEK.icon, until - Date.now()); got.catch(() => {}); fetched.set(c.url.href, got); }
+    return fetched.get(c.url.href);
+  };
+  // (the picture it shares, for a sky village: fetched at once, beside the icons — a PNG, a JPEG, a WebP, a GIF or an AVIF)
+  const sharing = shot && said.shot ? picture(said.shot).then((got) => { const type = got.over ? '' : pictureType(got.bytes); return SHOT_KINDS.includes(type) ? { type, data: base64(got.bytes) } : null; }, () => null) : null;
+  // its icon: the best that can be had, and is a picture — a few are tried
   let icon = null, iconFrom = '';
-  const until = Date.now() + timeout;
   for (const c of said.icons.slice(0, PEEK.tries)) {
-    const left = until - Date.now();
-    if (left < 100) break;
+    if (until - Date.now() < 100) break;
     try {
-      const got = c.bytes ? { bytes: c.bytes, over: c.bytes.length > PEEK.icon } : await fetchOne(fetcher, c.url, 'image/*,*/*;q=0.5', PEEK.icon, left);
+      const got = await picture(c);
       const type = got.over ? '' : pictureType(got.bytes);
       if (type) { icon = { type, data: base64(got.bytes) }; iconFrom = c.from; break; }
     } catch { /* that one cannot be had: the next */ }
   }
-  return { url: cleanUrl(first.href), name: fit(said.name, name), line: fit(said.line, line), icon, from: { name: said.from.name, line: said.line ? said.from.line : '', icon: iconFrom } };
+  const shared = sharing ? await sharing : null;
+  return {
+    url: cleanUrl(first.href), name: fit(said.name, name), line: fit(said.line, line), icon, ...(shot && { shot: shared }),
+    from: { name: said.from.name, line: said.line ? said.from.line : '', icon: iconFrom, ...(shot && { shot: shared ? said.shot.from : '' }) },
+  };
 }
 
 const SAID = {
@@ -391,13 +420,14 @@ const room = (asked, most) => { const n = Math.floor(Number(asked)); return n >=
 export const mayPeek = (limiter, client, now = Date.now()) => allowed(limiter, 'peek', client, now) && limiter.allow('peek:day', ...LIMITS.peekDay, now);
 
 /**
- * What the form is told, once the limits are passed (`body`: what it sent, { url, name?, line? }): the three things
- * found, or why there are none — an answer, { status, body }. The Worker of Cloudflare answers with it itself (the
- * notebook only says whether the address may ask: see the top of this file), the Node server through peekRoute.
+ * What the form is told, once the limits are passed (`body`: what it sent, { url, name?, line?, shot? }): the three
+ * things found — four, `shot: true` —, or why there are none — an answer, { status, body }. The Worker of Cloudflare
+ * answers with it itself (the notebook only says whether the address may ask: see the top of this file), the Node
+ * server through peekRoute.
  */
 export async function peekAnswer(body, fetcher = fetch) {
   try {
-    return out(200, { ok: true, ...(await peek(body?.url, { fetcher, name: room(body?.name, PEEK.name), line: room(body?.line, PEEK.line) })) });
+    return out(200, { ok: true, ...(await peek(body?.url, { fetcher, name: room(body?.name, PEEK.name), line: room(body?.line, PEEK.line), shot: body?.shot === true })) });
   } catch (err) {
     const [status, error] = SAID[err instanceof Refused ? err.why : 'unreachable'] || SAID.unreachable;
     return out(status, { error });

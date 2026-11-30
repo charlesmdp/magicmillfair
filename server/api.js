@@ -3,8 +3,11 @@
 import { originAllowed } from './protocol.js';
 
 export const BODY_MAX = 4096; // bytes of JSON a POST may carry
-/** …except these two: what a sponsor sends (a picture with it) and what Stripe sends. */
-export const BIG_BODY = { '/api/sponsor': 180_000, '/api/sponsors': 180_000, '/api/stripe/webhook': 262_144, '/api/scores': 400_000 }; // (a score comes with the log of its game)
+/**
+ * …except these two: what a sponsor sends (a picture with it — two for a sky village: its logo and the picture of its
+ * site, each under 90 KB, 120,000 letters once written in base64) and what Stripe sends.
+ */
+export const BIG_BODY = { '/api/sponsor': 250_000, '/api/sponsors': 250_000, '/api/stripe/webhook': 262_144, '/api/scores': 400_000 }; // (a score comes with the log of its game)
 export const bodyMax = (path) => BIG_BODY[path] || BODY_MAX;
 // (…and the owner's own words for a whole e-mail, as they are typed in the back office: mails.js)
 BIG_BODY['/api/mails'] = 48_000;

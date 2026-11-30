@@ -3,7 +3,8 @@
 // there. Each village: a hall under two roofs in its colours, two open pavilions with cushions round a table,
 // more cushions round an incense burner, benches that look down on the valley, lanterns, a flag, its sign
 // (and, while it is for hire, a board that says what hiring it brings — once it is taken, a board of its
-// holder's: their logo, their name, their line, their site), and a ring to go back through.
+// holder's: their logo, their name, their line, their site — and, when they have a site, a computer that shows its
+// top to whoever arrives), and a ring to go back through.
 // The higher a village stands, the dearer it is to hire.
 import * as THREE from 'three';
 import { Parts } from '../../props/MeshBuilder.js';
@@ -17,6 +18,7 @@ import { SKY } from '../../layout/layout.js';
 import { SPONSORS, sponsorId, VILLAGE_LIFE_PRICES, VILLAGE_PERKS, VILLAGE_PITCH, money } from '../../layout/sponsors.js';
 import { drawEmblem } from './emblems.js';
 import { canvasBoard } from '../games/Boards.js';
+import { loadImage } from '../../../net/Shop.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const STONE = [1.05, 1.02, 0.96], WALL = [1.75, 1.66, 1.46], DARK = [0.2, 0.2, 0.24], WOOD = [0.62, 0.44, 0.28];
@@ -26,6 +28,12 @@ const CUSHION_SEAT = 0.235; // how high one sits on a cushion
 const RING = 1.4; // radius of the rings one goes through
 const BOARD_NEAR = 150, BOARD_FAR = 220; // (the board of a village that says something of itself: painted and drawn within, thrown away beyond)
 let BLANK = null; // (the picture of such a board before it is painted: one pixel, shared)
+// The computer of a village that has a site (_desk): a desk on the right of the way from the ring — in view as one
+// arrives —, its monitor turned towards whoever comes through. Where, in the frame of the village (`face`: the point its
+// screen looks at); how large its screen is (metres: 16:10 — the bar of a browser over a picture of 16:9); and the picture
+// painted there, in pixels (the bar, then the page: SCREEN of net/Shop.js, 1024 × 576), half as large on a phone.
+const DESK = { x: 2.75, z: 2.3, face: [0, -0.6], reach: 2.3 };
+const SCREEN_W = 1.28, SCREEN_H = 0.8, BAR = 64, PAGE = [1024, 576];
 
 /** Draws a picture (a sponsor's logo) whole, fitted into a square of `size` px centred on (cx, cy). False if it has no size. */
 function drawLogo(ctx, img, cx, cy, size) {
@@ -35,6 +43,9 @@ function drawLogo(ctx, img, cx, cy, size) {
   ctx.drawImage(img, cx - (w * k) / 2, cy - (h * k) / 2, w * k, h * k);
   return true;
 }
+
+/** A rectangle with round corners, as a path (a browser too old for roundRect gets square ones). */
+const rounded = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
 
 /** A padlock in the colour set, `s` px tall, centred on (x, y): on the sign of a private village. */
 function drawLock(ctx, x, y, s) {
@@ -170,6 +181,7 @@ export class SkyZone {
     this._perks = [];
     this._spots = new Map(); // village → where its board stands, on the right of the sign (every village for hire has one, and the one dressed as an example)
     this._boards = new Map(); // village → the board of one that says something of itself (see _board)
+    this._desks = new Map(); // village → the computer of one that has a site (see _desk)
   }
 
   build() {
@@ -343,6 +355,10 @@ export class SkyZone {
       return { i, centre: V(bx + sn * 0.03, y + foot + h / 2, bz + ca * 0.03), right: V(ca, 0, -sn), w, h };
     };
     this._signs.push(board(-5.6, 5.6, 0.75, 3.0, 1.5, 1.1));
+    // (where its computer stands once it has a site — _desk: nothing of it is built here —, turned to whoever comes
+    // through the ring; two posts that keep one from walking through it, let go of until it is there)
+    const deskTurn = Math.atan2(DESK.face[0] - DESK.x, DESK.face[1] - DESK.z), [dkx, dkz] = W(DESK.x, DESK.z);
+    const deskPosts = [-0.42, 0.42].map((o) => { const post = { type: 'circle', x: dkx + Math.cos(yaw + deskTurn) * o, z: dkz - Math.sin(yaw + deskTurn) * o, r: 0.44, y0: 1e9, y1: y + 2 }; this.colliders.push(post); return post; });
     // (the board on the right: what hiring it brings, while it is for hire — the same spot then takes the board of
     // whoever holds it; a village dressed in sponsors.js has its own board there if it has something to say)
     if (who.forHire || who.pitch || who.emblem) this._spots.set(i, board(5.6, 5.6, -0.75, 2.3, 2.3, 0.7));
@@ -367,6 +383,8 @@ export class SkyZone {
       tier, life, x, y, z, yaw, arrive: [ax, az, yaw], ring: [rx, rz], sign: [gx, gz], board: [px, pz], // (one arrives looking at the valley)
       emblem: who.emblem || null, pitch: who.pitch || null, demo: !!who.demo,
       own, held: false, taken: false, logo: null, // (held: it shows what a sponsor gave — with their logo, a picture; taken: bought, and nothing said yet)
+      // (its computer: where it stands, which way its screen looks, how near one steps up to it; `computer`: it is there — it has a site)
+      desk: [dkx, dkz], deskYaw: yaw + deskTurn, deskReach: DESK.reach, deskPosts, computer: false, screen: null,
     });
     // six sectors round the valley, so that what is behind the camera is not drawn
     const sector = Math.floor(((Math.atan2(z, x + 60) + Math.PI) / (2 * Math.PI)) * 6) % 6;
@@ -497,21 +515,23 @@ export class SkyZone {
   }
 
   /**
-   * What a village shows, as the shop says it (main.js): `who` = { name, motto, url, logo (a picture, or null) }
-   * — what its holder gave, or what the administrator filled in for it —, or { taken: true } — bought, and its
-   * holder has not said yet what it shows —, or null: as sponsors.js dresses it (nobody holds it, or nobody
-   * any more). Its sign is painted again; the board that offered it goes (or comes back), and a board of its
-   * holder's takes its place. Nothing is painted again when nothing changed.
+   * What a village shows, as the shop says it (main.js): `who` = { name, motto, url, logo (a picture, or null),
+   * screen (the address of the picture of its site, or null: fetched when its computer is painted) } — what its holder
+   * gave, or what the administrator filled in for it —, or { taken: true } — bought, and its holder has not said yet
+   * what it shows —, or null: as sponsors.js dresses it (nobody holds it, or nobody any more). Its sign is painted
+   * again; the board that offered it goes (or comes back), and a board of its holder's takes its place — with, when
+   * it has a site, its computer. Nothing is painted again when nothing changed.
    */
   setSponsor(index, who) {
     const v = this.villages[index];
     if (!v) return;
     const own = v.own, logo = who?.name && who.logo && (who.logo.naturalWidth || who.logo.width) ? who.logo : null;
-    const next = who?.name ? { name: String(who.name).slice(0, 22), motto: String(who.motto || '').slice(0, 34), url: /^https:\/\//.test(who.url || '') ? who.url : null, forHire: false, held: true, taken: false, logo }
-      : who?.taken ? { name: own.name, motto: 'Taken · its new owner moves in soon', url: null, forHire: false, held: false, taken: true, logo: null }
-        : { ...own, held: false, taken: false, logo: null };
-    const key = JSON.stringify([next.name, next.motto, next.url, next.forHire, next.held, next.taken, logo?.src || '']);
-    if (key === (v.shown || JSON.stringify([own.name, own.motto, own.url, own.forHire, false, false, '']))) return;
+    const screen = who?.name && typeof who.screen === 'string' && /^\/api\/logo\?/.test(who.screen) ? who.screen : null;
+    const next = who?.name ? { name: String(who.name).slice(0, 22), motto: String(who.motto || '').slice(0, 34), url: /^https:\/\//.test(who.url || '') ? who.url : null, forHire: false, held: true, taken: false, logo, screen }
+      : who?.taken ? { name: own.name, motto: 'Taken · its new owner moves in soon', url: null, forHire: false, held: false, taken: true, logo: null, screen: null }
+        : { ...own, held: false, taken: false, logo: null, screen: null };
+    const key = JSON.stringify([next.name, next.motto, next.url, next.forHire, next.held, next.taken, logo?.src || '', screen || '']);
+    if (key === (v.shown || JSON.stringify([own.name, own.motto, own.url, own.forHire, false, false, '', '']))) return;
     v.shown = key;
     Object.assign(v, next);
     this._paintSign?.(index);
@@ -519,6 +539,9 @@ export class SkyZone {
     // (a board of its own: a company's, or the one dressed in sponsors.js; none while it is for hire, or taken and not said yet)
     if (v.held || (!v.forHire && !v.taken && (v.pitch || v.emblem))) this._board(index);
     else this._dropBoard(index, true);
+    // (its computer: a village a sponsor holds, that has a site — the one dressed as an example has none)
+    if (v.held && v.url) this._desk(index);
+    else this._dropDesk(index, true);
   }
 
   /**
@@ -681,6 +704,131 @@ export class SkyZone {
     b.stale = false;
   }
 
+  // The computer of a village that has a site: a desk on the right of the way from the ring — in view as one arrives
+  // —, a large monitor on it turned towards whoever comes through, a keyboard, the box of the machine under it. Its
+  // screen shows the top of the site as a browser would: a bar with its address and, under it, the picture its
+  // holder gave (the one their site shares, or one they chose: main.js) — or, while there is none, a page the fair
+  // draws: the name of the village on its colour, its logo, its line and its address. Stepping up to it opens the
+  // site (main.js). The furniture is one small mesh and the screen one quad, made when the village first has a
+  // site; the screen is painted while somebody is within 150 m and its picture thrown away past 220 m, as the
+  // boards are (update()): a texture each at the most (1024 × 640; half that on a phone), none for those afar.
+  _desk(i) {
+    const v = this.villages[i];
+    if (!v) return null;
+    let d = this._desks.get(i);
+    if (!d) {
+      const parts = new Parts(), m = parts.get('matte'), glow = parts.get('glow');
+      for (const b of [m, glow]) { b.place(v.x, v.y, v.z, v.yaw); b.place(DESK.x, 0, DESK.z, v.deskYaw - v.yaw); }
+      // (in its own frame: +Z is the way its screen looks, x along the desk)
+      m.tint(WOOD[0] * 1.15, WOOD[1] * 1.15, WOOD[2] * 1.15, 1).box(-0.86, 0.7, -0.4, 0.86, 0.76, 0.4); // its top
+      m.tint(WOOD[0] * 0.8, WOOD[1] * 0.8, WOOD[2] * 0.8, 1).box(-0.82, -0.3, -0.36, -0.74, 0.7, 0.36).box(0.74, -0.3, -0.36, 0.82, 0.7, 0.36).box(-0.74, 0.28, -0.36, 0.74, 0.7, -0.31); // its sides, its back
+      m.tint(DARK[0], DARK[1], DARK[2], 1).box(0.38, 0, -0.3, 0.64, 0.52, 0.22); // the box of the machine
+      glow.tint(0.35, 1.0, 0.55, 1).box(0.47, 0.42, 0.22, 0.51, 0.45, 0.225); // (its light)
+      m.tint(DARK[0], DARK[1], DARK[2], 1).box(-0.26, 0.76, -0.3, 0.26, 0.79, -0.06).box(-0.05, 0.79, -0.22, 0.05, 0.99, -0.16); // the foot of the monitor
+      m.tint(DARK[0] * 0.8, DARK[1] * 0.8, DARK[2] * 0.8, 1).box(-SCREEN_W / 2 - 0.05, 0.93, -0.2, SCREEN_W / 2 + 0.05, 1.03 + SCREEN_H, -0.13); // its case
+      m.tint(DARK[0] * 1.5, DARK[1] * 1.5, DARK[2] * 1.5, 1).box(-0.34, 0.76, 0.08, 0.2, 0.785, 0.28).box(0.3, 0.76, 0.12, 0.38, 0.79, 0.24); // the keyboard, the mouse
+      for (const b of [m, glow]) { b.pop(); b.pop(); }
+      const furniture = parts.toMeshes(this.world.materials, { name: `skydesk${i}`, layers: [], castShadow: false });
+      furniture.traverse((o) => { if (o.isMesh) o.layers.disable(LAYER.REFLECT); });
+      furniture.visible = false;
+      this.group.add(furniture);
+      // the screen: a quad just before the case, looking the way the desk does
+      const ca = Math.cos(v.deskYaw), sn = Math.sin(v.deskYaw), right = V(ca, 0, -sn), up = V(0, 1, 0);
+      const centre = V(v.desk[0] - sn * 0.125, v.y + 0.98 + SCREEN_H / 2, v.desk[1] - ca * 0.125);
+      const pos = new Float32Array(12), uv = new Float32Array(8);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, c], q) => {
+        const p = centre.clone().addScaledVector(right, (a * SCREEN_W) / 2).addScaledVector(up, (c * SCREEN_H) / 2);
+        pos.set([p.x, p.y, p.z], q * 3);
+        uv.set([(a + 1) / 2, (c + 1) / 2], q * 2);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      BLANK ||= Object.assign(new THREE.DataTexture(new Uint8Array([246, 241, 228, 255]), 1, 1), { colorSpace: THREE.SRGBColorSpace, needsUpdate: true });
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: BLANK, toneMapped: false }));
+      mesh.name = 'sky-screen';
+      mesh.visible = false;
+      mesh.layers.disable(LAYER.REFLECT);
+      this.group.add(mesh);
+      d = { i, furniture, mesh, tex: null, canvas: null, at: centre.clone(), picture: null, wanted: null };
+      this._desks.set(i, d);
+    }
+    d.gone = false;
+    d.stale = true; // (painted again the next time it is to be drawn)
+    v.computer = true;
+    for (const post of v.deskPosts) if (post.handle) post.handle[3] = v.y - 1; // (one walks round it)
+    return d;
+  }
+
+  /** The computer of village `i` out of sight: its picture thrown away (`all`: and the desk itself gone, until the village has a site again). */
+  _dropDesk(i, all = false) {
+    const d = this._desks.get(i), v = this.villages[i];
+    if (all && v) { v.computer = false; for (const post of v.deskPosts) if (post.handle) post.handle[3] = 1e9; }
+    if (!d) return;
+    if (d.tex) { d.tex.dispose(); d.tex = null; d.canvas = null; d.mesh.material.map = BLANK; }
+    d.mesh.visible = d.furniture.visible = false;
+    if (all) { d.gone = true; d.picture = null; d.wanted = null; }
+  }
+
+  /** The screen of a village's computer, painted: the bar of a browser, and under it the top of its site. */
+  _paintDesk(d) {
+    const v = this.villages[d.i], k = this.world.engine.tier.phone ? 0.5 : 1, W = PAGE[0] * k, bar = BAR * k, H = bar + PAGE[1] * k;
+    const canvas = (d.canvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H })), ctx = canvas.getContext('2d');
+    const rgb = v.color.map((q) => Math.round(Math.min(1, q * 1.15) * 255)), site = v.url ? v.url.replace(/^https:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '') : '';
+    // (the picture of its site is fetched when its screen is first painted, and painted when it has come: until then,
+    // and if it cannot be had, the page the fair draws)
+    if (v.screen !== d.wanted) {
+      d.wanted = v.screen; d.picture = null;
+      if (v.screen) loadImage(v.screen).then((img) => { if (img && d.wanted === v.screen && !d.gone) { d.picture = img; d.stale = true; } });
+    }
+    ctx.save();
+    ctx.scale(k, k);
+    // the bar of the browser: three dots, the address in its field, a padlock before it
+    ctx.fillStyle = '#e7e3da'; ctx.fillRect(0, 0, PAGE[0], BAR);
+    ctx.fillStyle = '#cfcabd'; ctx.fillRect(0, BAR - 2, PAGE[0], 2);
+    ['#ee6a5f', '#f5bd4f', '#61c454'].forEach((c, n) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(30 + n * 28, BAR / 2, 9, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#ffffff'; rounded(ctx, 124, 12, PAGE[0] - 148, BAR - 24, 20); ctx.fill();
+    ctx.fillStyle = '#3d8a55'; ctx.strokeStyle = '#3d8a55';
+    drawLock(ctx, 150, BAR / 2, 22);
+    ctx.fillStyle = '#2b2b33'; ctx.font = '600 25px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(site, 174, BAR / 2 + 1, PAGE[0] - 220);
+    // the page: its picture, whole across the screen — or the fair's own
+    const w = d.picture ? d.picture.naturalWidth || d.picture.width : 0, h = d.picture ? d.picture.naturalHeight || d.picture.height : 0;
+    if (w > 0 && h > 0) {
+      // (the picture is made for this screen — 1024 × 576: net/Shop.js —; one of another shape fills it, its top kept)
+      const s = Math.max(PAGE[0] / w, PAGE[1] / h);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, BAR, PAGE[0], PAGE[1]); ctx.clip();
+      ctx.drawImage(d.picture, (PAGE[0] - w * s) / 2, BAR, w * s, h * s);
+      ctx.restore();
+    } else {
+      const g = ctx.createLinearGradient(0, BAR, 0, BAR + PAGE[1]);
+      g.addColorStop(0, `rgb(${rgb})`); g.addColorStop(1, `rgb(${rgb.map((q) => Math.round(q * 0.55))})`);
+      ctx.fillStyle = g; ctx.fillRect(0, BAR, PAGE[0], PAGE[1]);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const marked = v.logo ? (() => { ctx.fillStyle = '#fbf7ec'; rounded(ctx, PAGE[0] / 2 - 100, BAR + 46, 200, 200, 30); ctx.fill(); return drawLogo(ctx, v.logo, PAGE[0] / 2, BAR + 146, 168); })() : false;
+      const top = BAR + (marked ? 318 : 214);
+      ctx.fillStyle = '#ffffff';
+      let size = 96;
+      do { ctx.font = `800 ${size}px system-ui, sans-serif`; size -= 4; } while (ctx.measureText(v.name).width > PAGE[0] - 120 && size > 36);
+      ctx.fillText(v.name, PAGE[0] / 2, top);
+      if (v.motto) { ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.font = '500 36px system-ui, sans-serif'; ctx.fillText(v.motto, PAGE[0] / 2, top + 78, PAGE[0] - 120); }
+      ctx.font = '700 30px system-ui, sans-serif';
+      const pill = Math.min(PAGE[0] - 160, ctx.measureText(site).width + 76);
+      ctx.fillStyle = '#ffffff'; rounded(ctx, PAGE[0] / 2 - pill / 2, top + 126, pill, 58, 29); ctx.fill();
+      ctx.fillStyle = `rgb(${rgb.map((q) => Math.round(q * 0.6))})`; ctx.fillText(site, PAGE[0] / 2, top + 156, pill - 44);
+    }
+    ctx.restore();
+    if (d.tex) d.tex.needsUpdate = true;
+    else {
+      d.tex = new THREE.CanvasTexture(canvas);
+      d.tex.colorSpace = THREE.SRGBColorSpace;
+      d.tex.anisotropy = 4;
+      d.mesh.material.map = d.tex;
+    }
+    d.stale = false;
+  }
+
   _buildPerks() {
     if (!this._perks.length) return;
     const S = 512, canvas = document.createElement('canvas');
@@ -761,6 +909,14 @@ export class SkyZone {
       if (d < BOARD_NEAR * BOARD_NEAR) { if (b.stale || !b.tex) this._paintBoard(b); b.mesh.visible = true; }
       else if (d > BOARD_FAR * BOARD_FAR) this._dropBoard(b.i);
       else b.mesh.visible = false;
+    }
+    // (their computers, the same way)
+    for (const k of this._desks.values()) {
+      if (k.gone) continue;
+      const d = c.distanceToSquared(k.at);
+      if (d < BOARD_NEAR * BOARD_NEAR) { if (k.stale || !k.tex) this._paintDesk(k); k.mesh.visible = k.furniture.visible = true; }
+      else if (d > BOARD_FAR * BOARD_FAR) this._dropDesk(k.i);
+      else k.mesh.visible = k.furniture.visible = false;
     }
   }
 }

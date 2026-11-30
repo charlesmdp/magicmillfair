@@ -23,10 +23,14 @@
 //                                                      embed: the form inside the game, where it can be → { secret })
 //   POST   /api/stripe/webhook                         Stripe tells what was paid, and when the Game Pass is stopped
 //                                                      or ends (signed: see stripe.js)
-//   POST   /api/sponsor   { slot, device, title, subtitle, url, logo }   the holder of a place says what to show
-//   GET    /api/logo?slot=…                            the picture of a place (draft=1: the one awaiting approval)
+//   POST   /api/sponsor   { slot, device, title, subtitle, url, logo, screen? }   the holder of a place says what to show
+//                                                      (screen: a sky village only — a picture of the top of its site,
+//                                                      for the computer one finds there on arriving: kept until another
+//                                                      comes, as the logo is with keepLogo)
+//   GET    /api/logo?slot=…                            the picture of a place (draft=1: the one awaiting approval;
+//                                                      of=screen: the picture of the site of a sky village)
 //   GET    /api/sponsors                               the administrator: every place, drafts included
-//   POST   /api/sponsors  { slot, approve } | { slot, set: { title, subtitle, url, logo, bg, paid } }   (bg: the colour of the panel, #rrggbb;
+//   POST   /api/sponsors  { slot, approve } | { slot, set: { title, subtitle, url, logo, screen?, bg, paid } }   (bg: the colour of the panel, #rrggbb;
 //                                                      paid: what a sponsor entered by hand has paid, in cents — 0: not said)
 //   DELETE /api/sponsors?slot=…                        the administrator frees a place
 //   GET    /api/tax  ·  POST /api/tax { on, code }      the owner: the VAT on each sale (Stripe Tax) → { on, code, refused }
@@ -55,7 +59,10 @@
 // subtitle, url, logo }, bid (cents) and pay (the payment to give back): for an auctioned place — paid (cents),
 // life and pay: for a place bought for good, clicks (how many times its site was opened from the game) } };
 // `clicks:kept` → the clicks of the places that changed hands, set aside for whoever left them: [{ id, acct | dev, n,
-// at }] (see keepClicks); `logo:<slot>` and `logo:<slot>:draft` → { type, data (base64) }; `refunds` → the last hundred, [{ pay, amount,
+// at }] (see keepClicks); `logo:<slot>` and `logo:<slot>:draft` → { type, data (base64) } — and, of a sky village,
+// `screen:<slot>` and `screen:<slot>:draft` the same way (the picture of its site: `screen` on its record, a version
+// number like `logo`, each picture a record of its own: under the 128 KB a value may weigh on Cloudflare); `refunds` →
+// the last hundred, [{ pay, amount,
 // at, why, ok, error }]. The Game Pass: { sub, customer, since, stopped?, ends? } on the record of its holder (see
 // accounts.js), and `sub:<subscription>` → { device, account } — whose it is (stopped: when its holder was told it
 // is stopped — kept with the pass, which follows a browser that signs in, rather than there: see passStopped).
@@ -191,12 +198,15 @@ async function keepClicks(ctx, id, back, gone = null) {
   if (who) list.push({ id, ...who, n: gone.clicks, at: now });
   await ctx.store.put(KEPT, list.slice(-KEPT_MOST));
 }
-const logoUrl = (id, version, draft) => `/api/logo?slot=${encodeURIComponent(id)}${draft ? '&draft=1' : ''}&v=${version}`;
-const shown = (id, s) => ({ title: s.title || '', subtitle: s.subtitle || '', url: s.url || '', logo: s.logo ? logoUrl(id, s.logo) : null, ...(s.bg && { bg: s.bg }), ...(s.url && { clicks: s.clicks || 0 }) }); // (clicks: how many times its site was opened from here)
+// (`of`: 'screen' for the picture of the site of a sky village — the logo otherwise)
+const logoUrl = (id, version, draft, of = '') => `/api/logo?slot=${encodeURIComponent(id)}${of ? `&of=${of}` : ''}${draft ? '&draft=1' : ''}&v=${version}`;
+const shown = (id, s) => ({ title: s.title || '', subtitle: s.subtitle || '', url: s.url || '', logo: s.logo ? logoUrl(id, s.logo) : null, ...(s.screen > 0 && { screen: logoUrl(id, s.screen, false, 'screen') }), ...(s.bg && { bg: s.bg }), ...(s.url && { clicks: s.clicks || 0 }) }); // (clicks: how many times its site was opened from here)
 /** What awaits approval, as it is told: its picture is an address (`keep`: no new picture — the one already shown stays). */
-const draftOf = (id, s) => (s.draft ? { ...s.draft, logo: s.draft.logo > 0 ? logoUrl(id, s.draft.logo, true) : null, ...(s.draft.logo === -1 && { keep: true }) } : null);
-/** Which version of its picture a place shows to everybody now (what GET /api/logo serves), 0 for none: the Worker of Cloudflare keeps the picture in its cache under it. */
-export const liveLogo = async (ctx, id) => { const s = (await slotsOf(ctx))[id]; return s && s.state === 'live' && s.logo > 0 ? s.logo : 0; };
+const draftOf = (id, s) => (s.draft ? { ...s.draft, logo: s.draft.logo > 0 ? logoUrl(id, s.draft.logo, true) : null, ...(s.draft.logo === -1 && { keep: true }), ...('screen' in s.draft && { screen: s.draft.screen > 0 ? logoUrl(id, s.draft.screen, true, 'screen') : null }) } : null);
+/** Which version of a picture a place shows to everybody now (what GET /api/logo serves: its logo — or, `of` 'screen', the picture of the site of a sky village), 0 for none: the Worker of Cloudflare keeps the picture in its cache under it. */
+export const liveLogo = async (ctx, id, of = 'logo') => { const s = (await slotsOf(ctx))[id], v = s?.[of === 'screen' ? 'screen' : 'logo']; return s && s.state === 'live' && v > 0 ? v : 0; };
+/** The picture of a sky village's site that cannot be used, as its holder is told (the same rules as a logo). */
+const SCREEN_REFUSED = 'The picture of your site must be a PNG, a JPEG or a WebP of at most 90 KB.';
 /** What every place shows to a visitor who holds none of them, as GET /api/shop tells it — the places that show something, with what their sponsor pays: for the public page of the sponsors (pages.js). */
 export async function liveSlots(ctx) {
   const slots = await slotsOf(ctx), hidden = await hiddenBy(ctx), now = ctx.now(), view = {};
@@ -626,12 +636,13 @@ export async function takeBid(ctx, cfg, item, device, amount, pay, site = '') {
   return true;
 }
 
-/** What the holder of a place asked to show is shown: its words, its link, its picture. */
+/** What the holder of a place asked to show is shown: its words, its link, its picture (and the picture of its site, a sky village's). */
 async function publish(ctx, slots, id) {
   const s = slots[id];
   if (!s?.draft) return;
   if (s.draft.logo > 0) { await ctx.store.put(`logo:${id}`, await ctx.store.get(`logo:${id}:draft`)); s.logo = s.draft.logo; }
   else if (s.draft.logo === 0) { await ctx.store.delete(`logo:${id}`); s.logo = 0; }
+  if (s.draft.screen > 0) { await ctx.store.put(`screen:${id}`, await ctx.store.get(`screen:${id}:draft`)); s.screen = s.draft.screen; await ctx.store.delete(`screen:${id}:draft`); }
   Object.assign(s, { state: 'live', title: s.draft.title, subtitle: s.draft.subtitle, url: s.draft.url });
   await ctx.store.delete(`logo:${id}:draft`);
   s.draft = null;
@@ -643,6 +654,7 @@ async function release(ctx, slots, id) {
   await ctx.store.put('slots', slots);
   await ctx.store.delete(`logo:${id}`);
   await ctx.store.delete(`logo:${id}:draft`);
+  if (id.startsWith('village:')) { await ctx.store.delete(`screen:${id}`); await ctx.store.delete(`screen:${id}:draft`); }
   await keepClicks(ctx, id, null, gone); // (its clicks, set aside for whoever let it go: see keepClicks)
   await tellRooms(ctx); // (after the pictures are gone: see takeBid)
 }
@@ -887,12 +899,17 @@ export async function shopRoute(req, ctx) {
     const draft = { title: maskWords(cleanText(body.title, nameRoom)), subtitle: maskWords(cleanText(body.subtitle, lineRoom)), url: plaque ? '' : cleanUrl(body.url), logo: 0 };
     if (!draft.title) return out(400, { error: 'A name is needed.' });
     if (!plaque && body.url && !draft.url) return out(400, { error: 'The link must start with https://' });
+    // (a sky village: a picture of the top of its site too, for the computer one finds there on arriving — the same
+    // rules as a logo; looked at before anything is written. Kept until another comes)
+    const screen = id.startsWith('village:') && body.screen ? cleanLogo(body.screen) : null;
+    if (id.startsWith('village:') && body.screen && !screen) return out(400, { error: SCREEN_REFUSED });
     if (body.logo) {
       const logo = cleanLogo(body.logo);
       if (!logo) return out(400, { error: 'The picture must be a PNG, a JPEG or a WebP of at most 90 KB.' });
       await ctx.store.put(`logo:${id}:draft`, logo);
       draft.logo = now;
     } else if (body.keepLogo && (s.draft?.logo || s.logo)) draft.logo = s.draft?.logo || -1; // (-1: the picture already shown stays)
+    if (screen) { await ctx.store.put(`screen:${id}:draft`, screen); draft.screen = now; }
     s.draft = draft;
     // A sponsor is shown at once — the owner looks afterwards, and takes down what should not be there (the
     // page /admin). A plaque for a companion waits for the fair to have looked at it.
@@ -910,15 +927,16 @@ export async function shopRoute(req, ctx) {
 
   if (path === '/api/logo') {
     if (!reading) return out(405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
-    const id = query.get('slot') || '', draft = query.get('draft') === '1', s = (await slotsOf(ctx))[id];
+    // (of=screen: the picture of the site of a sky village — kept and served as its logo is)
+    const id = query.get('slot') || '', draft = query.get('draft') === '1', s = (await slotsOf(ctx))[id], of = query.get('of') === 'screen' ? 'screen' : 'logo';
     if (!s || (draft ? !(req.admin || (await selves(ctx, query.get('device') || '')).has(s.by)) : s.state !== 'live')) return out(404, { error: 'Not found.' });
-    const logo = await ctx.store.get(draft ? `logo:${id}:draft` : `logo:${id}`);
+    const logo = await ctx.store.get(draft ? `${of}:${id}:draft` : `${of}:${id}`);
     if (!logo || !/^image\/(png|jpeg|webp)$/.test(logo.type)) return out(404, { error: 'Not found.' });
     return {
       status: 200, bytes: bytesOf(logo.data),
       headers: {
         'Content-Type': logo.type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Content-Disposition': 'inline; filename="logo"', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': draft ? 'no-store' : 'public, max-age=600',
+        'Content-Disposition': `inline; filename="${of}"`, 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': draft ? 'no-store' : 'public, max-age=600',
       },
     };
   }
@@ -976,6 +994,9 @@ export async function shopRoute(req, ctx) {
         if (!title) return out(400, { error: 'A name is needed.' });
         const url = describe(id).plaque ? '' : cleanUrl(body.set.url);
         if (!url && typeof body.set.url === 'string' && body.set.url.trim() && !describe(id).plaque) return out(400, { error: 'The link must start with https://' });
+        // (a sky village — the one dressed as an example too —: the picture of its site, for its computer)
+        const screen = id.startsWith('village:') && body.set.screen ? cleanLogo(body.set.screen) : null;
+        if (id.startsWith('village:') && body.set.screen && !screen) return out(400, { error: SCREEN_REFUSED });
         const was = body.was && typeof body.was === 'object' ? body.was : null, cur = slots[id];
         if (was) {
           // (an edit is of the place as it was: if it changed hands, was let go, or its sponsor changed it meanwhile, nothing is written)
@@ -994,11 +1015,12 @@ export async function shopRoute(req, ctx) {
           await ctx.store.put(`logo:${id}`, logo);
           s.logo = now;
         }
+        if (screen) { await ctx.store.put(`screen:${id}`, screen); s.screen = now; }
       } else {
         const s = slots[id];
         if (!s || !s.draft) return out(404, { error: 'Nothing awaits approval there.' });
         if (body.approve) await publish(ctx, slots, id);
-        else { await ctx.store.delete(`logo:${id}:draft`); s.draft = null; }
+        else { await ctx.store.delete(`logo:${id}:draft`); if (s.draft.screen > 0) await ctx.store.delete(`screen:${id}:draft`); s.draft = null; }
       }
       await ctx.store.put('slots', slots);
       const lost = await lostTop(ctx, five, wasTop, slots);

@@ -43,6 +43,8 @@ const SCORE_SECRET = 'test-score-secret', ADMIN_KEY = 'test-admin-key';
 const STRIPE_KEY = 'sk_test_magicmillfairtests', STRIPE_HOOK = 'whsec_magicmillfairtests', STRIPE_PK = 'pk_test_magicmillfairtests';
 // (where the Node server writes the e-mails it would send)
 const MAIL_FILE = path.join(os.tmpdir(), `mmf-net-test-mail-${process.pid}.jsonl`);
+/** A line of that file, as a message — none while the server is still writing it (the file is read as it grows). */
+const mailLine = (l) => { try { return [JSON.parse(l)]; } catch { return []; } };
 process.on('exit', () => { try { fs.rmSync(MAIL_FILE, { force: true }); } catch { /* nothing to remove */ } });
 // A stand-in for Stripe: it hands out payment pages and remembers what it was asked.
 const stripe = { sessions: {}, asked: [], refunds: [], portals: [], cancelled: [], invoices: {}, sent: [], credits: [], customers: {}, refuseTax: false, refuseCredit: false, port: 0, server: null };
@@ -1784,7 +1786,30 @@ async function testShop({ port }) {
       && l1.list === before.list + 1 && l2.list === before.list + 1 && l3.list === before.list + 2 && nowhere.status === 404 && star.status === 404
       && after.visits['eagle-rest'] === was('eagle-rest') + 2 && after.visits.orka === was('orka') + 1 && after.list === before.list + 2 && !('*' in after.visits) && read.status === 405,
       [low, page.status, form && Object.fromEntries(form), sent.status, mine, picture?.status, demoSet.status, demo, demoSold.status, before, v1, v2, v3, v4, l1, l2, l3, nowhere.status, star.status, after, read.status]);
-    await request(port, `/api/sponsors?slot=${low}`, { method: 'DELETE', headers: admin });
+    // …and the picture of its site, for the computer one finds in the village on arriving: sent as its logo is (a PNG, a
+    // JPEG or a WebP of at most 90 KB), served under a name of its own, kept when its holder writes again without one;
+    // the administrator gives one to the village dressed as an example; only a sky village has one; it goes with the place
+    {
+      const fill = (more, from = '127.0.0.71') => ask('/api/sponsor', { slot: low, device: ivy, title: 'Acme Rockets', subtitle: 'Friendly rockets', url: 'https://acme.example/', keepLogo: true, ...more }, from);
+      const shot = await fill({ screen: PNG }), withShot = json(await request(port, '/api/shop')).slots[low], screenPic = withShot?.screen ? await request(port, withShot.screen) : null;
+      const again = await fill({ subtitle: 'Rockets, friendlier' }), kept = json(await request(port, '/api/shop')).slots[low];
+      const notOne = await fill({ screen: 'bm90IGEgcGljdHVyZSBhdCBhbGwsIG9ubHkgYSBmZXcgd29yZHMgaW4gYmFzZTY0' }), after = json(await request(port, '/api/shop')).slots[low];
+      const demoShot = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat', subtitle: 'Live chat', url: 'https://orka.chat', screen: PNG } }, admin), demoNow = json(await request(port, '/api/shop')).slots['village:orka'];
+      // (a gondola is no village: the picture of a site sent with its words is not kept)
+      await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_screen_car', payment_status: 'paid', subscription: null, customer: 'cus_screen_car', amount_total: 19900, metadata: { item: 'gondola:17', device: ivy, life: '1' } } } });
+      const car = await ask('/api/sponsor', { slot: 'gondola:17', device: ivy, title: 'Acme Car', subtitle: '', url: 'https://acme.example/', screen: PNG }, '127.0.0.71'), carNow = json(await request(port, '/api/shop')).slots['gondola:17'];
+      await request(port, `/api/sponsors?slot=${low}`, { method: 'DELETE', headers: admin });
+      const gone = withShot?.screen ? await request(port, withShot.screen) : null;
+      check('a sky village: the picture of its site, for its computer — sent as its logo is, shown at once under a name of its own (of=screen), kept when its holder writes again without one; what is no picture is refused and changes nothing; the village dressed as an example takes the administrator\'s; no other place keeps one; let go, the village loses it',
+        !mine?.screen && shot.status === 200 && /^\/api\/logo\?slot=village%3A[a-z0-9-]+&of=screen&v=\d+$/.test(withShot?.screen || '') && withShot.screen !== withShot.logo && screenPic?.status === 200 && screenPic.headers['content-type'] === 'image/png' && /public/.test(screenPic.headers['cache-control'] || '')
+        && again.status === 200 && kept?.screen === withShot.screen && kept.subtitle === 'Rockets, friendlier' && !!kept.logo
+        && notOne.status === 400 && /picture of your site/.test(json(notOne)?.error || '') && after?.screen === withShot.screen && after.subtitle === 'Rockets, friendlier'
+        && demoShot.status === 200 && /of=screen/.test(demoNow?.screen || '')
+        && car.status === 200 && carNow?.state === 'live' && !('screen' in (carNow || {}))
+        && gone?.status === 404,
+        [mine?.screen, shot.status, withShot, screenPic?.status, again.status, kept, notOne.status, json(notOne), demoShot.status, demoNow, car.status, carNow, gone?.status]);
+      await request(port, '/api/sponsors?slot=gondola:17', { method: 'DELETE', headers: admin });
+    }
     await request(port, '/api/sponsors?slot=village:orka', { method: 'DELETE', headers: admin });
   }
 }
@@ -1976,7 +2001,7 @@ async function testPaid({ port }) {
   check('every room is told when what the sponsors show changes — a bid taken, a panel filled in, then changed; a place filled in from the back office, then taken down; a sponsor kept out in silence, then let back —, once each time: each page then asks again by itself, and its panels and its wall of thanks follow without a reload',
     told >= 3 && ear.msgs.filter((m) => m.t === 'shop').every((m) => Object.keys(m).join() === 't') && [bySet, byQuiet, byLift, byDown].every((s) => s.status === 200 && s.told === '1,1'),
     { told, bySet, byQuiet, byLift, byDown });
-  const mails = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === 'buyer@example.org' && /^You sponsor the board of Shell Shock/.test(m.subject));
+  const mails = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine).filter((m) => m.to === 'buyer@example.org' && /^You sponsor the board of Shell Shock/.test(m.subject));
   check('a new sponsor: the bid is taken as they come back; what their panel says goes up at once — without the words the chat hides —; the whole fair is told once, by name, with due praise; changing the panel later says nothing; the sponsor is thanked by e-mail',
     bidPage.status === 200 && json(took)?.given === true && mine?.mine === true && filled.status === 200 && json(filled).state === 'live' && shown?.title === 'Acme Robots' && shown.subtitle === 'quel ********, ce robot' && shown.url === 'https://example.org/acme'
     && /Acme Robots/.test(heard?.m || '') && /the board of Shell Shock/.test(heard.m) && /gods of the (Atomic|nuclear) [Oo]asis/.test(heard.m) && changed.status === 200 && cheers === 1 && (mails === null || (mails.length === 1 && /\$7/.test(mails[0].text) && /refunded in full/.test(mails[0].text))),
@@ -1984,7 +2009,7 @@ async function testPaid({ port }) {
   {
     // (…and the owner is told: once, with the place and what was paid — nothing of the buyer's address)
     const again = await request(port, '/api/checkout/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: bid }), from: '127.0.0.84' }); // (said twice: told once)
-    const toOwner = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === 'owner@example.org');
+    const toOwner = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine).filter((m) => m.to === 'owner@example.org');
     const sale = toOwner?.filter((m) => /^New sponsor — the board of Shell Shock — \$7/.test(m.subject)) || [];
     check('the owner is told of each new sponsor at the address they set in the back office (they alone can set it or read it): once per payment, with the place and what was paid, nothing of the buyer\'s address',
       notifyNobody.status === 403 && notifyBad.status === 400 && notifySet?.email === 'owner@example.org' && notifyRead?.email === 'owner@example.org' && json(again)?.ok === true
@@ -2000,7 +2025,7 @@ async function testPaid({ port }) {
     pay(firstId); pay(secondId);
     const gave = json(await from('/api/checkout/confirm', { session: firstId })), lost = json(await from('/api/checkout/confirm', { session: secondId }, { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' }));
     await sleep(300);
-    const toOwner2 = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === 'owner@example.org');
+    const toOwner2 = CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine).filter((m) => m.to === 'owner@example.org');
     const refund = toOwner2?.filter((m) => /^To refund — beach hut 17 by the pier, for good was paid for, but somebody had it/.test(m.subject)) || [];
     check('a place paid for twice (two payment pages open together): the first is given, the second is not — and the owner is told to refund it, with links to the back office of their own site, never to the one the buyer\'s request named',
       gave?.given === true && lost?.ok === true && lost.given === false
@@ -2026,7 +2051,7 @@ async function testPaid({ port }) {
     // Stripe then and kept nowhere —, and the owner of every refund: outbid (refunded in full); at a big attraction,
     // the big panel lost to another of its five places once that one's panel is up, as the game shows it (their own
     // place is kept); a bid that came too late (refunded) — said twice, by Stripe and as the buyer comes back: told once
-    const mails = () => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+    const mails = () => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine));
     const seen = mails()?.length ?? 0, fresh = () => mails()?.slice(seen) || null;
     // (a word to a sponsor leaves once the answer is given: it is waited for, a little)
     const soon = async (enough) => { for (let i = 0; i < 40 && fresh() && !enough(fresh()); i++) await sleep(50); return fresh(); };
@@ -2162,7 +2187,7 @@ async function testTax({ port }) {
   // (a bid given back — outbid — while it has an invoice: given back by a credit note on that invoice, which makes the
   // refund and cancels the invoice; if Stripe refuses the credit note, the money goes back all the same, and the owner
   // is told the credit note is still to be made)
-  const mails = () => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+  const mails = () => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine));
   const second = await buy('board:hoop', randomId(16), { bid: 400 });
   pay(second.id);
   const tookSecond = await confirm(second.id), credit = stripe.credits.find((c) => c.invoice === `in_${once.id}`), viaCredit = stripe.refunds.some((r) => r.pay === `pi_${once.id}` && r.credit === `in_${once.id}`);
@@ -2437,7 +2462,7 @@ async function testAccounts({ port }) {
   if (!CF) {
     const from = (k) => ({ 'x-forwarded-for': `10.7.9.${k}` }); // (addresses of their own: see above)
     const c = randomId(16), d = randomId(16), bob = `Bob ${randomId(3).replace(/[^A-Za-z0-9]/g, 'x')}`;
-    const outbox = () => (fs.existsSync(MAIL_FILE) ? fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const outbox = () => (fs.existsSync(MAIL_FILE) ? fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine) : []);
     const badMail = await acct({ action: 'create', device: c, name: bob, password: 'correct horse', email: 'not an address' }, from(1));
     const madeB = await acct({ action: 'create', device: c, name: bob, password: 'correct horse', email: '  Bob@Example.ORG ' }, from(1));
     // (the welcome leaves while the answer is given: it is waited for, so that what follows counts from there)
@@ -3543,7 +3568,7 @@ async function testGates(start, dist) {
   const villages = SPONSORS.map((v) => `village:${sponsorId(v)}`), item = villages.find((id) => describeItem(id)?.forHire && forLife(describeItem(id))?.amount === 9900);
   const vid = item.slice(8), room = `village-${vid}`, name = SPONSORS.find((v) => sponsorId(v) === vid).name;
   const ivy = randomId(16), max = randomId(16), mal = randomId(16), boss = randomId(16), made = [];
-  const mailsTo = (to) => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to));
+  const mailsTo = (to) => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).flatMap(mailLine).filter((m) => m.to === to));
   try {
     // bought private: the payment page says so (never a password: there is none yet); its gate is shut the moment it is
     // theirs — only its holder goes in until it has a password —, and the door says its room is there, behind a gate

@@ -287,8 +287,9 @@ export class Room extends DurableObject {
     if (url.pathname === '/ban') return Response.json({ added: await addBan({ store, now: () => Date.now(), push: (message) => this.tellRooms(JSON.stringify(message)) }, (await request.json().catch(() => null)) || {}) }); // (push: a silence on a sponsor changes what the others see — bans.js)
     if (url.pathname === '/admin-key') return Response.json({ who: await adminOf(store, '', ((await request.json().catch(() => null)) || {}).key) });
     if (url.pathname === '/promote') return Response.json({ made: await nameAdmin(store, (await request.json().catch(() => null)) || {}, Date.now()) });
-    // (which version of its picture a place shows to everybody now: the Worker answers GET /api/logo from its cache with it)
-    if (url.pathname === '/logo-of') return Response.json({ v: await liveLogo(ctx, url.searchParams.get('slot') || '') });
+    // (which version of its picture a place shows to everybody now — of=screen: the picture of the site of a sky village —:
+    // the Worker answers GET /api/logo from its cache with it)
+    if (url.pathname === '/logo-of') return Response.json({ v: await liveLogo(ctx, url.searchParams.get('slot') || '', url.searchParams.get('of') || 'logo') });
     const reading = request.method === 'GET' || request.method === 'HEAD';
     let body = null, raw = null;
     if (!reading) {
@@ -578,11 +579,12 @@ export default {
       to.searchParams.set('client', client);
       if (url.pathname === '/api/logo' && request.method === 'GET' && to.searchParams.get('draft') !== '1' && typeof caches !== 'undefined') {
         // a picture shown to everybody (public, max-age=600) is answered from Cloudflare's cache once it has been
-        // read: the notebook only says which version of it is shown now — nothing is decoded again
-        const slot = to.searchParams.get('slot') || '';
+        // read: the notebook only says which version of it is shown now — nothing is decoded again (of=screen: the
+        // picture of the site of a sky village, kept under a name of its own)
+        const slot = to.searchParams.get('slot') || '', of = to.searchParams.get('of') === 'screen' ? '&of=screen' : '';
         let v = 0;
-        try { v = Number((await (await notebook.fetch(new Request(`https://notebook/logo-of?slot=${encodeURIComponent(slot)}`))).json()).v) || 0; } catch { /* asked as before */ }
-        const key = v > 0 ? new Request(`${url.origin}/api/logo?slot=${encodeURIComponent(slot)}&v=${v}`) : null, kept = key && (await caches.default.match(key));
+        try { v = Number((await (await notebook.fetch(new Request(`https://notebook/logo-of?slot=${encodeURIComponent(slot)}${of}`))).json()).v) || 0; } catch { /* asked as before */ }
+        const key = v > 0 ? new Request(`${url.origin}/api/logo?slot=${encodeURIComponent(slot)}${of}&v=${v}`) : null, kept = key && (await caches.default.match(key));
         if (kept) return kept;
         const res = await notebook.fetch(withGeo(request, to));
         if (key && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(caches.default.put(key, res.clone()).catch(() => {}));

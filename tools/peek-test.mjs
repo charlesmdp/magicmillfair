@@ -93,6 +93,39 @@ sites.set('https://cdn.acme-bikes.example/share.jpg', picture(JPEG, 'image/jpeg'
   check('nothing of anybody goes with a request: no cookie, no address of the game, no word of who asks — a plain User-Agent, and a redirection is never followed blindly', plain, { agent: new Headers(went[0].init.headers).get('user-agent'), headers: [...new Headers(went[0].init.headers).keys()] });
 }
 
+// ============================================================================================ the picture a site shares
+// (the form of a sky village asks for a fourth thing — `shot: true` —: the picture the site shows when it is shared,
+// for the screen of the computer in the village)
+sites.set('https://shared.example/', html('<title>Shared Co</title><meta name="twitter:image" content="/card.webp"><link rel="icon" type="image/png" sizes="32x32" href="/i.png">'));
+sites.set('https://shared.example/card.webp', picture(WEBP, 'image/webp'));
+sites.set('https://shared.example/i.png', picture(SMALL, 'image/png'));
+sites.set('https://only-share.example/', html('<title>Only Share</title><meta property="og:image" content="https://only-share.example/og.png">'));
+sites.set('https://only-share.example/og.png', picture(PNG, 'image/png'));
+sites.set('https://plain.example/', html('<title>Plain Co</title><link rel="icon" type="image/png" href="/i.png">'));
+sites.set('https://plain.example/i.png', picture(SMALL, 'image/png'));
+sites.set('https://vector.example/', html('<title>Vector Co</title><meta property="og:image" content="/share.svg"><link rel="icon" type="image/png" href="/i.png">'));
+sites.set('https://vector.example/share.svg', picture(SVG, 'image/svg+xml'));
+sites.set('https://vector.example/i.png', picture(SMALL, 'image/png'));
+sites.set('https://inside.example/', html('<title>Inside Co</title><meta property="og:image" content="http://10.0.0.7/share.png"><meta name="twitter:image" content="https://inside.example/card.jpg"><link rel="icon" type="image/png" href="/i.png">'));
+sites.set('https://inside.example/card.jpg', picture(JPEG, 'image/jpeg'));
+sites.set('https://inside.example/i.png', picture(SMALL, 'image/png'));
+{
+  const before = asked.length;
+  const b = (await press('https://acme-bikes.example/', { shot: true })).body, went = asked.slice(before).map((a) => a.url);
+  check('the form of a sky village asks for a fourth thing, the picture the site shares (og:image): it comes as the bytes of a picture, with where it was found — and only when it is asked for',
+    b.ok === true && b.shot?.type === 'image/jpeg' && b.shot.data === b64(JPEG) && b.from.shot === 'og:image' && b.icon?.data === b64(PNG) && b.name === 'Acme Bikes'
+    && Object.keys(b).sort().join() === 'from,icon,line,name,ok,shot,url' && went.filter((u) => /share\.jpg/.test(u)).length === 1, { keys: Object.keys(b), from: b.from, went });
+  const tw = (await press('https://shared.example/', { shot: true })).body, none = (await press('https://plain.example/', { shot: true })).body;
+  check('…the one it gives the other networks otherwise (twitter:image); a site that shares none has none — its computer then shows its name, its logo and its address',
+    tw.shot?.type === 'image/webp' && tw.shot.data === b64(WEBP) && tw.from.shot === 'twitter:image' && tw.icon?.data === b64(SMALL) && none.ok === true && none.shot === null && none.from.shot === '' && none.icon?.data === b64(SMALL),
+    { tw: tw.from, none: [none.shot, none.from] });
+  const at = asked.length, only = (await press('https://only-share.example/', { shot: true })).body, asks = asked.slice(at).map((a) => new URL(a.url).pathname);
+  check('a picture that is both the icon found and the picture shared is fetched once', only.shot?.data === b64(PNG) && only.icon?.data === b64(PNG) && only.from.icon === 'og:image' && only.from.shot === 'og:image' && asks.filter((p) => p === '/og.png').length === 1, { asks, from: only.from });
+  const vec = (await press('https://vector.example/', { shot: true })).body, ins = (await press('https://inside.example/', { shot: true })).body;
+  check('what is shared must be a picture a screen can show — a PNG, a JPEG, a WebP, a GIF or an AVIF: an SVG is none —, and one that lies where the server will not go is passed over for the next',
+    vec.ok === true && vec.shot === null && vec.from.shot === '' && ins.shot?.data === b64(JPEG) && ins.from.shot === 'twitter:image' && !asked.some((a) => /10\.0\.0\.7/.test(a.url)), { vec: vec.from, ins: ins.from });
+}
+
 // =================================================================================== which name, which line
 sites.set('https://chez-lulu.example/', html('<html><head><title>Chez Lulu – Boulangerie &amp; p&acirc;tisserie &#224; Lyon &#x2014; depuis 1962</title></head><body>Du pain.</body></html>'));
 sites.set('https://chez-lulu.example/favicon.ico', picture(ICO, 'image/vnd.microsoft.icon'));

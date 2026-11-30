@@ -221,6 +221,49 @@ try {
   const adaOut = await until(() => ada.room().then((r) => (/^village-/.test(r) ? null : r)), 20000);
   check('its holder opens it to anybody from "Set up your village" ("Who may come in"): the lock goes from its sign, and its room is no more — she is in the room of the fair, where she stands',
     !!menu && /^What it shows/.test(menu.items[0]) && !!choice && !!open && !!unlocked && !!adaOut, JSON.stringify({ menu, choice: choice?.items, open, unlocked, adaOut }));
+
+  // ---- its computer: Ada gives her village a site, and a picture of its top — from then on a desk greets whoever
+  // arrives, its screen showing that picture; stepping up to it opens the site in a new tab, counted for her
+  const before = await ada.page.evaluate((id) => { const v = window.__mmf.sky.find(id); return { computer: v.computer, posts: v.deskPosts.map((p) => p.handle?.[3] > 1e8) }; }, pick);
+  await ada.page.evaluate(() => window.__mmf.chooseVillage());
+  await ada.shown('.villages.on');
+  await ada.page.evaluate((id) => [...document.querySelector(`.villages .vl-card[data-id="${id}"]`).querySelectorAll('button')].find((b) => b.textContent === 'Set up your village').click(), pick);
+  await until(() => ada.chooser().then((c) => (c && c.items.some((i) => i.startsWith('What it shows')) ? c : null)), 10000);
+  await press(ada, 'What it shows');
+  await ada.shown('.chooser.on .list.fields');
+  const fields = (await ada.chooser())?.fields || [];
+  await fill(ada, 'Your website', 'https://acme-robots.example/');
+  // (a picture of the top of her site, as she would choose one from her computer: drawn here, 1200 × 630)
+  const chosen = await ada.page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 630 }), x = c.getContext('2d');
+    x.fillStyle = '#123a7a'; x.fillRect(0, 0, 1200, 630); x.fillStyle = '#ffd24a'; x.fillRect(80, 380, 360, 90); x.fillStyle = '#ffffff'; x.font = '800 96px sans-serif'; x.fillText('ACME ROBOTS', 80, 240);
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png')), files = new DataTransfer();
+    files.items.add(new File([blob], 'my-site.png', { type: 'image/png' }));
+    const row = [...document.querySelectorAll('.chooser.on .list label')].find((l) => l.querySelector('span')?.textContent.startsWith('A picture of your site')), input = row?.querySelector('input[type=file]');
+    if (!input) return false;
+    input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    return input.files.length === 1;
+  });
+  await press(ada, 'Send it');
+  const desk = await until(() => ada.page.evaluate((id) => { const v = window.__mmf.sky.find(id); return v.computer && /[?&]of=screen/.test(v.screen || '') ? { url: v.url, screen: v.screen, posts: v.deskPosts.map((p) => p.handle?.[3] < 1e8) } : null; }, pick), 20000);
+  const served = desk ? await fetch(`${BASE}${desk.screen}`) : null, weighs = served?.ok ? (await served.arrayBuffer()).byteLength : 0;
+  // Bob comes: the desk is there for him, its screen painted with her picture, and its prompt opens the site
+  await bob.page.evaluate((id) => { const m = window.__mmf; window.open = (address) => { window.__opened = address; return null; }; m.goVillage(m.sky.find(id)); }, pick);
+  const seen = await until(() => bob.page.evaluate((id) => { const m = window.__mmf, v = m.sky.find(id), d = m.sky._desks.get(v.index); return v.computer && d?.picture && d.mesh.visible && d.furniture.visible && d.tex ? { w: d.picture.naturalWidth, h: d.picture.naturalHeight, canvas: [d.canvas.width, d.canvas.height] } : null; }, pick), 30000);
+  await bob.frames(10);
+  await bob.page.screenshot({ path: path.join(OUT, 'computer-arrival.png') });
+  await bob.page.evaluate((id) => { const m = window.__mmf, v = m.sky.find(id); m.player.teleport(v.desk[0] + Math.sin(v.deskYaw) * 1.5, v.desk[1] + Math.cos(v.deskYaw) * 1.5, v.deskYaw + Math.PI); m.rig.snap(m.player.pos, v.deskYaw); }, pick);
+  const offered = await until(() => bob.page.evaluate(() => [...document.querySelectorAll('.prompts .prompt')].filter((b) => b.offsetParent).map((b) => b.querySelector('span')?.textContent || '').find((t) => /^Open .* on its computer$/.test(t)) || null), 15000);
+  await bob.frames(10);
+  await bob.page.screenshot({ path: path.join(OUT, 'computer-desk.png') });
+  await bob.page.evaluate(() => [...document.querySelectorAll('.prompts .prompt')].find((b) => /on its computer$/.test(b.querySelector('span')?.textContent || ''))?.click());
+  const opened = await until(() => bob.page.evaluate(() => window.__opened || null), 10000);
+  const counted = await until(async () => ((await api('/api/shop')).slots?.[item]?.clicks === 1 ? 1 : null), 15000);
+  check('its computer: a village whose holder gives it a site — and a picture of its top — has a desk that greets whoever arrives (none before, and nothing to walk into), its screen painted with that picture; stepping up to it offers to open the site, in a new tab, counted for its holder',
+    before.computer === false && before.posts.every(Boolean) && fields.some((f) => f.startsWith('A picture of your site')) && chosen === true && !!desk && desk.url === 'https://acme-robots.example/' && desk.posts.every(Boolean)
+    && served?.status === 200 && /^image\/(webp|jpeg)$/.test(served.headers.get('content-type') || '') && weighs > 1000 && weighs <= 90_000
+    && !!seen && seen.w === 1024 && seen.h === 576 && offered === 'Open acme-robots.example on its computer' && opened === 'https://acme-robots.example/' && counted === 1,
+    JSON.stringify({ before, fields, chosen, desk, served: served?.status, type: served?.headers.get('content-type'), weighs, seen, offered, opened, counted }));
 } catch (err) {
   check('scenario ran to the end', false, err.stack || err.message);
 } finally {

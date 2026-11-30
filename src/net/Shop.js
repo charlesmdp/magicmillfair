@@ -158,16 +158,20 @@ export class Shop {
     return res.ok ? null : res.body?.error || 'It could not be given.';
   }
 
-  /** The holder of a place says what to show there. Resolves to null, or to what is wrong. */
-  async fill(slot, { title, subtitle, url, logo }, key) {
-    const res = await ask('api/sponsor', { method: 'POST', key, body: { slot, device: deviceId(), title, subtitle, url, ...(logo ? { logo } : { keepLogo: true }) } });
+  /**
+   * The holder of a place says what to show there (`screen`: a sky village's — the picture of its site, for its
+   * computer; the one sent before stays without it). Resolves to null, or to what is wrong.
+   */
+  async fill(slot, { title, subtitle, url, logo, screen }, key) {
+    const res = await ask('api/sponsor', { method: 'POST', key, body: { slot, device: deviceId(), title, subtitle, url, ...(logo ? { logo } : { keepLogo: true }), ...(screen && { screen }) } });
     return res.ok ? null : res.body?.error || 'It could not be saved.';
   }
 
   /**
    * What the site at `url` says of itself, for a sponsor's form to be filled in with (server/peek.js): resolves to
    * { url, name, line, icon: { type, data (base64) } | null, from: { name, line, icon } } — or to { error }.
-   * `room`: { name, line } — how many letters the form has for each. Nothing is saved by it.
+   * `room`: { name, line } — how many letters the form has for each —, and `shot: true` for a sky village: the picture
+   * the site shares comes too (`shot`, `from.shot`), for the screen of its computer. Nothing is saved by it.
    */
   async peek(url, room = {}) {
     const res = await ask('api/sponsor/peek', { method: 'POST', body: { url, ...room } });
@@ -176,8 +180,8 @@ export class Shop {
   }
 
   /** The administrator fills a place by hand (shown at once). Resolves to null, or to what is wrong. */
-  async set(slot, { title, subtitle, url, logo, bg, paid }, key) {
-    const res = await ask('api/sponsors', { method: 'POST', key, body: { slot, set: { title, subtitle, url, ...(logo && { logo }), ...(bg !== undefined && { bg }), ...(paid !== undefined && { paid }) } } });
+  async set(slot, { title, subtitle, url, logo, screen, bg, paid }, key) {
+    const res = await ask('api/sponsors', { method: 'POST', key, body: { slot, set: { title, subtitle, url, ...(logo && { logo }), ...(screen && { screen }), ...(bg !== undefined && { bg }), ...(paid !== undefined && { paid }) } } });
     return res.ok ? null : res.body?.error || 'It could not be saved.';
   }
 
@@ -267,6 +271,80 @@ export async function iconFile(icon, side = 512, most = 88_000) {
     }
   } catch { /* this browser cannot read that kind of picture, or will not let its pixels be taken */ } finally { if (url) URL.revokeObjectURL(url); }
   return null;
+}
+
+/** The picture on the screen of the computer of a sky village (SkyZone): its size, and what it may weigh (the server keeps 90 KB at the most). */
+export const SCREEN = { w: 1024, h: 576, most: 88_000 };
+const KINDS = /^image\/(png|jpeg|webp|gif|avif)$/; // (what may be made into it: what browsers read, and sites share)
+const base64Of = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+
+/**
+ * A picture of a sponsor's site made into the picture of the screen of the computer in their sky village: drawn by this
+ * browser on a canvas of SCREEN.w × SCREEN.h — only its pixels leave it —, kept as a WebP, or a JPEG where a browser
+ * cannot write one, smaller and smaller until it is under 88 KB. `top`: a picture of the page, chosen by hand ("its
+ * top"): as wide as the screen, its top kept; otherwise — the picture the site shares — whole and in the middle (filling
+ * the screen when that cuts little of it). What it leaves of the screen takes the colour of its edges. → a Blob, or null
+ * (not a picture this browser reads).
+ */
+async function screenBlob(blob, top) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = () => no(new Error('not a picture this browser reads')); i.src = url; });
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    if (!(w0 > 0 && h0 > 0)) return null;
+    // (the colour of its edges, see-through ones on white: the ring of an 8 × 8 copy of it)
+    const probe = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }), pc = probe.getContext('2d');
+    pc.drawImage(img, 0, 0, 8, 8);
+    const px = pc.getImageData(0, 0, 8, 8).data, edge = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < 64; i++) {
+      const x = i % 8, y = i >> 3, a = px[i * 4 + 3] / 255;
+      if (x > 0 && x < 7 && y > 0 && y < 7) continue;
+      for (let c = 0; c < 3; c++) edge[c] += px[i * 4 + c] * a + 255 * (1 - a);
+      n++;
+    }
+    for (const [w, h] of [[SCREEN.w, SCREEN.h], [896, 504], [768, 432], [640, 360]]) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = canvas.getContext('2d');
+      ctx.fillStyle = `rgb(${edge.map((c) => Math.round(c / n)).join(',')})`;
+      ctx.fillRect(0, 0, w, h);
+      const cover = Math.max(w / w0, h / h0), contain = Math.min(w / w0, h / h0);
+      const k = top ? w / w0 : 1 - w / (w0 * cover) <= 0.12 && 1 - h / (h0 * cover) <= 0.12 ? cover : contain, dw = w0 * k, dh = h0 * k;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (w - dw) / 2, top && dh > h ? 0 : (h - dh) / 2, dw, dh);
+      for (const [kind, quality] of [['image/webp', 0.8], ['image/webp', 0.66], ['image/jpeg', 0.8], ['image/jpeg', 0.66], ['image/jpeg', 0.52]]) {
+        const made = await new Promise((done) => canvas.toBlob(done, kind, quality));
+        // (a browser that cannot write a WebP hands back a PNG: not what was asked for)
+        if (made && made.type === kind && made.size > 0 && made.size <= SCREEN.most) return made;
+      }
+    }
+  } catch { /* this browser cannot read that kind of picture, or will not let its pixels be taken */ } finally { URL.revokeObjectURL(url); }
+  return null;
+}
+
+/**
+ * A picture of their site the sponsor chose for the computer of their sky village — or the one their site shares, as
+ * screenFile made it —, as the server is sent it: base64, or null. One this browser has made already (the size of the
+ * screen, light enough) goes as it is.
+ */
+export async function screenData(file) {
+  if (!file || !KINDS.test(file.type) || file.size > 12_000_000) return null;
+  if (/^image\/(jpeg|webp)$/.test(file.type) && file.size <= SCREEN.most) {
+    try { const b = await createImageBitmap(file), same = b.width === SCREEN.w && b.height === SCREEN.h; b.close?.(); if (same) return await base64Of(file); } catch { return null; }
+  }
+  const made = await screenBlob(file, true);
+  return made ? base64Of(made) : null;
+}
+
+/**
+ * The picture a sponsor's site shares, as the server relayed its bytes ({ type, data: base64 }: server/peek.js), made
+ * into the picture of the screen of their village's computer — a File, as if the sponsor had chosen it by hand —, or null.
+ */
+export async function screenFile(shot) {
+  if (!shot || typeof shot.data !== 'string' || !KINDS.test(shot.type || '') || shot.data.length > 900_000) return null;
+  try {
+    const made = await screenBlob(new Blob([Uint8Array.from(atob(shot.data), (c) => c.charCodeAt(0))], { type: shot.type }), false);
+    return made ? new File([made], `top-of-your-site.${made.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: made.type }) : null;
+  } catch { return null; }
 }
 
 /** The address of a picture of theirs that awaits approval, as this browser may ask for it. */
