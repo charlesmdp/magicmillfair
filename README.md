@@ -2162,7 +2162,10 @@ Game and multiplayer
 - **Sky villages**: all fifty are built and reachable; they carry made-up names until one is bought (or
   `sponsors.js` is edited). A bought village shows its holder's name, line, logo and link on its sign and its
   board; its roofs and flag keep the colours of `sponsors.js` (a buyer's colours are set there by hand), and the
-  temple is the same fifty times. They are small dots from the valley.
+  temple is the same fifty times. They are small dots from the valley. **A private village** keeps out whoever has
+  not its password — the server sees to that —, but that its room is the village and nothing more is the page's
+  doing: a page that cheats can wander the whole oasis in the room of a village; it is then seen only by the others
+  in that room (who had the password too), and it takes a page that cheats — a room of one's own takes $199.
 - **The alligator** speaks from a short list of lines until the host is given an API key. With a key, what
   visitors type to him is sent to the model's provider (Anthropic) to get the answer; the game keeps none of
   it. He runs on the cheapest model: the "strange true fact" of an answer will now and then be wrong. That path was written from the official SDK's documentation but **has not been run against the real
