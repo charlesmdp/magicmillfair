@@ -45,7 +45,7 @@ import { buildGameSignposts } from './world/zones/games/Signposts.js';
 import { RemoteAvatars } from './net/RemoteAvatars.js';
 import { Benchmark } from './app/Benchmark.js';
 import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/layout.js';
-import { VILLAGE_PERKS, money } from './world/layout/sponsors.js';
+import { VILLAGE_PERKS, SPONSORS, VILLAGE_LIFE_PRICES, money } from './world/layout/sponsors.js';
 import { FEATURES, SKY_STAGES, skyAsked } from './app/config.js';
 import { Updates } from './app/Updates.js';
 import { PASS_LINES, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
@@ -1429,9 +1429,10 @@ async function boot() {
   let sponsorPreview = -1;
   const sponsorShow = () => {
     const kinds = ['gondola', 'hut', 'tarp', 'board', 'village'], kind = kinds[(sponsorPreview = (sponsorPreview + 1) % kinds.length)];
-    const v = sky.villages.find(forSale) || sky.villages[0];
+    // (while the sky is hidden its villages are not built: the first of their list, at the lowest price)
+    const v = sky.villages.find(forSale) || sky.villages[0] || { name: SPONSORS[0].name, life: VILLAGE_LIFE_PRICES[0] };
     const facts = kind === 'gondola' ? { price: price(shop.prices.gondolaLife), n: 7, of: world.pier.gondolas } : kind === 'hut' ? { price: price(shop.prices.hutLife), n: 5, of: world.pier.huts }
-      : kind === 'tarp' ? { price: price(shop.prices.tarpLife), game: GAME_NAMES.shoot } : kind === 'board' ? { price: price(shop.least('board:shoot')), game: GAME_NAMES.shoot } : { price: money(v.life), name: v.name, of: sky.villages.length };
+      : kind === 'tarp' ? { price: price(shop.prices.tarpLife), game: GAME_NAMES.shoot } : kind === 'board' ? { price: price(shop.least('board:shoot')), game: GAME_NAMES.shoot } : { price: money(v.life), name: v.name, of: sky.villages.length || SPONSORS.length };
     return sponsorPitch(kind, facts, true);
   };
   /** What the form of a place says, now that its card has sold it: what to fill in (`asks`), and when it goes up. */
