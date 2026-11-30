@@ -3454,6 +3454,129 @@ async function testUserRooms(start, dist) {
   }
 }
 
+// The gates of the private sky villages (server/villages.js): a village kept private at its purchase — or later, by its
+// holder or an administrator — is visited in a room of its own, which the relay lets nobody into without a ticket the
+// server gives after its password (to its holder and to an administrator without one; a pass the page keeps stands for
+// the password for twelve hours, and for that password only). Whoever has not the password sees and hears nothing of
+// those inside, whatever they send; wrong passwords are counted for their address and for the village; a password
+// changed sends those inside back to the gate; opened to anybody, its room is no room. Its buyer is told once.
+async function testGates(start, dist) {
+  const file = path.join(os.tmpdir(), `mmf-gates-${process.pid}.json`);
+  fs.rmSync(file, { force: true });
+  const server = await start({ DIST_DIR: dist, SCORES_FILE: file, FREE_ROOMS: '0' });
+  const { port } = server;
+  const json = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
+  const key = { authorization: `Bearer ${ADMIN_KEY}` };
+  // (what an address may ask is counted: the callers of this test come from addresses of their own — but `from`)
+  let who = 140;
+  const post = (target, body, headers = {}, from = `127.0.0.${who++}`) => request(port, target, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body), from });
+  const get = (target, headers = {}) => request(port, target, { headers, from: `127.0.0.${who++}` });
+  const hook = async (event) => { const raw = JSON.stringify(event); return post('/api/stripe/webhook', raw, { 'stripe-signature': await signWebhook(STRIPE_HOOK, raw, Date.now()) }); };
+  const enter = (village, device, more = {}, headers = {}, from) => post('/api/village/enter', { village, device, ...more }, headers, from).then((res) => ({ status: res.status, ...json(res) }));
+  const gate = (village, device, more, headers = {}) => post('/api/village/gate', { village, device, ...more }, headers).then((res) => ({ status: res.status, ...json(res) }));
+  const join = async (room, dev, name, ticket) => {
+    const c = new Client(port, room, { dev, ...(ticket && { ticket }) });
+    await c.opened;
+    const no = await c.wait((m) => m.t === 'locked' || m.t === 'closed' || m.t === 'kicked', 500);
+    if (no) return { c, no: no.t, code: await Promise.race([c.closed, sleep(3000)]) };
+    return { c, welcome: await c.hello(name, 1, dev) };
+  };
+  const villages = SPONSORS.map((v) => `village:${sponsorId(v)}`), item = villages.find((id) => describeItem(id)?.forHire && forLife(describeItem(id))?.amount === 9900);
+  const vid = item.slice(8), room = `village-${vid}`, name = SPONSORS.find((v) => sponsorId(v) === vid).name;
+  const ivy = randomId(16), max = randomId(16), mal = randomId(16), boss = randomId(16), made = [];
+  const mailsTo = (to) => (CF || !fs.existsSync(MAIL_FILE) ? null : fs.readFileSync(MAIL_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to));
+  try {
+    // bought private: the payment page says so (never a password: there is none yet); its gate is shut the moment it is
+    // theirs — only its holder goes in until it has a password —, and the door says its room is there, behind a gate
+    await post('/api/release', { set: { sky: 'open' } }, key);
+    stripe.asked.length = 0;
+    const page = await post('/api/checkout', { item, device: ivy, life: true, private: true }), form = stripe.asked[0]?.form;
+    const paid = { id: 'cs_gate_1', payment_status: 'paid', status: 'complete', amount_total: 9900, customer: 'cus_gate_1', customer_details: { email: 'ivy.pays@example.org' }, payment_intent: 'pi_gate_1', metadata: { item, device: ivy, life: '1', private: '1' } };
+    await hook({ type: 'checkout.session.completed', data: { object: paid } });
+    stripe.sessions.cs_gate_1 = paid;
+    const back = json(await post('/api/checkout/confirm', { session: 'cs_gate_1' })); // (…and the buyer comes back: nothing new, no second message)
+    const listed = json(await get('/api/villages')), early = await enter(vid, max), holder = await enter(vid, ivy), door = json(await get(`/api/door?want=${room}`));
+    const shut = await join(room, max, 'Max');
+    made.push(shut);
+    check('gates: a sky village bought private — the payment page says so, with no password —: its gate is shut the moment it is theirs (only its holder goes in until it has a password: no ticket, nobody in), the list of the villages says it is private, and the door that its room is there, behind a gate',
+      page.status === 200 && form?.get('metadata[private]') === '1' && ![...(form?.keys() || [])].some((k) => /password/i.test(k)) && back?.given === true && listed?.private?.includes(vid)
+      && early.status === 403 && early.shut === true && early.locked === true && holder.status === 200 && holder.host === true && !!holder.ticket && !holder.pass && holder.room === room && holder.max === 100
+      && door?.room === room && door.own === true && door.village === vid && door.locked === true && door.label === name && shut.no === 'locked' && shut.code === 1013,
+      [page.status, form && form.get('metadata[private]'), back, listed?.private, early, { ...holder, ticket: !!holder.ticket }, door, shut.no, shut.code]);
+
+    // its holder gives it a password — kept as those of the accounts are, never as it was typed —; nobody else may
+    const theirs = await gate(vid, mal, { password: 'not yours at all' }), short = await gate(vid, ivy, { password: 'abc' }), set = await gate(vid, ivy, { password: 'open sesame 42' });
+    if (!CF) await until(() => { try { return fs.readFileSync(file, 'utf8').includes('villages:gates'); } catch { return false; } }, 4000);
+    check('gates: its holder gives it a password (6 to 60 characters) — kept as a salted hash, never as it was typed —; nobody else may',
+      theirs.status === 403 && short.status === 400 && set.status === 200 && set.private === true && set.password === true && (CF || !fs.readFileSync(file, 'utf8').includes('open sesame 42')), [theirs, short, set]);
+
+    // getting in: the password is exchanged for a ticket — and a pass, which stands for it from then on (for that browser);
+    // its holder and an administrator need none
+    const none = await enter(vid, max), wrong = await enter(vid, max, { password: 'open sesame' }), right = await enter(vid, max, { password: 'open sesame 42' });
+    const again = await enter(vid, max, { pass: right.pass }), lent = await enter(vid, mal, { pass: right.pass });
+    const admin = await enter(vid, boss, {}, key), host = await enter(vid, ivy);
+    check('gates: the password is exchanged for a ticket and a pass (twelve hours); the pass alone opens it again for that browser — for no other —; its holder and an administrator need no password',
+      none.status === 401 && none.locked === true && !none.wrong && wrong.status === 401 && wrong.wrong === true && right.status === 200 && !!right.ticket && !!right.pass && right.until > Date.now() + 11 * 3600_000 && right.host === false
+      && again.status === 200 && !!again.ticket && again.pass === right.pass && lent.status === 401 && admin.status === 200 && !!admin.ticket && host.status === 200 && host.host === true,
+      [none.status, wrong.status, right.status, !!right.pass, again.status, lent.status, admin.status, host.host]);
+
+    // the relay lets in who holds a ticket made for their browser — nobody else; and who is not in the room of the
+    // village sees nobody of those inside and hears nothing they say, wherever they stand
+    const bare = await join(room, mal, 'Mallory'), stolen = await join(room, mal, 'Mallory', right.ticket);
+    const m = await join(room, max, 'Max', right.ticket), i = await join(room, ivy, 'Ivy', host.ticket), out = await join('main', mal, 'Mallory');
+    made.push(bare, stolen, m, i, out);
+    out.c.send({ t: 's', p: [0, 0, 0, 0], a: 0, f: 0 });
+    m.c.send({ t: 's', p: [0, 0, 1, 0], a: 0, f: 0 });
+    m.c.send({ t: 'c', m: 'Our plans for the year' });
+    const heard = await i.c.wait((x) => x.t === 'c' && x.m === 'Our plans for the year', 3000), overheard = await out.c.wait((x) => x.t === 'c' || x.t === 'join', 1200);
+    check('gates: the relay lets into the room of a private village who holds a ticket made for their browser — nobody without one, nobody with another\'s; inside they see and hear each other, and whoever stands in the same place in the room of the fair sees and hears nothing of them',
+      bare.no === 'locked' && bare.code === 1013 && stolen.no === 'locked' && !!m.welcome && !!i.welcome && i.welcome.peers.length === 1 && i.welcome.peers[0].name === 'Max' && !!heard && !!out.welcome && !out.welcome.peers.some((p) => p.name === 'Max' || p.name === 'Ivy') && !overheard,
+      [bare.no, stolen.no, !!m.welcome, i.welcome?.peers, !!heard, out.welcome?.peers, overheard]);
+
+    // wrong passwords: counted for their address (as sign-ins are) — and for the village: ten in a row close its gate to
+    // passwords for a quarter of an hour; its holder, an administrator and whoever holds a pass still go in
+    const tries = [];
+    for (let k = 0; k < 10; k++) tries.push((await enter(vid, mal, { password: `guess number ${k}` }, {}, '127.0.0.250')).status);
+    const spent = await enter(vid, mal, { password: 'open sesame 42' }, {}, '127.0.0.250'), shutNow = await enter(vid, randomId(16), { password: 'open sesame 42' }, {}, '127.0.0.251');
+    const passStill = await enter(vid, max, { pass: right.pass }), hostStill = await enter(vid, ivy), adminStill = await enter(vid, boss, {}, key);
+    check('gates: wrong passwords are counted — ten from one address in a minute, and that address is not listened to for a while, not even with the right one; ten in a row for one village close its gate to passwords for a quarter of an hour — its holder, an administrator and whoever holds a pass still go in',
+      tries.every((t) => t === 401) && spent.status === 429 && spent.wait === true && shutNow.status === 429 && passStill.status === 200 && hostStill.status === 200 && adminStill.status === 200,
+      [tries, spent.status, shutNow.status, passStill.status, hostStill.status, adminStill.status]);
+
+    // a new password: whoever is inside goes back to the gate — told so, and let go — but its holder; a pass of before
+    // opens nothing any more; the new password does (and the gate is open to passwords again)
+    const renew = await gate(vid, ivy, { password: 'a brand new one' });
+    const relocked = await m.c.wait((x) => x.t === 'locked', 3000), code = await Promise.race([m.c.closed, sleep(3000)]);
+    await sleep(300);
+    const stays = i.c.code === null, oldPass = await enter(vid, max, { pass: right.pass }), oldTicket = await join(room, max, 'Max', right.ticket), fresh = await enter(vid, randomId(16), { password: 'a brand new one' });
+    made.push(oldTicket);
+    check('gates: a new password sends whoever is inside back to the gate — told so, and let go —, its holder stays; the pass and the ticket of before open nothing any more; the new password does',
+      renew.status === 200 && renew.password === true && !!relocked && code === 1013 && stays && oldPass.status === 401 && oldTicket.no === 'locked' && fresh.status === 200 && !!fresh.ticket,
+      [renew, !!relocked, code, stays, oldPass.status, oldTicket.no, fresh.status]);
+
+    // an administrator opens it to anybody: everybody inside — its holder too — goes back to the rooms of the fair; its
+    // room is no room any more; the list of the villages says it is open
+    const opened = await gate(vid, boss, { open: true }, key);
+    const gone = await i.c.wait((x) => x.t === 'locked', 3000), code2 = await Promise.race([i.c.closed, sleep(3000)]);
+    const after = { list: json(await get('/api/villages')), enter: await enter(vid, max), door: json(await get(`/api/door?want=${room}`)), knock: await join(room, ivy, 'Ivy', host.ticket) };
+    made.push(after.knock);
+    check('gates: opened to anybody (an administrator may): everybody in its room goes back to the rooms of the fair, its holder too; the room is no room any more — the door and the relay say so —, and the list of the villages says it is open',
+      opened.status === 200 && opened.private === false && !!gone && code2 === 1013 && !after.list.private.includes(vid) && after.enter.status === 404 && after.enter.open === true && after.door?.closed === room && /^main/.test(after.door.room) && after.knock.no === 'closed',
+      [opened, !!gone, code2, after.list?.private, after.enter.status, after.door, after.knock.no]);
+
+    // its buyer was told once — Stripe said it, the buyer came back —, at the address given to Stripe: its name, its address
+    // to invite people, that it is private, that the receipt is Stripe's; no password in it (there was none yet)
+    const told = mailsTo('ivy.pays@example.org');
+    if (told) check('gates: its buyer is told once that the village is theirs, at the address they gave Stripe — its name, the address to invite people, that it is private, that the receipt is Stripe\'s —, and no thanks to a sponsor besides',
+      told.length === 1 && told[0].subject === `${name} is yours — welcome to the sky` && told[0].text.includes(`/?village=${vid}`) && /It is private, as you chose/.test(told[0].text) && /receipt of your payment is Stripe's/.test(told[0].text) && !/sesame/.test(told[0].text + told[0].html),
+      told.map((x) => x.subject));
+  } finally {
+    for (const x of made) { try { x.c.ws.close(); } catch { /* closed */ } }
+    await server.stop();
+    fs.rmSync(file, { force: true });
+  }
+}
+
 // So many connections from one address (door.js): in a room, in all, new ones a minute — and the owner always gets in.
 async function testLimits(start, dist) {
   const file = path.join(os.tmpdir(), `mmf-limits-${process.pid}.json`);
@@ -3648,6 +3771,7 @@ try {
     await section('limits', () => testLimits(startWorker, fx.dist));
     await section('replay', () => testReplay(startWorker, fx.dist));
     await section('urooms', () => testUserRooms(startWorker, fx.dist));
+    await section('gates', () => testGates(startWorker, fx.dist));
     await section('turnstile', () => testTurnstile(startWorker, fx.dist, server));
     if (process.env.NET_TEST_LOG) fs.writeFileSync(process.env.NET_TEST_LOG, server.log);
     // (the local tool also logs its own failed attempts to reach Cloudflare when offline: not the Worker's)
@@ -3679,6 +3803,7 @@ try {
     await section('era', () => testEra(startServer, fx.dist));
     await section('replay', () => testReplay(startServer, fx.dist));
     await section('urooms', () => testUserRooms(startServer, fx.dist));
+    await section('gates', () => testGates(startServer, fx.dist));
     await section('turnstile', () => testTurnstile(startServer, fx.dist, server));
     const kept = (() => { try { return JSON.parse(fs.readFileSync(path.join(fx.tmp, 'scores.json'), 'utf8')); } catch { return null; } })();
     if (!ONLY.length || ONLY.includes('api')) check('api: the Node server keeps the boards and the visits in its file', kept?.['board:sky']?.all?.length === 2 && kept['board:sky'].all[0].at > 0 && kept['board:shoot']?.day?.list?.[0]?.name === 'Dana' && Object.keys(kept).some((k) => k.startsWith('visit:')), kept);

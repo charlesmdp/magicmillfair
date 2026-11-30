@@ -74,6 +74,7 @@ import { LEGAL } from '../src/app/legal.js';
 // (the list of the sales, and the refunds the owner makes from it: sales.js — told here of each sale and of each
 // payment the shop gives back by itself; it says what it does with the very words of the shop, below)
 import { noteSold, noteLost, noteBack, heard } from './sales.js';
+import { villageBought } from './villages.js';
 export { leaveNote, tellSponsor, tellOwnerRefund, release, placeOf };
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
@@ -437,7 +438,9 @@ async function completed(ctx, cfg, o, site) {
     : await grant(ctx, o.metadata?.item, o.metadata?.device, o.subscription, o.customer, o.metadata?.account, sold.life ? (Number.isInteger(o.amount_total) && o.amount_total > 0 ? o.amount_total : sold.amount) : 0, o.payment_intent);
   if (fresh && !got && !sold.auction) await noteLost(ctx, sale); // (paid, and not given: the owner gives it back from that list)
   if (got && fresh && sold.kind === 'pass') await thankForPass(ctx, o, site);
-  if (got && fresh && sold.kind === 'slot') await thankSponsor(ctx, o, site, sold).catch(() => {});
+  // (a sky village: its gate as its buyer chose, and a word of its own to them, in the place of the thanks — villages.js)
+  if (got && fresh && sold.item.startsWith('village:')) await villageBought(ctx, o, site).catch((err) => console.error('[shop] a village bought', String(err?.message || err).slice(0, 160)));
+  else if (got && fresh && sold.kind === 'slot') await thankSponsor(ctx, o, site, sold).catch(() => {});
   // (the owner is told too — and of a place paid for that could not be given, somebody having it already, which is for
   // the owner to sort out; a bid that came too late is given back by itself)
   if (fresh && sold.kind === 'slot' && (got || !sold.auction)) await tellOwner(ctx, o, sold, !got).catch(() => {});
@@ -728,6 +731,9 @@ export async function shopRoute(req, ctx) {
       extra = { bid };
     } else if (what.kind === 'slot' && (await slotsOf(ctx))[what.item]) return out(409, { error: 'Somebody already has it.' });
     if (what.life) extra = { ...extra, life: 1 };
+    // (a sky village its buyer keeps for those who have its password: its gate is shut the moment it is theirs —
+    // villages.js; the password itself is sent by their page when they are back, never to Stripe)
+    if (what.item.startsWith('village:') && body.private === true) extra = { ...extra, private: 1 };
     try {
       const embed = body.embed === true && !!cfg.publishable; // (the form inside the game: only where its key was given)
       // (the VAT, where the owner switched it on: a page Stripe refused with it is made without it — the owner sees

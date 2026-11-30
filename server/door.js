@@ -9,7 +9,9 @@
 //        closed: that name is not a room one may open (see `freeRooms` below) · pass: for the owner, a note
 //        that is good for a minute and lets them into that room even when it is full
 //        own: the room is one a player made (urooms.js — while those are switched on): it is there, and getting
-//        in takes a ticket (POST /api/room/enter; `locked`: it has a password) · asleep: such a room, asleep
+//        in takes a ticket (POST /api/room/enter; `locked`: it has a password) · asleep: such a room, asleep ·
+//        village: the room is that of a private sky village (villages.js) — `own` too: getting in takes a ticket,
+//        asked of POST /api/village/enter; the room of a village that is open to anybody is `closed`
 //   GET  /api/rooms                       → { rooms: [{ name, label, players, quiet? }], max }   the common rooms, for anybody;
 //        an administrator (their key with the request) gets every room — [{ name, label, players, old, phase? }] —
 //        with { players, old, build, rules, base }
@@ -47,6 +49,7 @@ import { sign, verify } from './token.js';
 import { readRelease, releaseNews } from './release.js';
 import { ROOM_RULES, cleanRules, assign, tidy, openRooms, allRooms, commonIndex, roomLabel, headCount } from './rooms.js';
 import { USER_ROOM, isUserRoom, userRoomsOn, userRoom, ticketFor } from './urooms.js';
+import { VILLAGE_ROOM, villageOfRoom, villageGate, villageLabel, villageTicketFor } from './villages.js';
 import { keptOut } from './bans.js';
 import { itemsOf, holderOf, passLive } from './accounts.js';
 import { wardrobeFrom } from './wardrobe.js';
@@ -126,8 +129,9 @@ export async function settle(ctx, dir, rules, now = ctx.now()) {
  * (this connection gets in even when the room is full, and is counted in no limit) · closed: that name is not a
  * room one may open · limit: { of: 'room' | 'total' | 'minute', max } — that address has too many connections
  * already · mute: kept out in silence (bans.js) · wear: what they may be seen wearing (wardrobe.js; null: no check) ·
- * locked: a room a player made (urooms.js), and no good `ticket` for it came with the connection · host: …and this
- * is the owner of that room · seen: true (the door did answer) }.
+ * locked: a room a player made (urooms.js) or the room of a private sky village (villages.js), and no good `ticket`
+ * for it came with the connection · host: …and this is the owner of that room, the holder of that village · seen: true
+ * (the door did answer) }.
  */
 export async function knock(ctx, { room, pass, ip = '', dev = '', ticket = '' }) {
   const now = ctx.now(), rules = await roomRules(ctx);
@@ -136,10 +140,12 @@ export async function knock(ctx, { room, pass, ip = '', dev = '', ticket = '' })
   const kept = owner ? '' : await keptOut(ctx, ip, dev);
   // a room a player made, while those are switched on: it lets in who holds a ticket for it, and it holds fewer
   const own = isUserRoom(room) && (await userRoomsOn(ctx)) ? await ticketFor(ctx, room, dev, ticket) : null;
-  const max = own ? Math.min(rules.max, USER_ROOM.max) : rules.max;
+  // …and so does the room of a private sky village (villages.js) — that of an open one is no room at all
+  const gate = own ? null : await villageTicketFor(ctx, room, dev, ticket), held = own || gate;
+  const max = own ? Math.min(rules.max, USER_ROOM.max) : gate ? Math.min(rules.max, VILLAGE_ROOM.max) : rules.max;
   if (kept === 'out') return { seen: true, banned: true, max, pass: false, closed: false };
-  const closed = !owner && (own ? !own.room : !commonIndex(room) && (await readRelease(ctx)).release.freeRooms === false);
-  const locked = !owner && !!own && own.room && !own.ok;
+  const closed = !owner && (held ? !held.room : !commonIndex(room) && (await readRelease(ctx)).release.freeRooms === false);
+  const locked = !owner && !!held && held.room && !held.ok;
   let limit = null;
   const limits = owner || closed || locked || !ip ? null : await addressLimits(ctx);
   if (limits) {
@@ -149,7 +155,7 @@ export async function knock(ctx, { room, pass, ip = '', dev = '', ticket = '' })
     else if (limits.minute && !ctx.limiter.allow(`conn:${ip}`, limits.minute, 60_000, now)) limit = { of: 'minute', max: limits.minute };
     else ctx.crowd?.held.push({ ip, room, at: now });
   }
-  return { seen: true, banned: false, max, pass: owner, closed, ...(locked && { locked: true }), ...(own?.host && { host: true }), ...(limit && { limit }), ...(kept === 'quiet' && { mute: true }), wear: await wardrobeOf(ctx, dev) };
+  return { seen: true, banned: false, max, pass: owner, closed, ...(locked && { locked: true }), ...(held?.host && { host: true }), ...(limit && { limit }), ...(kept === 'quiet' && { mute: true }), wear: await wardrobeOf(ctx, dev) };
 }
 
 /** The paths above. `owner`: the owner's own key came with the request. Returns an answer, or null for another path. */
@@ -221,6 +227,21 @@ export async function doorRoute(req, ctx, owner) {
     lost = rec && rec.state === 'live' ? { full: mine, fullLabel: rec.name } : rec ? { asleep: mine, asleepLabel: rec.name } : { gone: mine, goneLabel: mine };
     if (want === mine) want = '';
     if (back === mine) back = '';
+  }
+  // The room of a private sky village (villages.js), asked for — or gone back to: the same, its ticket asked of
+  // POST /api/village/enter. Full: said, and a common room is given instead; open to anybody (or no village of that
+  // name): it is no room — its visitors are in the rooms of the fair.
+  const vroom = villageOfRoom(want) ? want : villageOfRoom(back) ? back : '';
+  if (vroom) {
+    const id = villageOfRoom(vroom), gate = await villageGate(ctx, id), label = gate ? await villageLabel(ctx, id) : '', n = dir.rooms[vroom] ? headCount(dir.rooms[vroom], now) : 0;
+    if (gate && (owner || (n < VILLAGE_ROOM.max && !not.includes(vroom)))) {
+      const a = assign(dir, { ...rules, max: VILLAGE_ROOM.max }, { want: vroom, owner }, now);
+      await ctx.keep?.(false);
+      return out(200, { room: a.room, label, why: 'village', own: true, village: id, locked: true, ...(owner && { pass: await sign(await ctx.secret(), { o: 1, r: a.room, x: now + PASS_MS }) }) });
+    }
+    if (gate) lost ||= { full: vroom, fullLabel: label }; else closed = vroom;
+    if (want === vroom) want = '';
+    if (back === vroom) back = '';
   }
   if (!owner && (await readRelease(ctx)).release.freeRooms === false) {
     // (only the common rooms exist: another name is not a room)

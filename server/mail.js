@@ -1,6 +1,7 @@
 // E-mails. The game sends very few of them, and only to whoever gave an address: a welcome when an account is
 // made with one (welcomeMail), a link to choose a first password (inviteMail), a word of thanks when the Game Pass
-// is taken or a place sponsored (passMail, sponsorMail), a word when the Game Pass is stopped or ends (passStopMail),
+// is taken or a place sponsored (passMail, sponsorMail), a word to whoever buys a sky village (villageMail), a word
+// when the Game Pass is stopped or ends (passStopMail),
 // a word when something happens to what a sponsor paid for (sponsorNoticeMail), a code to set a new password
 // (codeMail) — and, to the owner, a line for each sale and each refund (ownerSaleMail, ownerRefundMail). No newsletter, no tracking: no picture is fetched from anywhere, no link
 // is counted — the look of the fair is drawn in the message itself. How a message leaves is the business of the
@@ -397,6 +398,45 @@ export const MAILS = {
     },
   },
 
+  // To whoever has just bought a sky village — in the place of the thanks to a sponsor (shop.js, villages.js: once,
+  // when its payment is first known: Stripe's word, or the buyer's return to the game) —, at the address they gave
+  // Stripe at the payment. `village`: the name the fair gives it (Eagle Rest: what they call it goes up on their return);
+  // `address`: the address that leads there, to invite people (…/?village=eagle-rest); `cents`: what was paid;
+  // `closed`: they chose a password at its gate — never in the message: nobody but them knows it.
+  village: {
+    vars: { name: 'the name of their account (nothing for a buyer without one)', village: 'the name of the village (Eagle Rest)', price: 'what was paid ($49) — nothing when it is not known' },
+    fields: {
+      subject: { label: 'Subject', text: '{village} is yours — welcome to the sky', line: true, must: true },
+      preview: { label: 'The line mail readers show after the subject', text: 'One of only fifty mountain tops — yours, for good.', line: true, only: 'html' },
+      hello: { label: 'Title', text: 'Welcome to the sky[, {name}]!', line: true },
+      got: { label: 'What they have', text: 'The sky village {village} is yours, for good[ ({price}, paid once)]: one of only fifty mountain tops over Atomic Oasis. Nothing to renew, nothing to stop.' },
+      addressTitle: { label: 'Title of the box of its address', text: 'Its address, to invite people:', html: 'Its address, to invite people', line: true },
+      addressLine: { label: 'The line of its address', text: '{address}', line: true, must: true, only: 'text', own: { address: 'the address that leads to the village' }, needs: ['address'], note: 'In the dressed message, the address stands in a box of its own.' },
+      open: { label: 'Who may come — anybody', text: 'Whoever opens it is carried straight there, and anybody at the fair can go there from the Sky Gate. A password at its gate is yours to add whenever you like: at its sign, "Set up your village".', html: 'Whoever opens it is carried straight there, and anybody at the fair can go there from the Sky Gate. A password at its gate is yours to add whenever you like: at its sign, <b>“Set up your village”</b>.' },
+      closed: { label: 'Who may come — those who have its password', text: 'It is private, as you chose: only those who have its password come in — give it to them with the address. Nobody else sees who is there or hears what is said, and you yourself never need it. To change it: at its sign, "Set up your village".', html: '<b>It is private, as you chose:</b> only those who have its password come in — give it to them with the address. Nobody else sees who is there or hears what is said, and you yourself never need it. To change it: at its sign, <b>“Set up your village”</b>.' },
+      team: { label: 'What it is for', text: 'A place online to gather your whole team: meet there, talk there, look down on the valley together.' },
+      setUp: { label: 'What it shows', text: 'What it shows — its name, on its sign and over the map; a line under it; your logo, on its sign and its board; a link to your site — goes up as soon as you are back in the game, and is changed at its sign, or in the list of the villages at the Sky Gate: "Set up your village".', html: 'What it shows — its name, on its sign and over the map; a line under it; your logo, on its sign and its board; a link to your site — goes up as soon as you are back in the game, and is changed at its sign, or in the list of the villages at the Sky Gate: <b>“Set up your village”</b>.' },
+      site: { label: 'Their site', text: 'Every visitor can open your site from its sign — each time counted for you.' },
+      receipt: { label: 'The receipt', text: 'The receipt of your payment is Stripe\'s, who took it: it comes from them.' },
+      ...SIGNED,
+      button: { label: 'The button', text: 'Go to my village', line: true, must: true, only: 'html' },
+      why: PAID_WHY,
+    },
+    build(w, site, name, { village = '', address = '', cents = 0, closed = false } = {}) {
+      const go = siteOf(address), form = closed ? 'closed' : 'open';
+      w.set({ name, village, price: dollars(cents), address: go });
+      const text = blocks([w.t('hello')], [w.t('got')], go ? [w.t('addressTitle'), w.t('addressLine')] : [], [w.t(form)], [w.t('team')], [w.t('setUp')], [w.t('site')], [w.t('receipt')], [w.t('bye'), w.t('signature')], [w.t('why')]);
+      // (the address in a box of its own, as the code of a new password is: the button below leads there too)
+      const box = go ? ticket(w.h('addressTitle'), `<a href="${esc(go)}" style="font:700 15px/1.45 'Courier New',monospace;color:${INK};word-break:break-all">${esc(go)}</a>`) : '';
+      const html = dressed({
+        title: 'Your sky village', preview: w.h('preview'), site: go || site, button: w.h('button'),
+        body: [w.h('hello') && heading(w.h('hello')), maybe(w.h('got') && `<b>${w.h('got')}</b>`), box, maybe(w.h(form)), maybe(w.h('team')), maybe(w.h('setUp')), maybe(w.h('site')), maybe(w.h('receipt')), signed(w)].filter(Boolean).join('\n'),
+        why: w.h('why'),
+      });
+      return { subject: w.t('subject'), text, html, form };
+    },
+  },
+
   // The word of thanks to whoever has just taken the Game Pass. `name`: their account, '' when they have none;
   // `perks`: what the pass gives (items.js); `cents`: what a month of it costs.
   pass: {
@@ -678,6 +718,8 @@ export const welcomeMail = (site, name) => made('welcome', [site, name]);
 export const inviteMail = (site, name, link, days) => made('invite', [site, name, link, days]);
 /** The word of thanks to whoever has just sponsored something, or had a plaque engraved (see MAILS.sponsor). */
 export const sponsorMail = (site, name, what) => made('sponsor', [site, name, what]);
+/** To whoever has just bought a sky village: its address, who may come, how to set it up (see MAILS.village). */
+export const villageMail = (site, name, what) => made('village', [site, name, what]);
 /** The word of thanks to whoever has just taken the Game Pass (see MAILS.pass). */
 export const passMail = (site, name, what) => made('pass', [site, name, what]);
 /** To whoever held the Game Pass: it is stopped, or it has ended (see MAILS.passStop). */

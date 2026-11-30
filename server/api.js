@@ -81,6 +81,12 @@ export const LIMITS = {
   peekDay: [1500, 24 * 3600_000], // …and everyone together: a ceiling on what strangers can send the server to fetch in a day
   click: [[30, 60_000], [300, 3600_000]], // a sponsor's site opened from the game: counted for the sponsor
   villageVisit: [[60, 60_000], [1200, 3600_000]], // somebody arrived in a sky village, or opened their list: counted for it (villages.js) — a class on one address included
+  // the gate of a private sky village (villages.js): a ticket asked for — a team going in together from its office's one
+  // address, and their pages asking again when the line drops —; a wrong password (only those count: as wrong keys,
+  // spent/charge below — so that a password cannot be found by trying); its holder changing who may come
+  villageGate: [[60, 60_000], [600, 3600_000]],
+  villagePw: [[10, 60_000], [60, 3600_000]],
+  villageSet: [[20, 60_000], [120, 3600_000]],
   // the accounts (accounts.js), as wide as a class that makes its accounts together, then signs in (a school shares one address):
   account: [[30, 60_000], [300, 3600_000]], // an account made — a name and a password, or a name and an address
   signin: [[30, 60_000], [300, 3600_000]], // a password or a code tried, a code or a link mailed, the way to Google (once for a sign-in)

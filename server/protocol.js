@@ -45,6 +45,10 @@
 //                     everybody here (the door's offer, see rooms.js — nobody is moved)
 //                     {t:'closed'}   said instead of a welcome, before hanging up: that name is not a room one
 //                     may open (door.js: the switch freeRooms)
+//                     {t:'locked'}   the same, for a room that takes a ticket — a room a player made (urooms.js), the
+//                     room of a private sky village (villages.js) — when none came, or not a good one; and said to who
+//                     is in such a room when its gate changes (relock below), before letting them go: their page asks
+//                     for a ticket again
 //                     {t:'limit',of,max}   said instead of a welcome, before hanging up: too many connections from
 //                     this address already (of: 'room', 'total' or 'minute' — door.js)
 //                     {t:'kicked',ban}   {t:'promoted',key,by} (to who has just been named: the key of their
@@ -306,6 +310,23 @@ export class Room {
       if (how === 'move' && d) this._keepOut(d, t, 'admin');
       this.io.send(p.conn, JSON.stringify(how === 'move' ? { t: 'kicked', ban: false, host: true, by: 'admin' } : { t: 'kicked', ban: how === 'ban' }));
       (this.io.kick || this.io.drop)(p.conn, how === 'ban' ? 4003 : 4001, how === 'ban' ? 'banned' : 'kicked');
+      n++;
+    }
+    return n;
+  }
+
+  /**
+   * The gate of this room has changed — a private sky village has a new password, or is open to anybody now
+   * (villages.js): everybody is sent back to it, told {t:'locked'} and let go — their page asks for a ticket again, which
+   * takes the password as it is now. `keep`: its holder and the administrators stay (the village is still private).
+   * Returns how many were let go.
+   */
+  relock(keep = true) {
+    let n = 0;
+    for (const p of [...this.players.values()]) {
+      if (keep && (p.host || p.admin)) continue;
+      this.io.send(p.conn, '{"t":"locked"}');
+      (this.io.kick || this.io.drop)(p.conn, 1013, 'locked');
       n++;
     }
     return n;

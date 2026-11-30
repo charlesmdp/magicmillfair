@@ -8,8 +8,9 @@
 //   const stripe = standIn({ key })      what it is asked with (anything else is refused, as a wrong key is)
 //   stripe.fetch(url, init)              the calls, without a network: hand it to the server as `ctx.fetch`
 //   await stripe.listen(port)            …or over HTTP, for a server started with STRIPE_API=http://127.0.0.1:<port>
-//   stripe.sell({ item, device, amount, monthly, months, life, account, email, at, tax })
-//                                        → a payment page that was paid, as Stripe would tell of it
+//   stripe.sell({ item, device, amount, monthly, months, life, account, email, at, tax, more })
+//                                        → a payment page that was paid, as Stripe would tell of it (`more`: what
+//                                        else its metadata says — a village kept private: { private: '1' })
 //   stripe.event(type, object)           → an event to sign and post to /api/stripe/webhook
 //   stripe.charge(pi), stripe.bill(sub, amount, at)   the charge of a payment; a month more of a subscription
 import http from 'node:http';
@@ -55,12 +56,12 @@ export function standIn({ key = 'sk_test_standin' } = {}) {
    * Something was paid: the payment page, its payment — or, by the month, its subscription and an invoice a month
    * (`months`, the first at `at`). `tax`: paid while the VAT was on (a payment made once has an invoice too).
    */
-  s.sell = ({ item, device, amount, monthly = false, months = 1, life = false, account = '', email = 'buyer@example.org', at = Date.now(), bid = 0, tax = false, live = false, id = '' }) => {
+  s.sell = ({ item, device, amount, monthly = false, months = 1, life = false, account = '', email = 'buyer@example.org', at = Date.now(), bid = 0, tax = false, live = false, id = '', more = {} }) => {
     const cs = id || next('cs');
     const o = {
       id: cs, object: 'checkout.session', status: 'complete', payment_status: 'paid', mode: monthly ? 'subscription' : 'payment', amount_total: amount, currency: 'usd', created: secs(at), livemode: live,
       client_reference_id: device, customer: next('cus'), customer_details: { email }, payment_intent: null, subscription: null, invoice: null,
-      metadata: { item, device, ...(account && { account }), ...(life && { life: '1' }), ...(bid && { bid: String(bid) }) },
+      metadata: { item, device, ...(account && { account }), ...(life && { life: '1' }), ...(bid && { bid: String(bid) }), ...more },
     };
     if (monthly) {
       const sub = next('sub');

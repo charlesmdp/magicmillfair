@@ -525,7 +525,41 @@ async function testGood() {
     held?.life === true && held.paid === 69900 && held.pay === tarp.payment_intent && back.status === 200 && back.body.took === true && back.body.stopped === false && !f.mem.get('slots')['tarp:shoot'] && f.stripe.refunds.at(-1)?.pay === tarp.payment_intent, [held, back.body]);
 }
 
-for (const test of [testLedger, testPaging, testFill, testFull, testPart, testRefused, testTwice, testWho, testHeard, testModes, testGood]) {
+// ------------------------------------- a sky village bought: its gate as its buyer chose, and a word of its own to them
+async function testVillage() {
+  const f = fair(), ivy = dev('ivy'), max = dev('max');
+  await f.account(ivy, 'Ivy', 'ivy@example.org');
+  // kept private: its gate is shut the moment it is theirs (no password yet: only they go in); Stripe says it is paid,
+  // then the buyer comes back — one message all the same, at the address they gave Stripe
+  const bought = await f.buy({ item: 'village:eagle-rest', device: ivy, amount: 39900, life: true, email: 'ivy.pays@example.org', more: { private: '1' } });
+  const confirmed = await f.call('POST', '/api/checkout/confirm', { body: { session: bought.id }, as: 'visitor' });
+  await f.settle();
+  const said = f.mails.filter((m) => /welcome to the sky/.test(m.subject)), gates = (await f.call('GET', '/api/villages', { as: 'visitor' })).body;
+  const stranger = await f.call('POST', '/api/village/enter', { body: { village: 'eagle-rest', device: max }, as: 'visitor' }), holder = await f.call('POST', '/api/village/enter', { body: { village: 'eagle-rest', device: ivy }, as: 'visitor' });
+  check('a sky village bought private: its gate is shut the moment it is theirs — nobody but its holder goes in until a password is given —; its buyer is told once (Stripe said it, the buyer came back), at the address given to Stripe: its name, the address to invite people, that it is private, that the receipt is Stripe\'s — never a password —; no "thanks to a sponsor" besides',
+    confirmed.status === 200 && confirmed.body.given === true && said.length === 1 && said[0].to === 'ivy.pays@example.org' && said[0].subject === 'Eagle Rest is yours — welcome to the sky'
+    && said[0].text.includes('https://fair.test/?village=eagle-rest') && /It is private, as you chose/.test(said[0].text) && /receipt of your payment is Stripe's/.test(said[0].text) && /\$399, paid once/.test(said[0].text) && /account "Ivy"/.test(said[0].text)
+    && said[0].html.includes('https://fair.test/?village=eagle-rest') && !f.mails.some((m) => /^You sponsor/.test(m.subject)) && gates.private.join() === 'eagle-rest'
+    && stranger.status === 403 && stranger.body.shut === true && holder.status === 200 && holder.body.host === true && !!holder.body.ticket,
+    [confirmed.body, f.mails.map((m) => [m.to, m.subject]), gates.private, stranger.status, holder.status]);
+  // open: no gate, and its message says anybody may come; switched off in the back office: nothing leaves, and the
+  // list of what left says so
+  f.mails.length = 0;
+  await f.buy({ item: 'village:upper-reach', device: max, amount: 4900, life: true, email: 'max@example.org' });
+  await f.settle();
+  const openSaid = f.mails.filter((m) => /welcome to the sky/.test(m.subject)), stillPrivate = (await f.call('GET', '/api/villages', { as: 'visitor' })).body.private;
+  await f.call('POST', '/api/mails', { body: { kind: 'village', off: true } });
+  f.mails.length = 0;
+  await f.buy({ item: 'village:cloud-end', device: max, amount: 4900, life: true, email: 'max@example.org' });
+  await f.settle();
+  const log = (await f.call('GET', '/api/mails')).body.log;
+  check('a sky village bought open: no gate, and its message says that anybody may come (to a guest: no account named); its kind switched off in the back office, nothing leaves — the list of what left says so',
+    openSaid.length === 1 && openSaid[0].to === 'max@example.org' && /Whoever opens it is carried straight there/.test(openSaid[0].text) && !/account "/.test(openSaid[0].text) && /\$49, paid once/.test(openSaid[0].text)
+    && stillPrivate.join() === 'eagle-rest' && !f.mails.length && log[0]?.kind === 'village' && log[0].state === 'off',
+    [openSaid.map((m) => m.subject), stillPrivate, f.mails.length, log[0]]);
+}
+
+for (const test of [testLedger, testPaging, testFill, testFull, testPart, testRefused, testTwice, testWho, testHeard, testModes, testGood, testVillage]) {
   try { await test(); } catch (err) { check(`${test.name}: no unexpected error`, false, String(err && err.stack ? err.stack : err)); }
 }
 console.log(`\n${total - failures}/${total} checks passed`);

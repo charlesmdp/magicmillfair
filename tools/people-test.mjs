@@ -63,6 +63,20 @@ const SITE = 'https://fair.example';
       all.map((m) => [m.form, m.subject]));
   }
 
+  // …and a sky village bought: open to anybody, or private — never a password —; to an account, to a guest; its price,
+  // or not; the address that leads there in a box of its own, and the button goes there too
+  {
+    const go = `${SITE}/?village=eagle-rest`, make = (name, what) => mail.villageMail(SITE, name, { village: 'Eagle Rest', address: go, cents: 39900, ...what });
+    const open = make('Ada'), closed = make('Ada', { closed: true }), guest = make('', { closed: true }), unpriced = make('Ada', { cents: 0 }), nowhere = make('Ada', { address: 'javascript:alert(1)' });
+    const all = [open, closed, guest, unpriced];
+    check('the words: a sky village bought — a kind of its own, said in each of its cases: open to anybody, or private (and never a password); to an account, to a guest; its price, or not; the address to invite people in a box of its own, the button leading there; the receipt is Stripe\'s',
+      all.every((m) => m.kind === 'village' && Array.isArray(m.args) && m.subject === 'Eagle Rest is yours — welcome to the sky' && m.text.includes(`\n${go}\n`) && m.html.includes(`href="${esc(go)}"`) && /a place online to gather your whole team/i.test(m.text) && /receipt of your payment is Stripe's/.test(m.text) && /Set up your village/.test(m.text) && !/password: /i.test(m.text))
+      && open.form === 'open' && /Whoever opens it is carried straight there/.test(open.text) && !/It is private/.test(open.text) && /\(\$399, paid once\)/.test(open.text) && open.text.startsWith('Welcome to the sky, Ada!') && /account "Ada"/.test(open.text)
+      && closed.form === 'closed' && /It is private, as you chose: only those who have its password come in/.test(closed.text) && !/Whoever opens it/.test(closed.text)
+      && guest.text.startsWith('Welcome to the sky!') && !/account "/.test(guest.text) && !/paid once/.test(unpriced.text) && !nowhere.text.includes('javascript') && !nowhere.html.includes('javascript'),
+      all.map((m) => [m.form, m.subject]));
+  }
+
   const one = mail.sponsorNoticeMail(SITE, 'Ada', { kind: 'outbid', place: 'the board of Mostly Up', cents: 700, refunded: true });
   check('the words: a builder says which kind it made, and with what — so that the door can write it again in the owner\'s words',
     one.kind === 'sponsorNotice' && one.form === 'outbid' && Array.isArray(one.args) && one.args[1] === 'Ada' && mail.codeMail(SITE, 'Ada', 'AAAA-BBBB-CCCC', 30).kind === 'code' && mail.ownerSaleMail(SITE, { test: true }).form === 'test', [one.kind, one.form]);
@@ -79,7 +93,7 @@ const SITE = 'https://fair.example';
     && Object.values(MAILS).every((m) => Object.values(m.fields).every((f) => f.label && typeof f.text === 'string' && f.text)), hidden);
 
   // what stands for the placeholders a sentence cannot do without, in the cases of this page
-  const NEEDED = { code: 'K7QM-2HXP-9WRT', link: `${SITE}/?pw=a-link-made-up-for-this-page` };
+  const NEEDED = { code: 'K7QM-2HXP-9WRT', link: `${SITE}/?pw=a-link-made-up-for-this-page`, address: `${SITE}/?village=eagle-rest` };
   // A sentence typed in the place of each sentence of each case, one at a time: wherever it shows — the subject, the
   // text, the HTML — it stands in the place of one same sentence, and the rest of the message has not moved.
   const moved = [], unseen = [], raw = [];
@@ -297,7 +311,7 @@ const account = (name, more = {}) => ({ name, salt: 's', created: Date.UTC(2026,
 
   const silent = world({ mailer: false });
   const none = await silent.call('/api/mails'), cannot = await silent.call('/api/mails', { method: 'POST', body: { send: { kind: 'welcome', form: 'welcome' } } }), look = await silent.call('/api/mails', { method: 'POST', body: { preview: { kind: 'welcome', form: 'welcome' } } });
-  check('the back office: on a server that sends no e-mail the messages can still be read and their words changed — it says that none leaves, and sends no test', none.status === 200 && none.body.mail === false && none.body.kinds.length === 9 && cannot.status === 501 && look.status === 200 && look.body.html.includes('Welcome, Robin!'), [none.status, none.body.mail, cannot.status, look.status]);
+  check('the back office: on a server that sends no e-mail the messages can still be read and their words changed — it says that none leaves, and sends no test', none.status === 200 && none.body.mail === false && none.body.kinds.length === 10 && cannot.status === 501 && look.status === 200 && look.body.html.includes('Welcome, Robin!'), [none.status, none.body.mail, cannot.status, look.status]);
 }
 
 // ------------------------------------------------------------------------------------------ the list of the year
@@ -511,8 +525,8 @@ try {
   const mails = await ask('/api/mails');
   await until(() => outbox().some((m) => m.to === 'nina@example.org'));
   const invite = outbox().find((m) => m.to === 'nina@example.org');
-  check('E-mails: for the owner alone — the nine kinds of message, each with what it is, when it leaves and to whom, its sentences and their placeholders, its cases; the two that are always sent say why; the link mailed to Nina is on the list of what left',
-    refused.every((r) => r.status === 403 && !r.body?.kinds) && mails.status === 200 && mails.body.mail === true && mails.body.kinds.length === 9 && mails.body.kinds.every((k) => k.name && k.when && k.to && k.fields.length >= 7 && k.forms.length >= 1 && k.forms.every((f) => f.subject && f.fields.length >= 5) && Object.keys(k.vars).length >= 1)
+  check('E-mails: for the owner alone — the ten kinds of message, each with what it is, when it leaves and to whom, its sentences and their placeholders, its cases; the two that are always sent say why; the link mailed to Nina is on the list of what left',
+    refused.every((r) => r.status === 403 && !r.body?.kinds) && mails.status === 200 && mails.body.mail === true && mails.body.kinds.length === 10 && mails.body.kinds.every((k) => k.name && k.when && k.to && k.fields.length >= 7 && k.forms.length >= 1 && k.forms.every((f) => f.subject && f.fields.length >= 5) && Object.keys(k.vars).length >= 1)
     && mails.body.kinds.filter((k) => k.locked).map((k) => k.id).sort().join() === 'code,invite' && mails.body.kinds.find((k) => k.id === 'code').fields.find((f) => f.id === 'codeLine').own.code && mails.body.kinds.find((k) => k.id === 'welcome').fields.find((f) => f.id === 'lost').original.includes('“Forgot the password”')
     && !!invite && Object.keys(invite).sort().join() === 'at,html,subject,text,to' && mails.body.log[0].kind === 'invite' && mails.body.log[0].state === 'sent' && mails.body.log[0].whom.account === 'Nina' && mails.body.log[0].whom.email === 'nina@example.org'
     // (…and what was kept before the server was started is still there: a message that left, a kind switched off)

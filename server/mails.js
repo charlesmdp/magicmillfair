@@ -68,6 +68,7 @@ import { MAILS, buildMail, checkWords, cleanEmail, canonEmail, mailLater } from 
 import { PASS } from './items.js';
 import { PRICES } from './catalog.js';
 import { LEGAL } from '../src/app/legal.js';
+import { VILLAGE_LIFE_PRICES } from '../src/world/layout/sponsors.js';
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
 const SET = 'mails:set', LOG = 'mails:log';
@@ -325,6 +326,8 @@ const BUYER = 'The address of their account — or, for a buyer without an accou
 const STOPS = Date.UTC(2027, 2, 12, 9);
 const TOO_OLD = 'This payment is too old to be refunded.';
 const notice = (site, what, name = ROBIN) => [site, name, { contact: LEGAL.contact, ...what }];
+/** A made-up village bought: the fourth price, its address on the site the back office was opened from. */
+const village = (site, what = {}, name = ROBIN) => [site, name, { village: 'Eagle Rest', address: `${site}/?village=eagle-rest`, cents: VILLAGE_LIFE_PRICES[3] * 100, ...what }];
 export const ABOUT = {
   welcome: {
     name: 'The welcome', when: 'Once, when an account is made with a password and an address — or with Google. (One address gets three welcomes, links and codes a day at the most, whoever asks for them: the others are not sent, and the list below says so.)', to: 'The address of the new account.',
@@ -367,6 +370,16 @@ export const ABOUT = {
       { id: 'guest', name: 'To a buyer without an account', args: (site) => [site, '', { place: PLACE.hut, cents: PRICES.hutLife, life: true }] },
       // (sold for good only now: what was paid by the month is no longer bought — a payment page opened before the change may still be)
       { id: 'month', name: 'Rare — a place paid by the month (a payment page opened before places were sold for good only)', args: (site) => [site, ROBIN, { place: PLACE.gondola, cents: PRICES.gondola, monthly: true }] },
+    ],
+  },
+  village: {
+    name: 'A sky village bought', when: 'Once, when somebody buys a sky village — as soon as its payment is known (Stripe\'s word, or the buyer\'s return to the game, whichever comes first). It takes the place of “Thanks to a sponsor” for a village.',
+    to: 'The address the buyer gave at the payment (asked of Stripe for this message, and kept nowhere) — or, when Stripe has none, the address of their account.',
+    forms: [
+      { id: 'open', name: 'Open to anybody', args: (site) => village(site) },
+      { id: 'closed', name: 'Private — a password at its gate', args: (site) => village(site, { closed: true }) },
+      { id: 'guest', name: 'To a buyer without an account (private)', args: (site) => village(site, { closed: true }, '') },
+      { id: 'unpriced', name: 'Rare — when the price is not known', args: (site) => village(site, { cents: 0 }) },
     ],
   },
   sponsorNotice: {
@@ -424,6 +437,7 @@ export const ABOUT = {
 const CASES = {
   passStop: { stopped: 'stopped — it lasts to the end of the month', now: 'stopped at once', unpaid: 'a month not paid', ended: 'ended' },
   sponsor: { plaque: 'a plaque' },
+  village: { closed: 'private', open: 'open to anybody' },
   ownerSale: { plaque: 'a plaque', lost: 'paid, but not given', test: 'the test' },
   sponsorNotice: { outbid: 'outbid', late: 'a bid too late', top: 'the big panel', down: 'taken down', refunded: 'refunded' },
   ownerRefund: { failed: 'refused by Stripe', unstopped: 'a subscription not stopped' },

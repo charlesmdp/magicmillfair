@@ -28,6 +28,7 @@ import { turnstileConfig } from './turnstile.js';
 import { route, addBan } from './routes.js';
 import { PUBLIC_PAGES } from './pages.js';
 import { isUserRoom } from './urooms.js';
+import { villageOfRoom } from './villages.js';
 import { knock, roomRules, settle, wardrobeOf } from './door.js';
 import { mayBeNamed } from './accounts.js';
 import { noteChat } from './chatlog.js';
@@ -222,6 +223,8 @@ const api = {
   hush: (who, on) => { for (const room of rooms.values()) room.hush(who, on); },
   // put out from the back office (chatlog.js): every room — or the one named — is told; how many were put out
   oust: (who, how) => { let n = 0; for (const [name, room] of rooms) if (!who.room || who.room === name) n += room.oust(who, how); return n; },
+  // the gate of a private sky village has changed: whoever is in its room goes back to it (villages.js; `keep`: its holder and the administrators stay)
+  relock: (name, keep) => rooms.get(name)?.relock(keep) || 0,
   directory: async () => {
     const t = Date.now(), live = buildId(), rules = await roomRules(api);
     for (const [name, room] of rooms) { const c = room.census(live); noteRoom(directory, name, c.players, c.old, t, rules); }
@@ -414,8 +417,9 @@ server.on('upgrade', (req, socket, head) => {
     from.dev = q.get('dev') || '';
     return knock(api, { room: roomId, pass: q.get('pass') || '', ip: from.ip, dev: from.dev, ticket: q.get('ticket') || '' }).catch(() => ({})).then((door) => {
       from.banned = !!door.banned; from.closed = !!door.closed; from.pass = !!door.pass; from.limit = door.limit || null; from.mute = !!door.mute;
-      // (a room a player made: nobody in without the door's word — and its owner is known as such)
-      from.locked = !!door.locked || (isUserRoom(roomId) && door.seen !== true); from.host = !!door.host;
+      // (a room a player made, the room of a private sky village: nobody in without the door's word — and its owner, its
+      // holder, is known as such)
+      from.locked = !!door.locked || ((isUserRoom(roomId) || !!villageOfRoom(roomId)) && door.seen !== true); from.host = !!door.host;
       if (door.wear) from.wear = door.wear;
       if (Number.isFinite(door.max)) from.max = door.max;
       wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, roomId, from));

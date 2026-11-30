@@ -43,6 +43,7 @@ import { mayBeNamed } from '../server/accounts.js';
 import { noteChat } from '../server/chatlog.js';
 import { noteRoom, staleRooms, packDirectory, readDirectory } from '../server/rooms.js';
 import { isUserRoom } from '../server/urooms.js';
+import { villageOfRoom } from '../server/villages.js';
 import { randomId, sameSecret, bearerKey } from '../server/token.js';
 import { NPC_MODEL, cleanTalk, npcReply } from '../server/npc.js';
 import { adminOf, looksNamed, nameAdmin } from '../server/admins.js';
@@ -232,6 +233,11 @@ export class Room extends DurableObject {
         const said = await Promise.all(names.map((name) => this.env.ROOMS.get(this.env.ROOMS.idFromName(name)).fetch(new Request('https://room/oust', { method: 'POST', body: text })).then((r) => r.json()).catch(() => null)));
         return said.reduce((sum, r) => sum + (Number(r?.n) || 0), 0);
       },
+      // the gate of a private sky village has changed: whoever is in its room goes back to it (villages.js; `keep`: its
+      // holder and the administrators stay)
+      relock: async (name, keep) => {
+        try { return Number((await (await this.env.ROOMS.get(this.env.ROOMS.idFromName(name)).fetch(new Request('https://room/relock', { method: 'POST', body: JSON.stringify({ keep: !!keep }) }))).json()).n) || 0; } catch { return 0; }
+      },
       ...(/^(0|false|off|no)$/i.test(String(env.ADDRESS_LIMITS || '')) && { addressLimits: false }),
       directory: () => this.directory(),
       keep: (structure) => this.keep(structure),
@@ -388,6 +394,11 @@ export class Room extends DurableObject {
       const w = (await request.json().catch(() => null)) || {}, devs = Array.isArray(w.devs) ? w.devs.filter((d) => typeof d === 'string').slice(0, 12) : [];
       return Response.json({ n: this.relay.oust({ dev: typeof w.dev === 'string' ? w.dev : '', devs, ...(Number.isInteger(w.id) && { id: w.id, since: Number(w.since) }) }, ['kick', 'ban', 'move'].includes(w.how) ? w.how : 'kick') });
     }
+    if (url.pathname === '/relock') {
+      // the notebook says the gate of this room has changed — a private sky village's (not reachable from outside)
+      const w = (await request.json().catch(() => null)) || {};
+      return Response.json({ n: this.relay.relock(w.keep !== false) });
+    }
     if (url.pathname === '/push') {
       // the notebook has something to say to everybody here (not reachable from outside)
       this.relay.broadcast(await request.text());
@@ -503,8 +514,9 @@ export default {
       const door = await knockAt(env, ip, dev, room, url.searchParams.get('pass') || '', url.searchParams.get('ticket') || '');
       if (door.banned) return turnedAway('{"t":"kicked","ban":true}', 4003, 'banned');
       if (door.closed) return turnedAway('{"t":"closed"}', 1013, 'closed'); // (not a room one may open)
-      // (a room a player made: nobody in without a good ticket — nor when the door could not be asked)
-      if (door.locked || (isUserRoom(room) && door.seen !== true)) return turnedAway('{"t":"locked"}', 1013, 'locked');
+      // (a room a player made, the room of a private sky village: nobody in without a good ticket — nor when the door
+      // could not be asked)
+      if (door.locked || ((isUserRoom(room) || !!villageOfRoom(room)) && door.seen !== true)) return turnedAway('{"t":"locked"}', 1013, 'locked');
       if (door.limit) return turnedAway(JSON.stringify({ t: 'limit', of: String(door.limit.of), max: Number(door.limit.max) || 0 }), 1013, 'limit'); // (too many from that address)
       const asked = withGeo(request);
       asked.headers.set(BUILD, await buildId(env, url.origin)); // (the room is told which version is online: it counts who is not on it)
