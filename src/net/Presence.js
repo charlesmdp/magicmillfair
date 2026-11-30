@@ -11,6 +11,7 @@ import { maskChat, nameOk } from '../../server/decency.js';
 import { KIT_MAX } from '../../server/items.js';
 import { deviceId } from './device.js';
 import { heardRelay } from './api.js';
+import { villageOfRoom, villagePass, keepVillagePass } from './gates.js';
 
 const BUILD = typeof __BUILD__ !== 'undefined' && /^[0-9a-f]{4,12}$/.test(__BUILD__.commit || '') ? __BUILD__.commit : ''; // which version this page is (said with the hello)
 const SEND_MS = 1000 / 12; // own state goes out at ~12 Hz…
@@ -60,7 +61,8 @@ function stored(key) {
 // ws(s):// URL of the presence endpoint for a room; `raw` may be relative or http(s). Null when unusable.
 // (`dev`: the random name of this browser — what a ban holds on to, besides the address)
 // (`pass`: the owner's note for that room — see server/door.js — never the key itself)
-// (`ticket`: the note that lets into a room a player made — server/urooms.js — never its password)
+// (`ticket`: the note that lets into a room a player made — server/urooms.js —, or into the room of a private sky
+// village — server/villages.js —: never its password)
 function wsUrl(raw, room, dev, pass, ticket) {
   try {
     const url = new URL(raw, typeof location !== 'undefined' ? location.href : undefined);
@@ -153,7 +155,9 @@ export class Presence {
   /** What the room in use is called on the screen. */
   get label() { return this._labels[this.room] || roomLabel(this.room); }
   /** Is the room in use one a player made? */
-  get inOwn() { return !!this._owned && this._owned.room === this.room; }
+  get inOwn() { return !!this._owned && !this._owned.village && this._owned.room === this.room; }
+  /** Is the room in use that of a private sky village (net/gates.js)? */
+  get inVillage() { return !!this._owned && !!this._owned.village && this._owned.room === this.room; }
 
   /**
    * Events: 'status' { mode, count }, 'join' peer, 'leave' peer, 'emote' { id, emote }, 'chat' { id, peer, text,
@@ -161,8 +165,11 @@ export class Presence {
    * 'kicked' { ban }, 'room' { room, label, why, moved, full?, gone?, closed? } (a room was entered — `full`:
    * the room asked for had no room, `gone`: it is no more, `closed`: that name is not a room, `asleep`: a room a
    * player made, which nobody pays for any more, `out`: put out of such a room by its owner; `own`: the room
-   * entered is one a player made, `host`: …and this visitor is its owner),
-   * 'locked' { room, label, wrong, wait } (a room a player made has a password: answer with unlock(password), or giveUp()),
+   * entered is one a player made, `village`: …the room of a private sky village, `host`: …and this visitor is its
+   * owner, its holder),
+   * 'locked' { room, label, wrong, wait, village, shut } (a room a player made has a password — or the room of a private
+   * sky village, `village`: its id; `shut`: it has no password yet, only its holder goes in —: answer with
+   * unlock(password), or giveUp()),
    * 'quiet' { to, label, n } (this room has gone quiet: room `to` holds `n` and has room).
    */
   on(type, fn) { (this._on[type] ||= new Set()).add(fn); return this; }
@@ -203,19 +210,30 @@ export class Presence {
   }
 
   // A room a player made (server/urooms.js): its password — or nothing, for a room without one and for its owner —
-  // is exchanged for a ticket. → { ticket, member, host, label } · { locked, wrong, wait, label } · { asleep } ·
+  // is exchanged for a ticket. So is the room of a private sky village (server/villages.js): its password, or the pass
+  // this browser kept from the last time (net/gates.js) — or nothing, for its holder and an administrator (whose key
+  // goes with it). → { ticket, member, host, label, village? } · { locked, wrong, wait, shut, label } · { asleep } ·
   // { gone } · null (nobody answered).
   async _ticket(room) {
-    const url = this._api?.('api/room/enter');
+    const village = villageOfRoom(room), url = this._api?.(village ? 'api/village/enter' : 'api/room/enter');
     if (!url || typeof fetch !== 'function') return null;
     try {
-      const res = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room, device: this.device, ...(this._pw[room] && { password: this._pw[room] }) }) });
+      const pw = this._pw[room], pass = village ? villagePass(village) : '';
+      const ask = village ? { village, device: this.device, ...(pass && { pass }), ...(pw && { password: pw }) } : { room, device: this.device, ...(pw && { password: pw }) };
+      const res = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', ...(village && this._key && { Authorization: `Bearer ${encodeURIComponent(this._key)}` }) }, body: JSON.stringify(ask) });
       const body = /json/.test(res.headers.get('content-type') || '') ? await res.json() : null;
-      if (res.ok && body && typeof body.ticket === 'string') return { ticket: body.ticket, member: typeof body.member === 'string' ? body.member : '', host: body.host === true, label: cleanLabel(body.label) };
-      if (res.status === 401 || (res.status === 429 && body?.locked)) return { locked: true, wrong: !!body?.wrong, wait: res.status === 429, label: cleanLabel(body?.label) };
+      if (res.ok && body && typeof body.ticket === 'string') {
+        if (village && typeof body.pass === 'string' && body.pass) keepVillagePass(village, body.pass, Number(body.until) || undefined);
+        return { ticket: body.ticket, member: typeof body.member === 'string' ? body.member : '', host: body.host === true, label: cleanLabel(body.label), ...(village && { village }) };
+      }
+      if (village && body?.locked) keepVillagePass(village, ''); // (a pass that opens it no more: its password was changed)
+      if (res.status === 401 || (res.status === 429 && body?.locked) || (res.status === 403 && body?.shut)) return { locked: true, wrong: !!body?.wrong, wait: res.status === 429, shut: res.status === 403, label: cleanLabel(body?.label) };
       return res.status === 423 ? { asleep: true } : res.status === 404 ? { gone: true } : null;
     } catch { return null; }
   }
+
+  /** A password for a room, given before it is asked for (the end of the address of an invitation): tried with its ticket. */
+  password(room, password) { if (typeof password === 'string' && password) this._pw[cleanRoom(room)] = password.slice(0, 100); }
 
   /** The password of the room that asked for one ('locked'): tried at once. */
   unlock(password) {
@@ -249,7 +267,7 @@ export class Presence {
       if (t?.locked) {
         delete this._pw[room];
         this._pending = { ask, room };
-        return this._emit('locked', { room, label: this._labels[room], wrong: !!t.wrong, wait: !!t.wait });
+        return this._emit('locked', { room, label: this._labels[room], wrong: !!t.wrong, wait: !!t.wait, shut: !!t.shut, village: villageOfRoom(room) });
       }
       if (!t?.ticket) {
         // asleep, no more, or nobody answered: a common room instead (said when it is entered)
@@ -258,7 +276,7 @@ export class Presence {
         return this._enter({ not: ask.not });
       }
       ticket = t.ticket;
-      this._owned = { room, member: t.member, host: t.host };
+      this._owned = { room, member: t.member, host: t.host, ...(t.village && { village: true }) };
     }
     if (!room) {
       // no door: the room asked for — and, when it has said it was full, the next one ("<room>-2", "<room>-3"…)
@@ -278,14 +296,18 @@ export class Presence {
   /**
    * Leaves this room for another, without loading the page again: the avatar stays where it stands. The door
    * is asked first; when that room has no room, or is no more, nothing changes and the 'room' event says why
-   * (`full` or `gone`, with `moved: false`). Resolves to true when the other room is being entered.
+   * (`full` or `gone`, with `moved: false`). Resolves to true when the other room is being entered. `any`: the room
+   * asked for if it can be, or else whichever the door gives — '' asks for none (out of the room of a private sky
+   * village, back to the rooms of the fair).
    */
-  async switchRoom(name) {
-    const want = cleanRoom(name);
-    if (!want || want === this.room || !this._dial || this._disposed || this.kicked) return false;
+  async switchRoom(name, { any = false } = {}) {
+    let want = cleanRoom(name);
+    if ((!want && !any) || want === this.room || !this._dial || this._disposed || this.kicked) return false;
     const turn = ++this._turn;
-    const a = await this._askDoor({ want });
+    const a = await this._askDoor(want ? { want } : {});
     if (turn !== this._turn || this._disposed || this.kicked) return false;
+    if (any && a) want = a.room;
+    if (!want || want === this.room) return false;
     if (a && a.room !== want) {
       if (a.fullLabel && a.full) this._labels[a.full] = cleanLabel(a.fullLabel);
       this._emit('room', { room: this.room, label: this.label, why: '', moved: false, ...(a.full ? { full: want } : a.asleep ? { asleep: want } : { gone: want }) });
@@ -298,10 +320,10 @@ export class Presence {
       const t = await this._ticket(want);
       if (turn !== this._turn || this._disposed || this.kicked) return false;
       this._labels[want] = t?.label || cleanLabel(a.label) || want;
-      if (t?.locked) { delete this._pw[want]; this._pending = { room: want, switching: true }; this._emit('locked', { room: want, label: this._labels[want], wrong: !!t.wrong, wait: !!t.wait }); return false; }
+      if (t?.locked) { delete this._pw[want]; this._pending = { room: want, switching: true }; this._emit('locked', { room: want, label: this._labels[want], wrong: !!t.wrong, wait: !!t.wait, shut: !!t.shut, village: villageOfRoom(want) }); return false; }
       if (!t?.ticket) { this._emit('room', { room: this.room, label: this.label, why: '', moved: false, ...(t?.asleep ? { asleep: want } : { gone: want }) }); return false; }
       ticket = t.ticket;
-      this._owned = { room: want, member: t.member, host: t.host };
+      this._owned = { room: want, member: t.member, host: t.host, ...(t.village && { village: true }) };
     }
     // (out of the room one was in: those who were there are no longer seen)
     const was = this._ws;
@@ -626,7 +648,7 @@ export class Presence {
       if (moved || said.full || said.gone || said.closed || said.asleep || said.out) {
         this._in = this._back = this.room;
         this._emit('room', { room: this.room, label: this.label, why: said.why || '', moved, ...(said.full && said.full !== this.room && { full: said.full, fullLabel: this._labels[said.full] || roomLabel(said.full) }), ...(said.gone && { gone: said.gone }), ...(said.closed && { closed: said.closed }),
-          ...(said.asleep && { asleep: said.asleep, asleepLabel: this._labels[said.asleep] || said.asleep }), ...(said.out && { out: said.out, outLabel: this._labels[said.out] || said.out, ...(said.by && { outBy: said.by }) }), ...(mine && { own: true, host: this.host }) });
+          ...(said.asleep && { asleep: said.asleep, asleepLabel: this._labels[said.asleep] || said.asleep }), ...(said.out && { out: said.out, outLabel: this._labels[said.out] || said.out, ...(said.by && { outBy: said.by }) }), ...(mine && { ...(mine.village ? { village: true } : { own: true }), host: this.host }) });
       }
     }
     this._interval = Math.max(SEND_MS, Number.isFinite(m.tick) ? m.tick : 0);

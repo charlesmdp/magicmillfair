@@ -1,0 +1,214 @@
+// Dev tool: the private sky villages in the real game, from end to end (server/villages.js; main.js, its gates). Builds
+// the site, starts the Node server with a stand-in for Stripe (tools/lib/stripe.mjs) and the sky open, then plays:
+//   · Ada buys a village: what it shows, then who may come — only those who have its password, typed twice (a typo is
+//     caught) —, pays, and is back: the village is private (the server says so; never the password in its store, in an
+//     address, nor in the one e-mail its buyer gets), and its sign wears a lock. She goes there: no password for her;
+//   · Bob, in the room of the fair, is carried straight onto it (as a page that cheats would): nobody is there for him,
+//     and he is put back in the valley at once; the window of the villages shows its lock; "Go there" asks its password
+//     — a wrong one is told so, the right one opens it: inside, each sees the other. Back through its ring, he is in the
+//     room of the fair again, and she sees him no more;
+//   · Ada opens it to anybody, from "Set up your village": its lock goes, and she is back in the room of the fair.
+// Screenshots: tools/preview/village/private-*.png
+// usage: node tools/village-test.mjs [--q=low]
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { stubOutside } from './lib/outside.mjs';
+import { standIn } from './lib/stripe.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'tools/preview/village');
+fs.mkdirSync(OUT, { recursive: true });
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
+const PORT = 8960 + Math.floor(Math.random() * 30), STRIPE_PORT = PORT + 40, BASE = `http://127.0.0.1:${PORT}`;
+const ADMIN_KEY = 'village-test-admin-key', KEY = 'sk_test_villagetest', PASSWORD = 'open sesame 42';
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mmf-village-test-')), STORE = path.join(TMP, 'store.json'), MAILS = path.join(TMP, 'mails.jsonl');
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ` — ${detail}` : ''}`); };
+const until = async (fn, ms = 30000) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) return null; await new Promise((r) => setTimeout(r, 200)); } };
+
+// a stand-in for Stripe: payment pages, kept in memory — the test says when one is paid
+const stripe = standIn({ key: KEY });
+const stripeServer = await stripe.listen(STRIPE_PORT);
+await build({ root: ROOT, logLevel: 'error', define: { __TEST__: 'true' } }); // (__TEST__: the game leaves window.__mmf on the page)
+const server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], {
+  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY, STRIPE_SECRET_KEY: KEY, STRIPE_WEBHOOK_SECRET: 'whsec_villagetest', STRIPE_API: `http://127.0.0.1:${STRIPE_PORT}`, SCORES_FILE: STORE, MAIL_FILE: MAILS, ADDRESS_LIMITS: '0', FREE_ROOMS: '' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let serverLog = '';
+server.stdout.on('data', (d) => { serverLog += d; });
+server.stderr.on('data', (d) => { serverLog += d; });
+for (let i = 0; i < 300; i++) { try { if ((await fetch(`${BASE}/healthz`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+const api = async (target, body) => { const res = await fetch(`${BASE}${target}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: `Bearer ${ADMIN_KEY}` }, ...(body && { body: JSON.stringify(body) }) }); return res.json(); };
+await api('/api/release', { set: { sky: 'open' } }); // (the sky villages: open, as the owner's switch says)
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const logs = [];
+/** A visitor in a browser of their own, in the world (past the card of the welcome, unless they come back from the payment page). */
+async function visitor(name) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1 });
+  await stubOutside(context);
+  await context.route('https://checkout.stripe.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>pay</title>the payment page' }));
+  await context.addInitScript(() => { try { for (const k of ['mmf.run', 'mmf.follow']) if (localStorage.getItem(k) === null) localStorage.setItem(k, '0'); } catch { /* no storage */ } });
+  const page = await context.newPage();
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) logs.push(`[${name}] ${m.text().slice(0, 300)}`); });
+  page.on('pageerror', (e) => logs.push(`[${name}] ${e.message}`));
+  const v = { name, page, context };
+  v.enter = async (query = '') => {
+    await page.goto(`${BASE}/?q=${opt.q || 'low'}${query}`);
+    await page.waitForFunction(() => document.querySelector('.card.ready') || (window.__mmf && window.__mmf.ready && document.querySelector('.splash.done')), null, { timeout: 240000 });
+    if (await page.evaluate(() => !document.querySelector('.splash.done'))) { await page.fill('#mmf-name', name); await page.click('.go'); }
+    await page.waitForFunction(() => window.__mmf?.ready && window.__mmf.presence?.mode === 'online' && window.__mmf.presence.id > 0, null, { timeout: 60000 });
+  };
+  v.frames = (n) => page.evaluate((n) => { const app = window.__mmf; const target = app.frames + n; return new Promise((res) => { const tick = () => (app.frames >= target ? res() : requestAnimationFrame(tick)); tick(); }); }, n);
+  v.room = () => page.evaluate(() => window.__mmf.presence.room);
+  v.peers = () => page.evaluate(() => [...window.__mmf.presence.peers.values()].map((p) => p.name));
+  v.chat = () => page.evaluate(() => [...document.querySelectorAll('.chat .log > *')].map((e) => e.textContent));
+  // (polled from here, not by the page's frames: two pages drawn without a graphics card are slow to draw)
+  v.shown = (selector, ms = 30000) => until(() => page.evaluate((q) => !!document.querySelector(q), selector), ms);
+  v.chooser = () => page.evaluate(() => { const b = document.querySelector('.chooser.on'); return b ? { title: b.querySelector('h2').textContent, lead: b.querySelector('.lead').textContent, items: [...b.querySelectorAll('.list > button')].map((x) => x.textContent), fields: [...b.querySelectorAll('.list label span')].map((x) => x.textContent) } : null; });
+  return v;
+}
+/** In the form that is up: types `value` in the field whose label begins with `label`. */
+const fill = (v, label, value) => v.page.evaluate(([label, value]) => {
+  const row = [...document.querySelectorAll('.chooser.on .list label')].find((l) => l.querySelector('span')?.textContent.startsWith(label));
+  const input = row?.querySelector('input');
+  if (!input) return false;
+  input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}, [label, value]);
+const press = (v, text) => v.page.evaluate((text) => { const b = [...document.querySelectorAll('.chooser.on .list > button, .chooser.on .save')].find((x) => x.textContent.startsWith(text)); if (b) b.click(); return !!b; }, text);
+const mails = () => (fs.existsSync(MAILS) ? fs.readFileSync(MAILS, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+try {
+  // ---- Ada buys a village: what it shows, then who may come — a password, typed twice — then the payment page
+  const ada = await visitor('Ada');
+  await ada.enter();
+  await ada.page.waitForFunction(() => window.__mmf.shop?.open && window.__mmf.sky.villages.length === 50, null, { timeout: 30000 });
+  await ada.page.evaluate(() => window.__mmf.chooseVillage());
+  await ada.shown('.villages.on');
+  const pick = await ada.page.evaluate(() => { const c = document.querySelector('.villages .vl-card.is-sale'); const b = [...c.querySelectorAll('button')].find((x) => x.textContent.startsWith('Buy it')); b.click(); return c.dataset.id; });
+  const item = `village:${pick}`, name = await ada.page.evaluate((id) => window.__mmf.sky.find(id).name, pick);
+  await ada.shown('.chooser.on .list.fields');
+  await fill(ada, 'Its name', 'Acme Robots');
+  await fill(ada, 'A line under it', 'Friendly machines, since 1999');
+  await press(ada, 'Go to payment');
+  const question = await until(() => ada.chooser().then((c) => (c && /^Who may come/.test(c.title) ? c : null)), 10000);
+  await ada.page.screenshot({ path: path.join(OUT, 'private-question.png') });
+  await press(ada, 'Password only');
+  await until(() => ada.chooser().then((c) => c?.fields.some((f) => f.startsWith('Its password'))), 10000);
+  await fill(ada, 'Its password', PASSWORD);
+  await fill(ada, 'The same again', `${PASSWORD}!`);
+  await press(ada, 'Go to payment');
+  const typo = await until(() => ada.chooser().then((c) => (c && /not the same/.test(c.lead) ? c : null)), 10000);
+  await ada.page.screenshot({ path: path.join(OUT, 'private-typo.png') });
+  await fill(ada, 'Its password', PASSWORD);
+  await fill(ada, 'The same again', PASSWORD);
+  await Promise.all([ada.page.waitForURL('https://checkout.stripe.test/**', { timeout: 30000 }), press(ada, 'Go to payment')]);
+  const asked = [...stripe.sessions.values()].find((o) => o.metadata?.item === item);
+  check('buying a village asks who may come — anyone, or only those who have its password —, after what it shows and before the payment; the password is typed twice, and a typo is caught; the payment page says "private", never the password',
+    !!question && question.items.length === 2 && /^Anyone/.test(question.items[0]) && /^Password only/.test(question.items[1]) && /place online to gather your whole team/.test(question.lead)
+    && !!typo && !!asked && asked.metadata.private === '1' && !JSON.stringify(asked).includes('sesame'), JSON.stringify({ question, typo: typo?.lead, metadata: asked?.metadata }));
+
+  // ---- paid; back in the game: what it shows goes up, its password goes to its gate — never anywhere else
+  Object.assign(asked, { status: 'complete', payment_status: 'paid', customer: 'cus_ada', customer_details: { email: 'ada.pays@example.org' }, payment_intent: 'pi_ada_village' });
+  await ada.enter(`&paid=${encodeURIComponent(item)}&cs=${asked.id}`);
+  const told = await until(() => ada.chat().then((lines) => lines.find((l) => /is private: only those who have its password come in/.test(l))), 30000);
+  const listed = await api('/api/villages'), locked = await until(() => ada.page.evaluate((id) => window.__mmf.sky.find(id).locked === true, pick), 10000);
+  const kept = fs.readFileSync(STORE, 'utf8'), held = await ada.page.evaluate(() => ({ session: JSON.stringify(sessionStorage), local: JSON.stringify(localStorage), address: location.href }));
+  const sent = mails().filter((m) => m.to === 'ada.pays@example.org');
+  if (!told) console.log('  (the chat of Ada:', JSON.stringify((await ada.chat()).slice(-6)), ')');
+  check('back from the payment, the village is private: the server says so, its sign wears a lock, and its buyer is told in the chat — the password is in no store, no address, nothing kept by the page — and gets one e-mail of its own (its name, its address, that it is private; no password)',
+    !!told && listed.private?.includes(pick) && !!locked && !kept.includes(PASSWORD) && !held.session.includes(PASSWORD) && !held.local.includes(PASSWORD) && !held.address.includes('sesame')
+    && sent.length === 1 && sent[0].subject === `${name} is yours — welcome to the sky` && sent[0].text.includes(`?village=${pick}`) && /It is private, as you chose/.test(sent[0].text) && !(sent[0].text + sent[0].html).includes('sesame'),
+    JSON.stringify({ told, private: listed.private, locked, sent: sent.map((m) => m.subject) }));
+  // (its sign, with its lock — from the arrival of the village, looking at it)
+  await ada.page.evaluate((id) => { const m = window.__mmf, v = m.sky.find(id); m.hud.offer(null); m.setCam(v.sign[0] + Math.sin(v.yaw) * 3.2 - Math.cos(v.yaw) * 1.2, v.y + 2.1, v.sign[1] + Math.cos(v.yaw) * 3.2 + Math.sin(v.yaw) * 1.2, (v.yaw * 180) / Math.PI - 18, -8); }, pick);
+  await ada.frames(20);
+  await ada.page.screenshot({ path: path.join(OUT, 'private-sign.png') });
+  await ada.page.evaluate(() => window.__mmf.setMode('walk', true));
+
+  // ---- Ada goes there: no password for its holder — she is in the room of her village
+  await ada.page.evaluate((id) => { const m = window.__mmf; m.goVillage(m.sky.find(id)); }, pick);
+  const adaIn = await until(() => ada.room().then((r) => r === `village-${pick}`), 20000);
+  const adaThere = await until(() => ada.page.evaluate((id) => { const m = window.__mmf, p = m.player.pos; return m.presence.mode === 'online' && m.sky.villageAt(p.x, p.z)?.id === id; }, pick), 20000);
+  check('its holder goes there without a password: into the room of the village, and onto its mountain top', !!adaIn && adaThere, JSON.stringify({ adaIn, adaThere }));
+
+  // ---- Bob, in the room of the fair, is carried straight onto it (as a page that cheats would): nobody is there for him,
+  // and he is put back in the valley
+  const bob = await visitor('Bob');
+  await bob.enter();
+  await bob.page.waitForFunction(() => window.__mmf.sky.villages.length === 50, null, { timeout: 30000 });
+  await until(() => bob.page.evaluate((id) => window.__mmf.sky.find(id).locked === true, pick), 15000);
+  const bobRoom = await bob.room();
+  await bob.page.evaluate((id) => { const m = window.__mmf, v = m.sky.find(id); m.player.teleport(v.arrive[0], v.arrive[1], 0); }, pick);
+  let sawAda = false;
+  const putBack = await until(async () => {
+    const s = await bob.page.evaluate(() => { const m = window.__mmf, p = m.player.pos; return { here: m.sky.villageAt(p.x, p.z)?.id || '', gate: Math.hypot(p.x - m.sky.gate.x, p.z - m.sky.gate.z), peers: [...m.presence.peers.values()].map((q) => q.name) }; });
+    sawAda ||= s.peers.includes('Ada');
+    return !s.here && s.gate < 6 ? s : null;
+  }, 15000);
+  check('a visitor carried onto a private village while in the room of the fair sees nobody of those inside, and is put back in the valley', !!putBack && !sawAda && !/^village-/.test(bobRoom), JSON.stringify({ putBack, sawAda, bobRoom }));
+
+  // ---- the window of the villages: its lock; "Go there" asks the password — a wrong one is told so, the right one opens it
+  await bob.page.evaluate(() => window.__mmf.chooseVillage());
+  await bob.shown('.villages.on');
+  const card = await bob.page.evaluate((id) => { const c = document.querySelector(`.villages .vl-card[data-id="${id}"]`); c.scrollIntoView({ block: 'center' }); return { lock: c.querySelector('.vl-lock')?.textContent || '', locked: c.classList.contains('is-locked'), acts: [...c.querySelectorAll('button')].map((b) => b.textContent) }; }, pick);
+  await bob.frames(3);
+  await bob.page.screenshot({ path: path.join(OUT, 'private-lock.png') });
+  await bob.page.evaluate((id) => [...document.querySelector(`.villages .vl-card[data-id="${id}"]`).querySelectorAll('button')].find((b) => b.textContent === 'Go there').click(), pick);
+  const prompt = await until(() => bob.chooser().then((c) => (c && /is private$/.test(c.title) ? c : null)), 15000);
+  await bob.page.screenshot({ path: path.join(OUT, 'private-password.png') });
+  await fill(bob, 'Password', 'open sesame');
+  await press(bob, 'Go in');
+  const refused = await until(() => bob.chooser().then((c) => (c && /That is not its password/.test(c.lead) ? c : null)), 15000);
+  const stillOut = await bob.room();
+  await fill(bob, 'Password', PASSWORD);
+  await press(bob, 'Go in');
+  const bobIn = await until(() => bob.room().then((r) => r === `village-${pick}`), 20000);
+  const meet = await until(async () => { const b = await bob.peers(), a = await ada.peers(); return b.includes('Ada') && a.includes('Bob') ? { b, a } : null; }, 20000);
+  const bobThere = await until(() => bob.page.evaluate((id) => { const m = window.__mmf, p = m.player.pos; return m.sky.villageAt(p.x, p.z)?.id === id; }, pick), 20000);
+  await bob.frames(10);
+  await bob.page.screenshot({ path: path.join(OUT, 'private-inside.png') });
+  check('the window of the villages shows the lock of a private village; "Go there" asks its password — a wrong one is told so, and opens nothing —; the right one carries the visitor there, into its room: inside, each sees the other',
+    card.locked && /Private/.test(card.lock) && card.acts.includes('Go there') && !!prompt && prompt.fields.includes('Password') && !!refused && !/^village-/.test(stillOut) && !!bobIn && !!meet && bobThere,
+    JSON.stringify({ card, prompt, refused: refused?.lead, stillOut, bobIn, meet, bobThere }));
+
+  // ---- back through its ring: the room of the fair again — and Ada sees him no more
+  await bob.page.evaluate(() => { const m = window.__mmf; m.travel(m.sky.gate, 'Back in the valley'); });
+  const bobOut = await until(() => bob.room().then((r) => (/^village-/.test(r) ? null : r)), 20000);
+  const gone = await until(() => ada.peers().then((a) => !a.includes('Bob')), 20000);
+  check('leaving the village (back to the valley) is leaving its room: the visitor is in the room of the fair again, and those inside see him no more', !!bobOut && !!gone, JSON.stringify({ bobOut, gone }));
+
+  // ---- Ada opens it to anybody, from "Set up your village": its lock goes, and she is in the room of the fair again
+  await ada.page.evaluate(() => window.__mmf.chooseVillage());
+  await ada.shown('.villages.on');
+  await ada.page.evaluate((id) => [...document.querySelector(`.villages .vl-card[data-id="${id}"]`).querySelectorAll('button')].find((b) => b.textContent === 'Set up your village').click(), pick);
+  const menu = await until(() => ada.chooser().then((c) => (c && c.items.some((i) => i.startsWith('Who may come in')) ? c : null)), 10000);
+  await press(ada, 'Who may come in');
+  const choice = await until(() => ada.chooser().then((c) => (c && /^Who may come to/.test(c.title) ? c : null)), 10000);
+  await press(ada, 'Anyone');
+  const open = await until(async () => !(await api('/api/villages')).private.includes(pick), 15000);
+  const unlocked = await until(() => ada.page.evaluate((id) => window.__mmf.sky.find(id).locked === false, pick), 15000);
+  const adaOut = await until(() => ada.room().then((r) => (/^village-/.test(r) ? null : r)), 20000);
+  check('its holder opens it to anybody from "Set up your village" ("Who may come in"): the lock goes from its sign, and its room is no more — she is in the room of the fair, where she stands',
+    !!menu && /^What it shows/.test(menu.items[0]) && !!choice && !!open && !!unlocked && !!adaOut, JSON.stringify({ menu, choice: choice?.items, open, unlocked, adaOut }));
+} catch (err) {
+  check('scenario ran to the end', false, err.stack || err.message);
+} finally {
+  check('no error in the pages', !logs.length, logs.slice(0, 5).join(' | '));
+  await browser.close();
+  server.kill();
+  stripeServer.close();
+  fs.rmSync(TMP, { recursive: true, force: true });
+}
+if (/Error|at /.test(serverLog) && results.includes(false)) console.log(serverLog.slice(-3000));
+console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`);
+process.exit(results.every(Boolean) ? 0 : 1);

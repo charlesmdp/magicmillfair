@@ -86,18 +86,19 @@ export class Shop {
    * Off to the payment (`bid`, in cents: for a place that is auctioned; `life`: bought for good, paid once — the
    * backdrop, a gondola, a beach hut, a village, a room of one's own: the only way they are sold): Stripe's form
    * inside the game where that can be, Stripe's own page otherwise. Resolves to an error to show when it could not be
-   * opened, to null otherwise (the form is up, or the page leaves).
+   * opened, to null otherwise (the form is up, or the page leaves). `more`: what else the payment page is asked with
+   * — a sky village kept for those who have its password: { private: true } (server/villages.js).
    */
-  async buy(item, bid, life = false) {
+  async buy(item, bid, life = false, more = {}) {
     // (`gate`: what has to be settled before any payment — an account, for who has none: main.js. Refused: nothing happens.)
     if (this.gate && !(await this.gate(item))) return null;
     if (this.pk && this.onEmbed) {
-      const here = await ask('api/checkout', { method: 'POST', body: { item, device: deviceId(), ...(bid && { bid }), ...(life && { life: true }), embed: true } });
+      const here = await ask('api/checkout', { method: 'POST', body: { item, device: deviceId(), ...(bid && { bid }), ...(life && { life: true }), ...more, embed: true } });
       if (here.ok && typeof here.body?.secret === 'string') { if (await this.onEmbed(item, here.body.secret, here.body.id || '')) return null; }
       else if (here.status >= 400 && here.status < 500 && here.body?.error) return here.body.error; // (refused: Stripe's page would be refused too)
       // (the form could not be shown here: Stripe's own page, as before)
     }
-    const res = await ask('api/checkout', { method: 'POST', body: { item, device: deviceId(), ...(bid && { bid }), ...(life && { life: true }) } });
+    const res = await ask('api/checkout', { method: 'POST', body: { item, device: deviceId(), ...(bid && { bid }), ...(life && { life: true }), ...more } });
     // (the page leaves for Stripe's: the game is told first — it notes where one stands, to come back there)
     if (res.ok && res.body && /^https:\/\//.test(res.body.url || '')) { this.onLeave?.(item); window.location.assign(res.body.url); return null; }
     return res.body?.error || (res.status === 0 ? 'The shop cannot be reached.' : 'The payment page could not be opened.');
@@ -111,13 +112,24 @@ export class Shop {
   }
 
   /**
-   * How many people visited each sky village, and looked at the list of them (server/villages.js): resolves to
-   * { visits: { <village>: n }, list: n }, or null when the server cannot be asked. `what`: { village: id } —
-   * somebody has just arrived there — or { list: true } — the list is opened —, counted first; nothing: only asked.
+   * How many people visited each sky village, and looked at the list of them — and which are private (server/villages.js):
+   * resolves to { visits: { <village>: n }, list: n, private: [<village>…] }, or null when the server cannot be asked.
+   * `what`: { village: id } — somebody has just arrived there — or { list: true } — the list is opened —, counted
+   * first; nothing: only asked.
    */
   async villages(what = null) {
     const res = what ? await ask('api/villages/visit', { method: 'POST', body: what }) : await ask('api/villages');
-    return res.ok && res.body?.visits && typeof res.body.visits === 'object' ? { visits: res.body.visits, list: Number(res.body.list) || 0 } : null;
+    return res.ok && res.body?.visits && typeof res.body.visits === 'object' ? { visits: res.body.visits, list: Number(res.body.list) || 0, private: Array.isArray(res.body.private) ? res.body.private.filter((id) => typeof id === 'string') : [] } : null;
+  }
+
+  /**
+   * Its holder — or the administrator (`key`) — says who may come to a sky village (server/villages.js): { password }
+   * (only those who have it), { private: true } (with the password it has), { open: true } (anybody). Resolves to
+   * null, or to what is wrong.
+   */
+  async whoMayCome(village, what, key) {
+    const res = await ask('api/village/gate', { method: 'POST', key, body: { village, device: deviceId(), ...what } });
+    return res.ok ? null : res.body?.error || (res.status === 0 ? 'The fair cannot be reached.' : 'It could not be changed.');
   }
 
   /**

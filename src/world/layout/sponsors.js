@@ -36,6 +36,8 @@ export const VILLAGE_PERKS = [
   'Your logo on its sign and its board',
   'A link to your website. Clicks may occur.',
   'An address of your own to invite people',
+  'A place online to gather your whole team',
+  'Private if you like: a password at the gate', // (server/villages.js: a room of its own, for those who have it)
   'Nearby chat stays private. Plot freely.',
   'Your link on our public sponsors page', // (a page of the site that search engines read: server/pages.js)
 ];

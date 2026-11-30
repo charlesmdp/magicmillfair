@@ -36,6 +36,14 @@ function drawLogo(ctx, img, cx, cy, size) {
   return true;
 }
 
+/** A padlock in the colour set, `s` px tall, centred on (x, y): on the sign of a private village. */
+function drawLock(ctx, x, y, s) {
+  const w = s * 0.74, body = s * 0.55, top = y + s / 2 - body, r = w * 0.3;
+  ctx.lineWidth = s * 0.14;
+  ctx.beginPath(); ctx.moveTo(x - r, top + 1); ctx.lineTo(x - r, top - s * 0.12); ctx.arc(x, top - s * 0.12, r, Math.PI, 0); ctx.lineTo(x + r, top + 1); ctx.stroke();
+  ctx.fillRect(x - w / 2, top, w, body);
+}
+
 /**
  * A pagoda roof (as on the temple, with fewer tiles), in the frame of the builder `b`: hipped, its slopes
  * hollow, its corners turned up. The eaves are a rectangle hx × hz (half sizes) round (cx, cz) at height y; it
@@ -451,6 +459,14 @@ export class SkyZone {
         do { ctx.font = `500 ${size}px system-ui, sans-serif`; size -= 1; } while (ctx.measureText(v.motto).width > room + 6 && size > 12);
         ctx.fillStyle = '#5a5140'; ctx.fillText(v.motto, mid, cy + 150);
       }
+      if (v.locked) {
+        // (a private village: a padlock and a word, white on a dark tab hanging from the band of its colour)
+        ctx.fillStyle = '#1b2a22'; ctx.beginPath(); ctx.moveTo(cx + CW - 196, cy); ctx.lineTo(cx + CW, cy); ctx.lineTo(cx + CW, cy + 46); ctx.lineTo(cx + CW - 184, cy + 46); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#ffd24a';
+        drawLock(ctx, cx + CW - 30, cy + 23, 30);
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 25px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText('PRIVATE', cx + CW - 54, cy + 24);
+      }
     };
     this._signs.forEach((sg, k) => {
       const cx = (k % COLS) * CW, cy = Math.floor(k / COLS) * CH;
@@ -503,6 +519,17 @@ export class SkyZone {
     // (a board of its own: a company's, or the one dressed in sponsors.js; none while it is for hire, or taken and not said yet)
     if (v.held || (!v.forHire && !v.taken && (v.pitch || v.emblem))) this._board(index);
     else this._dropBoard(index, true);
+  }
+
+  /**
+   * A village its holder keeps for those who have its password (main.js, server/villages.js): a padlock on its sign —
+   * or none any more. Its sign is painted again only when that changes.
+   */
+  setLocked(index, on) {
+    const v = this.villages[index];
+    if (!v || !!v.locked === !!on) return;
+    v.locked = !!on;
+    this._paintSign?.(index);
   }
 
   // White water on the mountains, to be seen from the villages: near one village in two a torrent comes down a

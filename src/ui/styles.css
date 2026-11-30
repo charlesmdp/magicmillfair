@@ -1183,6 +1183,10 @@ button.pill.players { pointer-events: auto; }
 #ui .vl-card .tp-acts button { flex: 1 1 calc(50% - 4px); }
 #ui .vl-go { padding: 8px 10px; border: 0; border-radius: 7px; background: linear-gradient(180deg, #bfeaff, #7cc8f2); color: #062140; font: 800 13px/1.15 system-ui, sans-serif; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); }
 #ui .vl-go:hover { filter: brightness(1.08); }
+#ui .vl-lock { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; white-space: nowrap; padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(255, 210, 74, 0.14); border: 1px solid rgba(255, 210, 74, 0.55); color: #ffd24a; font: 800 10.5px/1 system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+#ui .vl-lock svg { width: 12px; height: 12px; flex: none; }
+/* (a password typed in a form — a village's, a room's —, dressed as the words typed beside it) */
+.chooser .list.fields input[type="password"] { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; font-size: 15px; }
 @media (max-width: 700px) {
   #ui .vl-grid { grid-template-columns: 1fr; gap: 9px; }
   #ui .vl-card { padding: 10px; gap: 7px; }

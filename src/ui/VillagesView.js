@@ -2,13 +2,15 @@
 // wears): the fifty villages on cards — each with its mark (the logo of whoever holds it; its emblem, or a
 // mountain in its colours, while it is for sale), its name and its line, how high it stands and what it costs —
 // or that it is sold —, how many people have visited it and, for one with a site, how many times that site was
-// opened from the game; and the way to go there, to buy it, to open its site.
+// opened from the game; a lock on one its holder keeps for those who have its password; and the way to go there, to
+// buy it, to open its site.
 //
 //   view.open({ sections, count, note })
 //     sections: [{ title, cards: [{ id, name, line, state: 'sale' | 'sold' | 'mine' | 'taken' | 'demo', here (one
 //                stands in it), logo (an address) | null, emblem (a name of zones/sky/emblems.js) | null,
 //                color [r, g, b] (0 to 1), price (words), level (1 to 10: its height among the others), height (m),
-//                visits, clicks (null: it has no site), acts: [{ label, kind: 'go' | 'buy' | 'site' | 'own', run }] }] }]
+//                visits, clicks (null: it has no site), locked (private: a password at its gate),
+//                acts: [{ label, kind: 'go' | 'buy' | 'site' | 'own', run }] }] }]
 //     count:    { sale (how many are for sale), of (how many there are), list (how many times the list was looked at) }
 //     note:     a line under the title, instead of the usual one
 //   view.counts({ visits, list }) — the counts, once the server has told them (the window is opened at once)
@@ -21,6 +23,8 @@ const TAGS = { sale: 'For sale', sold: 'Sold', mine: 'Yours', taken: 'Taken', de
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 const rgb = (c, k = 1) => `rgb(${c.map((q) => Math.round(Math.min(1, q * k) * 255)).join(',')})`;
 // (a mountain with a temple on its top, in white on the colours of the village: the mark of one for sale)
+// (a padlock, beside the name of a private village)
+const LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7.2V5.1a3.4 3.4 0 0 1 6.8 0v2.1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2.6" y="7" width="10.8" height="8" rx="1.6" fill="currentColor"/></svg>';
 const MOUNTAIN = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M1 60 L21 30 L28 38 L41 19 L63 60 Z" fill="rgba(255,255,255,0.93)"/><path d="M41 19 L47 28 L43 27 L40 31 L36 26 Z M21 30 L25 36 L22 35 L19 38 L17 35 Z" fill="rgba(0,0,0,0.14)"/><path d="M33.5 13.5 Q41 8.5 48.5 13.5 L45.5 13.5 L45.5 17.5 L36.5 17.5 L36.5 13.5 Z" fill="#fff"/><path d="M41 6 L42 9 L40 9 Z" fill="#fff"/></svg>';
 
 export class VillagesView {
@@ -53,7 +57,7 @@ export class VillagesView {
 
   open({ sections = [], count: c = {}, note = '' } = {}) {
     this.el.classList.add('on');
-    this.el.querySelector('.tp-lead').textContent = note || 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. Pick one and you are carried there: looking is free.';
+    this.el.querySelector('.tp-lead').textContent = note || 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. Each is a place online to gather your whole team: open to anybody, or private, behind a password at its gate. Pick one and you are carried there: looking is free.';
     this._head(c);
     this.scroll.textContent = '';
     this.cards = new Map(); // id → its counts on its card
@@ -102,6 +106,7 @@ export class VillagesView {
     } else if (v.state === 'sale') mountain(); else initials();
     const words = el('div', 'vl-words');
     words.append(el('h3', '', v.name));
+    if (v.locked) { const lock = el('span', 'vl-lock'); lock.innerHTML = LOCK; lock.append(el('span', '', 'Private')); lock.title = 'Only those who have its password come in'; words.append(lock); card.classList.add('is-locked'); }
     if (v.line) words.append(el('i', '', v.line));
     const top = el('div', 'vl-top');
     top.append(mark, words);

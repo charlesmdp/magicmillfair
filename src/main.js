@@ -32,6 +32,7 @@ import { Interact } from './player/Interact.js';
 import { RankEmotes, rankPicture } from './player/RankEmotes.js';
 import { Hud, VERSION } from './ui/Hud.js';
 import { Presence, cleanChat, cleanRoom, roomLabel } from './net/Presence.js';
+import { villageRoom, villageOfRoom, villagePass, VILLAGE_PASSWORD } from './net/gates.js';
 import { Npc } from './npc/Npc.js';
 import { Scores, scoreRoom } from './net/Scores.js';
 import { keysHelp } from './extras/help.js'; // (the keys of a game, shown again whenever asked: the lab's, used as it is)
@@ -289,22 +290,30 @@ async function boot() {
     if (!tab.playing) presence.sleep(); // (a page in the background asks first whether another tab plays: nothing is sent meanwhile)
     // which room: said when one is entered — and when the one that was asked for could not be
     presence.on('room', (e) => {
-      // (the address follows the room, when it names one: a friend who is given this address joins the right room)
-      if (params.has('room') && cleanRoom(params.get('room')) !== e.room) {
+      // (the address follows the room, when it names one: a friend who is given this address joins the right room — never
+      // into the room of a private village: its gate is gone through from the village itself)
+      if (params.has('room') && cleanRoom(params.get('room')) !== e.room && !villageOfRoom(e.room)) {
         try { const u = new URL(location.href); u.searchParams.set('room', e.room); history.replaceState(history.state, '', u); params.set('room', e.room); } catch { /* an address that cannot be rewritten */ }
       }
-      store.set('mmf.room', JSON.stringify({ room: e.room, asked: params.get('room') || '' }), true);
+      // (in the room of a private village, the room of the fair it was entered from is the one come back to after a refresh:
+      // the village is left with the page)
+      store.set('mmf.room', JSON.stringify({ room: villageOfRoom(e.room) ? gates.from : e.room, asked: params.get('room') || '' }), true);
+      // (a private village that was opened to anybody — while one was in it, or on one's way there)
+      const opened = sky.find(villageOfRoom(e.closed) || villageOfRoom(e.gone));
       // (a name the address did not ask for — a page served under a folder of its own — is not worth a word)
-      const lost = e.closed ? (params.has('room') ? `"${e.closed}" is not a room of the fair` : '') : e.full ? `${e.fullLabel || roomLabel(e.full)} is full` : e.asleep ? `"${e.asleepLabel}" is asleep (nobody pays for it any more)`
+      const lost = opened ? `${opened.name} is open to anybody now` : e.closed ? (params.has('room') ? `"${e.closed}" is not a room of the fair` : '') : e.full ? `${e.fullLabel || roomLabel(e.full)} is full` : e.asleep ? `"${e.asleepLabel}" is asleep (nobody pays for it any more)`
         : e.out ? (e.outBy === 'admin' ? `An administrator has sent you out of "${e.outLabel}"` : `The owner of "${e.outLabel}" has put you out of it`) : e.gone ? `${roomLabel(e.gone)} is no longer open` : '';
       if (lost) hud.note(e.moved ? `${lost}: you are in ${e.label}.` : `${lost}: you stay in ${e.label}.`, 7000);
       // (put out of a room, or its door found shut: said in the chat too, where it stays)
       if (lost && (e.out || e.asleep)) hud.addChat('✦', 5, `${lost}: you are in ${e.label}.`, true);
       else if (lost) { /* said */ }
+      else if (e.moved && villageOfRoom(e.room)) { /* through the gate of a private village: said below */ }
+      else if (e.moved && villageOfRoom(inRoom)) hud.note(`Back in ${e.label}, with the rest of the fair.`, 4500);
       else if (e.moved && inRoom) {
         hud.note(`You are in ${e.label} now.`, 4500);
         hud.addChat('✦', 5, `You are in ${e.label} now: who you see and the chat are those of this room.`, true);
       }
+      gateMoved(e, opened);
       // a room a player made: reached by its link alone, with boards of its own next to the world's
       if (e.own && e.moved) hud.addChat('✦', 5, `You are in "${e.label}", a room of its own: only those who were given its link are here. The boards of the games show this room next to the world.${e.host ? ' It is yours: its settings are in "Who is here".' : ''}`, true);
       if (e.moved) hud.offer(null);
@@ -315,8 +324,10 @@ async function boot() {
       fair.inOwn = !!e.own;
       refreshRooms();
     });
-    // a room a player made has a password: asked for — it stays in this page, and goes nowhere but to the server
-    presence.on('locked', ({ label, wrong, wait }) => {
+    // a room a player made has a password: asked for — it stays in this page, and goes nowhere but to the server (so does
+    // the gate of a private sky village: askGate)
+    presence.on('locked', ({ label, wrong, wait, shut, village }) => {
+      if (village) { askGate({ label, wrong, wait, shut, village }); return; }
       const ask = async () => {
         if (state.mode === 'intro') return void setTimeout(ask, 700); // (once the visitor is in the world)
         const got = await hud.form(`"${label}" has a password`, `${wait ? 'Too many wrong passwords: the door of this room is closed for a quarter of an hour.' : wrong ? 'That is not its password.' : 'Whoever made this room gave it a password.'} ${wait ? 'Try again later' : 'Type it to come in'} — or cancel, and visit the fair meanwhile.`,
@@ -344,6 +355,8 @@ async function boot() {
       if (met) updates.check();
       if (met || Date.now() - shopAt > 5000) sponsorsSoon();
       met = true;
+      // (a private village one was to go into once the fair was reached — the address of an invitation: now)
+      if (gates.want?.later) { const { v, password } = gates.want; gates.want = null; enterVillage(v, password); }
     });
     avatars = new RemoteAvatars({ scene, factory, presence, hud, rank, world });
     presence.on('score', ({ peer, board }) => liveScore(peer, board));
@@ -1002,14 +1015,120 @@ async function boot() {
   // (what the large map writes by a village: its name — and what it costs, where the map shows prices)
   const villageLabel = (v) => (FEATURES.mapPrices && v.forHire ? money(v.life) : v.name);
   // How many people have visited each village, and looked at their list (server/villages.js): asked when the
-  // list opens — which is counted —, and counted for a village when somebody arrives in it (goVillage).
+  // list opens — which is counted —, and counted for a village when somebody arrives in it (goVillage). With them
+  // comes which villages are private: their signs, and their cards, wear a lock.
   let villageCounts = { visits: {}, list: 0 };
-  const counted = (got) => { if (got) { villageCounts = got; villagesView.counts(got); } };
+  const counted = (got) => { if (got) { villageCounts = got; villagesView.counts(got); showGates(got.private); } };
+  // The gates of the private villages (server/villages.js, net/gates.js). A village its holder keeps for those who have
+  // its password is visited in a room of its own: one goes in through its gate — the ticket the server gives after
+  // its password (asked here: askGate), or for the pass this browser kept, or for its holder and the administrator —
+  // and only then is carried there. Leaving it — its ring, off its mountain top, carried elsewhere — is going back to
+  // the room of the fair one came from (keepGates, twice a second): it is the village, not a private copy of the oasis.
+  // Whoever stands in a private village while in the room of the fair (it has just been made private) goes in through
+  // its gate if it opens for them, and back to the valley otherwise.
+  const gates = { private: new Set(), known: false, from: '', want: null, asking: false, busy: false, out: 0, wait: 0 };
+  const isPrivate = (v) => !!v && gates.private.has(v.id);
+  /** The village whose room one is in, or null. */
+  const roomVillage = () => { const id = presence?.mode === 'online' ? villageOfRoom(presence.room) : ''; return id ? sky.find(id) : null; };
+  /** The private villages, as the server said them. */
+  const showGates = (ids) => {
+    if (!Array.isArray(ids)) return;
+    gates.private = new Set(ids);
+    gates.known = true;
+    for (const v of sky.villages) sky.setLocked(v.index, gates.private.has(v.id));
+  };
+  const refreshGates = async () => { if (sky.villages.length) counted(await shop.villages()); };
+  const gatesKnown = refreshGates(); // (the address of an invitation waits for it: is that village private?)
   /** Carried to a village, welcomed by what it says of itself — and counted there. */
-  const goVillage = (v) => {
+  const arrive = (v) => {
     travel(v, `Welcome to ${v.name}${v.held && v.motto ? ` — ${v.motto}` : ''}`);
     shop.villages({ village: v.id }).then(counted);
   };
+  /** To a village: a private one through its gate first — unless one is in its room already. */
+  const goVillage = (v) => {
+    if (isPrivate(v) && roomVillage() !== v) { enterVillage(v); return; }
+    if (!isPrivate(v) && roomVillage()) leaveVillageRoom(); // (from a private village to an open one: with the rest of the fair)
+    arrive(v);
+  };
+  /**
+   * Through the gate of a private village: into its room — its ticket asked of the server ('locked' asks its password
+   * when it takes one) —, then carried there (gateMoved). `password`: one given already (an invitation's address).
+   */
+  const enterVillage = (v, password = '') => {
+    if (!presence || presence.mode !== 'online') {
+      // (the relay is not reached yet — a page that has just opened: gone in as soon as it is)
+      gates.want = { v, password, later: true };
+      hud.note(`${v.name} is private: its gate opens as soon as the fair is reached…`, 5000);
+      return;
+    }
+    if (!roomVillage()) gates.from = presence.room;
+    gates.want = { v, at: performance.now() };
+    if (password) presence.password(villageRoom(v.id), password);
+    presence.switchRoom(villageRoom(v.id)).then((going) => { if (!going && gates.want?.v === v && !gates.asking) gates.want = null; });
+  };
+  /** Out of the room of a private village: back to the room of the fair one came from — or the one the door gives. */
+  const leaveVillageRoom = () => {
+    if (gates.busy || !presence || !roomVillage()) return;
+    gates.busy = true;
+    // (the door out of reach: asked again a few seconds later, not twice a second)
+    presence.switchRoom(gates.from, { any: true }).then((going) => { if (!going) gates.wait = performance.now() + 5000; }).finally(() => { gates.busy = false; });
+  };
+  /** The gate of a private village asks its password ('locked'): asked here — it stays in this page, and goes only to the server. */
+  const askGate = ({ label, wrong, wait, shut, village }) => {
+    const name = sky.find(village)?.name || label || 'This village';
+    gates.asking = true;
+    const ask = async () => {
+      if (state.mode === 'intro') return void setTimeout(ask, 700); // (once the visitor is in the world)
+      if (shut || wait) {
+        hud.note(shut ? `${name} is private, and has no password yet: only its holder goes in.` : `Too many wrong passwords: the gate of ${name} takes none for a while. Try again later.`, 8000);
+        gates.asking = false; gates.want = null;
+        presence.giveUp();
+        return;
+      }
+      const got = await hud.form(`${name} is private`, `${wrong ? 'That is not its password.' : 'Its holder keeps it for those who have its password: only they see who is there, and hear what is said.'} Type it to go in — or cancel, and visit the fair meanwhile.`,
+        [{ key: 'password', label: 'Password', type: 'password' }], 'Go in');
+      gates.asking = false;
+      if (got?.password) presence.unlock(got.password);
+      else { gates.want = null; presence.giveUp(); }
+    };
+    ask();
+  };
+  /** A room entered — or not —, as the door said it ('room'): through the gate of a private village, or kept out of it. */
+  const gateMoved = (e, opened) => {
+    const v = sky.find(villageOfRoom(e.room));
+    if (opened) refreshGates();
+    if (e.moved && v) {
+      // through its gate: carried there, unless one is there already
+      gates.want = null; gates.out = 0;
+      if (sky.villageAt(player.pos.x, player.pos.z) !== v) arrive(v);
+      hud.addChat('✦', 5, `You are in ${v.name}, a private village: only those who have its password see you here, and hear what you say.${e.host ? ' It is yours: who may come in is changed at its sign — "Set up your village".' : ''}`, true);
+      return;
+    }
+    if (!gates.want || gates.asking) return;
+    // (on one's way there and kept out — its room full —, or it was opened to anybody meanwhile: then simply there)
+    const was = gates.want.v;
+    gates.want = null;
+    if (opened === was) arrive(was);
+  };
+  /** Twice a second: is one in the room that goes with where one stands? (see above) */
+  const keepGates = () => {
+    if (!gates.known || !presence || presence.mode !== 'online' || gates.busy || gates.asking || state.mode !== 'walk' || player.dead || performance.now() < gates.wait) return;
+    if (gates.want) { if (!gates.want.later && performance.now() - gates.want.at > 30_000) gates.want = null; return; } // (on one's way into a village — given up after a while)
+    const here = sky.villageAt(player.pos.x, player.pos.z), inside = roomVillage();
+    if (inside && (inside !== here || !isPrivate(inside))) {
+      // in the room of a village one is no longer in — through its ring, off its mountain top, carried elsewhere (a moment
+      // outside, a jump at its edge, is not leaving) —, or of one that is private no more (taken down, sold again)
+      if ((gates.out += 0.5) >= 1) { gates.out = 0; leaveVillageRoom(); }
+      return;
+    }
+    gates.out = 0;
+    if (here && isPrivate(here) && inside !== here) {
+      // in a private village while in the room of the fair — it has just been made private, or one came some other way
+      if (shop.slots[`village:${here.id}`]?.mine || who.admin || villagePass(here.id)) enterVillage(here);
+      else travel(sky.gate, `${here.name} is private now: only those who have its password go in. Back in the valley.`);
+    }
+  };
+  { let since = 0; world.zones.push({ update: (dt) => { since += dt; if (since > 0.5) { since = 0; keepGates(); } } }); }
   // (may this village be bought? Not one sponsors.js gave a company or dressed as an example, nor one somebody holds)
   const forSale = (v) => v.own.forHire && !shop.slots[`village:${v.id}`];
   /**
@@ -1030,12 +1149,12 @@ async function boot() {
       const acts = [];
       if (v !== here) acts.push({ label: 'Go there', kind: 'go', run: () => { if (state.mode === 'walk' && !player.dead) goVillage(v); } });
       if (sale) acts.push({ label: `Buy it · ${money(v.life)}`, kind: 'buy', run: () => hireVillage(v) });
-      if (slot?.mine || (who.admin && shop.open)) acts.push({ label: slot?.mine ? 'Set up your village' : 'Fill it in (administrator)', kind: 'own', run: () => fillPlace(id) });
+      if (slot?.mine || (who.admin && shop.open)) acts.push({ label: slot?.mine ? 'Set up your village' : 'Fill it in (administrator)', kind: 'own', run: () => setUpVillage(v) });
       if (v.url) acts.push({ label: `Visit ${siteWords(v.url) || v.name}`, kind: 'site', run: () => visitSponsor(id, v.url) });
       return {
         // (one for sale says, each in turn, what it brings)
         id: v.id, name: v.name, line: sale ? VILLAGE_PERKS[k % VILLAGE_PERKS.length] : v.taken ? 'Its new owner moves in soon' : v.motto, state: held, here: v === here,
-        logo: live && slot.logo ? slot.logo : null, emblem: v.held ? null : v.emblem, color: v.color, level: v.tier + 1, height: v.y,
+        logo: live && slot.logo ? slot.logo : null, emblem: v.held ? null : v.emblem, color: v.color, level: v.tier + 1, height: v.y, locked: isPrivate(v),
         price: sale ? `${money(v.life)}, for good` : v.demo ? 'A demonstration' : 'Sold', visits: villageCounts.visits[v.id] || 0, clicks: live && slot.url ? slot.clicks || 0 : null, acts,
       };
     };
@@ -1044,7 +1163,7 @@ async function boot() {
     villagesView.open({
       sections: [{ title: 'Yours', cards: of(['mine']) }, { title: 'For sale', cards: of(['sale']) }, { title: 'Taken', cards: of(['sold', 'demo', 'taken']) }],
       count: { sale: of(['sale']).length, of: cards.length, list: villageCounts.list },
-      note: shop.open ? '' : 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. They are not for sale just yet: looking is free.',
+      note: shop.open ? '' : 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. Each is a place online to gather your whole team: open to anybody, or private, behind a password at its gate. They are not for sale just yet: looking is free.',
     });
     audio.play('pick');
     shop.villages({ list: true }).then(counted);
@@ -1196,6 +1315,7 @@ async function boot() {
   const refreshSponsors = async () => {
     await shop.load();
     shopAt = Date.now();
+    refreshGates(); // (a village made private, or opened: its lock comes or goes)
     if (who.admin) pending = (await shop.all(who.key)) || {};
     await sponsorsShown();
   };
@@ -1341,7 +1461,7 @@ async function boot() {
       else if (!view && shop.open) out.push({ label: `The ${row} plate, for your companion · ${price(cents)}`, run: () => offer(id, 'A plaque for a companion', `For your companion — here with you, or missed: the plates are an ode to life. ${price(cents)}, once, and this plate is theirs for as long as the fair stands: their name, a few words and their picture if you like, ${place.wall ? 'on the wall of the companions, round the best dog ever' : 'at the feet of the best dog ever'}. You write it right after paying; it is engraved as soon as the fair has looked at it.`, cents, false) });
       return out;
     }
-    if (view?.mine || (who.admin && shop.open)) out.push({ label: view?.mine ? (view.draft ? 'Change what you sent' : place.village ? 'Set up your village' : 'Set up your panel') : 'Fill this place in (administrator)', run: () => fillPlace(id) });
+    if (view?.mine || (who.admin && shop.open)) out.push({ label: view?.mine ? (view.draft ? 'Change what you sent' : place.village ? 'Set up your village' : 'Set up your panel') : 'Fill this place in (administrator)', run: () => (place.village ? setUpVillage(place.village) : fillPlace(id)) });
     // (a place held by the month since before: its subscription, looked after — or stopped — on Stripe's page)
     if (view?.mine && view.manage && out.length < 2) out.push({ label: 'Look after it, or stop it (Stripe)', run: async () => { hud.note('Opening the page of your subscription…', 8000); const wrong = await shop.portal(id); if (wrong) hud.note(wrong, 7000); } });
     if (view?.state === 'live' && view.url) out.push({ label: `Visit ${view.title}`, run: () => visitSponsor(id, view.url) });
@@ -1849,9 +1969,96 @@ async function boot() {
       `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — one of only fifty, named after you: your name on its sign and over the map, your logo on its sign and its board, a link to your site, an address of your own to invite people. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
       sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
+    // (who may come: anybody, or those who have its password — asked before the payment, kept with what it shows)
+    const gate = await gateAtPurchase(v);
+    if (!gate) return;
+    keepGate(id, gate.password);
     hud.note('Opening the payment page…', 8000);
-    const wrong = await shop.buy(id, 0, true);
+    const wrong = await shop.buy(id, 0, true, gate.password ? { private: true } : {});
     if (wrong) { hud.note(wrong, 7000); refreshShop(); }
+  };
+  // Who may come to a village. Asked of its buyer before the payment (gateAtPurchase) — its password, if they want one,
+  // is kept in this tab while they pay (never in an address, never at Stripe) and put at its gate when they are back
+  // (gateOnReturn): the server shut it the moment the village was theirs —; asked again of its holder, or of the
+  // administrator, where it is set up (setUpVillage: at its sign, in the window of the villages).
+  const GATE_DRAFT = 'mmf.gate';
+  const keepGate = (id, password) => { if (password) store.set(GATE_DRAFT, JSON.stringify({ id, password }), true); else store.del(GATE_DRAFT, true); };
+  const keptGate = (id) => { try { const g = JSON.parse(store.get(GATE_DRAFT, true)); return g && g.id === id && typeof g.password === 'string' ? g.password : ''; } catch { return ''; } };
+  /** A new password for a gate, typed twice — a typo is caught: resolves to it, or to null when given up. */
+  const newPassword = async (title, lead, save) => {
+    let said = '';
+    for (;;) {
+      const got = await hud.form(title, said ? `${said} ${lead}` : lead, [
+        { key: 'password', label: `Its password (${VILLAGE_PASSWORD.min} characters or more)`, type: 'password', fresh: true },
+        { key: 'again', label: 'The same again', type: 'password', fresh: true },
+      ], save);
+      if (!got) return null;
+      const pw = got.password || '';
+      if (pw.length < VILLAGE_PASSWORD.min) said = `${VILLAGE_PASSWORD.min} characters at the least, please.`;
+      else if (pw.length > VILLAGE_PASSWORD.max) said = `${VILLAGE_PASSWORD.max} characters at the most, please.`;
+      else if (pw !== got.again) said = 'The two were not the same: type it twice again.';
+      else return pw;
+    }
+  };
+  const ANYBODY = [0.45, 0.82, 1], PASSWORD = [1, 0.78, 0.3]; // (the dots beside the two answers)
+  /** Before the payment: anybody → { password: '' }, or those who have its password → { password }; null: given up. */
+  const gateAtPurchase = async (v) => {
+    const pick = await hud.choose(`Who may come to ${v.name}?`, 'One more thing before you pay (it can be changed later, at its sign). A village is a place online to gather your whole team: open to anybody who has its address — or kept for those you give its password to, and then nobody else sees who is there, or hears what is said.', [
+      { label: 'Anyone', note: 'Open house', color: ANYBODY },
+      { label: 'Password only', note: 'Kept for your team', color: PASSWORD },
+    ]);
+    if (pick === null) return null;
+    if (pick === 0) return { password: '' };
+    const password = await newPassword(`A password for ${v.name}`, `Only those you give it to come in — you never need it yourself. ${VILLAGE_PASSWORD.min} characters or more, typed twice. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`, `Go to payment · ${money(v.life)}, once`);
+    return password ? { password } : null;
+  };
+  /** The invitation to a private village with its password in it — after a #, which never leaves the browser: copied on a click. */
+  const offerInvite = (v, password) => {
+    const u = new URL(location.href);
+    u.search = ''; u.hash = ''; u.searchParams.set('village', v.id);
+    const link = `${u.href}#password=${encodeURIComponent(password)}`;
+    hud.offer(`Invite your team: one link takes them into ${v.name}, its password in it (after the #, which no server ever sees).`, 'Copy the link', async () => {
+      try { await navigator.clipboard.writeText(link); hud.note('Copied: whoever opens it goes straight in.', 5000); } catch { hud.note(link, 14000); }
+    }, 40000, 'No, thanks');
+  };
+  /** Back from the payment for a village: its password, kept in this tab while they paid, is put at its gate. */
+  const gateOnReturn = async (v) => {
+    const id = `village:${v.id}`, password = keptGate(id);
+    keepGate(id, '');
+    await refreshGates();
+    if (password) {
+      const wrong = await shop.whoMayCome(v.id, { password });
+      await refreshGates();
+      if (wrong) { hud.addChat('✦', 5, `Its password could not be set (${wrong}): only you go in until it has one — at its sign, "Set up your village", then "Who may come in".`, true); return; }
+      hud.addChat('✦', 5, `${v.name} is private: only those who have its password come in. Give it to them with its address — or one link that carries both.`, true);
+      offerInvite(v, password);
+    } else if (isPrivate(v)) hud.addChat('✦', 5, `${v.name} is private, and has no password yet: only you go in. Give it one at its sign — "Set up your village", then "Who may come in".`, true);
+  };
+  /** Its holder — or the administrator — says who may come: anybody, or those who have its password (a new one). */
+  const villageGate = async (v) => {
+    const now = isPrivate(v), key = who.admin && !shop.slots[`village:${v.id}`]?.mine ? who.key : '';
+    const pick = await hud.choose(`Who may come to ${v.name}?`, now ? 'Now: only those who have its password. A new one sends whoever is inside back to its gate, to type it.' : 'Now: anybody. With a password at its gate, nobody else sees who is there, or hears what is said.', [
+      { label: 'Anyone', note: now ? 'Its gate opens to all' : 'As it is now', color: ANYBODY },
+      { label: now ? 'A new password' : 'Password only', note: 'Typed twice', color: PASSWORD },
+    ]);
+    if (pick === null || (pick === 0 && !now)) return;
+    const password = pick === 1 ? await newPassword(`A password for ${v.name}`, `Only those who have it come in. ${VILLAGE_PASSWORD.min} characters or more, typed twice.`, 'Save') : '';
+    if (pick === 1 && !password) return;
+    const wrong = await shop.whoMayCome(v.id, password ? { password } : { open: true }, key);
+    await refreshGates();
+    if (wrong) { hud.note(wrong, 7000); return; }
+    hud.note(password ? `${v.name} is private: only those who have its password come in.` : `${v.name} is open to anybody now.`, 6000);
+    if (password) offerInvite(v, password);
+  };
+  /** "Set up your village" (its holder; the administrator): what it shows, or who may come in. */
+  const setUpVillage = async (v) => {
+    const id = `village:${v.id}`;
+    if (!shop.slots[id]) return fillPlace(id); // (nobody holds it — the administrator fills it in: there is no gate to keep)
+    const pick = await hud.choose(shop.slots[id].mine ? 'Your village' : `The village ${v.name}`, isPrivate(v) ? 'Private: only those who have its password come in.' : 'Open to anybody.', [
+      { label: 'What it shows', note: 'Name, line, logo, site' },
+      { label: 'Who may come in', note: isPrivate(v) ? 'Now: password only' : 'Now: anybody', color: isPrivate(v) ? PASSWORD : ANYBODY },
+    ]);
+    if (pick === 0) fillPlace(id); else if (pick === 1) villageGate(v);
   };
   /**
    * What can be done at the sign or the board of the village one stands in: its holder sets it up there, the
@@ -2356,6 +2563,8 @@ async function boot() {
           await refreshShop();
           tell(wrong ? `The place is yours — thank you! What it should show could not be sent (${wrong}): ${setUp}.` : `Paid, and up: "${shop.slots[paid]?.title || kept.title}" is shown to every visitor. Thank you — the fair stays free thanks to you! To change it: ${setUp}.${invite}`, 12000);
         } else tell(paid === PASS.id ? `The ${PASS.name} is yours. Thank you — it keeps the lights on! Pick a size and a colour in the settings.` : plate ? 'The plate is theirs, for good. Thank you!' : place ? 'It is yours — thank you! Say what it shows: your name, your link, your logo.' : 'It is yours. Thank you!', 9000);
+        // (a sky village kept for those who have its password: that password, kept in this tab while they paid, at its gate now)
+        if (village) gateOnReturn(village);
         // (a place whose words were not given before paying: they are asked for right away)
         if (place && !kept && !shop.slots[paid].draft && shop.slots[paid].state !== 'live') { const ask = () => { if (state.mode === 'walk') fillPlace(paid); else setTimeout(ask, 900); }; ask(); }
         // (what goes on a plaque is asked for right away — the plate itself is a swim and a climb away —, once they are in the world)
@@ -2858,9 +3067,17 @@ async function boot() {
     hud.setName(name);
     store.set('mmf.name', name); store.set('mmf.color', String(color));
   }
-  // an address may lead straight to a sky village: ?village=its-name (or its number)
+  // an address may lead straight to a sky village: ?village=its-name (or its number) — a private one through its gate:
+  // its password is asked on arrival, or taken from the end of the address (#password=…: after the #, which never
+  // leaves the browser — and is wiped from the address at once)
   const invited = params.get('village') ? sky.find(params.get('village')) : null;
-  if (invited) goVillage(invited);
+  const carried = /(?:^#|&)password=([^&]*)/.exec(location.hash)?.[1];
+  if (carried !== undefined) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* an address that cannot be rewritten */ } }
+  if (invited) {
+    let password = '';
+    try { password = decodeURIComponent(carried || ''); } catch { /* not a password */ }
+    gatesKnown.then(() => (isPrivate(invited) ? enterVillage(invited, password) : goVillage(invited)));
+  }
   input.enabled = true;
   startBlend(2.4);
   rig._first = true;
