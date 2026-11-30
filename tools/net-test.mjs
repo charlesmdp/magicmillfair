@@ -1516,11 +1516,11 @@ async function testShop({ port }) {
   check('shop: only the holder fills a place in; a link must be https; what is not a picture is refused', intruder.status === 403 && html.status === 400 && svg.status === 400 && page.status === 400 && liar.status === 400 && fine.status === 200 && before.fine?.state === 'live', [intruder.status, html.status, svg.status, page.status, liar.status, fine.status, before.fine]);
   const noAdmin = await request(port, '/api/sponsors'), list = json(await request(port, '/api/sponsors', { headers: admin }));
   const kept = list?.slots?.['tarp:shoot'];
-  check('shop: the administrator sees every place as it is shown — text made harmless — and nothing of a sponsor waits for approval', noAdmin.status === 403 && kept?.state === 'live' && !kept.draft && !/[<>]/.test(kept.title + kept.subtitle) && kept.title.length <= 28 && kept.subtitle === 'Friendly machines b since /b 1999' && kept.url === 'https://acme.example/robots?x=1', [noAdmin.status, kept]);
+  check('shop: the administrator sees every place as it is shown — text made harmless — and nothing of a sponsor waits for approval', noAdmin.status === 403 && kept?.state === 'live' && !kept.draft && !/[<>]/.test(kept.title + kept.subtitle) && kept.title.length <= 28 && kept.subtitle === 'Friendly machines b since /b 1999' && kept.url === 'https://acme.example/robots', [noAdmin.status, kept]);
   const approve = await post('/api/sponsors', { slot: 'tarp:shoot', approve: true }, admin), sneaky = await post('/api/sponsors', { slot: 'tarp:shoot', approve: true });
   const live = json(await request(port, `/api/shop?device=${ann}`)).slots['tarp:shoot'];
   const logo = await request(port, live?.logo || '/nowhere');
-  check('shop: what a sponsor sends is shown to everyone at once (there is nothing to approve); the picture is served as a picture and nothing else', approve.status === 404 && sneaky.status === 403 && live.state === 'live' && live.url === 'https://acme.example/robots?x=1' && logo.status === 200 && logo.headers['content-type'] === 'image/png' && logo.headers['x-content-type-options'] === 'nosniff' && /sandbox/.test(logo.headers['content-security-policy'] || '') && logo.body.equals(Buffer.from(PNG, 'base64')), [approve.status, sneaky.status, live, logo.status, logo.headers]);
+  check('shop: what a sponsor sends is shown to everyone at once (there is nothing to approve) — its link without what followed a "?" —; the picture is served as a picture and nothing else', approve.status === 404 && sneaky.status === 403 && live.state === 'live' && live.url === 'https://acme.example/robots' && logo.status === 200 && logo.headers['content-type'] === 'image/png' && logo.headers['x-content-type-options'] === 'nosniff' && /sandbox/.test(logo.headers['content-security-policy'] || '') && logo.body.equals(Buffer.from(PNG, 'base64')), [approve.status, sneaky.status, live, logo.status, logo.headers]);
   // …but what a visitor who is kept out in silence had put up is shown to them alone, until it is lifted
   {
     const seenBy = async (device) => json(await request(port, `/api/shop?device=${device}`)).slots['tarp:shoot'];
@@ -1839,6 +1839,25 @@ async function testShop({ port }) {
       await request(port, '/api/sponsors?slot=gondola:17', { method: 'DELETE', headers: admin });
     }
     await request(port, '/api/sponsors?slot=village:orka', { method: 'DELETE', headers: admin });
+    // ---- the link of a place follows the rules for sponsors (server/links.js; the page /rules says them): on a gondola
+    // of its own, bought for good
+    {
+      const lia = randomId(16), car = 'gondola:16';
+      await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_links_car', payment_status: 'paid', subscription: null, customer: 'cus_links_car', amount_total: 19900, metadata: { item: car, device: lia, life: '1' } } } });
+      const link = async (url, from = '127.0.0.74') => { const r = await ask('/api/sponsor', { slot: car, device: lia, title: 'Acme Links', subtitle: '', url }, from); return { status: r.status, error: json(r)?.error || '', url: json(await request(port, '/api/shop')).slots[car]?.url }; };
+      const first = await link('https://acme.example/robots?x=1&ref=7#top'), handle = await link('@AcmeRobots'), chat = await link('https://discord.gg/acme'), adult = await link('https://www.onlyfans.com/acme'), bet = await link('https://acme-casino.example/'), bad = await link('acme.example');
+      // (a shortener: the host goes and sees where it leads — here the web may or may not be reached: it is replaced, or refused; never kept)
+      const short = await link('https://bit.ly/atomic-oasis-no-such-link'), none = await link('');
+      const byAdmin = await post('/api/sponsors', { slot: car, set: { title: 'Acme Links', subtitle: '', url: 'https://acme-casino.example/?aff=1' } }, admin), kept = json(await request(port, '/api/shop')).slots[car]?.url;
+      const adminBad = await post('/api/sponsors', { slot: car, set: { title: 'Acme Links', subtitle: '', url: 'acme.example' } }, admin);
+      await request(port, `/api/sponsors?slot=${car}`, { method: 'DELETE', headers: admin });
+      check('shop: the link of a place follows the rules for sponsors — what follows a "?" is taken off (an anchor stays), an X @handle is its profile; a chat or an invite, adult content, gambling and what is no link are refused, each with its words, and the place keeps what it showed; a shortener is never kept: replaced by where the host found it to lead, or refused; none is none; the administrator\'s own word is held to the form of a link only',
+        first.status === 200 && first.url === 'https://acme.example/robots#top' && handle.status === 200 && handle.url === 'https://x.com/AcmeRobots'
+        && chat.status === 400 && /Chat and invite links are not allowed/.test(chat.error) && chat.url === handle.url && adult.status === 400 && /adult content/.test(adult.error) && adult.url === handle.url && bet.status === 400 && /betting, casino or poker/.test(bet.error)
+        && bad.status === 400 && /@handle/.test(bad.error) && bad.url === handle.url && ((short.status === 400 && /shorteners are not allowed/.test(short.error) && short.url === handle.url) || (short.status === 200 && !!short.url && !/bit\.ly/.test(short.url)))
+        && none.status === 200 && none.url === '' && byAdmin.status === 200 && kept === 'https://acme-casino.example/' && adminBad.status === 400 && /@handle/.test(json(adminBad)?.error || ''),
+        { first, handle, chat, adult, bet, bad, short, none, byAdmin: byAdmin.status, kept, adminBad: adminBad.status });
+    }
   }
 }
 // Accounts: nobody needs one; whoever signs in keeps what they bought, their days in a row and their look,
@@ -1925,8 +1944,8 @@ async function testPage({ port }) {
       && tom > 0 && sandy > tom && html.includes('<p class="line">Cats &#38; mice</p>') && /Gondola 18 · tom\.example/.test(html) && /Beach hut 23/.test(html) && !html.includes('Rexpage') && !html.includes('<Co>')
       && picture?.status === 200 && picture.headers['content-type'] === 'image/png' && links.some((a) => a.includes('href="/"')) && !/<script/i.test(html) && html.includes(`<link rel="canonical" href="${here}/sponsors">`),
       [filled.map((r) => r.status), page.status, page.headers['content-type'], tom, sandy, logo, picture?.status, html.slice(0, 200)]);
-    check('page: each link to a sponsor says it was paid for — rel="sponsored noopener", as search engines ask — and is a plain link a crawler follows (its address escaped)',
-      outward.length >= 1 && outward.every((a) => /rel="sponsored noopener"/.test(a)) && outward.some((a) => a.includes('href="https://tom.example/?a=1&#38;b=2"')), outward.slice(0, 4));
+    check('page: each link to a sponsor says it was paid for — rel="sponsored noopener", as search engines ask — and is a plain link a crawler follows (its address without what followed a "?": no affiliate, referral or tracking address)',
+      outward.length >= 1 && outward.every((a) => /rel="sponsored noopener"/.test(a)) && outward.some((a) => a.includes('href="https://tom.example/"')) && !/tom\.example\/\?/.test(html), outward.slice(0, 4));
     const policy = page.headers['content-security-policy'] || '';
     check('page: kept a few minutes by browsers and by Cloudflare (public, max-age=300), whatever follows a "?"; a HEAD has the headers and no body; no script may run, nothing from elsewhere loads, it is never framed; anything but reading it is refused',
       page.headers['cache-control'] === 'public, max-age=300' && /default-src 'none'/.test(policy) && /img-src 'self'/.test(policy) && !/script-src/.test(policy) && /frame-ancestors 'none'/.test(policy) && page.headers['x-content-type-options'] === 'nosniff'
@@ -1939,9 +1958,9 @@ async function testPage({ port }) {
     check(`page: ${CF ? 'on Cloudflare, asked again while it is fresh, it comes from the cache — the notebook is not asked (a change shows within five minutes)' : 'on the Node server it is written again each time: a change shows at once'}`,
       CF ? later.includes('Sandy Toes Page') && !later.includes('Renamed') : later.includes('Sandy Toes Renamed') && !later.includes('Sandy Toes Page'), later.match(/Sandy Toes \w+/g));
     const robots = await request(port, '/robots.txt'), map = await request(port, '/sitemap.xml'), r = robots.body.toString(), m = map.body.toString();
-    check('page: robots.txt lets everything be read but the API and the back office, and says where the sitemap is; the sitemap lists the game, its sponsors and its figures by their whole address',
+    check('page: robots.txt lets everything be read but the API and the back office, and says where the sitemap is; the sitemap lists the game, the questions people ask, its sponsors, the rules they follow and its figures by their whole address',
       robots.status === 200 && /^text\/plain/.test(robots.headers['content-type'] || '') && /^User-agent: \*$/m.test(r) && /^Disallow: \/api\/$/m.test(r) && /^Disallow: \/admin$/m.test(r) && r.includes(`Sitemap: ${here}/sitemap.xml`) && /public, max-age=\d+/.test(robots.headers['cache-control'] || '')
-      && map.status === 200 && /^application\/xml/.test(map.headers['content-type'] || '') && m.startsWith('<?xml') && [`${here}/`, `${here}/sponsors`, `${here}/opendata/`].every((u) => m.includes(`<loc>${u}</loc>`)) && !/\/api|\/admin/.test(m),
+      && map.status === 200 && /^application\/xml/.test(map.headers['content-type'] || '') && m.startsWith('<?xml') && [`${here}/`, `${here}/faq`, `${here}/sponsors`, `${here}/rules`, `${here}/opendata/`].every((u) => m.includes(`<loc>${u}</loc>`)) && !/\/api|\/admin/.test(m),
       [robots.status, robots.headers['content-type'], r, map.status, m.slice(0, 300)]);
     // the same page with a hundred imaginary sponsors (src/app/crowd.js), for the owner to see a full one: never kept,
     // never listed, nothing real on it — on Cloudflare written by the Worker itself, outside the cache of the real one
@@ -1959,8 +1978,28 @@ async function testPage({ port }) {
     // where it is linked from, so that a crawler finds it: the page of the game itself (it runs no game for a crawler); and on Cloudflare these paths reach the Worker
     const game = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), jsonc = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
     const first = JSON.parse(jsonc.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (x, str) => str || '')).assets.run_worker_first;
-    check('page: the page of the game links to it (a plain link, there before any script) — and Cloudflare sends the three paths to the Worker before the files',
-      /<a href="\/sponsors"/.test(game) && ['/sponsors', '/robots.txt', '/sitemap.xml'].every((p) => first.includes(p)), first);
+    check('page: the page of the game links to it (a plain link, there before any script) — and Cloudflare sends these paths to the Worker before the files',
+      /<a href="\/sponsors"/.test(game) && /<a href="\/faq"/.test(game) && ['/sponsors', '/rules', '/faq', '/robots.txt', '/sitemap.xml'].every((p) => first.includes(p)), first);
+    // the rules for sponsors (src/app/rules.js): a page of words written the same way — and linked from the page of the sponsors
+    const rules = await request(port, '/rules'), rh = rules.body.toString(), rulesHead = await request(port, '/rules', { method: 'HEAD' }), rulesPost = await post('/rules', {}), rp = rules.headers['content-security-policy'] || '';
+    check('page: /rules says the rules for sponsors in plain HTML — what a place may link to (a site or an X @handle; no chats, no adult content, no gambling, a "?" stripped, no shorteners), what happens once it is paid, the small print —; no script, never framed, kept an hour; the page of the sponsors links to it',
+      rules.status === 200 && /^text\/html; charset=utf-8$/.test(rules.headers['content-type'] || '') && rh.startsWith('<!doctype html>') && rh.includes('<title>The rules for sponsors — Atomic Oasis</title>') && rh.includes(`<link rel="canonical" href="${here}/rules">`)
+      && ['A product website, or an X @handle.', 'No chat or invite links.', 'No adult content.', 'No gambling.', 'Query parameters are stripped.', 'No link shorteners.'].every((r) => rh.includes(`<b>${r}</b>`))
+      && /<h2>After you pay<\/h2>/.test(rh) && /<h3 id="no-refunds">No refunds<\/h3>/.test(rh) && /refunded in full, automatically/.test(rh) && /French law applies/.test(rh) && /MY BIG LEO/.test(rh) && (rh.match(/<h3 /g) || []).length >= 14
+      && !/<script/i.test(rh) && /default-src 'none'/.test(rp) && /frame-ancestors 'none'/.test(rp) && rules.headers['cache-control'] === 'public, max-age=3600' && rh.includes('<a href="/sponsors">') && rh.includes('<a href="/">')
+      && rulesHead.status === 200 && rulesHead.body.length === 0 && rulesPost.status === 405 && html.includes('<a href="/rules">'),
+      [rules.status, rules.headers['content-type'], rules.headers['cache-control'], rp, rulesHead.status, rulesPost.status, rh.slice(0, 160)]);
+    // the questions people ask (src/app/faq.js): the same kind of page — its prices are the catalogue's
+    const faq = await request(port, '/faq'), fh = faq.body.toString(), faqHead = await request(port, '/faq', { method: 'HEAD' }), faqPost = await post('/faq', {}), fp = faq.headers['content-security-policy'] || '';
+    const dollars = (cents) => '$' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
+    const passPrice = dollars(GAME_PASS.price) + ' a month', hatPrice = dollars(ITEMS.find((it) => it.id === 'hat:crown').price) + ' each', asked = (fh.match(/<h3 id="/g) || []).length;
+    check('page: /faq answers the questions people ask in plain HTML — the game, playing, the others, the shop and the Game Pass, the sponsors, privacy, help —, its prices read from the catalogue; no script, never framed, kept an hour; it links to the game and to the rules for sponsors, and the pages of the sponsors and of the rules link to it',
+      faq.status === 200 && /^text\/html; charset=utf-8$/.test(faq.headers['content-type'] || '') && fh.startsWith('<!doctype html>') && fh.includes('<title>Questions and answers — Atomic Oasis</title>') && fh.includes('<link rel="canonical" href="' + here + '/faq">')
+      && ['the-game', 'playing', 'together', 'the-shop', 'sponsors', 'privacy', 'help'].every((id) => fh.includes('<section id="' + id + '">')) && asked >= 30 && /<h3 id="[a-z0-9-]+">Is it free\?<\/h3>/.test(fh) && /<h3 id="[a-z0-9-]+">Do you use cookies\?<\/h3>/.test(fh)
+      && fh.includes(passPrice) && fh.includes(hatPrice) && fh.includes('($199)') && fh.includes('$99.50') && /every rare paint job \(9 of them\), the Jetpack/.test(fh) && fh.includes('Mostly Up') && fh.includes('Bullseye Alley')
+      && !/<script/i.test(fh) && /default-src 'none'/.test(fp) && /frame-ancestors 'none'/.test(fp) && faq.headers['cache-control'] === 'public, max-age=3600' && fh.includes('<a class="play" href="/">') && fh.includes('<a href="/rules">/rules</a>')
+      && faqHead.status === 200 && faqHead.body.length === 0 && faqPost.status === 405 && html.includes('<a href="/faq">') && rh.includes('<a href="/faq">'),
+      [faq.status, faq.headers['content-type'], faq.headers['cache-control'], fp, asked, passPrice, hatPrice, faqHead.status, faqPost.status, fh.slice(0, 160)]);
   } finally {
     for (const slot of ['gondola:18', 'hut:23', 'plaque:44']) await request(port, `/api/sponsors?slot=${encodeURIComponent(slot)}`, { method: 'DELETE', headers: admin });
   }

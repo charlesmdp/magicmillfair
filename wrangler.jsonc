@@ -12,9 +12,9 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // Only these paths run the Worker; the files of the site are served directly. (/sponsors, /robots.txt and
-    // /sitemap.xml are pages the Worker writes itself: server/pages.js.)
-    "run_worker_first": ["/ws", "/api/*", "/healthz", "/sponsors", "/robots.txt", "/sitemap.xml"]
+    // Only these paths run the Worker; the files of the site are served directly. (/sponsors, /rules, /faq,
+    // /robots.txt and /sitemap.xml are pages the Worker writes itself: server/pages.js.)
+    "run_worker_first": ["/ws", "/api/*", "/healthz", "/sponsors", "/rules", "/faq", "/robots.txt", "/sitemap.xml"]
   },
   // One Durable Object per multiplayer room, plus one that keeps the leaderboards (see cloudflare/worker.js).
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },

@@ -6,6 +6,7 @@
 // opened only if one presses it), and the address of the fair, for whoever would rather write.
 // (Privacy, app/legal.js, says so: keep the two together.)
 import { LEGAL } from '../app/legal.js';
+import { FAQ_PAGE } from '../app/thanks.js';
 
 /** Where the form is, and the fair's own name at Orka (not a secret: it is in every page that shows the form). */
 export const ORKA = { origin: 'https://widget.orka.chat', app: '6b0872839b5d97f318d3ab69' };
@@ -44,6 +45,8 @@ export class HelpView {
     root.append(this.el);
     this.box = this.el.querySelector('.help-form');
     const foot = this.el.querySelector('.help-foot');
+    // (often the answer is written already: the page of the questions people ask — server/pages.js)
+    { const faq = el('a', '', 'the questions people ask'); faq.href = FAQ_PAGE; faq.target = '_blank'; faq.rel = 'noopener'; foot.append('The answer may be written already: ', faq, '. '); }
     if (LEGAL.contact) { foot.append('Rather write an e-mail? '); const a = el('a', '', LEGAL.contact); a.href = `mailto:${LEGAL.contact}`; foot.append(a, '. '); }
     foot.append('What you write in the form goes to Orka, which brings it to us — nothing else is sent (see Privacy).');
     this.el.querySelector('.help-x').onclick = () => this.close();

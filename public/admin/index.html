@@ -130,7 +130,7 @@
         <p class="hint">What it shows, for everybody, at once. The sponsor is not asked.</p>
         <label>Name <input id="sponsor-edit-name" type="text" maxlength="28" required></label>
         <label>Line under it <input id="sponsor-edit-line" type="text" maxlength="40"></label>
-        <label id="sponsor-edit-site-row">Site <input id="sponsor-edit-site" type="url" maxlength="200" placeholder="https://…" pattern="https://.+" title="An address that starts with https://"></label>
+        <label id="sponsor-edit-site-row">Site, or X @handle <input id="sponsor-edit-site" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="https://… or @handle" pattern="(https://.+|@[A-Za-z0-9_]{1,15})" title="An address that starts with https://, or an X @handle"></label>
         <label id="sponsor-edit-logo-row">New picture (leave empty to keep it) <input id="sponsor-edit-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label class="tick" id="sponsor-edit-screen-row" hidden><input type="checkbox" id="sponsor-edit-screen-off"> Take the picture of its site off its computer (it then shows a page the fair draws)</label>
         <p class="error" id="sponsor-edit-error" hidden></p>

@@ -41,6 +41,7 @@
 // private address is stopped by the certificate it would have to show for that name — and by nothing else.)
 import { allowed, LIMITS } from './api.js';
 import { cleanText, cleanUrl } from './shop.js';
+import { isShortener } from './links.js';
 import { maskWords } from './decency.js';
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
@@ -109,6 +110,47 @@ async function fetchOne(fetcher, first, accept, max, ms) {
   })();
   work.catch(() => {}); // (when the time is up first, what was waited for may still fail afterwards: nobody listens any more)
   try { return await Promise.race([work, late]); } catch (err) { throw err instanceof Refused ? err : new Refused('unreachable'); } finally { clearTimeout(timer); }
+}
+
+/**
+ * Where a link leads in the end — a shortener's: followed by hand, each address checked as the first (siteUrl), `hops`
+ * times at the most, within `timeout` ms; nothing of any page is read. → the last address reached, as a URL — only when
+ * the link did lead somewhere else —, or null (it leads nowhere else, somewhere this server may not go, or takes too long).
+ */
+export async function whereTo(address, { fetcher = fetch, timeout = 3500, hops = 5 } = {}) {
+  let u = siteUrl(address);
+  if (!u) return null;
+  const ctl = new AbortController();
+  let timer = 0;
+  // (the time is up: whatever was asked is let go of, and the answer is "nowhere" — whether or not what fetches listens)
+  const late = new Promise((resolve) => { timer = setTimeout(() => { ctl.abort(); resolve(null); }, timeout); });
+  const work = (async () => {
+    for (let hop = 0; hop <= hops; hop++) {
+      const res = await fetcher(u.href, { method: 'GET', redirect: 'manual', signal: ctl.signal, headers: { 'User-Agent': AGENT, Accept: 'text/html,*/*;q=0.5', 'Accept-Language': 'en' } });
+      const to = res.status >= 300 && res.status < 400 && res.status !== 304 ? res.headers.get('location') : null;
+      try { res.body?.cancel?.()?.catch?.(() => {}); } catch { /* nothing to let go of */ }
+      if (!to) return hop > 0 ? u : null;
+      let next = null;
+      try { next = siteUrl(new URL(to, u).href); } catch { /* not an address at all */ }
+      if (!next) return null;
+      u = next;
+    }
+    return null; // (it never stops sending elsewhere)
+  })().catch(() => null);
+  try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
+}
+
+/** The link a sponsor's place is being saved with — what POST /api/sponsor and POST /api/sponsors { set } carry —, or ''. */
+const linkIn = (body) => { const typed = body?.set && typeof body.set === 'object' ? body.set.url : body?.url; return typeof typed === 'string' ? typed.trim() : ''; };
+/** Does saving this place need the web (its link is a shortener's: it is replaced by where it leads — links.js)? */
+export const needsLink = (path, method, body) => method === 'POST' && (path === '/api/sponsor' || path === '/api/sponsors') && isShortener(linkIn(body));
+/**
+ * What the host hands the shop with such a place (`req.link`): { from: the link as it was typed, to: where it leads
+ * in the end — '' when it could not be followed }. The host goes there, never the notebook of Cloudflare.
+ */
+export async function linkFound(body, fetcher = fetch) {
+  const from = linkIn(body), to = await whereTo(from, { fetcher });
+  return { from, to: to ? to.href : '' };
 }
 
 // ---------------------------------------------------------------------------------- what a page says of itself

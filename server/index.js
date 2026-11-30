@@ -21,6 +21,7 @@ import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
 import { Room, MAX_FRAME, NEAR, RANGE, cleanRoom, originAllowed, parseOrigins } from './protocol.js';
 import { Limiter, LIMITS, BODY_MAX, allowed, parseBody, mayPost, bodyMax, TOO_LONG } from './api.js';
+import { mayPeek, needsLink, linkFound } from './peek.js';
 import { stripeConfig } from './stripe.js';
 import { restMailer } from './mail.js';
 import { googleConfig } from './google.js';
@@ -286,9 +287,13 @@ async function onApi(req, res, pathname, query) {
   const max = bodyMax(pathname), raw = reading ? null : await readBody(req, max);
   if (!reading && raw === null) return json(413, { error: TOO_LONG });
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (req.socket.encrypted ? 'https' : 'http');
+  const body = reading ? null : parseBody(raw, max);
+  // (a sponsor's place whose link is a shortener's: where it leads is found here, before the place is saved, and handed
+  // to the shop — links.js, peek.js; counted with the sites read for a form: it is this server that goes there)
+  const link = needsLink(pathname, req.method, body) && mayPeek(limiter, client) ? await linkFound(body) : undefined;
   const out = await route({
-    method: req.method, path: pathname, query: new URLSearchParams(query), client,
-    body: reading ? null : parseBody(raw, max), admin: sameSecret(bearer, ADMIN_KEY), bearer, geo: geoOf(req),
+    method: req.method, path: pathname, query: new URLSearchParams(query), client, link,
+    body, admin: sameSecret(bearer, ADMIN_KEY), bearer, geo: geoOf(req),
     raw, signature: String(req.headers['stripe-signature'] || ''), site: `${proto}://${host}`,
     cookie: String(req.headers.cookie || ''), // (read by one route only: the way back from Google — google.js)
   }, api);

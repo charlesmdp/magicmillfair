@@ -24,6 +24,8 @@ const DEMOS = new Set(SPONSORS.filter((s) => s.demo).map((s) => `village:${spons
 // something: that their link goes there too — and no more: being listed is not a promise of any ranking.
 /** Where the page of the sponsors is. */
 export const SPONSORS_PAGE = '/sponsors';
+/** …the rules a sponsor's place follows, and the questions people ask about the fair: two more pages the server writes (server/pages.js). */
+export const RULES_PAGE = '/rules', FAQ_PAGE = '/faq';
 /**
  * The same in one sentence. (The cards that sell a place say it their own way — a tile, BACKLINK FROM A VIRAL GAME,
  * and their small print: app/pitches.js, SPONSORED_LINK.)
@@ -48,7 +50,11 @@ export function placeWords(id, games = {}) {
 }
 
 /** The site of a sponsor, as it is written on the wall: "https://www.acme.example/shop" → "acme.example". */
-export const siteWords = (url) => String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[/?#].*$/, '').slice(0, 40);
+export const siteWords = (url) => {
+  // (a profile on X — what an @handle given for a link becomes: server/links.js — is told by its handle)
+  const x = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})\/?$/i.exec(String(url || ''));
+  return x ? `@${x[1]}` : String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[/?#].*$/, '').slice(0, 40);
+};
 
 /**
  * The sponsors of the fair, the one who puts in the most first.

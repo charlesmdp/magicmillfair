@@ -1,6 +1,7 @@
 // The pages the server writes itself, for everybody — people and search engines alike: the sponsors of the fair,
-// each with a link to their site (GET /sponsors), and the two files a search engine asks for first at the root
-// of a site (GET /robots.txt, GET /sitemap.xml). Both hosts answer them through route() (routes.js). On
+// each with a link to their site (GET /sponsors), the rules a sponsor's place follows (GET /rules: wordsHtml, from
+// src/app/rules.js), the questions people ask and their answers (GET /faq, from src/app/faq.js), and the two files a
+// search engine asks for first at the root of a site (GET /robots.txt, GET /sitemap.xml). Both hosts answer them through route() (routes.js). On
 // Cloudflare the files of the site are served before the Worker runs: these paths are named in wrangler.jsonc
 // (`run_worker_first`), and the Worker keeps each answer in Cloudflare's cache for as long as it says, so that a
 // crawler that comes back does not wake the notebook.
@@ -24,10 +25,13 @@
 import { liveSlots } from './shop.js';
 import { BOARDS as GAME_NAMES } from './catalog.js';
 import { rankSponsors } from '../src/app/thanks.js';
+import { RULES } from '../src/app/rules.js';
+import { FAQ } from '../src/app/faq.js';
+import { LEGAL } from '../src/app/legal.js';
 import { crowd, crowdCount, markSvg } from '../src/app/crowd.js';
 
 /** The paths answered here (the hosts send them to route(); wrangler.jsonc names them in `run_worker_first`). */
-export const PUBLIC_PAGES = ['/sponsors', '/robots.txt', '/sitemap.xml'];
+export const PUBLIC_PAGES = ['/sponsors', '/rules', '/faq', '/robots.txt', '/sitemap.xml'];
 /** How long a browser, or Cloudflare, may keep the page of the sponsors (s): a new sponsor shows within that. */
 export const PAGE_MAX_AGE = 300;
 const FILE_MAX_AGE = 3600; // (robots.txt and the sitemap: they change with a delivery only)
@@ -143,16 +147,134 @@ ${preview ? `<div class="preview" role="note"><p><b>Preview</b> — ${preview.n}
 ${list}
 <section class="join">
 <h2>Your brand here?</h2>
-<p>In the game, walk to the Trading Post at the foot of the pier: the panel of a game goes to the highest bid; a gondola of the big wheel, a beach hut and more are bought once and kept for good. Every sponsor is listed on this page, with a link to their site.</p>
+<p>In the game, walk to the Trading Post at the foot of the pier: the panel of a game goes to the highest bid; a gondola of the big wheel, a beach hut and more are bought once and kept for good. Every sponsor is listed on this page, with a link to their site. What a place may show and link to: <a href="/rules">the rules for sponsors</a>.</p>
 </section>
 <footer>
 <p>${preview ? 'In the real page, these are paid links: every company on it pays for its place at the fair. Here, none of them exists.' : 'These are paid links: every company on this page pays for its place at the fair.'}</p>
-<p><a href="/">Atomic Oasis</a> · <a href="/opendata/">The game in figures</a></p>
+<p><a href="/">Atomic Oasis</a> · <a href="/rules">The rules for sponsors</a> · <a href="/faq">Questions and answers</a> · <a href="/opendata/">The game in figures</a></p>
 </footer>
 </main>
 </body>
 </html>
 `;
+}
+
+// ---------------------------------------------------------------------------------- the pages of words
+/** Words, escaped — a page of the site they name (/rules, /sponsors, /faq) becomes a link to it. */
+const words = (text) => esc(text).replace(/(^|[\s(])\/(rules|sponsors|faq)(?![\w/])/g, (all, before, page) => `${before}<a href="/${page}">/${page}</a>`);
+/** A paragraph, or a list (an array) — as the texts of src/app (rules.js, faq.js, legal.js) are written. */
+const block = (b) => (Array.isArray(b) ? `<ul>${b.map((li) => `<li>${words(li)}</li>`).join('')}</ul>` : `<p>${words(b)}</p>`);
+const slug = (title) => String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * A page of words — the rules for sponsors, and whatever is written the same way: the head (a title, a line, its own
+ * address for search engines), the awning, then `main` (HTML, already escaped) and a foot. No script, as on the page
+ * of the sponsors; the same colours.
+ */
+function wordsHtml({ path, title, line, site = '', main, foot = '' }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} — Atomic Oasis</title>
+<meta name="description" content="${esc(line)}">
+${site ? `<link rel="canonical" href="${esc(site)}${path}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Atomic Oasis">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(line)}">
+<meta property="og:url" content="${esc(site)}${path}">
+<meta property="og:image" content="${esc(site)}/share.jpg">
+` : ''}<meta name="theme-color" content="#1b1340">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: dark; --ink: #f6f1e4; --dim: rgba(246, 241, 228, 0.78); --line: rgba(246, 231, 200, 0.18); --gold: #f2c14e; --red: #c8102e; --cream: #f6e7c8; }
+* { box-sizing: border-box; }
+html { background: #150f38; }
+body { margin: 0; min-height: 100vh; color: var(--ink); font: 16px/1.6 'Avenir Next', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  background: radial-gradient(60% 34% at 50% 104%, rgba(242, 193, 78, 0.18), rgba(242, 193, 78, 0) 70%), linear-gradient(180deg, #150f38 0%, #241650 55%, #3b1d4e 100%); }
+.awning { height: 26px; background: repeating-linear-gradient(90deg, var(--red) 0 26px, var(--cream) 26px 52px); border-bottom: 4px solid var(--gold); }
+main { max-width: 760px; margin: 0 auto; padding: 0 18px 56px; }
+header { padding: 30px 0 4px; text-align: center; }
+h1 { margin: 0; font: 700 clamp(30px, 6vw, 44px)/1.12 Georgia, 'Times New Roman', serif; color: var(--gold); text-shadow: 0 3px 0 #7a0a1c; text-wrap: balance; }
+.lead { margin: 14px auto 0; max-width: 38em; color: var(--dim); text-wrap: pretty; }
+h2 { margin: 40px 0 12px; font: 700 26px/1.2 Georgia, 'Times New Roman', serif; color: var(--gold); text-wrap: balance; }
+h3 { margin: 26px 0 6px; font: 700 18px/1.3 Georgia, 'Times New Roman', serif; color: var(--cream); }
+p, ul, ol { margin: 0 0 12px; color: var(--dim); overflow-wrap: anywhere; }
+ul { padding-left: 22px; } li { margin: 0 0 6px; }
+a { color: var(--gold); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: rule; }
+.cards li { margin: 0; padding: 14px 16px 14px 58px; position: relative; border-radius: 14px; background: rgba(20, 14, 46, 0.72); border: 1px solid var(--line); color: var(--dim); }
+.cards li::before { counter-increment: rule; content: counter(rule); position: absolute; left: 14px; top: 13px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #1b1340; font: 800 15px/1 system-ui, sans-serif; }
+.cards.plain li { padding-left: 16px; } .cards.plain li::before { content: none; }
+.cards b { display: block; color: var(--ink); font-size: 17px; }
+.note { margin: 14px 0 0; padding: 12px 16px; border-radius: 14px; border: 1px dashed rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.07); }
+.toc { margin: 22px 0 0; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line); background: rgba(20, 14, 46, 0.5); }
+.toc p { margin: 0 0 6px; color: var(--ink); font-weight: 700; } .toc ul { margin: 0; columns: 2 220px; list-style: none; padding: 0; } .toc li { break-inside: avoid; }
+.play { display: inline-block; margin-top: 18px; padding: 11px 22px; border-radius: 999px; background: var(--gold); color: #1b1340; font-weight: 800; text-decoration: none; }
+.play:hover { background: #ffd46b; }
+footer { margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; text-align: center; }
+footer p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="awning" aria-hidden="true"></div>
+<main>
+${main}
+<footer>
+${foot}<p><a href="/">Atomic Oasis</a> · <a href="/faq">Questions and answers</a> · <a href="/sponsors">Our sponsors</a> · <a href="/rules">The rules for sponsors</a> · <a href="/opendata/">The game in figures</a></p>
+</footer>
+</main>
+</body>
+</html>
+`;
+}
+
+/** The page of the rules for sponsors (src/app/rules.js): what a place may link to, what happens once it is paid, the small print. */
+export function rulesHtml(site = '') {
+  const r = RULES(), mail = LEGAL.contact;
+  const main = `<header>
+<h1>${esc(r.title)}</h1>
+<p class="lead">${esc(r.lead)}</p>
+</header>
+<section id="links">
+<h2>${esc(r.links.title)}</h2>
+<ol class="cards">${r.links.rules.map(([rule, more]) => `<li><b>${esc(rule)}</b>${esc(more)}</li>`).join('')}</ol>
+<p class="note">${esc(r.links.note)}</p>
+</section>
+<section id="after-you-pay">
+<h2>${esc(r.after.title)}</h2>
+<ul class="cards plain">${r.after.rules.map((rule) => `<li>${esc(rule)}</li>`).join('')}</ul>
+</section>
+<section id="small-print">
+<h2>The small print</h2>
+<nav class="toc" aria-label="The small print, by subject"><p>In this part</p><ul>${r.terms.map((t) => `<li><a href="#${slug(t.title)}">${esc(t.title)}</a></li>`).join('')}</ul></nav>
+${r.terms.map((t) => `<h3 id="${slug(t.title)}">${esc(t.title)}</h3>\n${t.text.map(block).join('\n')}`).join('\n')}
+</section>
+<p style="text-align:center"><a class="play" href="/sponsors">See who sponsors the fair</a></p>`;
+  const foot = `<p>These rules are part of the terms of use of Atomic Oasis (in the game: Settings, then Terms). Last updated: ${esc(r.updated)}.${mail ? ` A question about them: <a href="mailto:${esc(mail)}">${esc(mail)}</a>.` : ''}</p>
+`;
+  return wordsHtml({ path: '/rules', title: r.title, line: 'What a sponsor\'s place at Atomic Oasis may show and link to — a site or an X handle; no chats, no adult content, no gambling, no shorteners —, what happens once it is paid, and the small print.', site, main, foot });
+}
+
+/** The page of the questions people ask (src/app/faq.js): what the game is, how one plays, the shop, the sponsors, privacy, help. */
+export function faqHtml(site = '') {
+  const parts = FAQ(), mail = LEGAL.contact, id = (part, q) => `${part.id}-${slug(q.q)}`.slice(0, 80);
+  const main = `<header>
+<h1>Questions and answers</h1>
+<p class="lead">Atomic Oasis is a 3D fair at the end of the world, free to play in a web browser. What people ask about it most, answered in plain words.</p>
+<a class="play" href="/">Play Atomic Oasis</a>
+</header>
+<nav class="toc" aria-label="The questions, by subject"><p>On this page</p><ul>${parts.map((part) => `<li><a href="#${part.id}">${esc(part.title)}</a></li>`).join('')}</ul></nav>
+${parts.map((part) => `<section id="${part.id}">
+<h2>${esc(part.title)}</h2>
+${part.questions.map((q) => `<h3 id="${id(part, q)}">${esc(q.q)}</h3>\n${q.a.map(block).join('\n')}`).join('\n')}
+</section>`).join('\n')}`;
+  const foot = `<p>Last updated: ${esc(LEGAL.updated)}.${mail ? ` A question that is not here: <a href="mailto:${esc(mail)}">${esc(mail)}</a>, or Help &#38; support in the settings of the game.` : ''}</p>
+`;
+  return wordsHtml({ path: '/faq', title: 'Questions and answers', line: 'Atomic Oasis, a 3D fair at the end of the world, free in a web browser: what it is, how to play, the shop and the Game Pass, how to sponsor it, what it knows about you, and where to get help.', site, main, foot });
 }
 
 /** What a search engine may read: everything but the API and the back office — and where the sitemap is. */
@@ -163,10 +285,10 @@ Disallow: /admin
 Allow: /
 ${site ? `\nSitemap: ${site}/sitemap.xml\n` : ''}`;
 
-/** The pages of the site worth listing: the game, its sponsors, its figures (a sitemap names them by their whole address). */
+/** The pages of the site worth listing: the game, the questions people ask, its sponsors, the rules they follow, its figures (a sitemap names them by their whole address). */
 export const sitemapXml = (site) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${['/', '/sponsors', '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc></url>`).join('\n')}
+${['/', '/faq', '/sponsors', '/rules', '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc></url>`).join('\n')}
 </urlset>
 `;
 
@@ -202,6 +324,9 @@ export async function pagesRoute(req, ctx) {
     if (!site) return { status: 404, body: { error: 'Not found.' }, headers: {} };
     return { status: 200, bytes: bytes(sitemapXml(site)), headers: { ...plain, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
   }
+  // (the pages of words change with a delivery only: kept an hour, as the two files above)
+  if (req.path === '/rules') return { status: 200, bytes: bytes(rulesHtml(site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  if (req.path === '/faq') return { status: 200, bytes: bytes(faqHtml(site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
   if (req.query?.has('preview')) return crowdPage(req.query.get('preview'), site); // (imaginary sponsors: see crowdPage)
   const rows = rankSponsors(await liveSlots(ctx), GAME_NAMES);
   return { status: 200, bytes: bytes(sponsorsHtml(rows, site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}` } };

@@ -80,6 +80,7 @@ import { PASS, TRIAL, itemOf } from './items.js';
 import { userRoomsOn, roomOfAccount, openRoom, sleepRoom } from './urooms.js';
 import { cleanEmail, mailLater, passMail, passStopMail, sponsorMail, ownerSaleMail, sponsorNoticeMail, ownerRefundMail } from './mail.js';
 import { maskWords } from './decency.js';
+import { cleanUrl, linkOf } from './links.js';
 import { LEGAL } from '../src/app/legal.js';
 // (the list of the sales, and the refunds the owner makes from it: sales.js — told here of each sale and of each
 // payment the shop gives back by itself; it says what it does with the very words of the shop, below)
@@ -105,13 +106,9 @@ const textRoom = (id) => (String(id).startsWith('village:') ? [22, 34] : [28, 40
 /** A colour someone chose, as #rrggbb; '' otherwise. */
 export const cleanColor = (text) => { const t = String(text ?? '').trim().toLowerCase(); return /^#[0-9a-f]{6}$/.test(t) ? t : ''; };
 
-/** A web address someone gave: https, nobody's name or password in it; '' otherwise. */
-export function cleanUrl(text) {
-  try {
-    const u = new URL(String(text ?? '').trim());
-    return u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.') && u.href.length <= 200 ? u.href : '';
-  } catch { return ''; }
-}
+// (a web address someone gave — https, nobody's name or password in it —: cleanUrl, in links.js with the rules of a
+// sponsor's link; handed on from here to what always read it here)
+export { cleanUrl };
 
 /** The site a link leads to — its host, "www." aside —, '' for none: what tells one site from another. */
 const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
@@ -902,9 +899,13 @@ export async function shopRoute(req, ctx) {
     const plaque = !!describe(id)?.plaque; // (a plaque for a companion: a name, a few words, a picture — never a link)
     // (what is shown at once to everybody holds none of the words the chat hides: decency.js)
     const [nameRoom, lineRoom] = textRoom(id);
-    const draft = { title: maskWords(cleanText(body.title, nameRoom)), subtitle: maskWords(cleanText(body.subtitle, lineRoom)), url: plaque ? '' : cleanUrl(body.url), logo: 0 };
+    // (its link: a site or an X @handle, no chat, no adult content, no gambling, its "?…" taken off, a shortener replaced
+    // by where it leads — links.js, as the page /rules says; `req.link`: where the host found a shortener to lead. The
+    // administrator's own word is held to the form of a link only)
+    const link = plaque ? { url: '' } : linkOf(body.url, req.link, { bans: !req.admin });
+    const draft = { title: maskWords(cleanText(body.title, nameRoom)), subtitle: maskWords(cleanText(body.subtitle, lineRoom)), url: link.url || '', logo: 0 };
     if (!draft.title) return out(400, { error: 'A name is needed.' });
-    if (!plaque && body.url && !draft.url) return out(400, { error: 'The link must start with https://' });
+    if (link.error) return out(400, { error: link.error });
     // (a sky village: a picture of the top of its site too, for the computer one finds there on arriving — the same
     // rules as a logo; looked at before anything is written. Kept until another comes — or until its holder lets go
     // of it (`screen: false`), or its site becomes another without a picture of that one: the picture of one site is
@@ -1001,8 +1002,11 @@ export async function shopRoute(req, ctx) {
         // shows (the back office: `was`, the place as it was when the administrator opened it — what they changed)
         const title = cleanText(body.set.title, textRoom(id)[0]);
         if (!title) return out(400, { error: 'A name is needed.' });
-        const url = describe(id).plaque ? '' : cleanUrl(body.set.url);
-        if (!url && typeof body.set.url === 'string' && body.set.url.trim() && !describe(id).plaque) return out(400, { error: 'The link must start with https://' });
+        // (the administrator's word: the link is put in its form — an X @handle is its profile, a "?…" is taken off, a
+        // shortener is replaced by where it leads —, and is not held to the lists of links.js)
+        const link = describe(id).plaque ? { url: '' } : linkOf(typeof body.set.url === 'string' ? body.set.url : '', req.link, { bans: false });
+        if (link.error) return out(400, { error: link.error });
+        const url = link.url;
         // (a sky village — the one dressed as an example too —: the picture of its site, for its computer)
         const screen = id.startsWith('village:') && body.set.screen ? cleanLogo(body.set.screen) : null;
         if (id.startsWith('village:') && body.set.screen && !screen) return out(400, { error: SCREEN_REFUSED });

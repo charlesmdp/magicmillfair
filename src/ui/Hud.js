@@ -201,7 +201,7 @@ export class Hud {
   }
 
   /** Show name / colour form; resolves when the visitor presses "Explore". */
-  welcome({ name, color, touch, size = 0, pass = false }) {
+  welcome({ name, color, touch, size = 0, pass = false, run = true }) {
     const s = this.splash;
     s.classList.add('glass');
     s.querySelector('.card').classList.add('ready');
@@ -212,7 +212,7 @@ export class Hud {
     this.setRobot({ color, size, pass });
     s.querySelector('.keys').innerHTML = touch
       ? 'Drag on the left to walk, on the right to look around.'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> sit, board · <kbd>Enter</kbd> chat · <kbd>T</kbd> emotes · <kbd>X</kbd> sit down · <kbd>M</kbd> map';
+      : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> ${run ? 'walk' : 'run'} · <kbd>Space</kbd> jump · <kbd>E</kbd> sit, board · <kbd>Enter</kbd> chat · <kbd>T</kbd> emotes · <kbd>X</kbd> sit down · <kbd>M</kbd> map`; // (the robot runs by itself unless the setting says otherwise: Shift then walks)
     return new Promise((resolve) => {
       const go = () => {
         const n = input.value.trim().slice(0, 16) || name;
@@ -1227,6 +1227,8 @@ export class Hud {
     q('.cost').textContent = o.tag || '';
     q('.cost').hidden = !o.tag;
     q('.fine').textContent = o.fine || '';
+    // (a sponsor's card: the rules a payment agrees to — `rules`: { words, label, href } —, a link that opens beside the game)
+    if (o.rules) { const a = document.createElement('a'); a.href = o.rules.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.rules.label; q('.fine').append(` ${o.rules.words} `, a, '.'); }
     q('.art').textContent = '';
     if (o.picture) q('.art').append(o.picture);
     q('.art').hidden = !o.picture;

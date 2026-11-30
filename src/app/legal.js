@@ -57,7 +57,7 @@ export const TERMS = () => ({
     { icon: '🤝', title: 'Behave like a guest', text: [
       'Other visitors are real people. In the chat, with your name, with what you put on a panel or a plaque:',
       ['no harassment, hate, threats or sexual content;', 'nothing illegal, no spam, no advertising outside the places sold for it;', 'no cheating at the games, no tampering with the game or its servers, no pretending to be somebody else.'],
-      'Administrators can remove a line from a board, put somebody out of a room, or keep them out — for an hour, a day or for good — when they judge it necessary. The chat is not filtered. What is said in it is kept for fourteen days, for the administrators to read and act on abuse (see Privacy): say hello before you say anything else.',
+      'Administrators can remove a line from a board, put somebody out of a room, or keep them out — for an hour, a day or for good — when they judge it necessary. The chat masks web addresses, slurs and threats by itself — plain swearing is left alone —, and nobody reads it as it goes by. What is said in it is kept for fourteen days, for the administrators to read and act on abuse (see Privacy): say hello before you say anything else.',
     ] },
     { icon: '🛍️', title: 'The shop', text: [
       'Everything can be visited for free. The shop sells extras: hats, paints, trails, jetpacks, fireworks, the Game Pass, places for sponsors, plaques. They are digital items that exist in this game only; they cannot be exchanged, resold or turned back into money.',
@@ -67,7 +67,8 @@ export const TERMS = () => ({
     ] },
     { icon: '📣', title: 'Sponsors and plaques', text: [
       'The panel of a game goes to the highest bid, paid once; whoever is outbid is refunded in full, automatically. Other places (a gondola, a beach hut, the backdrop, a sky village) are bought once and kept for good. A place held by the month since before keeps its subscription until it is stopped.',
-      'A plaque for a companion is paid once and stays for as long as the game exists. What a sponsor sends — words, a picture, a link — is shown at once; a plaque is engraved once an administrator has looked at it. Either can be taken down at any time if it breaks these terms — with or without a refund, as the administrator judges; a place still held by the month then stops being charged. Send only what you have the right to show.',
+      'A sponsor\'s place follows the rules for sponsors, which are part of these terms and are published on the site, at /rules. In short: its link is the address of a product\'s site or an X @handle — no chat or invite link, no adult content, no gambling, no link shortener, and nothing after a "?" —; a completed payment is what makes a place yours; and, apart from the automatic refund of a bid that is outbid, payments for a place are not refundable.',
+      'A plaque for a companion is paid once and stays for as long as the game exists. What a sponsor sends — words, a picture, a link — is shown at once; a plaque is engraved once an administrator has looked at it. Either can be taken down at any time if it breaks these terms or those rules; a place taken down for that reason is owed no refund (the fair may still give one), and one still held by the month then stops being charged. Send only what you have the right to show.',
       'What a sponsor shows — a name, a line, a picture, a link — is shown in the game and also, for every place but a plaque, on the public page of the sponsors of the site (/sponsors), which anybody and any search engine can read. The link there is marked as a paid one, as search engines ask; being listed promises no place in their results.',
     ] },
     { icon: '🧾', title: 'Accounts', text: [

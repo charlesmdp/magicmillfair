@@ -229,6 +229,7 @@ html, body {
 #ui .pitch .perks li { position: relative; padding-left: 26px; font-size: 14.5px; line-height: 1.35; }
 #ui .pitch .perks li::before { content: '✦'; position: absolute; left: 5px; top: 0; color: #f2c14e; }
 #ui .pitch .fine { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: #b9b1d6; }
+#ui .pitch .fine a { color: var(--accent); text-underline-offset: 2px; }
 #ui .pitch .perks li b { font-weight: 800; color: #fff; }
 #ui .pitch .perks li span { color: #d4cdef; }
 #ui .pitch .cost { margin: 4px 0 -4px; font: 800 14px/1.25 system-ui, sans-serif; color: #ffd76a; }

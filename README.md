@@ -935,9 +935,48 @@ the list at the foot of the wall of thanks. It runs no script, loads nothing but
 be kept five minutes (`Cache-Control: public, max-age=300`: a new sponsor shows within that — on Cloudflare the
 Worker answers it from Cloudflare's cache meanwhile, whatever follows a `?`, so that a crawler that comes back
 does not wake the notebook). With it, at the root of the site: `robots.txt` (everything may be read but `/api/`
-and `/admin`) and `sitemap.xml` (the game, its sponsors, its figures, by their whole address). On Cloudflare the
-files of the site are served before the Worker: these three paths are named in `run_worker_first`
+and `/admin`) and `sitemap.xml` (the game, its sponsors, the rules they follow, its figures, by their whole address).
+On Cloudflare the files of the site are served before the Worker: these paths are named in `run_worker_first`
 (`wrangler.jsonc`), and `tools/dev.mjs` hands them to the local server.
+
+**The rules for sponsors** (`/rules`: `src/app/rules.js` says them, `server/pages.js` writes the page — plain HTML, no
+script, kept an hour —, and they are part of the terms of use). What a place may link to, what happens once it is
+paid — a completed payment is what makes a place theirs; apart from the automatic refund of a bid that is outbid,
+payments for a place are final —, and the small print (valid company details, what is not allowed, the right to
+remove a listing, complaints, the limit of liability, French law). The page of the sponsors links to it, and so does
+every card that sells a place (*By paying you agree to the rules for sponsors*). **The rules of a link are applied by
+the server** each time a place is saved (`server/links.js`, in `POST /api/sponsor` and `POST /api/sponsors`):
+
+- **a site or an X @handle** — `https://…`, or `@name`, kept as the profile `https://x.com/name` (the game writes
+  it `@name`: `siteWords`); a profile given by its address on X or Twitter is brought to the same form;
+- **what follows a `?` is taken off** (affiliate, referral and tracking addresses do not work), and a `#` that
+  carries parameters with it; an anchor stays;
+- **no chat or invite link** (Telegram, WhatsApp, Discord, Messenger, Signal and the like — an invitation to a
+  workspace too), **no adult content, no gambling** (betting, casinos, poker): told by the *name* of the site — lists
+  of hosts, endings (`.xxx`, `.casino`, `.bet`…) and words in the name, with the innocent ones that look like them set
+  aside (Essex, Pornic, alphabet). Nothing is fetched for it, and both hosts answer alike. A name is a blunt tool:
+  what slips through is taken down from the back office, which shows every link; what is refused by mistake is put in
+  by the administrator by hand — the administrator's own word is held to the form of a link, not to the lists;
+- **no link shortener**: one that is given is replaced by the address it leads to, which follows these same rules.
+  That is the one thing that needs the web: the host follows the link before the place is saved (`whereTo` in
+  `server/peek.js`: by hand, five times at the most, 3.5 seconds, each address checked as the first, nothing of any
+  page read; counted with the sites read for a form) — on Cloudflare the Worker does, never the notebook, and hands
+  it on (`X-Fair-Link`). A shortener that cannot be followed is refused, with words that say so.
+
+The forms say it (*Your website (https://…) or your X @handle*), put what is typed in the form of a link before it
+is sent (`acme.com` is `https://acme.com`, `@acme` its profile), and show the server's words when a link is refused.
+`node tools/links-test.mjs` checks all of it without a browser and without the web (stand-in sites).
+
+**The questions people ask** (`/faq`: `src/app/faq.js` holds them, `server/pages.js` writes the page — the same plain
+HTML, no script, kept an hour). Seven parts — the game, playing, the others, the shop and the Game Pass, the
+sponsors, privacy, help —, some thirty questions, each with an address of its own (`/faq#the-shop-…`). Every price
+on it is read from the catalogue (`server/items.js`, `server/catalog.js`, `sponsors.js`): the page says what the shop
+sells at, whatever it becomes; the rest is words, to be kept true when the game changes what they say (a key, a rule
+of the chat, what the pass lends). It is linked from the gate of the game (with the sponsors and the figures: the
+links a crawler sees there), from the card *Help & support* (*The answer may be written already*), from the two
+other pages, and it is in the sitemap. Two sentences of the game were brought in line with it: the welcome card says
+*Shift walk* when the robot runs by itself (it said *Shift run* whatever the setting), and the terms say what the
+chat masks by itself (they said it was not filtered).
 
 **What it looks like if the game goes viral: a preview.** To see the fair full — every place taken, the wall of
 thanks and the page of the sponsors with a hundred companies on them —, open the back office, tab *Sponsors &
@@ -2150,6 +2189,7 @@ village alone: it has no boards of its own, and whoever leaves the village leave
 | `node tools/people-test.mjs` | the owner's tabs of the back office that hold personal data (People, E-mails, Sent e-mails), without a browser: every e-mail that was there before its words could be changed, built in 10,668 ways, still says byte for byte what it said then, and those that came after (the Game Pass stopped, a sky village bought) say what they are to say in each of their cases; a sentence typed changes that sentence and nothing else; what is typed is never markup; a broken placeholder breaks no message; the door every message leaves by (a kind switched off, the two that are always sent, the list of what left: two hundred lines, no address but the owner's); the accounts read a few hundred at a time; the list of the year (in records of a hundred lines, month by month; pages of fifty; by kind, by what became of it, by the name of an account; this month and the twelve before it, no more; never an address; begun once from the list of what left); and, on the Node server, the list, its filters, its pages, the table for a spreadsheet, the e-mails of the year — for the owner and nobody else (45 checks) |
 | `node tools/wall-test.mjs` | the wall of the companions, without a browser (`layout/plaquewall.js`): its galleries in the cliff, its stair walked with the real collision, its 324 plates and the plaques the server sells for them — while its switch is on; off, nothing of it is there |
 | `node tools/peek-test.mjs` | the form of a sponsor that fills itself from the sponsor's site (`server/peek.js`), without a browser and without the web — stand-in sites are handed to the server in place of `fetch`: the three things found on a typical page, on a page that only has a title, icons named by relative addresses, a site that sends elsewhere (three times, not four, never somewhere the server will not go), every address that is refused before anything is fetched, a page too big, a site too slow, markup in what a page says, what goes with a request and what comes back, pages and icons made to keep the server busy (read in milliseconds, each with its bound), how often one may ask (32 checks) |
+| `node tools/links-test.mjs` | the rules of a sponsor's link (`server/links.js`), without a browser and without the web: the form of a link (a site, an X @handle), what is taken off it (what follows a `?`), what is refused by its name — chats and invites, adult content, gambling — and what only looks like it and is not, a shortener followed through stand-in sites (a relative address, a chain, never further than five times, never to a private address, not for long) and replaced by where it leads, and the shop's own word on each (the holder held to the lists, the administrator to the form of a link) |
 | `node tools/offers-test.mjs` | the six cards of the Game Pass and the six of an account, without a browser: when each is due (those of an account between those of the Game Pass), that who comes back after a while gets the last one that is due and not the others, that each says something of its own and fits its card; the cards that sell a place to a sponsor (one for each kind: six tiles in capitals, short enough; LIFETIME for what is bought for good, never for the auction of a panel, which says it refunds in full; the backlink and, in the small print, the link marked "sponsored", no ranking promised; a sky village: fifty, the map, a place for a team, private if one likes); the offer of the Jetpack (its own words, its figures, its price, once in five minutes) (the cards in the running game: `npm run test:shop`, `npm run test:walk`) (14 checks) |
 | `node tools/waves-test.mjs`, `node tools/lava-test.mjs`, `node tools/hive-test.mjs`, `node tools/flip-test.mjs`, `node tools/spiral-test.mjs`, `node tools/cars-test.mjs`, `node tools/golf-test.mjs`, `node tools/tunes-test.mjs`, `node tools/play-test.mjs` | the checks of the seven games with a gate — the rules of each (its bot plays it; the line of its board is held against `server/scores.js`), their music, and the seven played in the running game, in a browser, each switched on the way the game does it (see `lab/GAMES.md`) |
 | `npm run test:load` | a crowd at the door, with the real rules: 600 connections arrive in twenty seconds and walk (everybody gets in, rooms of about fifty, the lists say what is true, a state reaches the neighbours in time), 230 more follow one link (that room holds 200, never one more; the relay refuses whoever comes without asking; the owner still gets in), then most leave (the rooms that have emptied are offered a livelier one, nobody is moved or cut off) — 11 checks; `-- --cloudflare` plays it against the real Worker in the local Workers runtime, `-- --visitors=400` changes the crowd |

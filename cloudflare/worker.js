@@ -47,7 +47,7 @@ import { villageOfRoom } from '../server/villages.js';
 import { randomId, sameSecret, bearerKey } from '../server/token.js';
 import { NPC_MODEL, cleanTalk, npcReply } from '../server/npc.js';
 import { adminOf, looksNamed, nameAdmin } from '../server/admins.js';
-import { mayPeek, peekAnswer } from '../server/peek.js';
+import { mayPeek, peekAnswer, needsLink, linkFound } from '../server/peek.js';
 import { liveLogo } from '../server/shop.js';
 import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
 
@@ -55,6 +55,7 @@ const BUILD = 'X-Fair-Build'; // which version of the game is online: read by th
 const MAX = 'X-Fair-Max', PASS = 'X-Fair-Pass'; // what the door said of a connection: how many the room may hold, and that it is the owner's
 const WEAR = 'X-Fair-Wear', MUTE = 'X-Fair-Mute'; // …what this visitor may be seen wearing ("m.left": wardrobe.js), and that they are kept out in silence
 const HOST = 'X-Fair-Host'; // …and that they are the owner of that room (a room a player made: server/urooms.js)
+const LINK = 'X-Fair-Link'; // where the Worker found a sponsor's shortened link to lead (server/links.js): told to the notebook, which never goes and looks
 const shape = (dir) => Object.entries(dir.rooms).filter(([, r]) => r.n > 0).map(([name, r]) => `${name}:${r.phase}`).sort().join(',');
 const REPORT_MS = 5000; // a room tells the notebook how many it holds at most this often (at once when it fills from empty, or empties)
 const AGAIN_MS = 5 * 60_000; // …and again after this long, changed or not, when something happens in it: a notebook that forgot hears of it
@@ -67,7 +68,7 @@ const withGeo = (request, url, body = null) => {
   const headers = new Headers(request.headers), cf = request.cf || {};
   const geo = packGeo(cleanGeo({ cc: cf.country, city: cf.city, region: cf.region }));
   if (geo) headers.set(GEO, geo); else headers.delete(GEO);
-  for (const name of [BUILD, MAX, PASS, WEAR, MUTE, HOST]) headers.delete(name);
+  for (const name of [BUILD, MAX, PASS, WEAR, MUTE, HOST, LINK]) headers.delete(name);
   if (body !== null) { headers.delete('Content-Length'); headers.delete('Transfer-Encoding'); return new Request(url || request.url, { method: request.method, headers, body }); }
   return new Request(url || request.url, new Request(request, { headers }));
 };
@@ -304,6 +305,7 @@ export class Room extends DurableObject {
       method: request.method, path: url.pathname, query: url.searchParams, body, client, admin: sameSecret(bearer, (env.ADMIN_KEY || '').trim()), bearer, // (a space or a new line pasted with the secret does not count)
       geo: unpackGeo(request.headers.get(GEO)), raw, signature: request.headers.get('Stripe-Signature') || '', site: url.origin,
       cookie: request.headers.get('Cookie') || '', // (read by one route only: the way back from Google — server/google.js)
+      link: (() => { try { const l = JSON.parse(decodeURIComponent(request.headers.get(LINK) || '')); return l && typeof l === 'object' ? l : undefined; } catch { return undefined; } })(), // (set by the Worker, and by nobody else: withGeo)
     }, ctx);
     if (out.bytes) return new Response(out.bytes, { status: out.status, headers: out.headers });
     return Response.json(out.body, { status: out.status, headers: { 'Cache-Control': 'no-store', ...out.headers } });
@@ -600,6 +602,13 @@ export default {
         // everything the game keeps is in the notebook (which is told, each time, which version is online)
         const asked = withGeo(request, to, text);
         asked.headers.set(BUILD, await buildId(env, url.origin));
+        if (post && (url.pathname === '/api/sponsor' || url.pathname === '/api/sponsors')) {
+          // a sponsor's place whose link is a shortener's: where it leads is found here, by the Worker — never by the
+          // notebook, which every other call of the game waits for — and handed on (links.js, peek.js); counted with
+          // the sites read for a form
+          const sent = parseBody(text, bodyMax(url.pathname));
+          if (needsLink(url.pathname, 'POST', sent) && (await may('peek'))) asked.headers.set(LINK, encodeURIComponent(JSON.stringify(await linkFound(sent, fetch))));
+        }
         return notebook.fetch(asked);
       }
       if (!post) return json(405, { error: 'Method not allowed.' }, { Allow: 'POST' });

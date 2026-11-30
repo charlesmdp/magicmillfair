@@ -10,7 +10,7 @@ import { HATS } from './player/Cosmetics.js';
 import { ITEMS, PAINTS, TRAILS, itemOf, packKit, PASS, SIZES, SIZE, SIZE_SCALE, sizeOf, FREE_COLORS } from '../server/items.js';
 import { nameOk } from '../server/decency.js';
 import { BOARDS as GAME_NAMES } from '../server/catalog.js';
-import { rankSponsors, dollars, siteWords, SPONSORS_PAGE } from './app/thanks.js';
+import { rankSponsors, dollars, siteWords, SPONSORS_PAGE, RULES_PAGE } from './app/thanks.js';
 import { oasisPicture, OASIS_ROBOT } from './ui/OasisPicture.js';
 import { sponsorPicture } from './ui/SponsorPicture.js';
 import { drawSponsor } from './world/zones/games/Boards.js';
@@ -1343,7 +1343,7 @@ async function boot() {
           : byHand ? 'What you save is shown to everyone at once. The colour behind it is yours to choose.' : 'It is shown at once, to everyone. Keep it short — it is painted on a sign — and fit for a fair: what is not is taken down.', [
         { key: 'title', label: isPlaque ? 'Their name (22 letters at most)' : isVillage ? 'Its name (22 letters at most)' : 'Your name (28 letters at most)', value: was.title || '', max: isVillage || isPlaque ? 22 : 28 },
         { key: 'subtitle', label: isPlaque ? 'A few words (40 letters at most) — "Still steals socks", or "2009–2024, he loved the sea"' : isVillage ? 'A line under it (34 letters at most)' : 'A line under it (40 letters at most)', value: was.subtitle || '', max: isVillage ? 34 : 40 },
-        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40, shot: isVillage, shows: view.screen ? view.url : '' }) }]),
+        ...(isPlaque ? [] : [{ key: 'url', label: 'Your website (https://…) or your X @handle — optional', value: was.url || '', max: 200, hint: 'https://', fill: fromSite({ name: isVillage ? 22 : 28, line: isVillage ? 34 : 40, shot: isVillage, shows: view.screen ? view.url : '' }) }]),
         { key: 'logo', label: isPlaque ? 'Their picture (PNG, JPEG or WebP) — leave empty to keep the one you sent' : 'Your logo (PNG, JPEG or WebP) — leave empty to keep the one you sent', type: 'file' },
         ...(isVillage ? [SCREEN_FIELD(view.screen ? 'leave empty to keep the one it shows (it goes if your site becomes another)' : 'optional')] : []),
         ...(byHand && !isVillage && !isPlaque ? [{ key: 'bg', label: 'The colour of the panel behind it', type: 'color', value: view.bg || '#fbf7ec' }] : []),
@@ -1356,7 +1356,9 @@ async function boot() {
     if (got.logo) { logo = await logoData(got.logo, 256, isPlaque); if (!logo) { hud.note('That picture cannot be used: a PNG, a JPEG or a WebP, please.', 6000); return; } }
     if (got.screen) { screen = await screenData(got.screen); if (!screen) { hud.note('That picture of the site cannot be used: a PNG, a JPEG or a WebP, please.', 6000); return; } }
     const paid = got.paid !== undefined ? Math.max(0, Math.round((parseFloat(String(got.paid).replace(/[$,\s]/g, '')) || 0) * 100)) : undefined;
-    const wrong = byHand ? await shop.set(id, { title: got.title, subtitle: got.subtitle, url: got.url, logo, screen, ...(got.bg !== undefined && { bg: got.bg }), ...(paid !== undefined && { paid }) }, who.key) : await shop.fill(id, { title: got.title, subtitle: got.subtitle, url: got.url, logo, screen });
+    // (the link as a link — "acme.com" is https://acme.com, "@acme" its profile on X —; what is none is sent as it was typed: the server says why)
+    const link = isPlaque ? '' : siteAddress(got.url) || String(got.url || '').trim();
+    const wrong = byHand ? await shop.set(id, { title: got.title, subtitle: got.subtitle, url: link, logo, screen, ...(got.bg !== undefined && { bg: got.bg }), ...(paid !== undefined && { paid }) }, who.key) : await shop.fill(id, { title: got.title, subtitle: got.subtitle, url: link, logo, screen });
     hud.note(wrong || (byHand || !isPlaque ? 'Done: it is shown to everyone.' : 'Sent. Their plaque will be engraved as soon as the fair has looked at it.'), 7000);
     if (!wrong) { if (who.admin) pending = (await shop.all(who.key)) || {}; await refreshShop(); }
   };
@@ -1409,7 +1411,10 @@ async function boot() {
   // thing — `shot` —: the picture the site shares, made here into the picture of the screen of its computer: screenFile.)
   const FOUND_IN = { 'og:site_name': 'from its name', 'og:title': 'from its title', title: 'from its title', address: 'from its address', description: 'from its description', 'og:description': 'from its description', 'apple-touch-icon': 'its touch icon', icon: 'its icon', 'og:image': 'the picture it shares', 'twitter:image': 'the picture it shares', 'favicon.ico': 'its favicon' };
   /** What was typed for the address of a site, as an address: "acme.com" is https://acme.com ('' when it is none). */
-  const siteAddress = (typed) => { const t = String(typed || '').trim().replace(/^http:\/\//i, 'https://'); return !t || /\s/.test(t) ? '' : /^https:\/\//i.test(t) ? t : /^[^/:@]+\.[^/:@]+/.test(t) && !/^[a-z][a-z0-9+.-]*:/i.test(t) ? `https://${t}` : ''; };
+  // (…and "@name" is a profile on X: https://x.com/name — the rules of a sponsor's link: server/links.js, the page /rules)
+  const X_HANDLE = /^@([A-Za-z0-9_]{1,15})$/;
+  const siteAddress = (typed) => { const t = String(typed || '').trim().replace(/^http:\/\//i, 'https://'), x = X_HANDLE.exec(t); return x ? `https://x.com/${x[1]}` : !t || /\s/.test(t) ? '' : /^https:\/\//i.test(t) ? t : /^[^/:@]+\.[^/:@]+/.test(t) && !/^[a-z][a-z0-9+.-]*:/i.test(t) ? `https://${t}` : ''; };
+  const LINK_WRONG = 'The link must be the address of your site (https://…) or your X @handle.';
   // (`shows`: the site whose picture a village's computer shows now, '' for none — that picture stays while the site
   // is the same one, and goes with it otherwise: the note says which)
   const fromSite = ({ name = 28, line = 40, logo = true, enter = false, shot = false, shows = '' } = {}) => ({
@@ -1418,6 +1423,8 @@ async function boot() {
     run: async (typed) => {
       const url = siteAddress(typed);
       if (!url) return { error: 'Type the address of your site first — https://… — then press the button.' };
+      // (a profile on X says nothing to a robot: its name and its line are typed by hand — the link is kept as it is)
+      if (X_HANDLE.test(String(typed || '').trim()) || /^https:\/\/(www\.)?(x|twitter)\.com\//i.test(url)) return { error: 'A profile on X cannot be read from here: type your name and your line by hand — your @handle stays as your link.' };
       const got = await shop.peek(url, { name, line, ...(shot && { shot: true }) });
       if (got.error) return got;
       const [file, screen] = await Promise.all([logo && got.icon ? iconFile(got.icon) : null, shot && got.shot ? screenFile(got.shot) : null]);
@@ -1439,15 +1446,15 @@ async function boot() {
   const sponsorFields = (village = false) => [
     { key: 'title', label: village ? 'Its name (22 letters at most)' : 'Your name — a company, a site, yourself (28 letters at most)', value: '', max: village ? 22 : 28 },
     { key: 'subtitle', label: village ? 'A line under it (34 letters at most)' : 'A line under it (40 letters at most)', value: '', max: village ? 34 : 40 },
-    { key: 'url', label: 'Your website (https://…) — optional: visitors open it from your place', value: '', max: 200, hint: 'https://', fill: fromSite({ name: village ? 22 : 28, line: village ? 34 : 40, enter: true, shot: village }) },
+    { key: 'url', label: 'Your website (https://…) or your X @handle — optional: visitors open it from your place', value: '', max: 200, hint: 'https://', fill: fromSite({ name: village ? 22 : 28, line: village ? 34 : 40, enter: true, shot: village }) },
     { key: 'logo', label: `Your logo (PNG, JPEG or WebP)${village ? ', for its sign and its board' : ''} — it can also be added later`, type: 'file' },
     ...(village ? [SCREEN_FIELD('optional')] : []),
   ];
   /** Keeps what the form of a sponsor brought back, for after the payment. False when something is wrong (and said). */
   const keepSponsor = async (id, got) => {
     if (!got.title) { hud.note('A name is needed: it is what your place will say.', 5000); return false; }
-    const url = String(got.url || '').trim();
-    if (url && !/^https:\/\//i.test(url)) { hud.note('The link must start with https://', 5000); return false; }
+    const url = siteAddress(got.url);
+    if (String(got.url || '').trim() && !url) { hud.note(LINK_WRONG, 6000); return false; }
     let logo = null, screen = null;
     if (got.logo) { logo = await logoData(got.logo, 256, false); if (!logo) { hud.note('That picture cannot be used: a PNG, a JPEG or a WebP, please.', 6000); return false; } }
     if (got.screen) { screen = await screenData(got.screen); if (!screen) { hud.note('That picture of your site cannot be used: a PNG, a JPEG or a WebP, please.', 6000); return false; } }
@@ -1469,7 +1476,8 @@ async function boot() {
     let picture = null;
     try { picture = sponsorPicture(360, 430, card.picture); } catch { picture = null; }
     audio.play('pick');
-    const taken = await hud.pitch({ ...card, kind: 'sponsor', picture });
+    // (…and, after its small print, the rules a payment agrees to: a link to the page that says them — it opens beside the game)
+    const taken = await hud.pitch({ ...card, kind: 'sponsor', picture, rules: { words: 'By paying you agree to', label: 'the rules for sponsors', href: RULES_PAGE } });
     if (taken && shown) hud.note('As visitors see it: they would now say what it shows, then pay.', 6000);
     return taken && !shown;
   };
@@ -3171,7 +3179,7 @@ async function boot() {
     hud.hud.classList.add('on');
     setTimeout(() => hud.note(`Welcome back, ${name}! Your robot is as you left it — the settings (the cog) change it.`, 5200), 500);
   } else {
-    const who = await hud.welcome({ name, color, touch, size: shopKnown && shop.hasPass ? size : 0, pass: shopKnown && shop.hasPass });
+    const who = await hud.welcome({ name, color, touch, size: shopKnown && shop.hasPass ? size : 0, pass: shopKnown && shop.hasPass, run: settings.run });
     name = who.name; color = who.color >= FREE_COLORS && !shop.hasPass ? who.color - FREE_COLORS : who.color;
     if (shop.hasPass) { size = who.size || 0; store.set('mmf.size', SIZES[size]); }
     world.games.setMe(name);
