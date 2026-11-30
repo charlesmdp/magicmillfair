@@ -7,7 +7,7 @@ import { World } from './world/World.js';
 import { FreeCamera } from './player/FreeCamera.js';
 import { CharacterFactory, EMOTE_LIST, AVATAR_COLORS, emoteIndex, packLook } from './player/Character.js';
 import { HATS } from './player/Cosmetics.js';
-import { ITEMS, PAINTS, TRAILS, itemOf, packKit, PASS, SIZES, SIZE, SIZE_SCALE, sizeOf, FREE_COLORS } from '../server/items.js';
+import { ITEMS, PAINTS, TRAILS, itemOf, packKit, PASS, passLines, passTiles, SIZES, SIZE, SIZE_SCALE, sizeOf, FREE_COLORS } from '../server/items.js';
 import { nameOk } from '../server/decency.js';
 import { BOARDS as GAME_NAMES } from '../server/catalog.js';
 import { rankSponsors, dollars, siteWords, SPONSORS_PAGE, RULES_PAGE } from './app/thanks.js';
@@ -2275,7 +2275,7 @@ async function boot() {
         act: held ? null : `Get the pass · ${price(shop.prices.pass || PASS.price)} a month`,
         manage: held && shop.pass.managed ? (stopped ? 'Look after it, or keep it' : 'Look after it, or stop it') : null,
         blurb: held ? (gift ? `A gift of the fair: yours until ${day(shop.pass.until)}.` : stopped ? `Stopped: it is yours until ${shop.pass.ends > 0 ? day(shop.pass.ends) : 'the end of the month you paid for'}, and nothing more will be charged. Thank you for having held it.` : 'It is yours. Thank you — truly.') : 'One pass, by the month, and the fair opens a little wider.',
-        perks: PASS.perks, why: PASS.why, inside: PASS.summary, // (inside: what its banner says it gives, in a few words each)
+        perks: passLines(), plea: PASS.plea?.line, why: PASS.why, inside: passTiles(), // (inside: what its banner says, in a few words each; plea: its last line, which is asked and not given)
         fine: held ? (gift ? 'When the gift ends, nothing is charged: the pass simply stops.' : stopped ? 'Changed your mind? Until it ends you can keep it, on Stripe: "Look after it, or keep it". What you bought yourself stays yours, pass or no pass.' : 'Paid by the month on Stripe. Stop whenever you like: it lasts until the end of the month you paid for.') : 'Paid by the month on Stripe; stop whenever you like. What you bought before stays yours, pass or no pass.',
       });
     }
@@ -2523,7 +2523,7 @@ async function boot() {
       if (!shown) store.set(PASS_SEEN, String(k + 1)); // (this one is passed — and so are those before it)
       audio.play('pick');
       const taken = await hud.pitch({
-        kind, eyebrow: L.eyebrow, title: L.title, lead: L.lead, perks: PASS.summary,
+        kind, eyebrow: L.eyebrow, title: L.title, lead: L.lead, perks: passTiles(),
         tag: `${price(PASS.price)} a month · stop whenever you like`,
         fine: 'Paid on Stripe: the game never sees your card. Stop in two clicks — no hard feelings, the robot keeps its dignity.',
         yes: `Get the ${PASS.name} · ${price(PASS.price)} a month`, no: L.no, picture: passPicture(420, 300),

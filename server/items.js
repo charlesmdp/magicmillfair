@@ -68,7 +68,12 @@ export const ITEMS = [
   { id: 'trail:bubbles', name: 'Bubble trail', price: 500, group: 'trails', retired: true, rarity: 'uncommon', blurb: 'Soap bubbles drift up behind you. Nobody can stay grumpy near bubbles.' },
 ];
 
-/** The Game Pass: held by the month. `perks`: what the shop says it gives (the order of the card). */
+/**
+ * The Game Pass: held by the month. `perks`: what the shop says it gives (the order of the card). `plea`: the last
+ * argument of its card and of its banner while the hackathon lasts — not a thing the pass gives, so the mail that
+ * thanks for it (which lists `perks`) leaves it out. `line`: the whole of it; `tile`: the same in two halves. Take
+ * `plea` away once the hackathon is over: the card and the banner go back to their five lines by themselves.
+ */
 export const PASS = {
   id: 'pass', name: 'Game Pass', price: 1900,
   perks: [
@@ -78,10 +83,14 @@ export const PASS = {
     'Four sizes and two more rows of colours for your robot, black included',
     'Coming: the weather of where you live, with its day and its night',
   ],
+  plea: { line: 'Help me win the hackathon!', tile: ['Help me win', 'the hackathon!'] },
   why: 'It keeps the servers on and pays one entrepreneur: Atomic Oasis is not made by a multinational, but by a guy on a couch. Thank you for real.',
   // (the same five, in a few words each — [what, a word more]: the card that offers it, its banner in the shop)
   summary: [['Every hat', 'and every hat to come'], ['Every rare paint', 'nine, and those to come'], ['The Jetpack', 'the real one'], ['4 sizes, 16 colours', 'black included'], ['Your own weather', 'coming soon']],
 };
+/** What the card of the pass argues, in order: what it gives, then the plea. `passTiles`: the same in a few words each — [what, a word more, its kind]. */
+export const passLines = () => (PASS.plea ? [...PASS.perks, PASS.plea.line] : PASS.perks);
+export const passTiles = () => (PASS.plea ? [...PASS.summary, [...PASS.plea.tile, 'plea']] : PASS.summary);
 /**
  * What a holder of the pass has without owning it: every hat, the two jetpacks (the real one, and the light one with
  * it), and the paint jobs of the "rare" shelf — `rarity: 'rare'` above: one added there later comes with the pass too.

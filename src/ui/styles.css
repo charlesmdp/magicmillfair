@@ -879,13 +879,15 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
 .shop .card.passcard .inside em { grid-column: 1 / -1; font: 800 10px/1 system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; font-style: normal; color: #ffe9a6; }
 .shop .card.passcard .inside i { position: relative; display: flex; flex-direction: column; min-width: 0; padding-left: 17px; font-style: normal; }
 .shop .card.passcard .inside i::before { content: '✓'; position: absolute; left: 1px; top: 0; color: #5ef08a; font: 900 13px/1.2 system-ui, sans-serif; }
+/* (the last line is asked, not given — "Help me win the hackathon!" —: a heart where the others have a tick) */
+.shop .card.passcard .inside i.plea::before, .detail ul.perks li.plea::before, #ui .pitch[data-kind="pass"] .perks li.plea::before { content: '♥'; color: #ff9db0; }
 .shop .card.passcard .inside b { font: 800 13px/1.2 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop .card.passcard .inside span { font: 600 11px/1.25 system-ui, sans-serif; color: #fff8ec; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop .card.passcard .foot { left: auto; right: 0; top: 0; bottom: 0; width: 128px; padding: 0 14px 0 0; background: none; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; }
 .shop .card.passcard .foot b { font-size: 17px; }
 /* (a narrower banner — the shop in a smaller window —: the words more go, then the two columns become one) */
-@container (max-width: 570px) { .shop .card.passcard .inside span { display: none; } .shop .card.passcard .inside { gap: 6px 12px; } }
-@container (max-width: 520px) { .shop .card.passcard .inside { grid-template-columns: 1fr; gap: 1px; } .shop .card.passcard .inside b { font-size: 12px; } }
+@container (max-width: 570px) { .shop .card.passcard .inside span { display: none; } .shop .card.passcard .inside { gap: 6px 12px; } .shop .card.passcard .inside i.plea span { display: block; } }
+@container (max-width: 520px) { .shop .card.passcard .inside { grid-template-columns: 1fr; gap: 1px; } .shop .card.passcard .inside b { font-size: 12px; } .shop .card.passcard .inside i.plea { flex-direction: row; align-items: baseline; gap: 4px; } .shop .card.passcard .inside i.plea span { font: 800 12px/1.2 system-ui, sans-serif; color: inherit; } }
 .shop .card.passcard .price { padding: 6px 11px; font-size: 14px; }
 @media (max-width: 760px) {
   .shop .card.passcard { height: 168px; }
@@ -893,6 +895,8 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
   .shop .card.passcard .inside { left: 132px; right: 8px; top: 10px; transform: none; grid-template-columns: 1fr; gap: 2px; }
   .shop .card.passcard .inside span { display: none; }
   .shop .card.passcard .inside b { font-size: 12px; }
+  .shop .card.passcard .inside i.plea { flex-direction: row; align-items: baseline; gap: 4px; } /* (the plea whole, on one line) */
+  .shop .card.passcard .inside i.plea span { display: block; font: 800 12px/1.2 system-ui, sans-serif; color: inherit; }
   .shop .card.passcard .foot { left: 12px; right: 0; top: auto; bottom: 0; width: auto; padding: 0 10px 10px 0; flex-direction: row; align-items: center; justify-content: space-between; }
   .shop .card.passcard .foot b { font-size: 17px; }
   .shop .card.passcard .price { padding: 5px 9px; font-size: 12.5px; }

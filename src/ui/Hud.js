@@ -1223,7 +1223,7 @@ export class Hud {
     q('.perks').textContent = '';
     for (const line of o.perks || []) {
       const li = el('li');
-      if (Array.isArray(line)) { const b = el('b'), s = el('span'); b.textContent = line[0]; s.textContent = line[1] || ''; li.append(b, s); } else li.textContent = line;
+      if (Array.isArray(line)) { const b = el('b'), s = el('span'); b.textContent = line[0]; s.textContent = line[1] || ''; li.append(b, s); if (line[2]) li.classList.add(line[2]); } else li.textContent = line;
       q('.perks').append(li);
     }
     q('.cost').textContent = o.tag || '';

@@ -720,7 +720,7 @@ try {
     p3.on('pageerror', (e) => logs.push(e.message));
     const frames3 = (n) => p3.evaluate((n) => { const app = window.__mmf; const target = app.frames + n; return new Promise((res) => { const tick = () => (app.frames >= target ? res() : requestAnimationFrame(tick)); tick(); }); }, n);
     const card3 = (id) => p3.evaluate((id) => { const c = document.querySelector(`.shop .card[data-item="${id}"]`); return c ? c.querySelector('.price').textContent : null; }, id);
-    const pick3 = async (id) => { await p3.evaluate((id) => document.querySelector(`.shop .card[data-item="${id}"]`).click(), id); return p3.evaluate(() => ({ acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), perks: document.querySelectorAll('.shop .detail ul.perks li').length, why: document.querySelector('.shop .detail p.why')?.textContent || '' })); };
+    const pick3 = async (id) => { await p3.evaluate((id) => document.querySelector(`.shop .card[data-item="${id}"]`).click(), id); return p3.evaluate(() => ({ acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), perks: document.querySelectorAll('.shop .detail ul.perks li').length, plea: [...document.querySelectorAll('.shop .detail ul.perks li.plea')].map((li) => `${li.textContent}${li === li.parentNode.lastElementChild ? ' (last)' : ''}`).join(), why: document.querySelector('.shop .detail p.why')?.textContent || '' })); };
     await p3.goto(`${BASE}/?q=${opt.q || 'low'}`);
     await p3.waitForSelector('.card.ready', { timeout: 240000 });
     // the welcome card of a first visit: only what is everybody's — sixteen colours, no size to choose, not a word
@@ -741,17 +741,17 @@ try {
     // the pass in the shop: what it gives, what it costs; the button leads to Stripe, by the month
     await p3.click('.shop-icon');
     await p3.waitForSelector('.shop.on', { timeout: 20000 });
-    // (what is inside is on the banner of the pass itself, read without opening it: five lines, each in sight, none cut off)
+    // (what is inside is on the banner of the pass itself, read without opening it: five lines and, last, the plea — each in sight, none cut off)
     const inside3 = await p3.evaluate(() => {
       const c = document.querySelector('.shop .card[data-item="pass"]'), box = c.getBoundingClientRect(), list = c.querySelector('.inside');
-      const lines = [...(list?.querySelectorAll('i') || [])].map((i) => { const r = i.getBoundingClientRect(), b = i.querySelector('b'); return { what: b.textContent, more: i.querySelector('span')?.textContent || '', seen: r.width > 0 && r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1, cut: b.scrollWidth > b.clientWidth + 1 }; });
+      const lines = [...(list?.querySelectorAll('i') || [])].map((i) => { const r = i.getBoundingClientRect(), b = i.querySelector('b'); return { what: b.textContent, more: i.querySelector('span')?.textContent || '', plea: i.classList.contains('plea'), seen: r.width > 0 && r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1, cut: b.scrollWidth > b.clientWidth + 1 }; });
       return { head: list?.querySelector('em')?.textContent || '', shown: !!list && getComputedStyle(list).display !== 'none' && list.getClientRects().length > 0, lines, picked: document.querySelector('.shop .card.picked')?.dataset.item || '' };
     });
     await p3.screenshot({ path: path.join(ROOT, 'tools/preview/shop-pass-banner.png') });
-    // (…and on a phone: the five lines in a column beside the ticket, the price under them)
+    // (…and on a phone: the six lines in a column beside the ticket, the price under them — the plea whole, on one line)
     await p3.setViewportSize({ width: 390, height: 760 });
     await frames3(4);
-    const phone3 = await p3.evaluate(() => { const c = document.querySelector('.shop .card[data-item="pass"]'), box = c.getBoundingClientRect(), foot = c.querySelector('.foot').getBoundingClientRect(); return [...c.querySelectorAll('.inside i')].map((i) => { const r = i.getBoundingClientRect(), b = i.querySelector('b'); return r.width > 0 && r.top >= box.top - 1 && r.bottom <= foot.top + 2 && r.right <= box.right + 1 && b.scrollWidth <= b.clientWidth + 1; }); });
+    const phone3 = await p3.evaluate(() => { const c = document.querySelector('.shop .card[data-item="pass"]'), box = c.getBoundingClientRect(), foot = c.querySelector('.foot').getBoundingClientRect(); return [...c.querySelectorAll('.inside i')].map((i) => { const r = i.getBoundingClientRect(), b = i.querySelector('b'), s = i.querySelector('span'), sr = s.getBoundingClientRect(), br = b.getBoundingClientRect(); return r.width > 0 && r.top >= box.top - 1 && r.bottom <= foot.top + 2 && r.right <= box.right + 1 && b.scrollWidth <= b.clientWidth + 1 && (i.classList.contains('plea') ? sr.width > 0 && sr.left >= br.right && sr.right <= box.right + 1 && Math.abs(sr.bottom - br.bottom) < 4 && s.scrollWidth <= s.clientWidth + 1 : sr.width === 0); }); });
     await p3.screenshot({ path: path.join(ROOT, 'tools/preview/shop-pass-banner-phone.png') });
     await p3.setViewportSize({ width: 960, height: 560 });
     await frames3(4);
@@ -759,9 +759,9 @@ try {
     asked.length = 0;
     await Promise.all([p3.waitForURL('https://checkout.stripe.test/**', { timeout: 20000 }), p3.click('.shop .detail .acts .buy')]);
     const form3 = asked[0];
-    check('the Game Pass has its own shelf, and its banner says what is inside without being opened — five lines, each in sight, none cut off —; opened: what it gives, a word from who makes the game, $19 a month — paid on Stripe as a subscription',
-      inside3.shown && inside3.head === 'What is inside' && inside3.lines.length === 5 && inside3.lines.every((l) => l.seen && !l.cut) && phone3.length === 5 && phone3.every(Boolean) && inside3.lines.map((l) => l.what).join(' | ') === 'Every hat | Every rare paint | The Jetpack | 4 sizes, 16 colours | Your own weather' && inside3.picked !== 'pass'
-      && tag0 === '$19 a month' && liteTag === 'Free today' && offer3.acts.join() === 'Get the pass · $19 a month' && offer3.perks === 5 && /guy on a couch/.test(offer3.why)
+    check('the Game Pass has its own shelf, and its banner says what is inside without being opened — five lines and, last, a plea with a heart ("Help me win the hackathon!"), each in sight, none cut off; whole on one line on a phone —; opened: what it gives and the plea last, a word from who makes the game, $19 a month — paid on Stripe as a subscription',
+      inside3.shown && inside3.head === 'What is inside' && inside3.lines.length === 6 && inside3.lines.every((l) => l.seen && !l.cut) && phone3.length === 6 && phone3.every(Boolean) && inside3.lines.map((l) => l.what).join(' | ') === 'Every hat | Every rare paint | The Jetpack | 4 sizes, 16 colours | Your own weather | Help me win' && inside3.lines[5].more === 'the hackathon!' && inside3.lines.map((l) => l.plea).join() === 'false,false,false,false,false,true' && inside3.picked !== 'pass'
+      && tag0 === '$19 a month' && liteTag === 'Free today' && offer3.acts.join() === 'Get the pass · $19 a month' && offer3.perks === 6 && offer3.plea === 'Help me win the hackathon! (last)' && /guy on a couch/.test(offer3.why)
       && form3?.get('mode') === 'subscription' && form3.get('line_items[0][price_data][unit_amount]') === '1900' && form3.get('line_items[0][price_data][recurring][interval]') === 'month' && form3.get('metadata[item]') === 'pass' && form3.get('metadata[device]') === dev3,
       JSON.stringify({ inside3, phone3, tag0, liteTag, offer3, form: form3?.toString().slice(0, 220) }));
     // Stripe says it was paid; back in the game: black, the largest size, a hat that was never bought
@@ -1036,8 +1036,8 @@ try {
     }
     const after5 = await p5.evaluate(() => localStorage.getItem('mmf.passcards'));
     await ctx5.close();
-    check('the card of the Game Pass comes by itself at its times — back the next day with only the first seen, one gets the card of the next day, the two of the first day passed —: what the pass gives in five tiles, its price, words of its own and a way to say no of its own; not again in that visit; the administrator\'s link shows the six in turn, counting nothing',
-      card5.eyebrow === 'You came back' && card5.title === 'Back the next day. The oasis noticed.' && card5.perks.length === 5 && card5.perks.every(([w, m]) => w && m) && card5.perks[0][0] === 'Every hat'
+    check('the card of the Game Pass comes by itself at its times — back the next day with only the first seen, one gets the card of the next day, the two of the first day passed —: what the pass gives in five tiles and, last, its plea ("Help me win the hackathon!"), its price, words of its own and a way to say no of its own; not again in that visit; the administrator\'s link shows the six in turn, counting nothing',
+      card5.eyebrow === 'You came back' && card5.title === 'Back the next day. The oasis noticed.' && card5.perks.length === 6 && card5.perks.every(([w, m]) => w && m) && card5.perks[0][0] === 'Every hat' && card5.perks[5].join(' ') === 'Help me win the hackathon!'
       && card5.tag === '$19 a month · stop whenever you like' && card5.costSeen && card5.oneRow && card5.fits && card5.yes === 'Get the Game Pass · $19 a month' && card5.no === 'Maybe tomorrow' && card5.seen === '4'
       && again5.kind !== 'pass' && again5.seen === '4' && new Set(shown5.slice(0, 6)).size === 6 && shown5[6] === shown5[0] && shown5[0] === 'You clearly like it here.' && after5 === '4',
       JSON.stringify({ card5, again5, shown5, after5 }));

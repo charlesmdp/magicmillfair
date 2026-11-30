@@ -592,9 +592,12 @@ and a half of thrust —, picks the size of the robot among four, and its colour
 What it lends is one function, `passGives` in `server/items.js` — every `hat:`, the two jetpacks, every paint whose
 `rarity` is `'rare'`: a rare paint added later comes with the pass by itself — read by the shop of the game (what is
 *lent*) and by the server (`server/wardrobe.js`: what the others may see a visitor wear). One line of the card is a promise: the weather of where
-one lives, with its day and its night, is to come. Its banner, at the top of the shop, says *What is inside* without being
-opened: the five, in a few words each (`PASS.summary`) — two columns beside its ticket, a word more under
-each; a column of five on a phone. The card of the shop then reads *Look after it, or stop
+one lives, with its day and its night, is to come. Its last line is asked, not given — *Help me win the hackathon!*
+(`PASS.plea`, a heart where the others have a tick; the mail that thanks for a pass lists `PASS.perks` and leaves it
+out): take `plea` away when the hackathon is over, and the card goes back to five lines by itself. Its banner, at the
+top of the shop, says *What is inside* without being
+opened: the five and the plea, in a few words each (`passTiles()`) — two columns beside its ticket, a word more under
+each; a column of six on a phone, the plea whole on its line. The card of the shop then reads *Look after it, or stop
 it*: it opens Stripe's customer portal (payment method, invoices, cancelling). **Stopped** there — to end with
 the month paid for —, Stripe says so at once (the event `customer.subscription.updated`, step 2 below): the pass
 is marked stopped on its holder's record (`passStopped` in `server/shop.js`), the card says *Stopped: it is yours
@@ -619,7 +622,7 @@ without it **fifteen minutes, one hour, two hours, a day, two days and three day
 the card of an **account** to who plays without one, **in between: ten minutes, forty, an hour and a half,
 half a day, a day and a half and two days and a half** after it ("Shall we remember you?", then "Anyone could
 be you right now."…) — never again once they have one (`src/app/pitches.js`: `PASS_TIMES`, `PASS_LINES`,
-`ACCOUNT_TIMES`, `ACCOUNT_LINES`, `passDue`, `accountDue`). What each gives is on it in tiles (`PASS.summary`
+`ACCOUNT_TIMES`, `ACCOUNT_LINES`, `passDue`, `accountDue`). What each gives is on it in tiles (`passTiles()`
 in `server/items.js`, `ACCOUNT_PERKS`), the price over the button (an account: free, thirty seconds, no
 e-mail needed). The browser keeps when it first came (`mmf.first`) and how many of each were passed
 (`mmf.passcards`, `mmf.accountcards`): who comes back after a while gets the last one that is due, not the

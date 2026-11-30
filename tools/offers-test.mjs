@@ -6,7 +6,7 @@
 // usage: node tools/offers-test.mjs
 import { check, done } from './lib/check.mjs';
 import { PASS_TIMES, PASS_LINES, passDue, ACCOUNT_TIMES, ACCOUNT_LINES, ACCOUNT_PERKS, accountDue, sponsorCard, SPONSORED_LINK, JETPACK_OFFER, JETPACK_CLIMB } from '../src/app/pitches.js';
-import { PASS, itemOf } from '../server/items.js';
+import { PASS, passLines, passTiles, itemOf } from '../server/items.js';
 
 const MIN = 60_000, HOUR = 60 * MIN, T0 = Date.UTC(2026, 10, 25, 9, 0);
 
@@ -36,7 +36,11 @@ check('each card says something of its own: a line over its title, a title, a se
 check('they are short enough for the card: a title of 60 letters at most, a sentence of 200, a way to say no of 24',
   PASS_LINES.every((l) => l.title.length <= 60 && l.lead.length <= 200 && l.no.length <= 24 && l.eyebrow.length <= 40), PASS_LINES.map((l) => `${l.title.length}/${l.lead.length}`).join(' '));
 check('what the card says the pass gives is what the pass gives: its five lines, in a few words each',
-  PASS.summary.length === PASS.perks.length && PASS.summary.every(([what, more]) => what && more && what.length <= 18 && more.length <= 26), PASS.summary.map(([w]) => w).join(', '));
+  PASS.summary.length === PASS.perks.length && PASS.summary.every(([what, more]) => what && more && what.length <= 20 && more.length <= 26), PASS.summary.map(([w]) => `${w} (${w.length})`).join(', ')); // (20 letters: "4 sizes, 16 colours" has 19 — that none is cut off on the banner is measured in the page, tools/shop-test.mjs)
+check('its last argument is asked, not given — "Help me win the hackathon!" —: last on the card and on the banner, marked as a plea, and not in what the mail of thanks lists',
+  passLines().length === 6 && passLines()[5] === 'Help me win the hackathon!' && passLines().slice(0, 5).join() === PASS.perks.join() && !PASS.perks.some((p) => /hackathon/i.test(p))
+  && passTiles().length === 6 && passTiles()[5].join(' ') === 'Help me win the hackathon! plea' && passTiles().slice(0, 5).every((t) => t.length === 2) && passTiles()[5][0].length <= 20 && passTiles()[5][1].length <= 26,
+  JSON.stringify(passTiles()[5]));
 
 // ---- the cards of an account: six too, each between two of the Game Pass
 // (the first comes five minutes in — "au bout de 5mn de jeu", asked the owner: it is the question itself, "How should we call you?")

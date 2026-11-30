@@ -103,7 +103,7 @@ export class ShopView {
     if (wide && it.inside) {
       const inside = el('span', 'inside');
       inside.append(el('em', '', 'What is inside'));
-      for (const line of it.inside) { const i = el('i'); if (Array.isArray(line)) i.append(el('b', '', line[0]), el('span', '', line[1] || '')); else i.append(el('b', '', line)); inside.append(i); }
+      for (const line of it.inside) { const i = el('i'); if (Array.isArray(line)) { i.append(el('b', '', line[0]), el('span', '', line[1] || '')); if (line[2]) i.classList.add(line[2]); } else i.append(el('b', '', line)); inside.append(i); }
       b.append(inside);
     }
     const foot = el('span', 'foot');
@@ -144,7 +144,7 @@ export class ShopView {
     for (const old of d.querySelectorAll('.perks')) old.remove();
     if (it.perks) {
       const list = el('ul', 'perks');
-      for (const p of it.perks) list.append(el('li', '', p));
+      for (const p of it.perks) list.append(el('li', p === it.plea ? 'plea' : '', p)); // (the plea: a heart where the others have a tick)
       d.querySelector('.blurb').after(list);
       if (it.why) { const why = el('p', 'perks why', it.why); list.after(why); }
     }
