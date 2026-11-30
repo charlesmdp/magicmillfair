@@ -29,6 +29,9 @@
     "TICK_MS": "100",
     // Comma separated origins allowed to open the multiplayer socket. Empty: the site's own address only.
     "ALLOWED_ORIGINS": "",
+    // The public key of the Turnstile widget (the check that a visitor is a person: server/turnstile.js). Not a secret:
+    // every page that shows the check carries it. Its secret, TURNSTILE_SECRET, is set in Cloudflare only.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGZX4X2PisWS7UGC",
     // The address the game writes from (a code to set a new password, a welcome, a thank you): an address of
     // the domain that was onboarded to Cloudflare's Email Service. Not a secret — the two that go with it are
     // (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_TOKEN: below).
