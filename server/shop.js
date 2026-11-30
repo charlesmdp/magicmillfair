@@ -53,8 +53,9 @@
 // Kept: `own:<device>` → { items: [...], notes: [what happened while they were away] }; `slots` → { <slot>:
 // { by, sub, at, state: 'paid' | 'live', title, subtitle, url, logo (a version number, 0: none), draft: { title,
 // subtitle, url, logo }, bid (cents) and pay (the payment to give back): for an auctioned place — paid (cents),
-// life and pay: for a place bought for good } };
-// `logo:<slot>` and `logo:<slot>:draft` → { type, data (base64) }; `refunds` → the last hundred, [{ pay, amount,
+// life and pay: for a place bought for good, clicks (how many times its site was opened from the game) } };
+// `clicks:kept` → the clicks of the places that changed hands, set aside for whoever left them: [{ id, acct | dev, n,
+// at }] (see keepClicks); `logo:<slot>` and `logo:<slot>:draft` → { type, data (base64) }; `refunds` → the last hundred, [{ pay, amount,
 // at, why, ok, error }]. The Game Pass: { sub, customer, since, stopped?, ends? } on the record of its holder (see
 // accounts.js), and `sub:<subscription>` → { device, account } — whose it is (stopped: when its holder was told it
 // is stopped — kept with the pass, which follows a browser that signs in, rather than there: see passStopped).
@@ -157,6 +158,39 @@ async function hiddenBy(ctx) {
   };
 }
 const selves = async (ctx, device) => { const acct = DEVICE.test(device || '') ? await accountOf(ctx.store, device) : null; return new Set(acct ? [...acct.devices, device] : device ? [device] : []); };
+
+// The clicks of a place are its holder's. When it changes hands — outbid, taken down, a subscription that ended,
+// given back from the list of the sales —, what it had is set aside for the one who leaves it, by the place and by
+// who they are: their account if they had one, their browser otherwise (`clicks:kept`). Whoever takes that very
+// place again — a winning bid, a purchase — finds them back; a newcomer starts from nothing; raising one's own bid
+// changes nothing. The wall of thanks and the page of the sponsors add up the places held now, nothing set aside.
+// A small record: KEPT_MOST entries at the most, none older than KEPT_FOR — only places that had clicks are in it.
+const KEPT = 'clicks:kept', KEPT_MOST = 300, KEPT_FOR = 365 * 86_400_000;
+/** Who holds a place, as the clicks set aside know them: { acct } (an account's name, in lower case) or { dev } (a browser). */
+const holderKey = async (ctx, device) => { const acct = await accountOf(ctx.store, device); return acct ? { acct: acct.name.toLowerCase() } : { dev: device }; };
+/** Are these clicks set aside for `who` ({ acct, me }: their account, '' for none, and the browsers that are them)? */
+const theirs = (e, who) => (e.acct ? e.acct === who.acct : who.me.has(e.dev));
+/** The clicks set aside at place `id` for whoever `device` is: { n, acct, me } — or null, none. It only reads. */
+async function clicksBack(ctx, id, device) {
+  const list = (await ctx.store.get(KEPT)) || [], now = ctx.now();
+  if (!DEVICE.test(device || '') || !list.some((e) => e.id === id)) return null;
+  const who = { acct: (await accountOf(ctx.store, device))?.name.toLowerCase() || '', me: await selves(ctx, device) };
+  const e = list.find((k) => k.id === id && now - k.at < KEPT_FOR && theirs(k, who));
+  return e ? { n: e.n, ...who } : null;
+}
+/**
+ * Place `id` has changed hands: the clicks that came back to its new holder (`back`: what clicksBack found) leave the
+ * record, and those of the one who left it (`gone`: the place as they held it) are set aside for them. Written after
+ * the place itself, read again just before: nothing waits between the two.
+ */
+async function keepClicks(ctx, id, back, gone = null) {
+  const who = gone?.clicks > 0 && DEVICE.test(gone.by || '') ? await holderKey(ctx, gone.by) : null;
+  if (!back && !who) return;
+  const now = ctx.now(), same = (e) => (who.acct ? e.acct === who.acct : e.dev === who.dev);
+  const list = ((await ctx.store.get(KEPT)) || []).filter((e) => now - e.at < KEPT_FOR && !(e.id === id && ((back && theirs(e, back)) || (who && same(e)))));
+  if (who) list.push({ id, ...who, n: gone.clicks, at: now });
+  await ctx.store.put(KEPT, list.slice(-KEPT_MOST));
+}
 const logoUrl = (id, version, draft) => `/api/logo?slot=${encodeURIComponent(id)}${draft ? '&draft=1' : ''}&v=${version}`;
 const shown = (id, s) => ({ title: s.title || '', subtitle: s.subtitle || '', url: s.url || '', logo: s.logo ? logoUrl(id, s.logo) : null, ...(s.bg && { bg: s.bg }), ...(s.url && { clicks: s.clicks || 0 }) }); // (clicks: how many times its site was opened from here)
 /** What awaits approval, as it is told: its picture is an address (`keep`: no new picture — the one already shown stays). */
@@ -234,8 +268,10 @@ export async function grant(ctx, item, device, sub = null, customer = null, acco
   if (what.auction) return false; // (an auctioned place is taken by a bid: takeBid)
   const slots = await slotsOf(ctx);
   if (slots[item] && !(await sameOwner(ctx.store, slots[item].by, device))) return false; // (somebody else got there first: for the administrator to sort out)
-  slots[item] = { ...(slots[item] || { state: 'paid', logo: 0 }), by: device, sub: typeof sub === 'string' ? sub : null, ...(typeof customer === 'string' && customer && { customer }), ...(once > 0 && { paid: once, life: true, ...(typeof pay === 'string' && /^pi_\w+$/.test(pay) && { pay }) }), at: ctx.now() };
+  const back = slots[item] ? null : await clicksBack(ctx, item, device); // (a place that was theirs before: its clicks come back with it)
+  slots[item] = { ...(slots[item] || { state: 'paid', logo: 0, ...(back && { clicks: back.n }) }), by: device, sub: typeof sub === 'string' ? sub : null, ...(typeof customer === 'string' && customer && { customer }), ...(once > 0 && { paid: once, life: true, ...(typeof pay === 'string' && /^pi_\w+$/.test(pay) && { pay }) }), at: ctx.now() };
   await ctx.store.put('slots', slots);
+  if (back) await keepClicks(ctx, item, back);
   return true;
 }
 
@@ -565,11 +601,13 @@ export async function takeBid(ctx, cfg, item, device, amount, pay, site = '') {
     tellSponsor(ctx, cfg, { device, pay, site, kind: 'late', place, cents: amount, refunded: back });
     return false;
   }
-  // (who raises their own bid keeps what they show; a newcomer starts from an empty panel)
-  const again = !!cur && (await sameOwner(ctx.store, cur.by, device));
+  // (who raises their own bid keeps what they show, and its clicks; a newcomer starts from an empty panel, and from no
+  // clicks — unless the place was theirs before: what it had then comes back to them)
+  const again = !!cur && (await sameOwner(ctx.store, cur.by, device)), kept = again ? null : await clicksBack(ctx, item, device);
   const five = fiveOf(item), wasTop = await topOf(ctx, slots, five);
-  slots[item] = again ? { ...cur, by: device, bid: amount, pay, at: ctx.now() } : { by: device, sub: null, at: ctx.now(), state: 'paid', logo: 0, bid: amount, pay };
+  slots[item] = again ? { ...cur, by: device, bid: amount, pay, at: ctx.now() } : { by: device, sub: null, at: ctx.now(), state: 'paid', logo: 0, bid: amount, pay, ...(kept && { clicks: kept.n }) };
   await ctx.store.put('slots', slots);
+  if (!again) await keepClicks(ctx, item, kept, cur); // (…and those of the one outbid are set aside for them, should they come back)
   if (cur && !again) {
     await ctx.store.delete(`logo:${item}`);
     await ctx.store.delete(`logo:${item}:draft`);
@@ -600,10 +638,12 @@ async function publish(ctx, slots, id) {
 }
 
 async function release(ctx, slots, id) {
+  const gone = slots[id];
   delete slots[id];
   await ctx.store.put('slots', slots);
   await ctx.store.delete(`logo:${id}`);
   await ctx.store.delete(`logo:${id}:draft`);
+  await keepClicks(ctx, id, null, gone); // (its clicks, set aside for whoever let it go: see keepClicks)
   await tellRooms(ctx); // (after the pictures are gone: see takeBid)
 }
 
@@ -756,7 +796,8 @@ export async function shopRoute(req, ctx) {
   if (path === '/api/click') {
     // A visitor opens the site of a sponsor from the game — at its place, at the Trading Post, at the wall of
     // thanks: counted on the place (and so for the sponsor: the wall adds up the places of each). The same
-    // address counts once every ten minutes for a place; a place that changes hands starts again from nothing.
+    // address counts once every ten minutes for a place; a place that changes hands starts again from nothing for
+    // its new holder — what it had is set aside for the one who left it, theirs again if they take it back (keepClicks).
     if (method !== 'POST') return out(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
     if (limited('click')) return busy;
     const slots = await slotsOf(ctx), id = body?.slot, s = typeof id === 'string' && Object.hasOwn(slots, id) ? slots[id] : null;

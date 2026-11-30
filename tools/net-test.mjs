@@ -1791,6 +1791,65 @@ async function testShop({ port }) {
 // Accounts: nobody needs one; whoever signs in keeps what they bought, their days in a row and their look,
 // from one browser to the next.
 // ------------------------------------------------------------------------- what was said, kept a while (chatlog.js)
+// The clicks of a place that changes hands (shop.js: keepClicks): set aside for the one who leaves it — by their
+// account, or their browser —, theirs again when they take that very place back; the newcomer starts from nothing,
+// raising one's own bid changes nothing; the wall of thanks adds up the places held now.
+async function testKeptClicks({ port }) {
+  const json = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
+  // (from addresses of their own: these calls count against nothing the other checks may ask)
+  const post = (target, body, headers = {}) => request(port, target, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body), from: '127.0.0.140' });
+  const hook = async (event) => { const raw = JSON.stringify(event); return post('/api/stripe/webhook', raw, { 'stripe-signature': await signWebhook(STRIPE_HOOK, raw, Date.now()) }); };
+  const bid = (item, device, amount, pay) => hook({ type: 'checkout.session.completed', data: { object: { id: `cs_${pay}`, payment_status: 'paid', amount_total: amount, payment_intent: pay, metadata: { item, device, bid: String(amount) } } } });
+  const show = (item, device, title) => post('/api/sponsor', { slot: item, device, title, subtitle: 'clicks kept', url: `https://${title.toLowerCase()}.example/` });
+  let n = 140;
+  const click = (item) => request(port, '/api/click', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slot: item }), from: `127.0.0.${++n}` }); // (one address a click: the same one counts once in ten minutes)
+  const seen = async (item, device = '') => json(await request(port, `/api/shop${device ? `?device=${device}` : ''}`)).slots[item];
+  const admin = { authorization: `Bearer ${ADMIN_KEY}` };
+  const ann = randomId(16), bob = randomId(16), item = 'board:stack';
+  try {
+    await bid(item, ann, 100, 'pi_kc_ann_1'); await show(item, ann, 'Annco');
+    for (let i = 0; i < 3; i++) await click(item);
+    const annHas = await seen(item, ann);
+    await bid(item, ann, 300, 'pi_kc_ann_2'); // (Ann raises her own bid)
+    const raised = await seen(item, ann);
+    await bid(item, bob, 500, 'pi_kc_bob_1'); await show(item, bob, 'Bobco');
+    const bobHas = await seen(item, bob);
+    await click(item); // (one for Bob)
+    await bid(item, ann, 700, 'pi_kc_ann_3'); await show(item, ann, 'Annco');
+    const annBack = await seen(item, ann), stranger = await seen(item);
+    const wall = rankSponsors(json(await request(port, '/api/shop')).slots, { stack: 'Stack It' }).filter((r) => ['Annco', 'Bobco'].includes(r.name));
+    await bid(item, bob, 900, 'pi_kc_bob_2'); await show(item, bob, 'Bobco');
+    const bobBack = await seen(item, bob);
+    check('clicks kept: a sponsor outbid keeps the clicks of their place, set aside — the newcomer starts at 0, raising one\'s own bid keeps them, and whoever takes the place back finds theirs (not the other\'s); the wall adds up the place held now, nothing set aside',
+      annHas?.mine === true && annHas.clicks === 3 && raised?.bid === 300 && raised.clicks === 3 && bobHas?.mine === true && bobHas.state === 'live' && bobHas.clicks === 0
+      && annBack?.mine === true && annBack.bid === 700 && annBack.clicks === 3 && stranger?.clicks === 3 && !stranger.mine && wall.length === 1 && wall[0].name === 'Annco' && wall[0].clicks === 3
+      && bobBack?.mine === true && bobBack.clicks === 1,
+      { annHas, raised, bobHas, annBack, stranger, wall, bobBack });
+    // (…by the account, when they have one: set aside from one browser, found back from another browser of that account)
+    const acct = (body) => request(port, '/api/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), from: '127.0.0.139' });
+    const cara = randomId(16), cara2 = randomId(16), dan = randomId(16), who = `Kept${randomId(4).replace(/[^A-Za-z0-9]/g, 'x')}`, place = 'board:scram';
+    const made = await acct({ action: 'create', device: cara, name: who, password: 'a good password' }), other = await acct({ action: 'login', device: cara2, name: who, password: 'a good password' });
+    await bid(place, cara, 100, 'pi_kc_cara_1'); await show(place, cara, 'Caraco');
+    for (let i = 0; i < 2; i++) await click(place);
+    await bid(place, dan, 200, 'pi_kc_dan_1'); await show(place, dan, 'Danco');
+    const danHas = await seen(place, dan);
+    await bid(place, cara2, 300, 'pi_kc_cara_2'); await show(place, cara2, 'Caraco');
+    const caraBack = await seen(place, cara2), onFirst = await seen(place, cara);
+    // (…and a place taken down sets them aside too: bought again — here a beach hut, for good —, they are back)
+    const life = (device, pay) => hook({ type: 'checkout.session.completed', data: { object: { id: `cs_${pay}`, payment_status: 'paid', amount_total: 9950, payment_intent: pay, metadata: { item: 'hut:9', device, life: '1' } } } });
+    await life(dan, 'pi_kc_hut_1'); await show('hut:9', dan, 'Danco');
+    await click('hut:9');
+    await request(port, '/api/sponsors?slot=hut:9&refund=1', { method: 'DELETE', headers: admin, from: '127.0.0.140' });
+    await life(dan, 'pi_kc_hut_2'); await show('hut:9', dan, 'Danco');
+    const hutBack = await seen('hut:9', dan);
+    check('clicks kept: by the account of the one outbid, when they have one — found back from another browser of theirs, as a winning bid makes the place theirs again; a place taken down sets its clicks aside too, back when it is bought again',
+      made.status === 200 && other.status === 200 && danHas?.clicks === 0 && caraBack?.mine === true && caraBack.clicks === 2 && onFirst?.mine === true && hutBack?.mine === true && hutBack.clicks === 1,
+      { made: made.status, other: other.status, danHas, caraBack, onFirst, hutBack });
+  } finally {
+    for (const slot of [item, 'board:scram', 'hut:9']) await request(port, `/api/sponsors?slot=${encodeURIComponent(slot)}&refund=1`, { method: 'DELETE', headers: admin, from: '127.0.0.140' });
+  }
+}
+
 // The page of the sponsors (server/pages.js), robots.txt and the sitemap: plain HTML that search engines read, a link to
 // each sponsor marked as paid, kept a few minutes — on Cloudflare answered by the Worker before the files.
 async function testPage({ port }) {
@@ -3772,6 +3831,7 @@ try {
     await section('presence', () => testPresence(server));
     await section('api', () => testApi(server));
     await section('shop', () => testShop(server));
+    await section('clicks', () => testKeptClicks(server));
     await section('page', () => testPage(server));
     await section('paid', () => testPaid(server));
     await section('tax', () => testTax(server));
@@ -3804,6 +3864,7 @@ try {
     await section('presence', () => testPresence(server));
     await section('api', () => testApi(server));
     await section('shop', () => testShop(server));
+    await section('clicks', () => testKeptClicks(server));
     await section('page', () => testPage(server));
     await section('paid', () => testPaid(server));
     await section('tax', () => testTax(server));

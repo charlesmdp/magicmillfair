@@ -887,7 +887,12 @@ picture taken far from the player had no ground under it).
 
 **Clicks.** Opening the site of a sponsor from the game — at its place, at the Trading Post, from the list at
 the foot of the wall — is counted on the place (`POST /api/click`; the same address once in ten minutes for
-a place; a place that changes hands starts again). The wall of thanks writes, under each name, its site and
+a place). **A place that changes hands starts again from nothing for its new holder; what it had is kept for the
+one who leaves it** — outbid, taken down, a subscription that ended, given back from *Sales* —, by the place and by
+who they are (their account if they have one, their browser otherwise): **whoever takes that very place again** — a
+winning bid, a purchase — **finds their clicks back**, and raising one's own bid changes nothing (`keepClicks` in
+`server/shop.js`; a small record, `clicks:kept`: 300 places at the most, none kept over a year). Only the places held
+now are added up — on the wall, on the page of the sponsors, in the back office. The wall of thanks writes, under each name, its site and
 the clicks of all its places together — no longer where the places are — and, when there are more sponsors
 than one face of the rock holds (28), turns its pages every twelve seconds, ranks running on from page to
 page. The list at its foot ("The sponsors and their sites", `Hud.thanks`) is one to read: a line for each
