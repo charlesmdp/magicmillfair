@@ -266,6 +266,10 @@ html, body {
   #ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li { padding: 6px 8px 6px 28px; font-size: 12.5px; }
   #ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li::before { left: 9px; top: 6px; }
 }
+/* (a phone held sideways: the six tiles of a place for a sponsor three by three — two rows, and its big button in sight) */
+@media (max-height: 520px) and (min-width: 600px) {
+  #ui .pitch[data-kind="sponsor"] .perks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 #ui .legal-links button { padding: 0; border: 0; background: none; color: var(--ink); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 #ui .legal-links button:hover { color: var(--accent); }
 /* the small print, on a card of its own (ui/LegalView.js) */

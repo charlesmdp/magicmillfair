@@ -855,7 +855,8 @@ EXIST* (we ran out of mountains), *YOUR NAME ON THE MAP*, *A PLACE ONLINE FOR YO
 password at its door), *LIFETIME*, the backlink. Its picture, on the left, is the place's name in large letters over
 its panel as the game paints it, a stand-in name and logo on it, and a gold seal (*FOR GOOD*, *TOP BID*, *1 OF 50*):
 a canvas drawn when the card opens, a few milliseconds, nothing for the graphics card; on a phone the card has no
-picture and its tiles go two by two under its words, its button in sight (the words: `sponsorCard` in
+picture and its tiles go two by two under its words (three by three on a phone held sideways), its button in sight
+(the words: `sponsorCard` in
 `src/app/pitches.js`; the card: `sponsorPitch` in `src/main.js`, `Hud.pitch`; the picture: `src/ui/SponsorPicture.js`).
 The plaques of the companions keep their own quiet words: they are not sponsors. The card's button leads to the
 form of what the place will show, in a few words now that the card has sold it ("What should it show? …"): it is
