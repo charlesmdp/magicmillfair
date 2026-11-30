@@ -1085,7 +1085,7 @@ async function boot() {
         presence.giveUp();
         return;
       }
-      const got = await hud.form(`${name} is private`, `${wrong ? 'That is not its password.' : 'Its holder keeps it for those who have its password: only they see who is there, and hear what is said.'} Type it to go in — or cancel, and visit the fair meanwhile.`,
+      const got = await hud.form(`${name} is private`, `${wrong ? 'That is not its password.' : 'Its holder keeps it for those who have its password: no other visitor sees who is there, or hears what is said.'} Type it to go in — or cancel, and visit the fair meanwhile.`,
         [{ key: 'password', label: 'Password', type: 'password' }], 'Go in');
       gates.asking = false;
       if (got?.password) presence.unlock(got.password);
@@ -1095,13 +1095,20 @@ async function boot() {
   };
   /** A room entered — or not —, as the door said it ('room'): through the gate of a private village, or kept out of it. */
   const gateMoved = (e, opened) => {
-    const v = sky.find(villageOfRoom(e.room));
+    const v = sky.find(villageOfRoom(e.room)), outOf = sky.find(villageOfRoom(e.out));
     if (opened) refreshGates();
+    if (outOf) {
+      // put out of its room — an administrator sends one back to the rooms of the fair, and its room lets them in no
+      // more for an hour —: back in the valley, rather than through its gate again at once, and put out again, and again
+      gates.want = null; gates.out = 0;
+      if (sky.villageAt(player.pos.x, player.pos.z) === outOf) travel(sky.gate, `Sent out of ${outOf.name}: back in the valley.`);
+      return;
+    }
     if (e.moved && v) {
       // through its gate: carried there, unless one is there already
       gates.want = null; gates.out = 0;
       if (sky.villageAt(player.pos.x, player.pos.z) !== v) arrive(v);
-      hud.addChat('✦', 5, `You are in ${v.name}, a private village: only those who have its password see you here, and hear what you say.${e.host ? ' It is yours: who may come in is changed at its sign — "Set up your village".' : ''}`, true);
+      hud.addChat('✦', 5, `You are in ${v.name}, a private village: no visitor without its password sees you here, or hears what you say.${e.host ? ' It is yours: who may come in is changed at its sign — "Set up your village".' : ''}`, true);
       return;
     }
     if (!gates.want || gates.asking) return;
@@ -2004,7 +2011,7 @@ async function boot() {
   const ANYBODY = [0.45, 0.82, 1], PASSWORD = [1, 0.78, 0.3]; // (the dots beside the two answers)
   /** Before the payment: anybody → { password: '' }, or those who have its password → { password }; null: given up. */
   const gateAtPurchase = async (v) => {
-    const pick = await hud.choose(`Who may come to ${v.name}?`, 'One more thing before you pay (it can be changed later, at its sign). A village is a place online to gather your whole team: open to anybody who has its address — or kept for those you give its password to, and then nobody else sees who is there, or hears what is said.', [
+    const pick = await hud.choose(`Who may come to ${v.name}?`, 'One more thing before you pay (it can be changed later, at its sign). A village is a place online to gather your whole team: open to anybody who has its address — or kept for those you give its password to, and then no other visitor sees who is there, or hears what is said.', [
       { label: 'Anyone', note: 'Open house', color: ANYBODY },
       { label: 'Password only', note: 'Kept for your team', color: PASSWORD },
     ]);
@@ -2038,7 +2045,7 @@ async function boot() {
   /** Its holder — or the administrator — says who may come: anybody, or those who have its password (a new one). */
   const villageGate = async (v) => {
     const now = isPrivate(v), key = who.admin && !shop.slots[`village:${v.id}`]?.mine ? who.key : '';
-    const pick = await hud.choose(`Who may come to ${v.name}?`, now ? 'Now: only those who have its password. A new one sends whoever is inside back to its gate, to type it.' : 'Now: anybody. With a password at its gate, nobody else sees who is there, or hears what is said.', [
+    const pick = await hud.choose(`Who may come to ${v.name}?`, now ? 'Now: only those who have its password. A new one sends whoever is inside back to its gate, to type it.' : 'Now: anybody. With a password at its gate, no other visitor sees who is there, or hears what is said.', [
       { label: 'Anyone', note: now ? 'Its gate opens to all' : 'As it is now', color: ANYBODY },
       { label: now ? 'A new password' : 'Password only', note: 'Typed twice', color: PASSWORD },
     ]);

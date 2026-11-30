@@ -109,6 +109,7 @@ export class Presence {
     this.room = this._back || this._want || 'main';
     this._not = []; // rooms that have just said they were full
     this._turn = this._turned = 0; // (which question to the door is the current one; rooms that said no in a row)
+    this._relocks = 0; // (times in a row a room that takes a ticket turned this page away: see _relock)
     this._said = null; // what the door said with the room in use (told with the 'room' event)
     // A room a player made (server/urooms.js): what its owner called it, its password as it was typed (kept
     // here for as long as the page is open, and nowhere else), and — once in — whether this visitor is its
@@ -460,6 +461,7 @@ export class Presence {
     this._turn++; // (a question to the door on its way is forgotten)
     clearTimeout(this._timer);
     clearTimeout(this._again);
+    clearTimeout(this._relockTimer);
     for (const tr of [this._ws, this._bc]) if (tr) tr.close();
     this._ws = this._bc = this._tr = null;
     for (const id of [...this.peers.keys()]) this._leave(id);
@@ -486,6 +488,7 @@ export class Presence {
     this._turn++;
     clearTimeout(this._timer);
     clearTimeout(this._again);
+    clearTimeout(this._relockTimer);
     for (const tr of [this._ws, this._bc]) if (tr) tr.close();
     this._ws = this._bc = this._tr = null;
     this.peers.clear();
@@ -556,7 +559,13 @@ export class Presence {
     if (tr !== this._ws || !this._dial) return;
     tr.close();
     this._ws = null;
-    this._enter({ want: this.room });
+    // (turned away again before getting in — the door could not be asked, too many questions from this address, and the
+    // room was dialled without its ticket —: a pause first, longer each time, rather than knocking at its door hundreds
+    // of times a second; a welcome anywhere starts the count again)
+    const n = this._relocks++;
+    clearTimeout(this._relockTimer);
+    if (!n) return this._enter({ want: this.room });
+    this._relockTimer = setTimeout(() => { if (!this._disposed && !this.kicked && !this._ws && !this._pending) this._enter({ want: this.room }); }, Math.min(30_000, 1000 * 2 ** (n - 1)));
   }
 
   // Put out of a room a player made, by its owner: back to the common rooms (the 'room' event then says `out`).
@@ -592,7 +601,10 @@ export class Presence {
     if (!m || typeof m !== 'object' || this._disposed) return;
     if (m.t === 'full') { if (tr !== this._tr) tr.full = true; return; } // (acted upon when the relay then hangs up, see onclose)
     if (m.t === 'closed') { if (tr !== this._tr) tr.shut = true; return; } // (that name is not a room one may open: the same)
-    if (m.t === 'locked') { if (tr !== this._tr) tr.relock = true; return; } // (a room a player made, and no good ticket: the same)
+    if (m.t === 'locked') { if (tr !== this._tr) tr.relock = true; else delete this._pw[this.room]; return; } // (a room a player made, and no good ticket: the same)
+    // (…said by the room one is in, its gate has changed — a private sky village with a new password, server/villages.js:
+    // the password typed for it is its password no more. Sent again as the page knocks, it would be a wrong one, counted
+    // for the address and for the village — a team that came in with it would close its gate for a quarter of an hour)
     if (m.t === 'limit') { if (tr !== this._tr) tr.limit = { of: m.of === 'room' || m.of === 'minute' ? m.of : 'total', max: Number(m.max) || 0 }; return; } // (too many from this address: the same)
     if (m.t === 'kicked') return m.host && !m.ban ? this._putOut(m.by === 'admin') : this._out(!!m.ban); // (by an administrator — or by the owner of a room of their own)
     if (m.t === 'welcome') {
@@ -640,7 +652,7 @@ export class Presence {
     if (tr && mode === 'online') {
       // a room was entered: said once for each (with what the door had to say about the one that was asked for)
       const said = this._said || {}, moved = this._in !== this.room;
-      this._said = null; this._not = []; this._turned = 0;
+      this._said = null; this._not = []; this._turned = this._relocks = 0;
       this._want = this.room; // (from now on this is the room one comes back to, and whose door one knocks at again)
       // (a room a player made: is this visitor its owner, and the note that goes with their scores there)
       const mine = this._owned && this._owned.room === this.room ? this._owned : (this._owned = null);

@@ -3554,6 +3554,24 @@ async function testGates(start, dist) {
       renew.status === 200 && renew.password === true && !!relocked && code === 1013 && stays && oldPass.status === 401 && oldTicket.no === 'locked' && fresh.status === 200 && !!fresh.ticket,
       [renew, !!relocked, code, stays, oldPass.status, oldTicket.no, fresh.status]);
 
+    // pages that came in with its password — typed, or carried by the address of an invitation — are sent back to the gate
+    // by a new one: each asks for it again, and none sends the old one by itself (ten of them would have closed the gate to
+    // passwords for a quarter of an hour, the new password included)
+    const team = [], asked = [], url = `http://127.0.0.1:${port}/ws`;
+    try {
+      for (let k = 0; k < 10; k++) { const p = new Presence({ room: 'main', name: `Team ${k}`, url }); p.on('locked', (e) => asked.push(e)); p.connect(); team.push(p); }
+      await until(() => team.every((p) => p.mode === 'online' && p.id > 0), 20000);
+      for (const p of team) { p.password(room, 'a brand new one'); p.switchRoom(room); }
+      const inside = await until(() => team.every((p) => p.room === room && p.mode === 'online' && p.id > 0), 20000);
+      const again = await gate(vid, ivy, { password: 'yet another one' });
+      await until(() => asked.length >= team.length, 20000);
+      await sleep(300);
+      const newcomer = await enter(vid, randomId(16), { password: 'yet another one' });
+      check('gates: pages that came in with its password are sent back to the gate by a new one — each asks for it again, none sends the old one by itself: the gate is not closed to passwords, the new one opens it at once',
+        inside && again.status === 200 && asked.length === team.length && asked.every((e) => e.village === vid && !e.wrong && !e.wait) && newcomer.status === 200 && !!newcomer.ticket,
+        [inside, again.status, asked.map((e) => [e.village, e.wrong, e.wait]), newcomer.status]);
+    } finally { for (const p of team) p.dispose(); }
+
     // an administrator opens it to anybody: everybody inside — its holder too — goes back to the rooms of the fair; its
     // room is no room any more; the list of the villages says it is open
     const opened = await gate(vid, boss, { open: true }, key);

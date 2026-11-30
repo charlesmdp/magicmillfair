@@ -6,7 +6,9 @@
 //   · Bob, in the room of the fair, is carried straight onto it (as a page that cheats would): nobody is there for him,
 //     and he is put back in the valley at once; the window of the villages shows its lock; "Go there" asks its password
 //     — a wrong one is told so, the right one opens it: inside, each sees the other. Back through its ring, he is in the
-//     room of the fair again, and she sees him no more;
+//     room of the fair again, and she sees him no more. He goes there again — his browser's pass: no password asked —,
+//     says a line, and the administrator sends him "To the common rooms" from that line: he is back in the valley, once,
+//     not through its gate again and again;
 //   · Ada opens it to anybody, from "Set up your village": its lock goes, and she is back in the room of the fair.
 // Screenshots: tools/preview/village/private-*.png
 // usage: node tools/village-test.mjs [--q=low]
@@ -186,6 +188,22 @@ try {
   const bobOut = await until(() => bob.room().then((r) => (/^village-/.test(r) ? null : r)), 20000);
   const gone = await until(() => ada.peers().then((a) => !a.includes('Bob')), 20000);
   check('leaving the village (back to the valley) is leaving its room: the visitor is in the room of the fair again, and those inside see him no more', !!bobOut && !!gone, JSON.stringify({ bobOut, gone }));
+
+  // ---- he goes there again: his browser's pass opens it, no password asked; he says a line, and the administrator sends
+  // him "To the common rooms" from it (the back office, its chat): back in the valley, once — its room lets him in no more
+  // for an hour, and his page does not knock at its gate again and again
+  await bob.page.evaluate((id) => { const m = window.__mmf; m.goVillage(m.sky.find(id)); }, pick);
+  const backIn = await until(() => bob.page.evaluate((id) => { const m = window.__mmf, p = m.player.pos; return m.presence.room === `village-${id}` && m.presence.mode === 'online' && m.presence.id > 0 && m.sky.villageAt(p.x, p.z)?.id === id; }, pick), 20000);
+  const noPrompt = !(await bob.chooser());
+  await bob.page.evaluate(() => window.__mmf.presence.sendChat('A word from inside the village'));
+  const line = await until(async () => (await api('/api/chatlog')).lines?.find((l) => l.room === `village-${pick}` && l.text === 'A word from inside the village'), 15000);
+  const moved = line ? await api('/api/chatlog', { n: line.n, act: 'move' }) : null;
+  const valley = await until(() => bob.page.evaluate((id) => { const m = window.__mmf, p = m.player.pos; return !/^village-/.test(m.presence.room) && m.presence.mode === 'online' && m.sky.villageAt(p.x, p.z)?.id !== id && Math.hypot(p.x - m.sky.gate.x, p.z - m.sky.gate.z) < 6; }, pick), 15000);
+  const rooms = new Set();
+  for (const t0 = Date.now(); Date.now() - t0 < 6000;) { rooms.add(await bob.room()); await new Promise((r) => setTimeout(r, 150)); }
+  const outs = (await bob.chat()).filter((l) => /sent you out of/.test(l)).length;
+  check('his pass lets him in again without the password; sent "To the common rooms" by the administrator, he is back in the valley — once: his page does not go through its gate again and again',
+    !!backIn && noPrompt && !!line && moved?.out === 1 && !!valley && ![...rooms].some((r) => /^village-/.test(r)) && outs === 1, JSON.stringify({ backIn, noPrompt, line: !!line, moved, valley, rooms: [...rooms], outs }));
 
   // ---- Ada opens it to anybody, from "Set up your village": its lock goes, and she is in the room of the fair again
   await ada.page.evaluate(() => window.__mmf.chooseVillage());
