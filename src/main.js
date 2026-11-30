@@ -1122,8 +1122,9 @@ async function boot() {
       return;
     }
     gates.out = 0;
-    if (here && isPrivate(here) && inside !== here) {
-      // in a private village while in the room of the fair — it has just been made private, or one came some other way
+    if (here && isPrivate(here) && inside !== here && Math.abs(player.pos.y - here.y) < 8) {
+      // on a private village while in the room of the fair — it has just been made private, or one came some other way
+      // (flying high over it is not being there)
       if (shop.slots[`village:${here.id}`]?.mine || who.admin || villagePass(here.id)) enterVillage(here);
       else travel(sky.gate, `${here.name} is private now: only those who have its password go in. Back in the valley.`);
     }

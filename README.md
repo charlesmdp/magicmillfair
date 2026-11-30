@@ -1017,8 +1017,8 @@ given to a company by editing its line in `src/world/layout/sponsors.js` (name, 
 then stops being for hire. (Its roofs and its flag keep the colours of its line in `sponsors.js`: a buyer's
 colours are put there by hand.)
 
-**Private, if its buyer likes.** Right after what it will show, the form asks who may come — *Anyone*, or *Only
-people with the password*, and then the password, typed twice (6 to 60 characters: a typo is caught) — before the
+**Private, if its buyer likes.** Right after what it will show, the form asks who may come — *Anyone*, or *Password
+only* (only those who have it), and then the password, typed twice (6 to 60 characters: a typo is caught) — before the
 payment page, which is only told that it is private (`metadata[private]`, never a password). The moment the village is
 theirs (Stripe's word, or the buyer's return, whichever comes first) its gate is shut — nobody but its holder goes
 in —, and the password, kept in that tab while they pay (`sessionStorage`: never in an address, never at Stripe), is
@@ -1057,8 +1057,8 @@ office (its switch, its words, a test of it).
 **The window of the villages** (the Sky Gate: *Travel to a sky village*; the ring of each village: *Another
 village*; `src/ui/VillagesView.js`): the villages that are yours first, then those for sale — the cheapest first —,
 then those that are taken. Each card: its mark (the holder's logo; the demonstration's emblem; a mountain in its
-colours while it is for sale), its name and its line — and a lock on a private one —, its price or *Sold*, its height (a little staircase of ten
-steps, and its altitude), how many people visited it and, for one with a site, how many times the site was
+colours while it is for sale), its name and its line — and a lock on a private one —, its price or *Sold*, its
+height (a little staircase of ten steps, and its altitude), how many people visited it and, for one with a site, how many times the site was
 opened; *Go there*, *Buy it*, *Visit* its site. The head says how many are for sale and how many times the list
 was looked at. **Visits** (`server/villages.js`): somebody arriving in a village — from the window, by its address —
 is counted for it (`POST /api/villages/visit`), the same address once every ten minutes, for every village, sold

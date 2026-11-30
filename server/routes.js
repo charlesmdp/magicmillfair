@@ -23,7 +23,8 @@
 //
 //   the shop and the sponsors: /api/shop, /api/checkout, /api/stripe/webhook, /api/sponsor(s), /api/logo (see shop.js)
 //   POST /api/sponsor/peek { url }            what a sponsor's own site says of itself: a name, a line, an icon (peek.js)
-//   GET  /api/villages, POST /api/villages/visit   how many people visited each sky village (villages.js)
+//   GET  /api/villages, POST /api/villages/visit   how many people visited each sky village, which are private (villages.js)
+//   POST /api/village/gate, POST /api/village/enter   who may come to a sky village; the ticket to a private one's room (villages.js)
 //   GET  /sponsors, /robots.txt, /sitemap.xml    pages for everybody, search engines included: every sponsor with a
 //                                             link to their site, and what a crawler asks for first (pages.js)
 //
