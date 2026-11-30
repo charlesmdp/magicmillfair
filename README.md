@@ -1671,7 +1671,19 @@ to it too. The tests answer for Orka with a stand-in form (`tools/lib/outside.mj
 with three tabs (`src/ui/LegalView.js`; the words are in `src/app/legal.js`): a short version at the top of
 each, then sections in plain words — what the fair asks of its visitors, what the shop sells and how a purchase
 is undone, and, for privacy, everything the game keeps and every outside service it uses (Cloudflare, Stripe,
-Anthropic for Billy the AI, Orka for the help form, and the script that counts the visits). The lines at the top of `legal.js` say who
+Anthropic for Billy the AI, Orka for the help form, and the script that counts the visits). **A word about cookies**
+stands under those three links (`COOKIES_NOTE` in `legal.js`, shown by `Hud.js`), with a way to *Privacy*: the fair
+sets none to follow anybody, and shows no banner because it has nothing to ask. What that rests on, checked in the
+code: the server sets **one** cookie — `mmf_g`, ten minutes, HttpOnly, on the way to Google's sign-in page and back
+(`server/google.js`) —, the page writes none (no `document.cookie` anywhere in `src/`), and everything else the game
+remembers is in the storage of the browser — *Privacy* lists it all: the identifier, the robot, the settings, the
+relics found, one's own figures and the site that first sent one here, a sponsor's form while it is paid for. The
+outside services may set cookies of their own on their own pages and frames (Stripe's payment form, Google's sign-in,
+Cloudflare's check, Orka's form): the game neither reads nor controls them. *Privacy* also says what the game in
+figures sends about once a minute (`src/extras/stats.js`), which it did not. Not checked from here: what the host
+itself may add on the live site (Cloudflare can set a security cookie of its own when its protection against robots is
+switched on for the domain), and what the hackathon's script does once loaded — look at *Application → Cookies* in
+the browser's tools on the live site. The lines at the top of `legal.js` say who
 runs the game — the company, its registration number, its address — and where to write: the pages show
 them. The *Legal notice* (the "mentions légales" a French company's site must carry: law no. 2004-575, art.
 1-1) says who publishes the site and who hosts it (Cloudflare, Inc., its address and telephone); its lines are

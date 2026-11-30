@@ -5,6 +5,7 @@ import { HATS } from '../player/Cosmetics.js';
 import { TIERS, TIER_ORDER } from '../core/Quality.js';
 import { assetUrl } from '../core/Assets.js';
 import { WORLD_DIR } from '../world/layout/layout.js';
+import { COOKIES_NOTE } from '../app/legal.js';
 
 // (a padlock: on what comes with the Game Pass, for who does not hold it)
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none"/></svg>';
@@ -309,6 +310,7 @@ export class Hud {
         <div class="acct" hidden><h3>Account</h3><p class="acct-info"></p><div class="acct-acts"></div></div>
         <p class="net-info"></p>
         <p class="legal-links"><button type="button" data-legal="terms">Terms of use</button><span aria-hidden="true">·</span><button type="button" data-legal="privacy">Privacy</button><span aria-hidden="true">·</span><button type="button" data-legal="notice">Legal notice</button></p>
+        <p class="cookie-note"><b>Cookies.</b> ${COOKIES_NOTE} <button type="button" data-legal="privacy">All of it, in Privacy</button></p>
         <p class="admin-shows" hidden>Administrator — see a card as visitors do: <button type="button" data-show="account">the account</button><span aria-hidden="true">·</span><button type="button" data-show="pass">the Game Pass</button><span aria-hidden="true">·</span><button type="button" data-show="room">a room of one's own</button><span aria-hidden="true">·</span><button type="button" data-show="sponsor">a place for a sponsor</button></p>
         <p class="version">${VERSION}</p>
       </div>`;

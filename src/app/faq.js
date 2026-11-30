@@ -126,7 +126,7 @@ export const FAQ = () => {
       ] },
       { q: 'Do you use cookies?', a: [
         'Hardly. The game keeps its things — your robot, your settings, a random identifier — in the storage of your browser, not in cookies, and nothing of it follows you to other sites. One cookie exists, and only if you sign in with Google: it goes with you to Google\'s page and back, and is gone within ten minutes.',
-        'A few outside services are fetched when you use them and may keep cookies of their own: Stripe when you pay, Google when you sign in with it, Cloudflare when it checks that you are a person, the form of Help & support. A small script counts the visits for the hackathon the game takes part in. "Privacy", in the settings of the game, lists every one of them.',
+        'A few outside services are fetched when you use them and may keep cookies of their own: Stripe when you pay, Google when you sign in with it, Cloudflare when it checks that you are a person, the form of Help & support. A small script counts the visits for the hackathon the game takes part in. The settings of the game say this at their foot, and "Privacy", there too, lists every one of them.',
       ] },
       { q: 'Is there advertising? Am I tracked?', a: [
         'No advertising network, no social-network button, no selling of data. The sponsors are part of the fair: names painted on panels, not trackers.',
