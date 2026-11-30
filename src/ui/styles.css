@@ -522,6 +522,12 @@ button.pill.relics:hover { border-color: rgba(242, 193, 78, 0.7); }
 .pill.as-visitor { pointer-events: auto; gap: 7px; background: rgba(242, 193, 78, 0.92); color: #2a1d05 !important; border-color: transparent; font-size: 12.5px; font-weight: 700; }
 .pill.as-visitor[hidden] { display: none; }
 .pill.as-visitor svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the preview of a fair gone viral (main.js: imaginary sponsors on every place): a striped banner nobody can miss */
+.pill.preview-on { pointer-events: auto; display: block; position: relative; max-width: min(420px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); padding: 8px 12px 8px 20px; border-radius: 12px; white-space: normal;
+  background: rgba(36, 28, 6, 0.9); border-color: rgba(242, 193, 78, 0.85); color: #fbe7a9; font-size: 12.5px; font-weight: 600; line-height: 1.35; overflow: hidden; }
+.pill.preview-on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: repeating-linear-gradient(-45deg, #f2c14e 0 6px, #1b1405 6px 12px); }
+.pill.preview-on[hidden] { display: none; }
+.pill.preview-on .leave { color: var(--accent); font-weight: 700; white-space: nowrap; text-underline-offset: 2px; }
 .chat .log p.away { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); opacity: 0.9; }
 .chat .log p.away::before, .chat .log p.away::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 .roster .flag { font-size: 1.05em; }

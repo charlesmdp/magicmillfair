@@ -37,7 +37,7 @@ import { restMailer } from '../server/mail.js';
 import { googleConfig } from '../server/google.js';
 import { turnstileConfig } from '../server/turnstile.js';
 import { route, addBan } from '../server/routes.js';
-import { PUBLIC_PAGES } from '../server/pages.js';
+import { PUBLIC_PAGES, crowdPage } from '../server/pages.js';
 import { knock, roomRules, settle, wardrobeOf, newCrowd, noteCrowd } from '../server/door.js';
 import { mayBeNamed } from '../server/accounts.js';
 import { noteChat } from '../server/chatlog.js';
@@ -534,6 +534,12 @@ export default {
       // which keeps the sponsors, then kept in Cloudflare's cache for as long as they say (whatever follows a "?"):
       // a crawler that comes back, or somebody who asks again and again, is answered from there
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed.\n', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      if (url.pathname === '/sponsors' && url.searchParams.has('preview')) {
+        // (the page with imaginary sponsors, for the owner to see a full one: written here, from nothing the notebook
+        // keeps — it is not asked — and kept by nobody: never the answer of the cache, never put in it)
+        const page = crowdPage(url.searchParams.get('preview'), url.origin);
+        return new Response(request.method === 'HEAD' ? null : page.bytes, { status: page.status, headers: page.headers });
+      }
       if (!env.ROOMS) return new Response('Not configured.\n', { status: 501 });
       const key = new Request(`${url.origin}${url.pathname}`), cache = typeof caches !== 'undefined' ? caches.default : null;
       let res = cache ? await cache.match(key) : null;

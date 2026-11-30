@@ -234,6 +234,7 @@ export class Hud {
         <button class="pill players" type="button" title="Who is here"><span class="dot"></span><span class="count">On your own</span></button>
         <button class="pill relics" type="button" title="The relics of the world before: how many you have found" hidden><span class="rad" aria-hidden="true">☢</span><span class="n">0 / 30</span></button>
         <button class="pill as-visitor" type="button" title="Back to the administrator's view" hidden>${ICON.cam}<span>Visitor's view · back to admin</span></button>
+        <div class="pill preview-on" role="status" hidden><span class="what"></span> <a class="leave" href="./">Leave the preview</a></div>
       </div>
       <div class="top-right">
         <button class="icon shop-icon" data-act="shop" title="Item shop (O)" aria-label="Item shop">${ICON.bag}</button>
@@ -908,6 +909,16 @@ export class Hud {
   }
   /** The administrator is looking at the game as a visitor sees it: a pill says so, and brings them back. */
   setVisitorView(on) { this.hud.querySelector('.as-visitor').hidden = !on; }
+  /**
+   * The preview of a fair gone viral is on (main.js): a striped banner at the top left says so — `text` ('' takes it
+   * away) — with the way out, `leave` (the same address without ?crowd).
+   */
+  setPreview(text, leave = './') {
+    const b = this.hud.querySelector('.preview-on');
+    b.hidden = !text;
+    b.querySelector('.what').textContent = text;
+    b.querySelector('.leave').setAttribute('href', leave);
+  }
   /** May the visitor fly the camera about? (the button disappears otherwise) */
   setFreeCamera(on) { this.cameraBtn.style.display = on ? '' : 'none'; }
 

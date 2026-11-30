@@ -80,7 +80,12 @@ export function rankSponsors(slots, games = {}) {
   const rows = [...byName.values()].map((r) => {
     r.places.sort((a, b) => kind(a.id) - kind(b.id) || (parseInt(a.id.split(':')[1], 10) || 0) - (parseInt(b.id.split(':')[1], 10) || 0) || a.words.localeCompare(b.words));
     const places = r.places.map((p) => p.words);
-    const where = places.length > 3 ? `${places.slice(0, 2).join(' · ')} · +${places.length - 2} more` : places.join(' · ');
+    // (places told by the same words — two villages in the sky, two places on the board of one game — are said once,
+    // with how many: "A village in the sky ×2")
+    const said = [];
+    for (const w of places) { const last = said[said.length - 1]; if (last && last[0] === w) last[1]++; else said.push([w, 1]); }
+    const short = said.map(([w, k]) => (k > 1 ? `${w} ×${k}` : w));
+    const where = short.length > 3 ? `${short.slice(0, 2).join(' · ')} · +${places.length - said[0][1] - said[1][1]} more` : short.join(' · ');
     let figure = '', unit = '', note = '';
     if (r.monthly && !r.once) { figure = dollars(r.monthly); unit = 'a month'; if (r.total > r.monthly) note = `${dollars(r.total)} so far`; }
     else if (r.once && !r.monthly) figure = dollars(r.once);

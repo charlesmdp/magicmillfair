@@ -140,6 +140,13 @@
     <section class="card" data-tab="sponsors">
       <h2>Sponsors</h2>
       <p class="hint">What a sponsor sends is shown at once. Take down what should not be there: with the money back (a bid, or a place bought for good, in full; of a place held by the month since before places were sold for good, the month that is running) or without — what was kept waits under <i>Refunds</i>, to be given back later if you like. A place held by the month stops being charged either way.</p>
+      <!-- The preview of a fair gone viral: src/app/crowd.js — in the game (?crowd=100: main.js) and on the page of the sponsors (?preview=100: server/pages.js). -->
+      <h3>What it looks like if the game goes viral</h3>
+      <p class="hint">A hundred imaginary sponsors on every place — the panels of the games and their other places, every gondola, every beach hut, the backdrop, every sky village for sale (not the demonstration), and the plaques of the companions —, with the wall of thanks, the Trading Post and the window of the villages full. In the game it is for you alone, in the browser that opens it, where the game knows your key (<code>/admin</code> and your key in its chat): nothing is sold, saved or counted meanwhile, and the same address without <code>?crowd</code> leaves it. The page of the sponsors shows the same hundred, says it is a preview, and is never kept nor listed by search engines.</p>
+      <div class="row wrap">
+        <a class="go" href="/?crowd=100&amp;sky=1" target="_blank" rel="noopener">See the game with 100 imaginary sponsors</a>
+        <a class="ghost" href="/sponsors?preview=100" target="_blank" rel="noopener">…and the page of the sponsors</a>
+      </div>
       <form id="notify-form" class="row" hidden>
         <label>E-mail me each new sponsor at <input id="notify-email" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email"></label>
         <button type="submit" class="small">Save</button>

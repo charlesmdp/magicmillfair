@@ -23,7 +23,8 @@ import { SPONSORS, sponsorId, VILLAGE_PRICES, VILLAGE_LIFE_PRICES } from '../src
 import { cleanLogo, cleanText, cleanUrl, paysOf } from '../server/shop.js';
 import { restMailer, sponsorMail } from '../server/mail.js';
 import { rankSponsors, placeWords } from '../src/app/thanks.js';
-import { describe as describeItem, forLife, publicPrices, PRICES } from '../server/catalog.js';
+import { crowd, crowdPlaces, crowdCount, COMPANIES } from '../src/app/crowd.js';
+import { describe as describeItem, forLife, publicPrices, PRICES, BOARDS as GAMES } from '../server/catalog.js';
 import { visit, localDay } from '../server/routes.js';
 import { cleanTalk, oneSentence, PERSONAS, REPLY_MAX, REPLY_WORDS } from '../server/npc.js';
 import { wardrobeFrom, fitLook, fitKit, fitColor, mayLight, HAT_IDS, FIREWORK, WARDROBE_BITS } from '../server/wardrobe.js';
@@ -1940,6 +1941,19 @@ async function testPage({ port }) {
       robots.status === 200 && /^text\/plain/.test(robots.headers['content-type'] || '') && /^User-agent: \*$/m.test(r) && /^Disallow: \/api\/$/m.test(r) && /^Disallow: \/admin$/m.test(r) && r.includes(`Sitemap: ${here}/sitemap.xml`) && /public, max-age=\d+/.test(robots.headers['cache-control'] || '')
       && map.status === 200 && /^application\/xml/.test(map.headers['content-type'] || '') && m.startsWith('<?xml') && [`${here}/`, `${here}/sponsors`, `${here}/opendata/`].every((u) => m.includes(`<loc>${u}</loc>`)) && !/\/api|\/admin/.test(m),
       [robots.status, robots.headers['content-type'], r, map.status, m.slice(0, 300)]);
+    // the same page with a hundred imaginary sponsors (src/app/crowd.js), for the owner to see a full one: never kept,
+    // never listed, nothing real on it — on Cloudflare written by the Worker itself, outside the cache of the real one
+    const pv = await request(port, '/sponsors?preview=100'), ph = pv.body.toString(), pvHead = await request(port, '/sponsors?preview=100', { method: 'HEAD' });
+    const twenty = (await request(port, '/sponsors?preview=20')).body.toString(), realAfter = await request(port, '/sponsors'), real = realAfter.body.toString();
+    const rowsOf = (h) => (h.match(/<li[ >]/g) || []).length, outs = [...ph.matchAll(/<a\s[^>]*href="(https?:[^"]*)"/g)].map((m) => m[1]), top = rankSponsors(crowd(100).slots, GAMES)[0].name;
+    check('page: /sponsors?preview=100 is the same page with a hundred imaginary sponsors — those the game shows the administrator with ?crowd=100 —, the most generous first; it says at its top that it is a preview; their logos are drawn in the page (nothing fetched), their links lead to sites that cannot exist (.invalid); never kept, never listed (noindex), no script; the real page stays as it was — on Cloudflare, in its cache too',
+      pv.status === 200 && /^text\/html; charset=utf-8$/.test(pv.headers['content-type'] || '') && pv.headers['cache-control'] === 'no-store' && pv.headers['x-robots-tag'] === 'noindex, nofollow' && /default-src 'none'/.test(pv.headers['content-security-policy'] || '')
+      && ph.includes('<meta name="robots" content="noindex, nofollow">') && !ph.includes('rel="canonical"') && /<b>Preview<\/b> — 100 imaginary sponsors/.test(ph) && rowsOf(ph) === 100 && rowsOf(twenty) === 20
+      && ph.indexOf(top.replace(/&/g, '&#38;')) > 0 && ph.indexOf(top.replace(/&/g, '&#38;')) < ph.indexOf('<li class="top2"') && (ph.match(/<svg /g) || []).length >= 85 && !/<img /.test(ph) && !/<script/i.test(ph)
+      && outs.length >= 80 && outs.every((u) => /^https:\/\/[a-z0-9-]+\.invalid\/$/.test(u)) && !ph.includes('Tom &#38; Jerry') && !ph.includes('Sandy Toes')
+      && pvHead.status === 200 && pvHead.body.length === 0 && pvHead.headers['cache-control'] === 'no-store'
+      && realAfter.status === 200 && /Sandy Toes/.test(real) && !/imaginary/.test(real) && realAfter.headers['cache-control'] === 'public, max-age=300',
+      [pv.status, pv.headers['cache-control'], pv.headers['x-robots-tag'], rowsOf(ph), rowsOf(twenty), outs.length, outs.slice(0, 3), top, pvHead.status, realAfter.headers['cache-control'], real.match(/Sandy Toes \w+/g)]);
     // where it is linked from, so that a crawler finds it: the page of the game itself (it runs no game for a crawler); and on Cloudflare these paths reach the Worker
     const game = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), jsonc = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
     const first = JSON.parse(jsonc.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (x, str) => str || '')).assets.run_worker_first;
@@ -2686,6 +2700,20 @@ async function testShopLogic() {
       && p.tarpLife === 69900 && p.villageLife.join() === VILLAGE_LIFE_PRICES.map((v) => v * 100).join() && p.village.length === 10 && refused.length === 3 && refused.every((m) => /Only the Game Pass is sold by the month/.test(m))
       && describeItem('village:orka')?.forHire === false && describeItem('village:eagle-rest')?.forHire === true,
       [ids.filter((id) => !life(id)), monthly, refused, p.tarpLife, p.villageLife]);
+  }
+  {
+    // (the fair gone viral, imagined — src/app/crowd.js: the same hundred sponsors for the game and for the page)
+    const a = crowd(100), b = crowd(100), rows = rankSponsors(a.slots, GAMES), places = crowdPlaces(), names = COMPANIES.map(([n]) => n);
+    const villages = SPONSORS.filter((v) => v.forHire && !v.demo).map((v) => `village:${sponsorId(v)}`), towns = new Set(SPONSORS.map((v) => v.name.toLowerCase()));
+    const sites = a.sponsors.map((x) => x.url).filter(Boolean), plates = Object.keys(a.slots).filter((id) => id.startsWith('plaque:'));
+    check('crowd: a hundred imaginary sponsors, the same each time — every place a sponsor can hold taken (every panel and the other places of the big attractions, the backdrop, every gondola, every beach hut, every village for sale — not the demonstration), and every plaque; the wall ranks the hundred; names and lines fit the smallest sign, none is a village\'s, their sites can never exist (.invalid), their logos are drawn',
+      JSON.stringify(a) === JSON.stringify(b) && a.n === 100 && a.sponsors.length === 100 && new Set(names.map((n) => n.toLowerCase())).size === 100 && rows.length === 100 && rows.every((r, i) => !i || r.total <= rows[i - 1].total)
+      && places.length === places.filter((id) => describeItem(id)).length && places.every((id) => a.slots[id]?.state === 'live') && villages.every((id) => places.includes(id)) && !places.includes('village:orka') && !a.slots['village:orka']
+      && places.filter((id) => id.startsWith('board:')).length === Object.keys(GAMES).length + 22 * 4 && plates.length === 396
+      && COMPANIES.every(([n, l]) => n.length <= 22 && l.length <= 34 && !towns.has(n.toLowerCase())) && sites.length >= 80 && sites.every((u) => /^https:\/\/[a-z0-9-]+\.invalid\/$/.test(u))
+      && Object.values(a.slots).every((x) => !x.logo || a.marks[x.logo] || a.pets[x.logo]) && Object.keys(a.marks).length >= 85
+      && crowd(20).sponsors.length === 20 && rankSponsors(crowd(20).slots, GAMES).length === 20 && ['100', 100, '20'].map(crowdCount).join() === '100,100,20' && ['abc', '0', '-3', '500', undefined].map(crowdCount).join() === '100,100,100,100,100',
+      { rows: rows.length, places: places.length, plates: plates.length, sites: sites.length, marks: Object.keys(a.marks).length, first: rows[0]?.name });
   }
   check('shop logic: text is one short line without markup; links are https and carry no name or password',
     cleanText('  <b>Hello</b>\n\tworld\u0000 ', 20) === 'b Hello /b world' && cleanText('x'.repeat(99), 28).length === 28 && cleanUrl('https://example.com/a?b=1') === 'https://example.com/a?b=1' && ['http://example.com', 'javascript:alert(1)', 'data:text/html,x', 'https://user:pw@example.com', 'https://localhost', 'ftp://example.com', ''].every((u) => cleanUrl(u) === ''), [cleanText('  <b>Hello</b>\n\tworld\u0000 ', 20)]);

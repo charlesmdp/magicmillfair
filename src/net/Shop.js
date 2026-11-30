@@ -20,6 +20,15 @@ async function ask(path, { method = 'GET', body, key } = {}) {
   } catch { return { ok: false, status: 0, body: null }; }
 }
 
+/** What anything that would buy, fill in, approve or count says while the preview of a fair gone viral is on (Shop.preview). */
+export const PREVIEW_SAYS = 'This is a preview: its sponsors are imaginary, and nothing is sold, filled in or counted while it is on.';
+
+/**
+ * Pictures drawn by this browser — the logos of the imaginary sponsors of the preview (ui/CrowdPreview.js) —, by the
+ * address they are shown under: loadImage hands them over as they are, nothing is fetched.
+ */
+export const drawnPictures = new Map();
+
 /** $9.99, $30, $1,999 — from cents. */
 export const price = (cents) => { const d = Math.floor(cents / 100), c = cents % 100, s = String(d); return `$${s.length > 3 ? `${s.slice(0, -3)},${s.slice(-3)}` : s}${c ? `.${String(c).padStart(2, '0')}` : ''}`; };
 
@@ -38,6 +47,12 @@ export class Shop {
     this.pk = ''; // Stripe's publishable key, where the payment form can be shown inside the game
     /** (item, secret) → true once the form is shown inside the game, false when it cannot be (set by the game). */
     this.onEmbed = null;
+    /**
+     * The preview of a fair gone viral (?crowd=100, the administrator's: main.js) — { n, slots, note } — or null. While
+     * it is on, its imaginary sponsors are what every place shows, whatever the server says each time it is asked
+     * again (load), and the shop is shut: nothing is bought, filled in, approved or counted (PREVIEW_SAYS).
+     */
+    this.preview = null;
   }
 
   /** Is the Game Pass theirs (or is everything free, or are they the administrator)? */
@@ -49,7 +64,7 @@ export class Shop {
   /** Not theirs, but lent: 'pass' (the Game Pass gives it) or 'trial' (their free day); null otherwise. */
   lent(item) { return this.has(item) ? null : this.pass && this.hasPass && passGives(item) ? 'pass' : this.trialLeft(item) > 0 ? 'trial' : null; }
 
-  get open() { return !!this.mode; }
+  get open() { return !!this.mode && !this.preview; }
 
   /** Asks the server where things stand. Resolves to this. */
   async load() {
@@ -63,6 +78,13 @@ export class Shop {
       this.pass = res.body.pass && typeof res.body.pass === 'object' ? res.body.pass : null;
       this.trial = res.body.trial && Number.isFinite(res.body.trial.until) ? { item: String(res.body.trial.item || ''), until: res.body.trial.until } : null;
       this.pk = typeof res.body.pk === 'string' && /^pk_(test|live)_/.test(res.body.pk) ? res.body.pk : '';
+    }
+    if (this.preview) {
+      // (the imaginary sponsors on every place they hold — a place they do not, the village dressed as an example,
+      // shows what it shows for everybody, and nothing of it is this visitor's)
+      const real = this.slots;
+      this.slots = { ...this.preview.slots };
+      for (const [id, s] of Object.entries(real)) if (!this.slots[id] && s.state === 'live') { const { mine, paid, draft, manage, life, ...seen } = s; this.slots[id] = seen; }
     }
     return this;
   }
@@ -90,6 +112,7 @@ export class Shop {
    * — a sky village kept for those who have its password: { private: true } (server/villages.js).
    */
   async buy(item, bid, life = false, more = {}) {
+    if (this.preview) return PREVIEW_SAYS;
     // (`gate`: what has to be settled before any payment — an account, for who has none: main.js. Refused: nothing happens.)
     if (this.gate && !(await this.gate(item))) return null;
     if (this.pk && this.onEmbed) {
@@ -108,6 +131,7 @@ export class Shop {
   click(slot) {
     const s = this.slots[slot];
     if (!s || !s.url) return null;
+    if (this.preview) { s.clicks = (s.clicks || 0) + 1; return Promise.resolve(); } // (an imaginary sponsor: counted here, and nowhere else)
     return ask('api/click', { method: 'POST', body: { slot } }).then((res) => { if (res.ok && Number.isInteger(res.body?.clicks)) s.clicks = res.body.clicks; }).catch(() => {});
   }
 
@@ -118,6 +142,7 @@ export class Shop {
    * first; nothing: only asked.
    */
   async villages(what = null) {
+    if (this.preview) what = null; // (in the preview of a fair gone viral nothing is counted: only asked)
     const res = what ? await ask('api/villages/visit', { method: 'POST', body: what }) : await ask('api/villages');
     return res.ok && res.body?.visits && typeof res.body.visits === 'object' ? { visits: res.body.visits, list: Number(res.body.list) || 0, private: Array.isArray(res.body.private) ? res.body.private.filter((id) => typeof id === 'string') : [] } : null;
   }
@@ -145,6 +170,7 @@ export class Shop {
 
   /** Off to Stripe's page where the Game Pass is looked after — stopped, or kept after all. Resolves to an error to show, or the page leaves. */
   async portal(what = '') {
+    if (this.preview) return PREVIEW_SAYS;
     // (`what`: 'room', or a place — the subscription of one's own room, of a place, held by the month since before —
     // rather than the Game Pass)
     const res = await ask('api/portal', { method: 'POST', body: { device: deviceId(), ...(what && { what }) } });
@@ -164,6 +190,7 @@ export class Shop {
    * picture of a site that is no longer the village's). Resolves to null, or to what is wrong.
    */
   async fill(slot, { title, subtitle, url, logo, screen }, key) {
+    if (this.preview) return PREVIEW_SAYS;
     const res = await ask('api/sponsor', { method: 'POST', key, body: { slot, device: deviceId(), title, subtitle, url, ...(logo ? { logo } : { keepLogo: true }), ...(screen && { screen }) } });
     return res.ok ? null : res.body?.error || 'It could not be saved.';
   }
@@ -182,14 +209,15 @@ export class Shop {
 
   /** The administrator fills a place by hand (shown at once). Resolves to null, or to what is wrong. */
   async set(slot, { title, subtitle, url, logo, screen, bg, paid }, key) {
+    if (this.preview) return PREVIEW_SAYS;
     const res = await ask('api/sponsors', { method: 'POST', key, body: { slot, set: { title, subtitle, url, ...(logo && { logo }), ...(screen && { screen }), ...(bg !== undefined && { bg }), ...(paid !== undefined && { paid }) } } });
     return res.ok ? null : res.body?.error || 'It could not be saved.';
   }
 
   /** The administrator: every place, with what awaits approval. */
-  async all(key) { const res = await ask('api/sponsors', { key }); return res.ok ? res.body.slots : null; }
+  async all(key) { if (this.preview) return {}; const res = await ask('api/sponsors', { key }); return res.ok ? res.body.slots : null; } // (in the preview of a fair gone viral: none awaits approval)
   /** The administrator approves (or refuses) what the holder of a place asked to show. */
-  async decide(slot, approve, key) { return (await ask('api/sponsors', { method: 'POST', key, body: { slot, approve } })).ok; }
+  async decide(slot, approve, key) { if (this.preview) return false; return (await ask('api/sponsors', { method: 'POST', key, body: { slot, approve } })).ok; }
 }
 
 /**
@@ -361,6 +389,7 @@ export const ownDraft = (url) => (url ? `${url}&device=${deviceId()}` : null);
  */
 export function loadImage(url, key = '') {
   return new Promise((resolve) => {
+    if (drawnPictures.has(url)) { resolve(drawnPictures.get(url)); return; } // (drawn here: the preview of a fair gone viral)
     if (!url || !/^\/api\/logo\?/.test(url)) { resolve(null); return; }
     const img = new Image(), src = `${BASE}${url.slice(1)}`;
     let made = '';

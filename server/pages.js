@@ -15,9 +15,16 @@
 // a visitor: liveSlots in shop.js) — the panels of the games, the backdrop, the gondolas, the beach huts, the sky
 // villages; not the plaques of the companions (they are for pets, by people). Nothing a sponsor wrote is trusted:
 // every word is escaped, and the page runs no script at all.
+//
+// The same page with imaginary sponsors — a hundred made-up companies on every place (src/app/crowd.js: the very ones
+// the game shows the administrator with ?crowd=100) — is /sponsors?preview=100: for the owner to see a full one.
+// Nothing of the store is read for it; it is never kept (no-store — on Cloudflare the Worker writes it itself and
+// keeps it out of the cache of the real one) nor listed by search engines (noindex), says at its top that nothing on
+// it is real, and its links lead nowhere (their sites end in .invalid, a name kept for what can never exist).
 import { liveSlots } from './shop.js';
 import { BOARDS as GAME_NAMES } from './catalog.js';
 import { rankSponsors } from '../src/app/thanks.js';
+import { crowd, crowdCount, markSvg } from '../src/app/crowd.js';
 
 /** The paths answered here (the hosts send them to route(); wrangler.jsonc names them in `run_worker_first`). */
 export const PUBLIC_PAGES = ['/sponsors', '/robots.txt', '/sitemap.xml'];
@@ -41,15 +48,17 @@ function initials(name) {
 
 /**
  * The page of the sponsors. `rows`: what rankSponsors() gives (the most generous first); `site`: the address of the
- * site ('' when it is not known: the page then names nothing by its whole address).
+ * site ('' when it is not known: the page then names nothing by its whole address). `preview`: { n, marks } — the page
+ * with imaginary sponsors (crowdPage): their logos are `marks` (src/app/crowd.js), written in SVG.
  */
-export function sponsorsHtml(rows, site = '') {
-  const n = rows.length, title = 'The sponsors of Atomic Oasis';
+export function sponsorsHtml(rows, site = '', preview = null) {
+  const n = rows.length, title = preview ? 'Preview: the sponsors of Atomic Oasis' : 'The sponsors of Atomic Oasis';
   const line = n ? `${n === 1 ? 'One company keeps' : `${n} companies keep`} Atomic Oasis, a 3D fair at the end of the world, free to play for everybody. A link to each of their sites.` : 'Atomic Oasis, a 3D fair at the end of the world, is free to play for everybody. Its sponsors keep it that way.';
   const item = (r, i) => {
-    const mark = r.logo
-      ? `<span class="mark"><img src="${esc(r.logo)}" alt="" width="56" height="56" loading="lazy" decoding="async"></span>`
-      : (() => { const m = initials(r.name); return `<span class="mark mono" style="background:hsl(${m.hue} 52% 40%)" aria-hidden="true">${esc(m.letters)}</span>`; })();
+    const drawn = preview && r.logo ? preview.marks[r.logo] : null;
+    const mark = drawn ? `<span class="mark drawn">${markSvg(drawn, 56)}</span>`
+      : r.logo && !preview ? `<span class="mark"><img src="${esc(r.logo)}" alt="" width="56" height="56" loading="lazy" decoding="async"></span>`
+        : (() => { const m = initials(r.name); return `<span class="mark mono" style="background:hsl(${m.hue} 52% 40%)" aria-hidden="true">${esc(m.letters)}</span>`; })();
     const name = r.url ? `<a class="name" href="${esc(r.url)}" rel="sponsored noopener" target="_blank">${esc(r.name)}</a>` : `<span class="name">${esc(r.name)}</span>`;
     const meta = [r.where, r.site].filter(Boolean).map(esc).join(' · ');
     return `<li${i < 3 ? ` class="top${i + 1}"` : ''}><span class="rank" aria-hidden="true">${i + 1}</span>${mark}<div class="who">${name}${r.tagline ? `<p class="line">${esc(r.tagline)}</p>` : ''}${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
@@ -63,8 +72,8 @@ export function sponsorsHtml(rows, site = '') {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${esc(line)}">
-${site ? `<link rel="canonical" href="${esc(site)}/sponsors">
+${preview ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<meta name="description" content="${esc(line)}">
+${site && !preview ? `<link rel="canonical" href="${esc(site)}/sponsors">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Atomic Oasis">
 <meta property="og:title" content="${title}">
@@ -96,6 +105,13 @@ a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-ra
 .mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: #fbf7ec; }
 .mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mark.mono { color: #fff; font: 800 20px/1 system-ui, sans-serif; letter-spacing: 0.02em; }
+.mark.drawn { background: none; }
+.mark.drawn svg { display: block; width: 100%; height: 100%; }
+.preview { margin: 0; padding: 12px 16px 12px 22px; position: relative; background: #2a2208; color: #fbe7a9; font-size: 14px; border-bottom: 1px solid rgba(242, 193, 78, 0.6); }
+.preview::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: repeating-linear-gradient(-45deg, #f2c14e 0 7px, #1b1405 7px 14px); }
+.preview p { max-width: 760px; margin: 0 auto; }
+.preview b { color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+.preview a { color: var(--gold); }
 .name { font-size: 18px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
 a.name { text-decoration-color: rgba(242, 193, 78, 0.65); text-underline-offset: 3px; }
 a.name:hover { color: var(--gold); }
@@ -116,7 +132,8 @@ footer a { color: var(--gold); }
 </style>
 </head>
 <body>
-<div class="awning" aria-hidden="true"></div>
+${preview ? `<div class="preview" role="note"><p><b>Preview</b> — ${preview.n} imaginary sponsors, made up to show this page full, as if the game had gone viral. None of them exists, their links lead nowhere, nothing here is sold, and search engines are told to leave this page alone. <a href="/sponsors">The real page of the sponsors</a>.</p></div>
+` : ''}<div class="awning" aria-hidden="true"></div>
 <main>
 <header>
 <h1>Thanks to them, <em>Atomic Oasis</em> is free</h1>
@@ -129,7 +146,7 @@ ${list}
 <p>In the game, walk to the Trading Post at the foot of the pier: the panel of a game goes to the highest bid; a gondola of the big wheel, a beach hut and more are bought once and kept for good. Every sponsor is listed on this page, with a link to their site.</p>
 </section>
 <footer>
-<p>These are paid links: every company on this page pays for its place at the fair.</p>
+<p>${preview ? 'In the real page, these are paid links: every company on it pays for its place at the fair. Here, none of them exists.' : 'These are paid links: every company on this page pays for its place at the fair.'}</p>
 <p><a href="/">Atomic Oasis</a> · <a href="/opendata/">The game in figures</a></p>
 </footer>
 </main>
@@ -153,6 +170,27 @@ ${['/', '/sponsors', '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc
 </urlset>
 `;
 
+// (no script runs on the page of the sponsors, and nothing but the fair's own pictures is loaded; it may not be framed.
+// The sites it links to are told the visit came from the fair — the address of the site, never the page)
+const PAGE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff', 'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
+};
+
+/**
+ * The page of the sponsors with `asked` imaginary sponsors (/sponsors?preview=100: crowdCount — from 1 to 100) — the very
+ * ones the game shows the administrator with ?crowd=100 (src/app/crowd.js). Nothing is read for it, and it is kept by
+ * nobody (no-store) nor listed by any search engine (noindex): the Worker answers it itself (cloudflare/worker.js).
+ */
+export function crowdPage(asked, site = '') {
+  const made = crowd(crowdCount(asked));
+  return {
+    status: 200, bytes: bytes(sponsorsHtml(rankSponsors(made.slots, GAME_NAMES), site, { n: made.n, marks: made.marks })),
+    headers: { ...PAGE_HEADERS, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+  };
+}
+
 /** Answers the pages above; returns nothing for any other path. */
 export async function pagesRoute(req, ctx) {
   if (!PUBLIC_PAGES.includes(req.path)) return null;
@@ -164,15 +202,7 @@ export async function pagesRoute(req, ctx) {
     if (!site) return { status: 404, body: { error: 'Not found.' }, headers: {} };
     return { status: 200, bytes: bytes(sitemapXml(site)), headers: { ...plain, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
   }
+  if (req.query?.has('preview')) return crowdPage(req.query.get('preview'), site); // (imaginary sponsors: see crowdPage)
   const rows = rankSponsors(await liveSlots(ctx), GAME_NAMES);
-  return {
-    status: 200, bytes: bytes(sponsorsHtml(rows, site)),
-    headers: {
-      ...plain, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}`,
-      // (no script runs here, and nothing but the fair's own pictures is loaded; the page may not be framed. The
-      // sites it links to are told the visit came from the fair — the address of the site, never the page)
-      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-      'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
-    },
-  };
+  return { status: 200, bytes: bytes(sponsorsHtml(rows, site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}` } };
 }

@@ -66,3 +66,13 @@ export function cleanRelease(given, base = RELEASE) {
  * and on a development page (see main.js): for everybody else the switch `sky` above decides.
  */
 export const skyAsked = () => typeof location !== 'undefined' && /[?&]sky=1\b/.test(location.search);
+
+/**
+ * The preview of a fair gone viral (app/crowd.js): how many imaginary sponsors are asked for — `?crowd=100` in the
+ * address of the game, `?preview=100` in that of the page of the sponsors —, from 1 to CROWD_MAX; anything else
+ * (nothing, a word) is CROWD_MAX.
+ */
+export const CROWD_MAX = 100;
+export const crowdCount = (asked) => { const n = Math.floor(Number(asked)); return n >= 1 ? Math.min(CROWD_MAX, n) : CROWD_MAX; };
+/** Does the address of the game ask for that preview (`?crowd`, `?crowd=100`)? How many sponsors — 0: it does not. Granted to the administrator only (main.js). */
+export const crowdAsked = () => { const m = typeof location !== 'undefined' && /[?&]crowd(?:=([^&#]*))?(?:[&#]|$)/.exec(location.search); return m ? crowdCount(m[1]) : 0; };

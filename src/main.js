@@ -46,7 +46,7 @@ import { RemoteAvatars } from './net/RemoteAvatars.js';
 import { Benchmark } from './app/Benchmark.js';
 import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/layout.js';
 import { VILLAGE_PERKS, SPONSORS, VILLAGE_LIFE_PRICES, money } from './world/layout/sponsors.js';
-import { FEATURES, SKY_STAGES, skyAsked } from './app/config.js';
+import { FEATURES, SKY_STAGES, skyAsked, crowdAsked, CROWD_MAX } from './app/config.js';
 import { Updates } from './app/Updates.js';
 import { PASS_LINES, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
 import { Soundscape } from './audio/Soundscape.js';
@@ -1172,7 +1172,7 @@ async function boot() {
     villagesView.open({
       sections: [{ title: 'Yours', cards: of(['mine']) }, { title: 'For sale', cards: of(['sale']) }, { title: 'Taken', cards: of(['sold', 'demo', 'taken']) }],
       count: { sale: of(['sale']).length, of: cards.length, list: villageCounts.list },
-      note: shop.open ? '' : 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. Each is a place online to gather your whole team: open to anybody, or private, behind a password at its gate. They are not for sale just yet: looking is free.',
+      note: shop.preview?.note || (shop.open ? '' : 'Others invented pay-per-view. We invented pay FOR view: fifty mountain tops, one of each — the higher, the dearer. Each is a place online to gather your whole team: open to anybody, or private, behind a password at its gate. They are not for sale just yet: looking is free.'),
     });
     audio.play('pick');
     shop.villages({ list: true }).then(counted);
@@ -1362,7 +1362,44 @@ async function boot() {
   };
   let pending = {}; // the administrator: every place as the server keeps it (drafts included)
   /** Opens the site of the sponsor of the place `id` — from its place, the Trading Post or the wall of thanks: counted for the sponsor. */
-  const visitSponsor = (id, url) => { if (!url) return; shop.click(id)?.then(() => applySponsors()); window.open(url, '_blank', 'noopener,noreferrer'); }; // (…and the count on its panel follows)
+  const visitSponsor = (id, url) => {
+    if (!url) return;
+    shop.click(id)?.then(() => applySponsors()); // (…and the count on its panel follows)
+    // (an imaginary sponsor of the preview below: its site leads nowhere — app/crowd.js)
+    if (shop.preview?.slots[id]) { hud.note(`${siteWords(url)} would open in a new tab now, and the click is counted for its sponsor — an imaginary one: this is a preview.`, 6500); return; }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  // ---------- a preview of the fair gone viral (?crowd=100): the administrator's alone, in this browser alone
+  // A hundred imaginary sponsors (app/crowd.js; their logos drawn here: ui/CrowdPreview.js, loaded then and only then)
+  // on every place — the panels of the games and their other places, the gondolas, the beach huts, the backdrop, the
+  // sky villages for sale, the plaques —, and the wall of thanks, the Trading Post and the window of the villages that
+  // list them. A banner says so. The shop is shut meanwhile — nothing is bought, filled in, approved or counted
+  // (net/Shop.js: preview) — and the shop asked again keeps them. The same address without ?crowd: the fair as it is.
+  const CROWD = crowdAsked();
+  const crowdWords = (n) => `Preview: ${n} imaginary sponsor${n === 1 ? '' : 's'}, in this browser only — nothing is sold here`;
+  let crowdRun = Promise.resolve(), crowdTold = false;
+  /** The preview with `n` imaginary sponsors — 0: none, it ends. One change at a time. */
+  const crowdOn = (n) => (crowdRun = crowdRun.then(async () => {
+    if (n ? shop.preview?.n === n : !shop.preview) return;
+    shop.preview = n ? await (await import('./ui/CrowdPreview.js')).crowdPreview(n) : null;
+    if (shop.preview) shop.preview.note = `${crowdWords(n)}. Every place is held by somebody made up, to show the fair full; the same address without ?crowd shows it as it is.`;
+    const leave = new URL(location.href);
+    leave.searchParams.delete('crowd');
+    hud.setPreview(shop.preview ? crowdWords(n) : '', leave.pathname + leave.search);
+    pending = who.admin && !shop.preview ? (await shop.all(who.key)) || {} : {};
+    await refreshShop();
+  }).catch((err) => console.error('[crowd]', err)));
+  /**
+   * The address asks for the preview, from a browser that is not the administrator's: said once — and only once they
+   * have stepped in (a word said at the gate is covered by the words of the arrival). → true when it has just been said.
+   */
+  const crowdRefused = () => {
+    if (!CROWD || crowdTold || who.admin || who.masked || !input.enabled) return false;
+    crowdTold = true;
+    hud.note('This address shows imaginary sponsors to the administrator alone: type /admin and your key in the chat, and they come.', 9000);
+    return true;
+  };
+  app.crowd = (n = CROWD_MAX) => crowdOn(n); // (the tools: the preview on their pages, where `app` can be reached)
   // A sponsor's form fills itself from the sponsor's own site: the address of the site is its first step — optional
   // — with a button. The fair reads what the site says of itself (the server goes there: server/peek.js) — its name,
   // its line, its icon — and the form is filled with it: every field still theirs to change, each saying in a word
@@ -1844,8 +1881,8 @@ async function boot() {
       extras.push({ title: 'A plaque for a companion', text: `For your companion — here with you, or missed. ${plaques.count} brass plates round the golden dog${more ? ` and ${more} more on the wall of the companions round it` : ''}, ${taken} of them taken${shop.open ? ` · ${price(shop.prices.plaque)}, once` : ''}. They are chosen on the spot: swim north along the cliffs to the Golden Cove, then climb.`, act: null });
     }
     // (every sponsor is also on a page of the site, with a link to their site — one that search engines read: server/pages.js)
-    extras.push({ title: 'On the web, too', text: 'Every sponsor of the fair is listed on its public page of sponsors, with a link to their site: a plain web page that anybody can open, and search engines read.', act: { label: 'See the page', run: () => window.open(SPONSORS_PAGE, '_blank', 'noopener') } });
-    sponsorsView.open({ cards, wheel: { cards: cars, of: gondolas.length }, beach: { cards: huts, of: hutList.length }, extras, note: shop.open ? '' : 'The shop is not open yet: sponsoring starts soon. Meanwhile, here is every game and who sponsors it.' });
+    extras.push({ title: 'On the web, too', text: 'Every sponsor of the fair is listed on its public page of sponsors, with a link to their site: a plain web page that anybody can open, and search engines read.', act: { label: 'See the page', run: () => window.open(shop.preview ? `${SPONSORS_PAGE}?preview=${shop.preview.n}` : SPONSORS_PAGE, '_blank', 'noopener') } }); // (in the preview: the page with the same imaginary sponsors)
+    sponsorsView.open({ cards, wheel: { cards: cars, of: gondolas.length }, beach: { cards: huts, of: hutList.length }, extras, note: shop.preview?.note || (shop.open ? '' : 'The shop is not open yet: sponsoring starts soon. Meanwhile, here is every game and who sponsors it.') });
     audio.play('pick');
   };
   sponsorsView.on('close', () => { document.getElementById('view')?.focus({ preventScroll: true }); });
@@ -1853,7 +1890,7 @@ async function boot() {
     const ads = world.games.notices.ads;
     return near(p, [ads.x, ads.z], ads.reach) ? { label: 'The games and their sponsors', run: openTrading } : null;
   });
-  Object.assign(app, { sponsorsView, openTrading, openThanks });
+  Object.assign(app, { sponsorsView, openTrading, openThanks, visitSponsor });
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
@@ -2723,6 +2760,7 @@ async function boot() {
     if (loud) hud.note(said, 7000);
     hud.setFreeCamera(mayFly());
     showEmotes();
+    if (CROWD) { if (who.admin) crowdOn(CROWD); else { crowdOn(0); crowdRefused(); } } // (the preview of a fair gone viral: the administrator's alone)
     app.onAdmin?.(who.admin ? key : '');
   };
   // (the key in the address — #admin=… — is read when the page opens, and again whenever it is typed after
@@ -2755,6 +2793,7 @@ async function boot() {
       showEmotes();
       app.onAdmin?.('');
       hud.setVisitorView(true);
+      crowdOn(0); // (no imaginary sponsors for a visitor: they come back with the administrator)
       hud.note('You now see the game as a visitor does. The yellow pill, top left, brings the administrator back.', 7000);
     } else {
       const key = who.masked || store.get('mmf.admin') || '';
@@ -3159,8 +3198,9 @@ async function boot() {
   startPresence();
   canvas.focus();
   setTimeout(() => hud.note(touch ? 'Drag on the left to walk, on the right to look around' : 'Drag the mouse to look around · double-click to capture it', 5200), returning ? 6200 : 2600);
-  // (…then what there is to look for: the relics of the world before — said to whoever still has some to find)
-  setTimeout(() => app.relicsHello?.(), (returning ? 6200 : 2600) + 7000);
+  // (…then what there is to look for: the relics of the world before — said to whoever still has some to find; or,
+  // to who asked for the preview of a fair gone viral and is not the administrator, that it is not for them)
+  setTimeout(() => { if (!crowdRefused()) app.relicsHello?.(); }, (returning ? 6200 : 2600) + 7000);
 }
 
 boot().catch((err) => {
