@@ -98,6 +98,9 @@ try {
   await ada.shown('.villages.on');
   const pick = await ada.page.evaluate(() => { const c = document.querySelector('.villages .vl-card.is-sale'); const b = [...c.querySelectorAll('button')].find((x) => x.textContent.startsWith('Buy it')); b.click(); return c.dataset.id; });
   const item = `village:${pick}`, name = await ada.page.evaluate((id) => window.__mmf.sky.find(id).name, pick);
+  // (the card that sells it comes first, as for every place of a sponsor: its button leads to the form)
+  await ada.page.waitForSelector('.pitch.on:not(.arming)', { timeout: 10000 });
+  await ada.page.click('.pitch .yes');
   await ada.shown('.chooser.on .list.fields');
   await fill(ada, 'Its name', 'Acme Robots');
   await fill(ada, 'A line under it', 'Friendly machines, since 1999');
