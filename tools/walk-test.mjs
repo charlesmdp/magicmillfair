@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { replay, agrees } from '../server/replay.js';
+import { JETPACK_CLIMB } from '../src/app/pitches.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -1380,9 +1381,127 @@ try {
       a.equip('jetpack', true); out.back = { tank: p.tank, every: p.jetEvery, can: p.canFly(p.pos) };
       return out;
     });
-    check('the two jetpacks: the one that is on is chosen (or none); the light one lifts three metres or so and lights again only fifteen seconds later, the real one whenever one likes',
+    // (…and what the offer of the Jetpack says of it is true: about 12 m, over three times as high as the Lite — JETPACK_CLIMB)
+    check('the two jetpacks: the one that is on is chosen (or none); the light one lifts three metres or so and lights again only fifteen seconds later, the real one whenever one likes — and climbs about 12 m, over three times as high, as its offer says',
       jets.real.lit && jets.real2.lit && jets.real.every === 0 && jets.real.rise > 9 && jets.lite.lit && Math.abs(jets.lite.tank - 0.3) < 0.01 && jets.lite.every === 15 && jets.lite.rise > 2.4 && jets.lite.rise < 4.3
+      && Math.abs(jets.real.rise - JETPACK_CLIMB.metres) < 0.75 && jets.real.rise > JETPACK_CLIMB.times * jets.lite.rise
       && !jets.lite2.lit && jets.lite2.wait > 10 && jets.lite2.rise < 1.3 && jets.lite3.lit && jets.none === false && jets.back.every === 0 && Math.abs(jets.back.tank - 1.5) < 0.01 && jets.back.can, JSON.stringify(jets));
+  }
+
+  // --- what is offered for money, as a visitor meets it: a place for a sponsor opens with a card that sells it — its
+  // button leads to the form of what the place will show —; the Jetpack Lite out of breath offers the Jetpack. (Nothing
+  // is sold here: the shop is opened in the page, as the game opens it when the server says so, and closed again after.)
+  {
+    const prompts = () => page.evaluate(() => [...document.querySelectorAll('.prompt.on span')].map((e) => e.textContent));
+    const card = () => page.evaluate(() => {
+      const b = document.querySelector('.pitch.on');
+      return b && { kind: b.dataset.kind, eyebrow: b.querySelector('.eyebrow').textContent, title: b.querySelector('h2').textContent, perks: [...b.querySelectorAll('.perks li b')].map((e) => e.textContent), tag: b.querySelector('.cost').textContent, fine: b.querySelector('.fine').textContent, yes: b.querySelector('.yes').textContent, picture: !!b.querySelector('.art canvas') };
+    });
+    const form = () => page.evaluate(() => { const c = document.querySelector('.chooser.on'); return c?.querySelector('.fields') ? { title: c.querySelector('h2').textContent, lead: c.querySelector('.lead').textContent, fields: c.querySelectorAll('.fields input').length, save: c.querySelector('.fields .save').textContent } : null; });
+    const take = async () => { await page.waitForSelector('.pitch.on:not(.arming)', { timeout: 10000 }); await page.click('.pitch .yes'); await page.waitForSelector('.chooser.on .fields', { timeout: 10000 }); };
+    const shut = async () => { await page.keyboard.press('Escape'); await frames(3); return page.evaluate(() => !document.querySelector('.pitch.on, .chooser.on')); };
+    await page.evaluate(() => { window.__mmf.shop.mode = 'test'; });
+    // a beach hut, on the sand in front of it: its card, its button, the form
+    await page.evaluate(() => { const m = window.__mmf, s = m.world.pier.hutSpots[4]; m.player.teleport(s.x - Math.sin(s.yaw) * 2.1, s.z - Math.cos(s.yaw) * 2.1, s.yaw); });
+    await frames(8);
+    const atHut = await prompts();
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('.pitch.on', { timeout: 10000 });
+    const hut = await card();
+    await page.screenshot({ path: path.join(OUT, 'offers-hut.png') });
+    await take();
+    const hutForm = await form();
+    const hutShut = await shut();
+    // …and on a phone the card holds in the screen, its button in sight, without its picture
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frames(4);
+    await page.evaluate(() => { window.__mmf.sponsorPitch('hut', { price: '$99.50', n: 5, of: 26 }); });
+    await page.waitForSelector('.pitch.on:not(.arming)', { timeout: 10000 });
+    const phone = await page.evaluate(() => {
+      const sheet = document.querySelector('.pitch .sheet'), s = sheet.getBoundingClientRect(), y = document.querySelector('.pitch .yes').getBoundingClientRect();
+      return { inside: s.left >= 0 && s.right <= innerWidth && s.top >= 0 && s.bottom <= innerHeight, yes: y.top >= 0 && y.bottom <= innerHeight, wide: sheet.scrollWidth <= sheet.clientWidth, art: getComputedStyle(document.querySelector('.pitch .art')).display };
+    });
+    await page.screenshot({ path: path.join(OUT, 'offers-phone.png') });
+    await shut();
+    await page.setViewportSize({ width: 960, height: 540 });
+    await frames(4);
+    check('a place for a sponsor opens with a card that sells it — a beach hut, on the sand by it: LIFETIME, a backlink, what it shows, its price paid once, the small print (its link marked "sponsored", no ranking promised), a picture —; its button leads to the form of what it will show, in a few words now, then the payment; on a phone the card holds in the screen, its button in sight',
+      atHut.includes('Buy beach hut 5 for good · $99.50, once') && hut?.kind === 'sponsor' && hut.eyebrow === 'Beach hut 5 · for sale' && hut.perks.length === 6 && hut.perks[0] === 'LIFETIME' && hut.perks.includes('BACKLINK FROM A VIRAL GAME')
+      && hut.tag === '$99.50 · paid once · yours for good' && /marked "sponsored"/.test(hut.fine) && /not a promise of any ranking/.test(hut.fine) && /Test mode/.test(hut.fine) && hut.yes === 'Make it mine · $99.50' && hut.picture
+      && hutForm?.title === 'Buy beach hut 5' && hutForm.fields === 4 && hutForm.lead.length < 260 && /^What should it show\?/.test(hutForm.lead) && hutForm.save === 'Go to payment · $99.50, once' && hutShut
+      && phone.inside && phone.yes && phone.wide && phone.art === 'none', JSON.stringify({ atHut, hut, hutForm, phone }));
+    // the panel of a game: an auction — "Not now" leaves it; its button leads to the form, the bid with it
+    await page.evaluate(() => { const m = window.__mmf, s = m.world.sponsorSlots.find((q) => q.id === 'board:shoot'); m.player.teleport(s.x, s.z, 0); });
+    await frames(8);
+    const atBoard = await prompts();
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('.pitch.on:not(.arming)', { timeout: 10000 });
+    const board = await card();
+    await page.click('.pitch .no');
+    await frames(3);
+    const left = await page.evaluate(() => !document.querySelector('.pitch.on, .chooser.on'));
+    await page.keyboard.press('KeyE');
+    await take();
+    const bidForm = await form();
+    const boardShut = await shut();
+    check('the panel of a game has its card too, an auction — never "lifetime": the first bid, refunded in full when outbid —; "Not now" leaves it, and nothing opens after it; its button leads to the form, the bid with it',
+      atBoard.includes('Sponsor this game · from $1') && board?.eyebrow === 'Sponsor Bullseye Alley · an auction' && board.title === 'Your name over the scores of Bullseye Alley' && !board.perks.includes('LIFETIME') && !/lifetime|for good/i.test(`${board.tag} ${board.fine} ${board.perks.join(' ')}`)
+      && board.perks.includes('NO RISK') && /refunded in full, automatically/.test(board.fine) && board.tag === 'The first bid: $1 · the highest bid holds it' && board.yes === 'Place my bid · from $1' && left
+      && bidForm?.title === 'Sponsor Bullseye Alley' && bidForm.fields === 5 && /refunded in full/.test(bidForm.lead) && bidForm.save === 'Go to payment' && boardShut, JSON.stringify({ atBoard, board, left, bidForm }));
+    // a sky village, from the window of the villages: its card, its button, the form
+    await page.evaluate(() => window.__mmf.chooseVillage());
+    await page.waitForSelector('.villages.on .vl-card .tp-go', { timeout: 20000 });
+    const chosen = await page.evaluate(() => { const b = document.querySelector('.villages .vl-card .tp-go'); b.click(); return { name: b.closest('.vl-card').querySelector('h3').textContent, label: b.textContent }; });
+    await page.waitForSelector('.pitch.on', { timeout: 10000 });
+    const village = await card();
+    await page.screenshot({ path: path.join(OUT, 'offers-village.png') });
+    await take();
+    const villageForm = await form();
+    const villageShut = await shut();
+    check('a sky village for sale, bought from the window of the villages: its card — one of fifty, the name of its buyer on the map, a place online for a team, private if they like, for good — and its button leads to the form',
+      /^Buy it · \$\d+$/.test(chosen.label) && village?.eyebrow === `${chosen.name} · a village in the sky · 1 of 50` && village.perks.join() === 'ONLY 50 EXIST,YOUR NAME ON THE MAP,A PLACE ONLINE FOR YOUR TEAM,PRIVATE IF YOU LIKE,LIFETIME,BACKLINK FROM A VIRAL GAME'
+      && village.tag === `${chosen.label.split('· ')[1]} · paid once · yours for good` && villageForm?.title === `Buy ${chosen.name} · ${chosen.label.split('· ')[1]}` && villageForm.fields === 4 && villageShut, JSON.stringify({ chosen, village, villageForm }));
+    // the Jetpack Lite out of breath: the note says only that; the Jetpack is offered on its own, at the bottom of the
+    // screen — its button opens the payment at once (here it only says which: nothing is sold) —, then not again for
+    // five minutes; never to who has the Jetpack, never while a window is open, never while the shop is closed
+    await place(-40, 6, 90);
+    await frames(4);
+    const jet = await page.evaluate(async () => {
+      const a = window.__mmf, { player: p, input, shop } = a, dt = 1 / 60, out = {};
+      const frames = (n) => new Promise((res) => { const t = a.frames + n, tick = () => (a.frames >= t ? res() : requestAnimationFrame(tick)); tick(); });
+      const bar = () => { const b = document.querySelector('.offer-bar.on'); return b && { text: b.querySelector('.offer-text').textContent, yes: b.querySelector('.offer-yes').textContent, no: b.querySelector('.offer-no').textContent, gold: b.classList.contains('buy'), low: b.classList.contains('low') }; };
+      // (a jump and the jetpack at once, twice: the second finds the light one out of breath — the game sees it at its next frame)
+      const flight = () => { input.move.x = 0; input.move.y = 0; input.jump = true; p.update(dt, 0, true); input.jump = false; p.update(dt, 0, true); input.jump = true; p.update(dt, 0, true); input.jump = false; for (let k = 0; k < 900 && !p.grounded; k++) p.update(dt, 0, true); };
+      const tired = async () => { a.hud.offer(null); p.jetCool = 0; a.toldWait = -99; flight(); flight(); await frames(4); return { note: document.querySelector('.hud .note').textContent, bar: bar() }; };
+      const buy = shop.buy;
+      shop.buy = async (...args) => { out.bought = args; return null; };
+      shop.owned = new Set(['jetlite']);
+      localStorage.removeItem('mmf.jetoffer');
+      a.equip('jetlite', true);
+      out.first = await tired();
+      document.querySelector('.offer-bar.on .offer-yes')?.click();
+      await frames(2);
+      out.paying = document.querySelector('.hud .note').textContent;
+      out.again = await tired();
+      localStorage.removeItem('mmf.jetoffer');
+      a.openShop();
+      out.window = await tired();
+      a.shopView.close();
+      shop.owned = new Set(['jetlite', 'jetpack']);
+      localStorage.setItem('mmf.jet', 'jetlite');
+      a.equip('jetlite', true);
+      out.owned = await tired();
+      shop.owned = new Set();
+      shop.mode = null;
+      out.closed = await tired();
+      shop.buy = buy;
+      a.equip('jetpack', true);
+      return out;
+    });
+    check('the Jetpack Lite out of breath: the note says only how long it still needs; the Jetpack is offered on its own at the bottom of the screen — about 12 m, over three times as high, yours for good —, a gold button with its price that opens its payment at once, and "Not now"; not again within five minutes, never over a window, never to who has it, never while nothing is sold',
+      /^The Jetpack Lite is getting its breath back: \d+ s\.$/.test(jet.first.note) && jet.first.bar?.low && jet.first.bar.gold && /^Out of breath\? The Jetpack never is/.test(jet.first.bar.text) && /about 12 m — over three times as high as the Lite/.test(jet.first.bar.text)
+      && jet.first.bar.yes === 'Get the Jetpack · $30' && jet.first.bar.no === 'Not now' && jet.bought?.[0] === 'jetpack' && !jet.bought[1] && !jet.bought[2] && /Opening the payment page/.test(jet.paying)
+      && /breath back/.test(jet.again.note) && !jet.again.bar && !jet.window.bar && /breath back/.test(jet.owned.note) && !jet.owned.bar && /breath back/.test(jet.closed.note) && !jet.closed.bar, JSON.stringify(jet));
   }
 
   // --- the big red button at the top of the island: a show far out at sea, then a quarter of an hour of patience

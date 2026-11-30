@@ -84,6 +84,15 @@ try {
   const prompts = () => page.evaluate(() => [...document.querySelectorAll('.prompt.on span')].map((e) => e.textContent));
   const card = (id) => page.evaluate((id) => { const c = document.querySelector(`.shop .card[data-item="${id}"]`); return c ? { tag: c.querySelector('.price').textContent, cls: c.className, name: c.querySelector('.foot b').textContent, picture: !!c.querySelector('canvas') } : null; }, id);
   const pick = async (id) => { await page.evaluate((id) => document.querySelector(`.shop .card[data-item="${id}"]`).click(), id); return page.evaluate(() => ({ title: document.querySelector('.shop .detail h3').textContent, acts: [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent), fine: document.querySelector('.shop .detail .fine').textContent })); };
+  // (a place for a sponsor opens with a card that sells it: what it says — then its button, which leads to the form of what the place will show)
+  const throughCard = async (shot = '') => {
+    await page.waitForSelector('.pitch.on:not(.arming)', { timeout: 20000 });
+    const said = await page.evaluate(() => { const b = document.querySelector('.pitch'); return { kind: b.dataset.kind, eyebrow: b.querySelector('.eyebrow').textContent, title: b.querySelector('h2').textContent, perks: [...b.querySelectorAll('.perks li b')].map((e) => e.textContent), tag: b.querySelector('.cost').textContent, fine: b.querySelector('.fine').textContent, yes: b.querySelector('.yes').textContent }; });
+    if (shot) await page.screenshot({ path: path.join(ROOT, `tools/preview/${shot}.png`) });
+    await page.click('.pitch .yes');
+    await page.waitForSelector('.chooser.on .fields', { timeout: 20000 });
+    return said;
+  };
 
   // ---- a visitor: the item shop — everything that is sold, with its price; a hat is bought
   await enter();
@@ -158,13 +167,29 @@ try {
   const closed = await page.evaluate(() => !document.querySelector('.shop').classList.contains('on'));
   check('back from the payment page the hat is theirs and on their head; it comes off and goes back on in the shop; the others are still for sale', hook === 200 && got.acts.join() === 'Take it off' && crown2.tag === 'Equipped' && cowboy.tag === '$9.99' && off.hat === 0 && off.tag === 'Owned' && !/paid/.test(off.url) && closed, JSON.stringify({ got, crown2, cowboy, off, closed }));
   check('the light jetpack is on as soon as it is theirs, with its small tank (a third of a second of thrust) — and the relay is told that something new is theirs', tank.lite && !tank.full && tank.canFly && Math.abs(tank.tank - 0.3) < 0.01 && tank.tag === 'Equipped' && toldRelay === 1, JSON.stringify({ ...tank, toldRelay }));
+  // ---- the light jetpack out of breath: the Jetpack is offered at the bottom of the screen, and its button opens its payment
+  const breath = await page.evaluate(async () => {
+    const a = window.__mmf, { player: p, input } = a, dt = 1 / 60;
+    const flight = () => { input.move.x = 0; input.move.y = 0; input.jump = true; p.update(dt, 0, true); input.jump = false; p.update(dt, 0, true); input.jump = true; p.update(dt, 0, true); input.jump = false; for (let k = 0; k < 900 && !p.grounded; k++) p.update(dt, 0, true); };
+    p.jetCool = 0; flight(); flight(); // (the second finds it out of breath)
+    for (let k = 0; k < 120 && !document.querySelector('.offer-bar.on'); k++) await new Promise((r) => requestAnimationFrame(r));
+    const b = document.querySelector('.offer-bar.on');
+    return { note: document.querySelector('.hud .note').textContent, text: b?.querySelector('.offer-text').textContent || '', yes: b?.querySelector('.offer-yes').textContent || '' };
+  });
+  asked.length = 0;
+  await Promise.all([page.waitForURL('https://checkout.stripe.test/**', { timeout: 20000 }), page.click('.offer-bar.on .offer-yes')]);
+  const jetAsked = asked[0];
+  await enter();
+  check('the light jetpack out of breath: the note says only how long it still needs; the Jetpack is offered on its own at the bottom of the screen, and its button opens the payment of the Jetpack at once, as the button of the shop does — $30, once',
+    /^The Jetpack Lite is getting its breath back: \d+ s\.$/.test(breath.note) && /over three times as high as the Lite/.test(breath.text) && breath.yes === 'Get the Jetpack · $30'
+    && jetAsked?.get('metadata[item]') === 'jetpack' && jetAsked.get('metadata[device]') === device && jetAsked.get('line_items[0][price_data][unit_amount]') === '3000' && jetAsked.get('mode') === 'payment', JSON.stringify({ breath, jetAsked: jetAsked && String(jetAsked).slice(0, 240) }));
 
   // ---- a sponsor: the panel of the shooting gallery goes to the highest bidder, from a dollar
   const slot = await page.evaluate(() => { const m = window.__mmf, s = m.world.sponsorSlots.find((q) => q.id === 'board:shoot'); m.player.teleport(s.x, s.z, 0); return { x: s.x, z: s.z }; });
   await frames(8);
   const free = await prompts();
   await page.keyboard.press('KeyE');
-  await page.waitForSelector('.chooser.on .fields', { timeout: 20000 });
+  const bidCard = await throughCard('shop-card-panel');
   // (what the panel will show is asked for before the payment — a name, a line, a site, a logo —, then the bid)
   const bidForm = await page.evaluate(() => ({ title: document.querySelector('.chooser h2').textContent, lead: document.querySelector('.chooser .lead').textContent, fields: document.querySelectorAll('.chooser .fields input').length, value: [...document.querySelectorAll('.chooser .fields input')].pop().value, save: document.querySelector('.chooser .fields .save').textContent }));
   { const f = page.locator('.chooser .fields input'); await f.nth(0).fill('Acme <b>Robotics</b>'); await f.nth(1).fill('Friendly machines since 1999'); await f.nth(2).fill('https://acme.example/'); await f.nth(3).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: LOGO }); await f.nth(4).fill('3'); }
@@ -193,11 +218,12 @@ try {
   const moleAct = await page.evaluate(() => [...document.querySelectorAll('.shop .detail .acts button')].map((b) => b.textContent));
   await page.keyboard.press('Escape');
   await frames(3);
-  check('the panel of a game is auctioned: "Sponsor … · from $1" at its board; what it will show is asked for first (a name, a line, a site, a logo), then the bid, paid once on Stripe; back in the game the panel is theirs and up at once, as they said — and "Set up your panel" changes it',
-    free.includes('Sponsor this game · from $1') && /Bullseye Alley/.test(bidForm.title) && /refunded in full/.test(bidForm.lead) && bidForm.fields === 5 && bidForm.value === '1' && bidForm.save === 'Go to payment'
+  check('the panel of a game is auctioned: "Sponsor … · from $1" at its board; a card sells it first — an auction, refunded in full when outbid, never "lifetime" —, then what it will show is asked for (a name, a line, a site, a logo), then the bid, paid once on Stripe; back in the game the panel is theirs and up at once, as they said — and "Set up your panel" changes it',
+    free.includes('Sponsor this game · from $1') && bidCard.kind === 'sponsor' && bidCard.eyebrow === 'Sponsor Bullseye Alley · an auction' && /refunded in full, automatically/.test(bidCard.fine) && !bidCard.perks.includes('LIFETIME') && bidCard.yes === 'Place my bid · from $1'
+    && /Bullseye Alley/.test(bidForm.title) && /refunded in full/.test(bidForm.lead) && bidForm.fields === 5 && bidForm.value === '1' && bidForm.save === 'Go to payment'
     && bidAsked?.get('metadata[item]') === 'board:shoot' && bidAsked.get('metadata[bid]') === '300' && bidAsked.get('line_items[0][price_data][unit_amount]') === '300' && bidAsked.get('mode') === 'payment' && mine.includes('Set up your panel')
     && upAtOnce.title === 'Acme b Robotics /b' && upAtOnce.logo && upAtOnce.kept === null && upAtOnce.chat === 1,
-    JSON.stringify({ free, bidForm, asked: String(bidAsked).slice(0, 200), mine, slot, upAtOnce }));
+    JSON.stringify({ free, bidCard, bidForm, asked: String(bidAsked).slice(0, 200), mine, slot, upAtOnce }));
   check('the shop has a shelf to sponsor a game: the panel of each, what it went for, a button to bid',
     shelf.title === 'Sponsor a game' && shelf.cards.length === 14 && shelf.cards.includes('Flappy Robot|From $1') && shelf.cards.includes('Meltdown Run|From $1') && shelf.cards.includes('Shell Shock|From $1') && shelf.cards.includes('Bullseye Alley|Owned') && shelf.cards.includes('Whack-a-Mole|From $1') && moleAct.join() === 'Bid · from $1', JSON.stringify({ shelf, moleAct }));
   await page.keyboard.press('KeyE');
@@ -235,14 +261,14 @@ try {
   });
   await page.screenshot({ path: path.join(ROOT, 'tools/preview/shop-trading.png') });
   await page.evaluate(() => [...document.querySelectorAll('.tp-card[data-id="board:mole"] .tp-acts button')].find((b) => /^Sponsor/.test(b.textContent)).click());
-  await page.waitForSelector('.chooser.on .fields', { timeout: 20000 });
+  const postCard = await throughCard();
   const postBid = await page.evaluate(() => ({ title: document.querySelector('.chooser h2').textContent, open: !!document.querySelector('.trading.on') }));
   await page.keyboard.press('Escape');
   await frames(3);
-  check('the Trading Post shows who sponsors what: the holder of a panel sees theirs with its logo, a free game says from how much — and its button asks for a bid',
+  check('the Trading Post shows who sponsors what: the holder of a panel sees theirs with its logo, a free game says from how much — and its button asks for a bid, through the card of the panel',
     postAsk.includes('The games and their sponsors') && /is-mine/.test(post.shoot.cls) && post.shoot.tag === 'Yours' && /Acme b Robotics \/b/.test(post.shoot.who) && post.shoot.logo === live.view.logo && !post.markup
     && /is-free/.test(post.mole.cls) && post.mole.price === 'From $1' && post.mole.acts.join() === 'Sponsor this game · from $1' && /^1 of 14 games sponsored$/.test(post.count) && /24 free · \$199 for good/.test(post.wheel)
-    && postBid.title === 'Sponsor Whack-a-Mole' && !postBid.open, JSON.stringify({ postAsk, post, postBid }));
+    && postCard.title === 'Your name over the scores of Whack-a-Mole' && postBid.title === 'Sponsor Whack-a-Mole' && !postBid.open, JSON.stringify({ postAsk, post, postCard, postBid }));
 
   // ---- a gondola, at the stand of the wheel
   await page.evaluate(() => { const m = window.__mmf, b = m.world.pier.sponsorBooth; m.player.teleport(b[0], b[1], 0); });
@@ -306,8 +332,7 @@ try {
     await toStand();
     const free9 = await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].textContent);
     await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].click());
-    await page.waitForSelector('.chooser.on .fields', { timeout: 20000 });
-    await page.screenshot({ path: path.join(ROOT, 'tools/preview/shop-gondola-good.png') });
+    const card9 = await throughCard('shop-gondola-good');
     const form9 = await page.evaluate(() => ({ title: document.querySelector('.chooser h2').textContent, lead: document.querySelector('.chooser .lead').textContent, save: document.querySelector('.chooser .fields .save').textContent }));
     { const f = page.locator('.chooser .fields input'); await f.nth(0).fill('Nine Lives Cat Cafe'); await f.nth(1).fill('purring since the end of the world'); await f.nth(2).fill('https://cats.example/'); }
     asked.length = 0;
@@ -332,14 +357,15 @@ try {
     await frames(3);
     await page.evaluate(() => window.__mmf.adminKey(''));
     await page.waitForFunction(() => !window.__mmf.who?.admin, null, { timeout: 20000 });
-    check('a gondola is bought for good: the stand says its price; chosen, it asks at once what the banner should show, then for one payment of $199 — no subscription —; back from it the gondola is theirs for good, its banner up, with nothing to look after; and the administrator is offered to pay for one as well as to fill it in',
+    check('a gondola is bought for good: the stand says its price; chosen, its card sells it — LIFETIME, paid once, yours for good —, its button asks what the banner should show, then for one payment of $199 — no subscription —; back from it the gondola is theirs for good, its banner up, with nothing to look after; and the administrator is offered to pay for one as well as to fill it in',
       /Free · \$199 for good/.test(free9) && !/a month/.test(free9)
-      && form9.title === 'Buy gondola 9 of the big wheel' && /\$199, once, and it is yours for good/.test(form9.lead) && form9.save === 'Go to payment · $199, once'
+      && card9.eyebrow === 'Gondola 9 of the big wheel · for sale' && card9.perks[0] === 'LIFETIME' && card9.tag === '$199 · paid once · yours for good' && card9.yes === 'Make it mine · $199'
+      && form9.title === 'Buy gondola 9 of the big wheel' && /^What should it show\?/.test(form9.lead) && form9.save === 'Go to payment · $199, once'
       && asked9?.get('mode') === 'payment' && asked9.get('line_items[0][price_data][unit_amount]') === '19900' && asked9.get('line_items[0][price_data][recurring][interval]') === null && asked9.get('metadata[item]') === 'gondola:9' && asked9.get('metadata[life]') === '1'
       && mine9.mine && mine9.life && !mine9.manage && mine9.title === 'Nine Lives Cat Cafe' && mine9.pays?.amount === 19900 && mine9.pays.monthly === false
       && /Yours for good: set it up/.test(held9[0]) && /Free · \$199 for good/.test(held9[1])
       && owner.list.length === 2 && owner.list.some((t) => /^Fill it in \(administrator\)/.test(t)) && owner.list.some((t) => /^For good · \$199/.test(t)) && /pay once/.test(owner.lead),
-      JSON.stringify({ free9, form9, asked9: asked9 && Object.fromEntries(asked9), mine9, held9, owner }));
+      JSON.stringify({ free9, card9, form9, asked9: asked9 && Object.fromEntries(asked9), mine9, held9, owner }));
   }
   // ---- the list of thanks, at the foot of the wall: every sponsor one under the other — their rank, their logo or
   // their initials, their name and the line under it, where they are and their site, what they put in — readable
@@ -408,8 +434,8 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('.chooser.on .list button').length === 26, null, { timeout: 20000 });
     const list = await page.evaluate(() => [4, 5].map((k) => document.querySelectorAll('.chooser .list button')[k].textContent));
     await page.evaluate(() => document.querySelectorAll('.chooser .list button')[8].click());
-    await page.waitForFunction(() => document.querySelector('.chooser.on h2')?.textContent === 'Buy beach hut 9' && document.querySelector('.chooser.on .fields'), null, { timeout: 20000 });
-    const ways = await page.evaluate(() => ({ lead: document.querySelector('.chooser .lead').textContent, save: document.querySelector('.chooser .fields .save').textContent }));
+    const card9 = await throughCard('shop-card-hut');
+    const ways = await page.evaluate(() => ({ title: document.querySelector('.chooser.on h2').textContent, lead: document.querySelector('.chooser .lead').textContent, save: document.querySelector('.chooser .fields .save').textContent }));
     await page.keyboard.press('Escape');
     await frames(3);
     const row = await page.evaluate(async () => {
@@ -417,14 +443,15 @@ try {
       for (let i = 0; i < 100 && !mine(); i++) await new Promise((r) => setTimeout(r, 100));
       return mine() || null;
     });
-    check('a beach hut is offered on the sand by the hut itself, for good, for half what a gondola costs; taken, its panel grows wider than the roof — a face to the sea and one to the boardwalk, each read from left to right, over the ridge —, a free hut keeping its small invitation; the Trading Post lists the twenty-six with their price and photographs the one that is held — a free one, chosen there, asks at once what it will show, for one payment —; the wall of thanks has the one held by the month since before at "$14.50 a month"',
+    check('a beach hut is offered on the sand by the hut itself, for good, for half what a gondola costs; taken, its panel grows wider than the roof — a face to the sea and one to the boardwalk, each read from left to right, over the ridge —, a free hut keeping its small invitation; the Trading Post lists the twenty-six with their price and photographs the one that is held — a free one, chosen there, has its card, then asks what it will show, for one payment —; the wall of thanks has the one held by the month since before at "$14.50 a month"',
       count === 26 && offered.join(' | ') === 'Buy beach hut 5 for good · $99.50, once' && bare === false && filled.ok === true && held.includes('Set up your panel')
       && board.shown === 'true,false' && board.sea.faces === 1 && board.shore.faces === -1 && board.sea.runs === 1 && board.shore.runs === 1 && board.sea.wide > 2 && board.free.wide < 1.7 && board.sea.low >= 2.75
       && post5.name === 'Beach hut 5' && /Sandy Toes Surf School/.test(post5.who) && post5.price === '$99.50 for good' && /1 of 26 beach huts sponsored/.test(post5.title) && post5.huts === 1 && post5.lit > 200
       && /25 free · \$99\.50 for good/.test(post5.extra)
-      && /Yours: set it up/.test(list[0]) && /Free · \$99\.50 for good/.test(list[1]) && /\$99\.50, once, and it is yours for good/.test(ways.lead) && ways.save === 'Go to payment · $99.50, once'
+      && /Yours: set it up/.test(list[0]) && /Free · \$99\.50 for good/.test(list[1]) && card9.eyebrow === 'Beach hut 9 · for sale' && card9.tag === '$99.50 · paid once · yours for good'
+      && ways.title === 'Buy beach hut 9' && /^What should it show\?/.test(ways.lead) && ways.save === 'Go to payment · $99.50, once'
       && row?.figure === '$14.50' && row.unit === 'a month',
-      JSON.stringify({ count, offered, bare, filled, held, board, post5, list, ways, row }));
+      JSON.stringify({ count, offered, bare, filled, held, board, post5, list, card9, ways, row }));
   }
   // ---- a panel changed elsewhere (here by the administrator, as from the back office) reaches a page that is open
   // without a reload: the server tells every room ({t:'shop'}), and the page asks again by itself — only what the

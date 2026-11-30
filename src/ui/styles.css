@@ -205,7 +205,7 @@ html, body {
 .admin-shows { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
 .admin-shows[hidden] { display: none; }
 #ui .admin-shows button { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
-/* the cards that make an offer in full (an account, the Game Pass): Hud.pitch */
+/* the cards that make an offer in full (an account, the Game Pass, a room, a place for a sponsor): Hud.pitch */
 #ui .pitch { position: absolute; inset: 0; z-index: 28; display: none; place-items: center; padding: 14px; background: rgba(8, 10, 22, 0.66); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); pointer-events: auto; }
 #ui .pitch.on { display: grid; }
 #ui .pitch .sheet { width: min(790px, 100%); max-height: min(92vh, 92dvh); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); border-radius: 22px; background: linear-gradient(160deg, #261d52, #131030 72%); border: 2px solid #f2c14e; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 5px rgba(0, 0, 0, 0.22); color: #fff; animation: pitch-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
@@ -233,19 +233,23 @@ html, body {
 #ui .pitch .perks li span { color: #d4cdef; }
 #ui .pitch .cost { margin: 4px 0 -4px; font: 800 14px/1.25 system-ui, sans-serif; color: #ffd76a; }
 #ui .pitch .cost[hidden] { display: none; }
-/* (the Game Pass, an account: what it gives as tiles, two by two — a word in bold, a word more under it) */
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 8px 34px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(242, 193, 78, 0.38); font-size: 13.5px; line-height: 1.25; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li::before { content: '✓'; left: 12px; top: 9px; color: #5ef08a; font-weight: 900; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li span { font-size: 12px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) h2 { font-size: clamp(22px, 3.1vw, 29px); }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .fine { margin-top: 4px; font-size: 11.5px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .words { gap: 8px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .lead { font-size: 14px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .acts { gap: 8px 10px; margin-top: 6px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .yes { padding: 12px 16px; font-size: 15px; }
-#ui .pitch:is([data-kind="pass"], [data-kind="account"]) .no { padding: 10px 2px; }
+/* (the Game Pass, an account, a place for a sponsor: what it gives as tiles, two by two — a word in bold, a word more under it) */
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 8px 34px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(242, 193, 78, 0.38); font-size: 13.5px; line-height: 1.25; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li::before { content: '✓'; left: 12px; top: 9px; color: #5ef08a; font-weight: 900; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li span { font-size: 12px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) h2 { font-size: clamp(22px, 3.1vw, 29px); }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .fine { margin-top: 4px; font-size: 11.5px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .words { gap: 8px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .lead { font-size: 14px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .acts { gap: 8px 10px; margin-top: 6px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .yes { padding: 12px 16px; font-size: 15px; }
+#ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .no { padding: 10px 2px; }
+/* (a place for a sponsor: each tile a headline in capitals, in gold, over a few words; its price in a gold band) */
+#ui .pitch[data-kind="sponsor"] .perks li b { font: 800 12px/1.2 system-ui, sans-serif; letter-spacing: 0.05em; color: #ffd76a; }
+#ui .pitch[data-kind="sponsor"] .perks li::before { content: '★'; color: #f2c14e; font-weight: 400; }
+#ui .pitch[data-kind="sponsor"] .cost { align-self: flex-start; margin: 6px 0 -2px; padding: 5px 11px; border-radius: 999px; background: rgba(242, 193, 78, 0.14); border: 1px solid rgba(242, 193, 78, 0.55); font-size: 13.5px; }
 #ui .pitch .acts { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 10px; align-items: center; transition: opacity 0.3s; }
 #ui .pitch .yes { padding: 13px 20px; border: 0; border-radius: 14px; background: linear-gradient(#ffd66b, #f2a93b); color: #2a1d05; font: 800 16px/1.1 system-ui, sans-serif; box-shadow: 0 6px 0 #a8641a, 0 12px 24px rgba(0, 0, 0, 0.35); }
 #ui .pitch .yes:hover { filter: brightness(1.06); transform: translateY(-1px); }
@@ -258,9 +262,9 @@ html, body {
   #ui .pitch .words { padding: 16px 18px 15px; gap: 6px; }
   #ui .pitch .perks { gap: 4px; }
   #ui .pitch .perks li, #ui .pitch .lead { font-size: 13.5px; }
-  #ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks { gap: 5px; }
-  #ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li { padding: 6px 8px 6px 28px; font-size: 12.5px; }
-  #ui .pitch:is([data-kind="pass"], [data-kind="account"]) .perks li::before { left: 9px; top: 6px; }
+  #ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks { gap: 5px; }
+  #ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li { padding: 6px 8px 6px 28px; font-size: 12.5px; }
+  #ui .pitch:is([data-kind="pass"], [data-kind="account"], [data-kind="sponsor"]) .perks li::before { left: 9px; top: 6px; }
 }
 #ui .legal-links button { padding: 0; border: 0; background: none; color: var(--ink); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 #ui .legal-links button:hover { color: var(--accent); }
@@ -1045,6 +1049,9 @@ button.pill.players { pointer-events: auto; }
 @media (max-width: 560px) { #ui .offer-bar { flex-wrap: wrap; justify-content: flex-end; } #ui .offer-text { flex: 1 1 100%; } }
 #ui .offer-bar.long { flex-wrap: wrap; justify-content: flex-end; width: min(620px, calc(100% - 24px)); padding: 11px 12px 10px 14px; }
 #ui .offer-bar.long .offer-text { flex: 1 1 calc(100% - 24px); line-height: 1.4; }
+/* (an offer whose button opens a payment — the Jetpack, to who flies the Lite: main.js, jetOffer —: gold, as the buttons that buy are) */
+#ui .offer-bar.buy { border-color: rgba(242, 193, 78, 0.75); }
+#ui .offer-bar.buy .offer-yes { padding: 8px 13px; background: linear-gradient(#ffd66b, #f2a93b); color: #2a1d05; box-shadow: 0 3px 0 #a8641a; }
 /* (at the bottom of the screen, over the prompts: it rises into view rather than dropping from the top. Its words
    let a click or a touch through — to the world, to the stick —; only its buttons take them. On touch it stands
    above two prompts stacked, as the long notes do; and while it is there, the long notes stand above it) */

@@ -308,7 +308,7 @@ export class Hud {
         <div class="acct" hidden><h3>Account</h3><p class="acct-info"></p><div class="acct-acts"></div></div>
         <p class="net-info"></p>
         <p class="legal-links"><button type="button" data-legal="terms">Terms of use</button><span aria-hidden="true">·</span><button type="button" data-legal="privacy">Privacy</button><span aria-hidden="true">·</span><button type="button" data-legal="notice">Legal notice</button></p>
-        <p class="admin-shows" hidden>Administrator — see a card as visitors do: <button type="button" data-show="account">the account</button><span aria-hidden="true">·</span><button type="button" data-show="pass">the Game Pass</button><span aria-hidden="true">·</span><button type="button" data-show="room">a room of one's own</button></p>
+        <p class="admin-shows" hidden>Administrator — see a card as visitors do: <button type="button" data-show="account">the account</button><span aria-hidden="true">·</span><button type="button" data-show="pass">the Game Pass</button><span aria-hidden="true">·</span><button type="button" data-show="room">a room of one's own</button><span aria-hidden="true">·</span><button type="button" data-show="sponsor">a place for a sponsor</button></p>
         <p class="version">${VERSION}</p>
       </div>`;
     this.root.append(h);
@@ -1143,9 +1143,10 @@ export class Hud {
    * A proposal one may take or leave (a room gone quiet offers another): `text`, a button `yes` that calls
    * `fn`, another (`no`) to leave things as they are; it goes away by itself after `ms`. Null takes it away.
    * `low`: at the bottom of the screen, over the prompts, rather than at the top (on a screen too short for it, at
-   * the top all the same); it gives way to whatever opens over it — a card, the shop, the emotes, the chat.
+   * the top all the same); it gives way to whatever opens over it — a card, the shop, the emotes, the chat. `buy`: its
+   * button opens a payment (it is gold, as the buttons that buy are).
    */
-  offer(text, yes = '', fn = () => {}, ms = 40000, no = 'Stay here', { low = false } = {}) {
+  offer(text, yes = '', fn = () => {}, ms = 40000, no = 'Stay here', { low = false, buy = false } = {}) {
     if (!this.offerEl) {
       if (!text) return;
       this.offerEl = el('div', 'offer-bar', '<span class="update-dot" aria-hidden="true"></span><span class="offer-text"></span><button type="button" class="offer-yes"></button><button type="button" class="offer-no">Stay here</button>');
@@ -1167,6 +1168,7 @@ export class Hud {
       bar.style.transition = '';
     }
     this.root.classList.toggle('offer-low', !!low); // (the long notes stand above it meanwhile: styles.css)
+    bar.classList.toggle('buy', !!buy);
     const y = bar.querySelector('.offer-yes');
     y.textContent = yes;
     y.onclick = () => { hide(); fn(); };
@@ -1175,6 +1177,8 @@ export class Hud {
     requestAnimationFrame(() => bar.classList.add('on'));
     this._offer = setTimeout(hide, ms);
   }
+  /** Is a proposal on the screen? */
+  get offering() { return !!this.offerEl?.classList.contains('on'); }
   /** A proposal at the bottom of the screen gives way to what opens over it (a card, the shop, the emotes, the chat). */
   _lowGoes() { if (this.offerEl?.classList.contains('low') && this.offerEl.classList.contains('on')) this.offer(null); }
 

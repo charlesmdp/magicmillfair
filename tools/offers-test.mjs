@@ -1,11 +1,12 @@
-// The checks of the cards that come by themselves (src/app/pitches.js) — the Game Pass's and an account's —,
-// without a browser: when each of the six is due, that a visitor who comes back after a while gets the last one
-// that is due and not the others, that the two never fall at the same moment, and that each says something of
-// its own. (The cards in the running game: tools/shop-test.mjs.)
+// The checks of the cards that make an offer (src/app/pitches.js), without a browser: the Game Pass's and an
+// account's, which come by themselves — when each of the six is due, that a visitor who comes back after a while gets
+// the last one that is due and not the others, that the two never fall at the same moment, and that each says
+// something of its own —; the cards that sell a place to a sponsor — what each says, and that it is true —; and the
+// offer of the Jetpack to who flies the Lite. (The cards in the running game: tools/shop-test.mjs, tools/walk-test.mjs.)
 // usage: node tools/offers-test.mjs
 import { check, done } from './lib/check.mjs';
-import { PASS_TIMES, PASS_LINES, passDue, ACCOUNT_TIMES, ACCOUNT_LINES, ACCOUNT_PERKS, accountDue } from '../src/app/pitches.js';
-import { PASS } from '../server/items.js';
+import { PASS_TIMES, PASS_LINES, passDue, ACCOUNT_TIMES, ACCOUNT_LINES, ACCOUNT_PERKS, accountDue, sponsorCard, SPONSORED_LINK, JETPACK_OFFER, JETPACK_CLIMB } from '../src/app/pitches.js';
+import { PASS, itemOf } from '../server/items.js';
 
 const MIN = 60_000, HOUR = 60 * MIN, T0 = Date.UTC(2026, 10, 25, 9, 0);
 
@@ -60,5 +61,34 @@ check('each card of an account says something of its own, short enough for the c
   ACCOUNT_LINES.every((l) => l.eyebrow && l.title && l.lead && l.no && l.title.length <= 60 && l.lead.length <= 200 && l.no.length <= 24 && l.eyebrow.length <= 40)
   && aTitles.size === 6 && aLeads.size === 6 && new Set(ACCOUNT_LINES.map((l) => l.no)).size === 6 && ACCOUNT_LINES[0].title === 'Shall we remember you?', [...aTitles].join(' / '));
 check('what an account gives, as four tiles of a few words each', ACCOUNT_PERKS.length === 4 && ACCOUNT_PERKS.every(([what, more]) => what && more && what.length <= 18 && more.length <= 26), ACCOUNT_PERKS.map(([w]) => w).join(', '));
+
+// ---- the cards that sell a place to a sponsor: one for each kind of place, filled in as the game fills them
+const facts = { price: '$199', n: 7, of: 24, game: 'Bullseye Alley', name: 'Eagle Rest' };
+const cards = Object.fromEntries(['gondola', 'hut', 'tarp', 'board', 'village'].map((k) => [k, sponsorCard(k, facts)]));
+const five = sponsorCard('board', { ...facts, price: '$13', game: 'Mostly Up', places: 5, free: 0, held: '$12' });
+const all = [...Object.values(cards), five];
+check('a card for each place a sponsor can take — a gondola, a beach hut, the backdrop, the panel of a game, a sky village —: a line over its title, a title, a sentence, what it costs, the small print, its button, its picture; six tiles, each a headline in capitals over a few words, short enough for the card',
+  all.every((c) => c.eyebrow && c.title && c.lead && c.tag && c.fine && c.yes && c.no && c.title.length <= 48 && c.lead.length <= 170 && c.eyebrow.length <= 48 && c.perks.length === 6
+    && c.perks.every(([what, more]) => what && more && what === what.toUpperCase() && what.length <= 28 && more.length <= 28) && new Set(c.perks.map(([w]) => w)).size === 6
+    && c.picture?.place && c.picture.seal?.length === 2)
+  && new Set(all.map((c) => c.title)).size === all.length,
+  all.map((c) => `${c.title} [${c.perks.map(([w]) => w).join(', ')}]`).join(' | '));
+const words = (c) => [c.eyebrow, c.title, c.lead, c.tag, c.fine, c.yes, ...c.perks.flat(), ...c.picture.seal].join(' ');
+check('a place bought for good says so — LIFETIME, paid once, yours for good —; the panel of a game is an auction and never says it: held until somebody bids more, then refunded in full, automatically',
+  ['gondola', 'hut', 'tarp', 'village'].every((k) => cards[k].perks.some(([w]) => w === 'LIFETIME') && /paid once · yours for good/.test(cards[k].tag) && cards[k].yes === 'Make it mine · $199')
+  && [cards.board, five].every((c) => !/lifetime|for good|forever/i.test(words(c)) && /auction/.test(c.eyebrow) && /refunded in full, automatically/.test(c.fine) && c.perks.some(([w, more]) => w === 'NO RISK' && /refunded/.test(more)) && /^Place my bid · from /.test(c.yes))
+  && /^The first bid: \$199/.test(cards.board.tag) && five.tag === 'The least paid for of its five places went for $12 · bid $13 or more' && /Five sponsors/.test(five.lead),
+  JSON.stringify({ board: cards.board.tag, five: five.tag }));
+check('every card says where the link of its sponsor goes — a public page of sponsors, a backlink — and, in its small print, that the link is marked "sponsored", as search engines ask of paid links, and promises no ranking: nothing else speaks of SEO, of Google or of a ranking',
+  all.every((c) => c.perks.some(([w]) => w === 'BACKLINK FROM A VIRAL GAME') && c.fine.includes(SPONSORED_LINK) && !/\bseo\b|google|rank|first page/i.test(words(c).replace(SPONSORED_LINK, '')))
+  && /marked "sponsored", as search engines ask of paid links/.test(SPONSORED_LINK) && /not a promise of any ranking/.test(SPONSORED_LINK), SPONSORED_LINK);
+check('a sky village: one of so many (fifty unless told), the name of its buyer on the map, a place online to gather one\'s company, private with a password if one likes, for good',
+  cards.village.perks.map(([w]) => w).join() === 'ONLY 24 EXIST,YOUR NAME ON THE MAP,A PLACE ONLINE FOR YOUR TEAM,PRIVATE IF YOU LIKE,LIFETIME,BACKLINK FROM A VIRAL GAME' && /^Eagle Rest · .* · 1 of 24$/.test(cards.village.eyebrow)
+  && sponsorCard('village', { price: '$49', name: 'Larkrise' }).perks[0][0] === 'ONLY 50 EXIST', cards.village.perks.map(([w, more]) => `${w} — ${more}`).join(' | '));
+
+// ---- the Jetpack, offered to who flies the Lite and finds it out of breath
+check('the offer of the Jetpack has words of its own — not the breath of the Lite —: about 12 m, over three times as high as the Lite (what the walk test measures), yours for good; its button says its price; it comes once in five minutes at the most',
+  JETPACK_OFFER.text.includes(`about ${JETPACK_CLIMB.metres} m`) && JETPACK_CLIMB.times === 3 && /over three times as high as the Lite/.test(JETPACK_OFFER.text) && /Yours for good/.test(JETPACK_OFFER.text) && !/breath back|unlimited/i.test(JETPACK_OFFER.text)
+  && JETPACK_OFFER.text.length <= 150 && JETPACK_OFFER.yes(`$${itemOf('jetpack').price / 100}`) === 'Get the Jetpack · $30' && JETPACK_OFFER.no === 'Not now' && JETPACK_OFFER.every === 5 * MIN, JETPACK_OFFER.text);
 
 done();

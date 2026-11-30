@@ -24,7 +24,10 @@ const DEMOS = new Set(SPONSORS.filter((s) => s.demo).map((s) => `village:${spons
 // something: that their link goes there too — and no more: being listed is not a promise of any ranking.
 /** Where the page of the sponsors is. */
 export const SPONSORS_PAGE = '/sponsors';
-/** The sentence the offers end with (a panel, a gondola, a beach hut, the backdrop). */
+/**
+ * The same in one sentence. (The cards that sell a place say it their own way — a tile, BACKLINK FROM A VIRAL GAME,
+ * and their small print: app/pitches.js, SPONSORED_LINK.)
+ */
 export const ON_THE_PAGE = 'Your name and your link also go on the public page of the sponsors of the fair, on the web — a page search engines read too (the link is marked as sponsored, as they ask of paid links).';
 
 /** A sum in cents, as it is written: 2900 → "$29", 123456 → "$1,234.56". */

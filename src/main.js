@@ -10,8 +10,9 @@ import { HATS } from './player/Cosmetics.js';
 import { ITEMS, PAINTS, TRAILS, itemOf, packKit, PASS, SIZES, SIZE, SIZE_SCALE, sizeOf, FREE_COLORS } from '../server/items.js';
 import { nameOk } from '../server/decency.js';
 import { BOARDS as GAME_NAMES } from '../server/catalog.js';
-import { rankSponsors, dollars, siteWords, SPONSORS_PAGE, ON_THE_PAGE } from './app/thanks.js';
+import { rankSponsors, dollars, siteWords, SPONSORS_PAGE } from './app/thanks.js';
 import { oasisPicture, OASIS_ROBOT } from './ui/OasisPicture.js';
+import { sponsorPicture } from './ui/SponsorPicture.js';
 import { drawSponsor } from './world/zones/games/Boards.js';
 import { ShopView } from './ui/ShopView.js';
 import { Arcade } from './ui/Arcade.js';
@@ -44,10 +45,10 @@ import { buildGameSignposts } from './world/zones/games/Signposts.js';
 import { RemoteAvatars } from './net/RemoteAvatars.js';
 import { Benchmark } from './app/Benchmark.js';
 import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/layout.js';
-import { VILLAGE_PERKS, VILLAGE_PITCH, money } from './world/layout/sponsors.js';
+import { VILLAGE_PERKS, money } from './world/layout/sponsors.js';
 import { FEATURES, SKY_STAGES, skyAsked } from './app/config.js';
 import { Updates } from './app/Updates.js';
-import { PASS_LINES, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue } from './app/pitches.js';
+import { PASS_LINES, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
 import { Soundscape } from './audio/Soundscape.js';
 import { oneTab } from './app/OneTab.js';
 import { Blast } from './world/effects/Blast.js';
@@ -1407,28 +1408,57 @@ async function boot() {
   /** What was kept for the place `id` (a day at the most), or null. */
   const keptSponsor = (id) => { try { const d = JSON.parse(store.get(SPONSOR_DRAFT)); return d && d.id === id && Date.now() - d.at < 86_400_000 ? d : null; } catch { return null; } };
   /**
+   * A place offered in full, before the form that asks what it will show: a card like the Game Pass's — what it gives
+   * in tiles, what it costs, a picture of it with a stand-in name on its panel (app/pitches.js: sponsorCard;
+   * ui/SponsorPicture.js). `kind`: 'gondola', 'hut', 'tarp', 'board', 'village'; `facts`: what the card says of this
+   * one — its price, its number, its game… Resolves to true when its button is pressed. (`shown`: the administrator
+   * asked to see it, from the settings — its button leads nowhere.)
+   */
+  const sponsorPitch = async (kind, facts = {}, shown = false) => {
+    if (hud.pitching) return false;
+    const card = sponsorCard(kind, { ...facts, test: shop.mode === 'test' });
+    let picture = null;
+    try { picture = sponsorPicture(360, 430, card.picture); } catch { picture = null; }
+    audio.play('pick');
+    const taken = await hud.pitch({ ...card, kind: 'sponsor', picture });
+    if (taken && shown) hud.note('As visitors see it: they would now say what it shows, then pay.', 6000);
+    return taken && !shown;
+  };
+  // (the administrator, from the settings: the card of each kind of place in turn — a gondola, a beach hut, the
+  // backdrop, the panel of a game, a sky village —, as visitors see it, the shop open or not)
+  let sponsorPreview = -1;
+  const sponsorShow = () => {
+    const kinds = ['gondola', 'hut', 'tarp', 'board', 'village'], kind = kinds[(sponsorPreview = (sponsorPreview + 1) % kinds.length)];
+    const v = sky.villages.find(forSale) || sky.villages[0];
+    const facts = kind === 'gondola' ? { price: price(shop.prices.gondolaLife), n: 7, of: world.pier.gondolas } : kind === 'hut' ? { price: price(shop.prices.hutLife), n: 5, of: world.pier.huts }
+      : kind === 'tarp' ? { price: price(shop.prices.tarpLife), game: GAME_NAMES.shoot } : kind === 'board' ? { price: price(shop.least('board:shoot')), game: GAME_NAMES.shoot } : { price: money(v.life), name: v.name, of: sky.villages.length };
+    return sponsorPitch(kind, facts, true);
+  };
+  /** What the form of a place says, now that its card has sold it: what to fill in (`asks`), and when it goes up. */
+  const formWords = (what, { asks = 'Your name, a line under it, your logo and a link to your site', then = '' } = {}) => `What should ${what} show? ${asks} — or let "Fill it in from my site" read them.${then} It goes up the moment you are back from the payment. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid once, on Stripe.'}`;
+  /**
    * A place bought for good and paid once — a gondola, a beach hut, the backdrop (the way they are sold; a village
-   * has its own words: hireVillage): what it will show, then off to the payment page.
+   * has its own card: hireVillage): its card, what it will show, then off to the payment page.
    */
   const sponsorOffer = async (id, what, cents) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
-    const got = await hud.form(`Buy ${what}`, `${price(cents)}, once, and it is yours for good — nothing to renew, nothing to stop: your name, a line under it, your logo and a link, shown to every visitor. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
-      sponsorFields(), `Go to payment · ${price(cents)}, once`);
+    const [kind, n] = id.split(':');
+    if (!(await sponsorPitch(kind, { price: price(cents), n, of: kind === 'gondola' ? world.pier.gondolas : kind === 'hut' ? world.pier.huts : 0, game: GAME_NAMES[n] }))) return;
+    const got = await hud.form(`Buy ${what}`, formWords('it'), sponsorFields(), `Go to payment · ${price(cents)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     hud.note('Opening the payment page…', 8000);
     const wrong = await shop.buy(id, 0, true);
     if (wrong) hud.note(wrong, 7000);
   };
-  /** What can be done about the place `id`, for who stands by it: [{ label, run }] */
-  /** A bid for the panel of a game: how much, then off to the payment page. */
+  /** A bid for the panel of a game: its card, what it will show and how much, then off to the payment page. */
   const bidFor = async (id) => {
     if (!shop.open) { hud.note('The shop is not open yet. Come back soon!', 5200); return; }
     const rot = places.get(id)?.rotor;
     if (rot && id === rot.ids[0]) id = targetOf(rot);
-    const place = places.get(id), view = shop.slots[id], least = shop.least(id);
-    const shared = rot ? ` Up to ${rot.ids.length} sponsors: the highest bid has the panel over the board of scores, and all ${rot.ids.length} are on the board beside it — ${rot.ids.filter((k) => !shop.slots[k]).length} of the places are free.` : '';
-    const got = await hud.form(`Sponsor ${GAME_NAMES[gameOf(id)] || place.what}`,
-      `${view ? `${rot ? 'Its five places are taken; the least paid for went for' : 'Its sponsor paid'} ${price(view.bid || 0)}: bid at least ${price(least)} and ${rot ? 'that place' : 'the panel'} is yours.` : `${rot ? 'A place is free' : 'Nobody sponsors it yet'}: the first bid is ${price(least)}.`}${shared} You pay once and keep the panel — your name, a line, your logo, a link — until somebody bids more. That day you are refunded in full, automatically, and they take your place. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back.`,
+    const place = places.get(id), view = shop.slots[id], least = shop.least(id), game = GAME_NAMES[gameOf(id)] || place.what;
+    if (!(await sponsorPitch('board', { price: price(least), game, held: view ? price(view.bid || 0) : '', places: rot ? rot.ids.length : 1, free: rot ? rot.ids.filter((k) => !shop.slots[k]).length : view ? 0 : 1 }))) return;
+    const got = await hud.form(`Sponsor ${game}`,
+      `${view ? `${rot ? 'Its five places are taken; the least paid for went for' : 'Its sponsor paid'} ${price(view.bid || 0)}: bid at least ${price(least)} and ${rot ? 'that place' : 'the panel'} is yours.` : `The first bid is ${price(least)}.`} Outbid one day, you are refunded in full, automatically. ${formWords(rot ? 'your place' : 'the panel', { then: ' Then your bid.' })}`,
       [...sponsorFields(), { key: 'bid', label: `Your bid, in US dollars (at least ${price(least)})`, value: String(least / 100), max: 9 }], 'Go to payment');
     if (!got) return;
     const bid = Math.round(Number(String(got.bid).replace(',', '.').replace(/[^0-9.]/g, '')) * 100);
@@ -1973,9 +2003,8 @@ async function boot() {
     if (!shop.open) { hud.note('Hiring opens soon. Come back shortly!', 5200); return; }
     const id = `village:${v.id}`;
     if (!forSale(v)) { hud.note(`${v.name} is not for sale.`, 5000); return; }
-    const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`,
-      `${VILLAGE_PITCH.title} ${money(v.life)}, once, and this mountain top is yours for good — one of only fifty, named after you: your name on its sign and over the map, your logo on its sign and its board, a link to your site, an address of your own to invite people. ${ON_THE_PAGE} Say what it should show, then pay: it goes up the moment you are back. ${shop.mode === 'test' ? 'Test mode: no real money.' : 'Paid on Stripe.'}`,
-      sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
+    if (!(await sponsorPitch('village', { price: money(v.life), name: v.name, of: sky.villages.length }))) return;
+    const got = await hud.form(`Buy ${v.name} · ${money(v.life)}`, formWords('it', { asks: 'Its name (on its sign and over the map), a line under it, your logo and a link to your site' }), sponsorFields(true), `Go to payment · ${money(v.life)}, once`);
     if (!got || !(await keepSponsor(id, got))) return;
     // (who may come: anybody, or those who have its password — asked before the payment, kept with what it shows)
     const gate = await gateAtPurchase(v);
@@ -2505,12 +2534,30 @@ async function boot() {
     if (a >= 0 && pitchWanted.account()) { cardAt = played; pitch('account', false, a); }
   };
   Object.assign(app, { pitch, playedFor: (seconds) => { if (seconds !== undefined) played = seconds; return played; } });
+  /** Off to the payment of `id`, as the button of the item shop does. */
+  const buyItem = async (id) => {
+    hud.note('Opening the payment page…', 8000);
+    const wrong = await shop.buy(id, 0, id === 'room'); // (a room of one's own is bought for good, paid once: it is sold no other way)
+    if (wrong) hud.note(wrong, 7000);
+  };
+  // The Jetpack, offered to who flies the light one and finds it out of breath (the note that says how long it still
+  // needs says only that): what it does better, and a button that opens its payment at once — as the button of the
+  // shop does —, with "Not now". At the bottom of the screen, once in five minutes at the most, counted from one page
+  // to the next (`mmf.jetoffer`); never during a game, a ride, a card or a payment, nor over another offer; never while
+  // nothing is sold, nor to who has it. (The words: app/pitches.js, JETPACK_OFFER.)
+  const JET_OFFER_AT = 'mmf.jetoffer';
+  const jetOffer = () => {
+    if (!shop.open || shop.owns('jetpack') || busyNow() || hud.pitching || hud.offering) return false;
+    const now = Date.now(), last = Number(store.get(JET_OFFER_AT)) || 0;
+    if (now >= last && now - last < JETPACK_OFFER.every) return false;
+    store.set(JET_OFFER_AT, String(now));
+    hud.offer(JETPACK_OFFER.text, JETPACK_OFFER.yes(price(shop.cost('jetpack') || itemOf('jetpack')?.price || 0)), () => { if (shop.open && !shop.owns('jetpack')) buyItem('jetpack'); }, 20000, JETPACK_OFFER.no, { low: true, buy: true });
+    return true;
+  };
   shopView
-    .on('buy', async (id) => {
+    .on('buy', (id) => {
       if (id.startsWith('board:')) { shopView.close(); bidFor(id); return; } // (a place to sponsor: how much?)
-      hud.note('Opening the payment page…', 8000);
-      const wrong = await shop.buy(id, 0, id === 'room'); // (a room of one's own is bought for good, paid once: it is sold no other way)
-      if (wrong) hud.note(wrong, 7000);
+      buyItem(id);
     })
     .on('equip', (id) => { const [type, sub] = id.split(':'); if (!shop.owns(id)) return; equip(id, !wornNow(type, sub)); shopView.refresh(shopItems()); audio.play('pick'); })
     .on('manage', async (id) => { hud.note('Opening the page of your subscription…', 8000); const wrong = await shop.portal(id === 'room' ? 'room' : ''); if (wrong) hud.note(wrong, 7000); })
@@ -2526,7 +2573,7 @@ async function boot() {
     world.sparks.firework(player.pos.x, player.pos.y, player.pos.z);
     presence?.sendEmote(FIREWORK);
   };
-  Object.assign(app, { shop, shopView, openShop, refreshShop, kit, equip, lightFirework, showEmotes });
+  Object.assign(app, { shop, shopView, openShop, refreshShop, kit, equip, lightFirework, showEmotes, sponsorPitch, jetOffer });
   const toggleCamera = () => { if (state.mode === 'walk') { if (mayFly()) setMode('free'); } else if (state.mode === 'free') setMode('walk'); };
   const savedQuality = store.get('mmf.quality');
   const qualityChoice = params.get('q') && TIERS[params.get('q')] ? params.get('q') : savedQuality && TIERS[savedQuality] ? savedQuality : 'auto';
@@ -2713,7 +2760,7 @@ async function boot() {
     .on('say', say)
     .on('roster', () => { showRoster(); refreshRoster(); refreshRooms(); if (mine.on) refreshMine(); })
     .on('myroom', myRoom)
-    .on('show', (kind) => (kind === 'room' ? roomPitch() : kind === 'pass' ? pitch('pass', true, (passPreview = (passPreview + 1) % PASS_LINES.length)) : kind === 'account' ? pitch('account', true, (accountPreview = (accountPreview + 1) % ACCOUNT_LINES.length)) : pitch(kind, true))) // (the Game Pass, an account: each click, the next of its six cards)
+    .on('show', (kind) => (kind === 'room' ? roomPitch() : kind === 'sponsor' ? sponsorShow() : kind === 'pass' ? pitch('pass', true, (passPreview = (passPreview + 1) % PASS_LINES.length)) : kind === 'account' ? pitch('account', true, (accountPreview = (accountPreview + 1) % ACCOUNT_LINES.length)) : pitch(kind, true))) // (the Game Pass, an account: each click, the next of its six cards; a place for a sponsor: the next of the five kinds)
     .on('putout', (id) => { if (presence?.host) { presence.kick(id); hud.note('Put out: they cannot come back for an hour.', 4500); } })
     .on('room', (to) => changeRoom(to))
     .on('badge', () => {
@@ -2882,14 +2929,13 @@ async function boot() {
       look.disguise = racing ? 0 : disguise;
       me.size = SIZE_SCALE[look.size];
       if (player.jetWait) {
-        // (the light jetpack was asked for too soon: how long it still needs)
-        // — and, under it, to whoever has not got the real one and could buy it: what the real one does (no waiting:
-        // its tank fills again at every landing; it climbs some 11 m where the light one lifts 3), and its price
+        // (the light jetpack was asked for too soon: how long it still needs — and, now and then, to whoever has not
+        // got the real one and could buy it, the offer of the real one, at the bottom of the screen: jetOffer)
         if (mode === 'walk' && !fair.session && state.time - (app.toldWait || -99) > 1.5) {
           app.toldWait = state.time;
-          const sell = shop.open && !shop.owns('jetpack');
-          hud.note(`The Jetpack Lite is getting its breath back: ${Math.ceil(player.jetWait)} s.${sell ? `\nGet the Jetpack: unlimited and 3× higher — ${price(itemOf('jetpack')?.price || 3000)}, yours for life! (O: the shop)` : ''}`, sell ? 4200 : 2200);
+          hud.note(`The Jetpack Lite is getting its breath back: ${Math.ceil(player.jetWait)} s.`, 2200);
           audio.play('miss', { volume: 0.4 });
+          jetOffer();
         }
         player.jetWait = 0;
       }

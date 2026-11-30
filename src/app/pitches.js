@@ -119,3 +119,102 @@ export const passDue = (first, seen, now) => due(PASS_TIMES, first, seen, now);
 
 /** Which card of an account is due, `now` (as passDue). */
 export const accountDue = (first, seen, now) => due(ACCOUNT_TIMES, first, seen, now);
+
+// ---------- the cards that offer a place to a sponsor (main.js: sponsorPitch)
+// Every place a sponsor can take opens with a card, as the Game Pass's does — before the form that asks what the place
+// will show: a gondola of the big wheel, a beach hut, the backdrop of the shooting gallery, the panel of a game, a sky
+// village. What it gives is said in tiles: a headline in capitals, a few words under it. It says what is true and no
+// more: the places bought for good say LIFETIME; the panel of a game never does — it is an auction, held until
+// somebody bids more, and then refunded in full; and the link on the public page of the sponsors (app/thanks.js:
+// SPONSORS_PAGE, server/pages.js) is marked as paid, as search engines ask: every card says so, and that it promises
+// no ranking.
+
+const LIFETIME = ['LIFETIME', 'pay once, yours for good'];
+const BACKLINK = ['BACKLINK FROM A VIRAL GAME', 'on our public sponsors page'];
+const CLICKS = ['CLICKS COUNTED', 'see how many open your site'];
+const STONE = ['YOUR NAME IN STONE', 'on the wall of thanks'];
+/** A small number in words ("five places"), a larger one in figures; `capital`: it starts a sentence. */
+const say = (n, capital = false) => { const w = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); return capital ? w[0].toUpperCase() + w.slice(1) : w; };
+/** What the small print of every card says of that link. */
+export const SPONSORED_LINK = 'On our public page of sponsors your link is marked "sponsored", as search engines ask of paid links: a link people can follow, not a promise of any ranking.';
+
+/**
+ * The card that offers a place: { eyebrow, title, lead, perks: [[HEADLINE, a few words]…], tag (what it costs), fine,
+ * yes, no, picture: { place, sub, seal: [a big word, a small one], ribbon } — what its picture says: ui/SponsorPicture.js }.
+ * `kind`: 'gondola' | 'hut' | 'tarp' (the backdrop of the shooting gallery) | 'board' (the panel of a game) | 'village'.
+ * `facts`: { price (what it costs, written: "$199" — of a panel, the least bid), n (the number of a gondola, a hut),
+ * of (how many there are: gondolas, villages), game (the name of the game), held (what the sponsor of a panel paid,
+ * written; '' when nobody holds it), places (a big attraction: its five), free (how many of them are free), name (of
+ * a village), test (nothing is really paid) }.
+ */
+export function sponsorCard(kind, facts = {}) {
+  const { price = '', n = '', of = 0, game = 'this game', held = '', places = 1, free = 1, name = '', test = false } = facts;
+  const testMode = test ? ' Test mode: no real money.' : '';
+  const forGood = { tag: `${price} · paid once · yours for good`, fine: `Paid once, on Stripe — the game never sees your card. ${SPONSORED_LINK}${testMode}`, yes: `Make it mine · ${price}`, no: 'Not now' };
+  if (kind === 'gondola') return {
+    ...forGood,
+    eyebrow: `Gondola ${n} of the big wheel · for sale`,
+    title: 'Your name, round and round the big wheel',
+    lead: `The ${of ? `${of} ` : ''}gondolas of the wheel turn over the pier, in sight of the whole bay. This one carries your banner on both ends — for good.`,
+    perks: [LIFETIME, BACKLINK, ['IN SIGHT OF THE BAY', 'turning over the pier'], ['YOUR BANNER, TWICE', 'on both ends of the car'], CLICKS, STONE],
+    picture: { place: `GONDOLA ${n}`, sub: 'THE BIG WHEEL', seal: ['FOR GOOD', 'PAID ONCE'] },
+  };
+  if (kind === 'hut') return {
+    ...forGood,
+    eyebrow: `Beach hut ${n} · for sale`,
+    title: 'A beach hut with your name on its roof',
+    lead: 'On the sand by the pier, along the boardwalk: a panel wider than its roof, one face to the sea, one to the shore — for good.',
+    perks: [LIFETIME, BACKLINK, ['FRONT ROW', 'right on the beach'], ['TWO FACES', 'seen from sea and shore'], CLICKS, STONE],
+    picture: { place: `BEACH HUT ${n}`, sub: 'BY THE PIER', seal: ['FOR GOOD', 'PAID ONCE'] },
+  };
+  if (kind === 'tarp') return {
+    ...forGood,
+    eyebrow: `The backdrop of ${game} · for sale`,
+    title: 'The whole wall behind the targets',
+    lead: `Everybody who plays ${game} aims straight at it: your name, your line and your logo behind every target — for good.`,
+    perks: [LIFETIME, BACKLINK, ['IN THEIR SIGHTS', 'behind every target'], ['ONE OF A KIND', 'one backdrop, one sponsor'], CLICKS, STONE],
+    picture: { place: game.toUpperCase(), sub: 'THE BACKDROP', seal: ['FOR GOOD', 'PAID ONCE'] },
+  };
+  if (kind === 'board') {
+    // (an auction: never "for good" — held until somebody bids more, then refunded in full)
+    const five = places > 1;
+    return {
+      eyebrow: `Sponsor ${game} · an auction`,
+      title: `Your name over the scores of ${game}`,
+      lead: five
+        ? `Where every player looks. ${say(places, true)} sponsors: the highest bid has the panel over the board of scores, and all ${say(places)} are on the board beside it.`
+        : 'Where every player looks, before a game and after it. The highest bid holds the panel — outbid one day, you get every cent back.',
+      perks: [['OVER THE SCORES', 'where every player looks'], ['NO RISK', 'outbid? fully refunded'], ['PAY ONCE', 'no subscription'], BACKLINK, CLICKS, STONE],
+      tag: held ? `${five ? `The least paid for of its ${say(places)} places went for` : 'Its sponsor paid'} ${held} · bid ${price} or more` : five && free < places ? `${say(free, true)} of its ${say(places)} places free · from ${price}` : `The first bid: ${price} · the highest bid holds it`,
+      fine: `An auction: you pay your bid once, on Stripe, and hold ${five ? 'your place' : 'the panel'} until somebody bids more — that day you are refunded in full, automatically. ${SPONSORED_LINK}${testMode}`,
+      yes: `Place my bid · from ${price}`, no: 'Not now',
+      picture: { place: game.toUpperCase(), sub: five ? `${places} SPONSORS · THE TOP BID ON THE PANEL` : 'THE PANEL OVER THE SCORES', seal: ['TOP BID', `FROM ${price}`], ribbon: 'OUR AWESOME SPONSOR' },
+    };
+  }
+  // a sky village (who may come in — anybody, or only who has its password — is its owner's to say)
+  const all = of || 50;
+  return {
+    ...forGood,
+    eyebrow: `${name} · a village in the sky · 1 of ${all}`,
+    title: 'Your name on a mountain top',
+    lead: `Only ${all} villages perch on the mountains round the oasis. This one can be yours for good — named after you, with a link of its own to bring your people up.`,
+    perks: [[`ONLY ${all} EXIST`, 'we ran out of mountains'], ['YOUR NAME ON THE MAP', 'and on its sign'], ['A PLACE ONLINE FOR YOUR TEAM', 'gather your company there'], ['PRIVATE IF YOU LIKE', 'a password at its door'], LIFETIME, BACKLINK],
+    picture: { place: name.toUpperCase(), sub: 'A VILLAGE IN THE SKY', seal: [`1 OF ${all}`, 'FOR GOOD'] },
+  };
+}
+
+// ---------- the Jetpack, offered to who flies the Jetpack Lite and finds it out of breath (main.js: jetOffer)
+/**
+ * What the Jetpack does better than the Lite, as its offer says it: about how high it climbs from a jump, in metres, and
+ * how many times as high as the Lite at the least. (From the thrust of each — JET and JET_LITE in
+ * player/PlayerController.js —: tools/walk-test.mjs measures both flights in the game, "the two jetpacks", and checks
+ * that this stays true.)
+ */
+export const JETPACK_CLIMB = { metres: 12, times: 3 };
+/** The offer: its words, its button (`cost`: the price, written), the way to leave it — and how seldom it comes (ms). */
+export const JETPACK_OFFER = {
+  every: 5 * MIN,
+  text: `Out of breath? The Jetpack never is: it fires at every jump and climbs about ${JETPACK_CLIMB.metres} m — over three times as high as the Lite. Yours for good.`,
+  yes: (cost) => `Get the Jetpack · ${cost}`,
+  no: 'Not now',
+};
