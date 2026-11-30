@@ -1,40 +1,73 @@
-# The next video: a trailer of the world after (planned, not made)
+# The trailer of the world after (the second video)
 
 What the owner asked for: something more post-apocalyptic — a quick succession of pictures that shows one lives in the
 world after (the shelter, the car with a tree through its roof, the shopping trolley by the water…) — then short clips,
 about 1.5 s each, of the robot: in a gondola of the big wheel, on a quad, climbing Mostly Up, swimming, climbing stairs.
 At most 20 s, a brisk rhythm, ending on the name of the game. No Spiral of Death (an extra, off by default and never
-loaded by tools/film.mjs; the red and white tower seen from the valley is the diving tower — it may stay).
+loaded by tools/film.mjs; the red and white tower seen behind Mostly Up is the tower of those who watch the climb).
 
-## A cut that fits (about 15 s)
-1. Black, white words: "THE WORLD ENDED." (0.8 s) — the music muffled (a low-pass), a Geiger counter ticking.
-2. The ruins, 0.4–0.5 s each, the camera close and still or drifting: the billboard "THE FUTURE IS BRIGHT" with its
-   hole (relic `billboard`), the car with a tree through its roof (`car`), the trolley by the water (`trolley`), the
-   shelter door (`hatch`) or the hidden mound and its periscope (`bunker`), the scarecrow in a hazmat suit
-   (`scarecrow`), the weather board "radiation mild" (`forecast`), the newspaper box "EVERYTHING FINE, SAY EXPERTS"
-   (`news`), the evacuation sign pointing into the sea (`sign`).
-3. Black: "THE FAIR DIDN'T." (0.8 s) — the music comes in full.
-4. The robot, 1.5 s each: the big wheel, the quad, Mostly Up, swimming, the stairs.
-5. The valley and the name (`valley` in tools/film.mjs: ATOMIC OASIS, a line, the address), 2.5 s.
+## The cut (15.9 s, 476 pictures)
+Everything falls on a beat of 14 pictures (0.467 s at 30 a second); the music has the same beat.
+
+| Beats | Shot (`tools/film.mjs --cut=v2`) | What one sees |
+|---|---|---|
+| 2 | `v2-ended` | black, white words: THE WORLD ENDED. |
+| 8 × 1 | `v2-billboard` `v2-car` `v2-trolley` `v2-hatch` `v2-scarecrow` `v2-forecast` `v2-news` `v2-sign` | the ruins, the camera coming a little closer on each: the billboard "THE FUTURE IS BRIGHT" with its hole, the car with a tree through its roof, the trolley by the water, the shelter door ("BACK IN 5 MINUTES"), the scarecrow in a hazmat suit, the weather board ("radiation: mild"), the newspaper box ("EVERYTHING FINE, SAY EXPERTS"), the evacuation sign that points into the sea |
+| 2 | `v2-fair` | black: THE FAIR DIDN'T. |
+| 3 | `v2-wheel` | the robot in a gondola of the big wheel, three quarters of the way up, the beach far below |
+| 3 | `v2-quad` | on a quad along the water's edge, towards the pier and the beach huts |
+| 3 | `v2-climb` | from stone to stone up Mostly Up, fifty metres over the valley; the beach, the pier and the wheel come into the picture |
+| 3 | `v2-swim` | swimming in the bay, the pier behind |
+| 4 | `v2-stairs` | up the stairs cut in the cliff of the Golden Cove, to the golden dog |
+| 6 | `v2-name` | the whole valley, high, towards the sea: ATOMIC OASIS, a line, the address |
+
+The ruins are drained of half their colour, a little darker, with a grain (`tools/film-cut.mjs`): the world before the
+fair comes in. The robot is orange (`--color=0`): it stands out against the sea, the grass and the pink gondola.
+
+**The music** (`tools/film-music.mjs`) is the game's own — the tune of the bar, rendered without ears through the
+game's sound engine: ten beats played softly and heard as through a wall, a Geiger counter ticking over them and a low
+wind under them; one deep thud and two beats of near silence on the second card; then the tune from its first bar in
+full, its cymbal on the first clip of the robot and again on the name.
+
+## Making it again
+```
+node tools/film.mjs <frames> --cut=v2                 # every shot, a folder each (about 25 minutes at 1280×720)
+node tools/film.mjs <frames> --cut=v2 --only=v2-quad  # one shot again
+node tools/film-music.mjs <frames>/music.wav          # the music (a few seconds)
+node tools/film-cut.mjs <frames> <frames>/music.wav trailer.mp4
+```
+The result is what Twitter asks for: H.264 (High), yuv420p, 30 pictures a second, AAC, 1280×720, the index at the
+front of the file (`+faststart`).
 
 ## Where things are
 - The relics: RELICS in src/world/layout/layout.js (some by a path: `by: [path, along, aside]`); their real place is
-  worked out in the page (src/world/zones/games/Relics.js, built by GamesZone as `world.games.relics`) — read it there.
-- The quad: `player.riding = true` (src/main.js, among the secret words), then hold a key forward (Shift: faster).
+  worked out in the page (src/world/zones/games/Relics.js, built by GamesZone as `world.games.relics`: `list` — id, x,
+  y, z, yaw, the way each faces). `ruin(id, distance, height, look, side)` in tools/film.mjs frames one from there.
 - The big wheel: two seats per car, boarded from the platform while the car passes its lowest point
-  (src/world/zones/pier/PierZone.js, "riding"; boarding goes through src/player/Interact.js, "Board the wheel").
-- Mostly Up is the climb, south of the lane (CLIMB in layout.js); the tower of those who watch it has stairs that wind
-  round it (CLIMB.tower) — good for "climbing stairs".
-- Swimming: walk into the sea (the player swims by itself).
+  (src/world/zones/pier/PierZone.js: `boarding(pos)`, then `player.sit(seat)`). The wheel follows the clock, not the
+  pictures: once seated, `page.clock.fastForward(46_000)` lifts the car without rendering anything. The cars are
+  red, yellow, teal, orange, blue and pink in turn: the clock is moved on a car at a time until a teal or a blue
+  one is at the platform — an orange robot in an orange car is hard to see.
+- The quad: `player.riding = true`, then a key held forward (Shift: faster — some 15 m a second).
+- Mostly Up: the stones are `world.games.course` (x, y, z, r); the robot is steered as the bot of tools/walk-test.mjs
+  is — a run to the edge of the stone, a jump, then the next stone aimed at. A jump without a run-up falls short.
+- Swimming: walk into the sea (the player swims by itself where the water is over 1.2 m deep; the sea is at 0).
+- The stairs: NORTH.stairs in layout.js (the Golden Cove) — straight flights; the last one ends at the golden dog.
 
-## How tools/film.mjs works (and what went wrong once)
+## How tools/film.mjs works (and what went wrong)
 - The page's clock is installed before the page loads and stopped; each picture moves it on by 1/30 s. `setCam(x, y,
-  z, yaw, pitch)` puts the free camera somewhere (it switches to the free camera); `setMode('walk', true)` brings back
-  the camera that follows the robot. A key held with Playwright (`page.keyboard.down`) moves the robot as time runs.
-- About 4–7 s a picture: a 15 s film takes 40–60 minutes. A command in the background stops after 30 minutes unless it
-  is given a longer time limit — render each shot on its own (`--only=`) and put them together with ffmpeg.
-- Look at a few pictures of each shot before rendering it all (`--frames=1`): a camera dolly along the beach once went
-  straight through the beach huts.
-- Music: the game's own (the bar's tune was used: its sound engine can be rendered without ears in an
-  OfflineAudioContext, as `npm run test:audio` does). For Twitter: H.264 (High), yuv420p, 30 fps, AAC, `+faststart`;
-  1280×720 is fine.
+  z, yaw, pitch)` puts the free camera somewhere (it switches to the free camera: nobody plays the robot then);
+  `setMode('walk', true)` brings back the camera that follows the robot, and the keys held with Playwright
+  (`page.keyboard.down`) move the robot as time runs — the way the keys go is where that camera looks (`rig.yaw`).
+- In a shot where the robot is played, the picture's own camera is put after the game's (`window.__filmCam`, read by a
+  small hook on the camera that follows): the robot runs where the game's camera looks, the film looks from where it likes.
+- The colour of the robot is the game's own setting (`mmf.color` in the storage of the browser, set before the page
+  loads): setting it on the robot alone does not last — the game puts its own back at every picture.
+- About 2–4 s a picture at 1280×720 (more when something else runs): the whole film takes some 25 minutes — 15 when
+  its shots are shared between two commands run side by side (`--only=` on each, the same folder). A command in the
+  background stops after 30 minutes unless it is given a longer time limit.
+- The page is not told when a file of the game changes while a film is made (no reload in the middle of a shot).
+- Rehearse small first: `--size=480x270` is some eight times faster, and `--frames=1` gives the first picture of each
+  shot. A camera dolly along the beach once went straight through the beach huts; a jump on Mostly Up without a
+  run-up fell fifty metres.
+- The first video (15 s: `wheel`, `arrive`, `beach`, `valley`) is still there: the same tool without `--cut`.

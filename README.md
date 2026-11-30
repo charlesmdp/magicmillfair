@@ -174,6 +174,14 @@ Those who fetch that picture want its whole address: give the build a variable `
 Worker → **Settings** → **Build** → *Variables*: `SITE_URL` = `https://<your site>`, no slash at the end), and
 deploy once more. Without it the picture is named from the root of the site, which only some of them accept.
 
+**A video of the game** is made by the game itself, picture by picture: `tools/film.mjs` stops the clock of the page
+and moves it on a thirtieth of a second between two pictures, so the film is smooth however slow the machine. The
+trailer of the world after — sixteen seconds: the ruins, the robot (the big wheel, a quad, Mostly Up, the sea, the
+stairs of the Golden Cove), the name — is `node tools/film.mjs <frames> --cut=v2`, its music is the bar's own tune
+rendered without ears (`tools/film-music.mjs`), and `tools/film-cut.mjs` puts the two together as a file a social
+network takes (H.264, AAC, 1280 × 720). `tools/TRAILER.md` says how it is cut, where everything in it is, and what
+went wrong on the way.
+
 Billy answers whatever is said to him — a question, a hello, a bad day — one line at a time, and follows
 the conversation: the model is sent that line and the three exchanges before it **of the same visitor**. A
 conversation is one visitor's own: its last exchanges are kept by that visitor's page and nowhere else (the
