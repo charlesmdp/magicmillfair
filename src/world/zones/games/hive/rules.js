@@ -1,10 +1,12 @@
 // Bee Fly: its rules. No renderer here: the game, its checks and the player that plays by itself all read
 // this.
 //
-// Four round combs of wax hang one above the other over the sea, in the north of the bay. One runs on them, and
-// the cell one sets foot on gives way: it holds a moment — a little less on each comb down — and drops, whether
-// one is still on it or not; it does not come back. Through a hole one falls to the comb below; from the last
-// one, into the sea, and that is the run: how long one held.
+// Four round combs of wax hang one above the other in a clearing of the wooded slope south of the Great Pond, over
+// a net slung level across the slope. One runs on them, and the cell one sets foot on gives way: it holds a
+// moment — a little less on each comb down — and drops, whether one is still on it or not; it does not come back.
+// Through a hole one falls to the comb below; from the last one, into the net, and that is the run: how long one
+// held. (The combs hung over the sea at first, in the north of the bay; the net is where the sea was, seven
+// metres under the last comb: the same falls, the same runs.)
 //
 // One is not alone up there: on each comb a bee takes the wax apart by itself, cell after cell, on a path drawn
 // from the seed of the run — where it lands, the cell gives way as under a foot. Some cells are capped: they hold
@@ -13,16 +15,20 @@
 // its wax: a comb stops only what comes down on it) — once; after that it is a cell like another, and a bee that
 // got there first has eaten it.
 //
-// Places: metres from the middle of the combs, `x` to the east and `z` to the south; `y` over the sea. The stick
+// Places: metres from the middle of the combs, `x` to the east and `z` to the south; `y` over the net. The stick
 // is read along the way the camera looks (HIVE.view): up runs away from it. Time advances in steps of 1/120 s
 // whatever the frame rate.
 
 export const HIVE = {
   name: "Bee Fly",
-  at: { x: 84, z: -84 }, // the middle of the combs, over the sea
-  gate: { x: 43.5, z: -79.5, yaw: 1.68 }, // where one asks to play, on the sand between the last parasol of the beach and its lounge, looking out at the combs (a heading of the valley: 0 looks south)
-  view: -Math.PI / 2, // the way the camera looks, and "up" on the stick: west, back towards the beach and the valley
-  levels: [25, 19, 13, 7], // the floor of each comb over the sea: the top one first
+  at: { x: -213, z: 174 }, // the middle of the combs: where its owner drew a green cross, on the wooded slope south of the Great Pond (the ground climbs to the south there, one metre in two and a half)
+  floor: 33.4, // m over the sea: the net, level — over the ground everywhere under it, and a head over it at its uphill rim
+  net: 8.8, // m: its ring, just outside the hoops of the combs
+  gate: { x: -212.6, z: 158.6, yaw: 0 }, // where one asks to play: on the slope below the net, looking up at the combs (a heading of the valley: 0 looks south)
+  view: 0, // the way the camera looks, and "up" on the stick: south, up the slope — the camera stays on the downhill side, over the trees
+  eye: { back: 8.2, up: 9.8 }, // m: the camera of a run, so far behind the player and so high over them
+  pole: 12.6, // m from the middle of the combs to the pole of the great crook they hang from, on the side the camera looks at
+  levels: [25, 19, 13, 7], // the floor of each comb over the net: the top one first
   cell: 1.1, // from the middle of a cell to one of its corners
   radius: 7, // a comb is every cell whose middle is within so far of its own
   delay: [0.65, 0.6, 0.5, 0.4], // s a cell holds once touched, comb by comb
@@ -62,7 +68,7 @@ export const START = index(0, 0);
  * The board of scores of the game, how long one held (ms). The least is what one gets by not playing at all (standing
  * still, or hammering the jump: the checks measure it); the most is the hard bound of a run: the bees land on a cell
  * of each comb every so often, so there comes a second when every cell has been touched, the capped ones hold longest,
- * and one is in the sea a throw and a fall later.
+ * and one is in the net a throw and a fall later.
  */
 const EATEN = Math.max(...HIVE.drone.first) + (N - 1) * HIVE.drone.every;
 export const BOUND = EATEN + HIVE.capped + HIVE.throw / HIVE.g + Math.sqrt((2 * (HIVE.levels[0] + (HIVE.throw * HIVE.throw) / (2 * HIVE.g))) / HIVE.g);
@@ -115,11 +121,28 @@ export const holds = (c, i) => (KIND[c][i] === 1 ? HIVE.capped : HIVE.delay[c]);
 const FX = Math.sin(HIVE.view), FZ = Math.cos(HIVE.view), RX = -FZ, RZ = FX;
 
 /**
+ * Does a tree of the wood stand in the way of the combs — is it taken out while the game is on (the view does it;
+ * switched off, the wood is the wood)? (x, z): its foot on the map, `foot` the ground there, `tall` its height (m).
+ * Its crown is taken as wide as a third of its height. In the way: a tree under the net or whose crown reaches over
+ * it (one would see a trunk through the net, or leaves through the wax); one by the pole of the crook; one whose top
+ * comes up into the room of the camera — on the downhill side, so far behind whoever runs on the combs, over the
+ * net by the height it follows them at, less the fall to the net; and one that would stand in the arch or the
+ * boards by it (`spots`: [x, z, radius]).
+ */
+export function inTheWay(x, z, foot, tall, spots = []) {
+  const H = HIVE, C = H.at, top = foot + tall, crown = tall / 3, d = Math.hypot(x - C.x, z - C.z);
+  if (top > H.floor - 0.5 && d - crown < H.net + 0.6) return true;
+  if (Math.hypot(x - (C.x + FX * H.pole), z - (C.z + FZ * H.pole)) - crown < 1.2) return true;
+  if (top > H.floor + H.eye.up - 1 && Math.hypot(x - (C.x - FX * H.eye.back), z - (C.z - FZ * H.eye.back)) - crown < H.radius + 2) return true;
+  return spots.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r);
+}
+
+/**
  * A run, on the middle of the top comb. `seed`: what the paths of the bees are drawn from. Its state: where one
  * is (x, y, z), `ground` and `on` (the comb one stands on, or stood on last), `cell` (the one under the feet, -1
  * in the air), `drop[comb][cell]` (the second of the run when the cell drops: Infinity while nothing touched it),
  * `drone[comb]` ({ at: the cell the bee sits on, to: the one it flies to, next: when it lands there }), `over` and
- * `time` (ms) once one is in the sea.
+ * `time` (ms) once one is in the net.
  */
 export function startRun(seed = 1) {
   return {
@@ -180,7 +203,7 @@ function droneStep(st, c, events) {
 /**
  * Advances a run by `dt` seconds. `input`: { x (-1 … 1, to the right of the camera), y (-1 … 1, away from it),
  * jump (true on the frame it is asked) }. `events`: { type: 'touch' | 'bee' (comb, cell) | 'jump' | 'land' (comb)
- * | 'fall' (comb) | 'throw' (comb, cell) | 'sea' (time) }.
+ * | 'fall' (comb) | 'throw' (comb, cell) | 'net' (time) }.
  */
 export function stepRun(st, dt, input, events) {
   if (input?.jump) st.want = HIVE.buffer;
@@ -231,7 +254,7 @@ function sub(st, dt, input, events) {
       return;
     }
   }
-  if (st.y <= 0) { st.y = 0; st.over = true; st.time = Math.round(st.clock * 1000); events?.push({ type: 'sea', time: st.time }); }
+  if (st.y <= 0) { st.y = 0; st.over = true; st.time = Math.round(st.clock * 1000); events?.push({ type: 'net', time: st.time }); }
 }
 
 /** Where the bee of comb `c` is: { x, z, up (over the wax, m), flying (0 … 1 of its hop), at, to }. It hops during the last half second before it lands. */

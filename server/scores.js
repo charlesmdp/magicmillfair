@@ -79,7 +79,7 @@ export const BOARDS = {
   // checks of each game print (tools/<id>-test.mjs holds them against this table).
   waves: { order: 'desc', min: 2500, max: 900_000, each: 1, unit: 'time', release: 'waves' }, // Big Tsunami
   lava: { order: 'desc', min: 1000, max: 98_000, fast: 93_900, each: 1, unit: 'time', release: 'lava' }, // No Touch Lava!: nobody holds longer than the lava takes to cover the highest column (a bot that reads the relief: 93.9 s at best)
-  hive: { order: 'desc', min: 6000, max: 81_000, fast: 74_800, each: 1, unit: 'time', release: 'hive' }, // Bee Fly: the bees see to it that no comb lasts longer — in the sea by 81 s at the very latest (its bot: 74.8 s at best)
+  hive: { order: 'desc', min: 6000, max: 81_000, fast: 74_800, each: 1, unit: 'time', release: 'hive' }, // Bee Fly: the bees see to it that no comb lasts longer — in the net by 81 s at the very latest (its bot: 74.8 s at best)
   // Mostly Up & Down: the time the machine takes is the same for all (`length`); one's time is that, 3 s more for
   // each fall, a quarter of a second less for each spark — so a time may be well over what the run lasted (`added`)
   // (its bot: 76.5 s without a fall, 67.8 s with every one of the 67 sparks)

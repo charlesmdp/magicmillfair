@@ -57,7 +57,7 @@
     hollow: ['The Nuclear Cave', 'A race flown under the ground: one lap of a great cave where waste was buried, against the clock.'],
     waves: ['Big Tsunami', 'A bank of sand off the north beach, and the sea that comes in: one jumps what comes, for as long as one can.'],
     lava: ['No Touch Lava!', 'A volcano off the head of the pier: basalt columns, and lava that only rises — a round every ten seconds.'],
-    hive: ["Bee Fly", 'Four combs over the sea: the wax one stands on gives way, and the bees take it apart too.'],
+    hive: ["Bee Fly", 'Four combs over a net, in a clearing of the wood south of the Great Pond: the wax one stands on gives way, and the bees take it apart too.'],
     flip: ['Mostly Up & Down', 'A machine along the pier: one runs by oneself and turns gravity over — a thousand metres, a start every ten seconds.'],
     spiral: ['Spiral of Death', 'A track wound round a tower in the bay: nineteen turns of obstacles, up to its bell — a save at every landing.'],
     cars: ['Karting Simulator', 'Radio-controlled cars raced on a table by the acid pond, seen from above: three laps against three others.'],

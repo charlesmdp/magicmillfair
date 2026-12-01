@@ -1926,7 +1926,7 @@ async function boot() {
   // of a sponsor, for sale like the others), the map a star, the forks of the paths a plank that points to it.
   // `at`: where the board stands from the gate of its game — metres to the right of one who looks the way the
   // gate looks (at the game), metres along that way, and how far the board is turned from facing those who
-  // arrive (the slide says itself where its board goes — the combs and the golf too). `deck`: the gate is on planks
+  // arrive (the slide says itself where its board goes — the golf too). `deck`: the gate is on planks
   // over the sea — the board stands at their height, smaller, on piles; `level`: the gate is on the deck of the pier —
   // the board stands on it. `format`: how a score is written, when it is not a time.
   // (Still Humming's score — things found × 1,000,000, then 999,999 less the seconds to the last find — as its board
@@ -1942,7 +1942,7 @@ async function boot() {
     hollow: { title: 'BEST TIMES', sub: 'one lap under the ground · fastest', at: [4.4, -1.6, -0.4] },
     waves: { title: 'LONGEST RUNS', sub: 'a bank of sand, the sea of everybody · who held the longest', at: [4.4, -0.5, 0] },
     lava: { title: 'LONGEST RUNS', sub: 'the lava only rises · who held the longest', at: [4.4, -0.5, 0], level: true },
-    hive: { title: 'LONGEST RUNS', sub: 'four combs over the sea · who held the longest', at: [4.4, -0.5, 0] },
+    hive: { title: 'LONGEST RUNS', sub: 'four combs over the net · who held the longest', at: [4.4, -0.5, 0] },
     flip: { title: 'BEST TIMES', sub: 'a thousand metres of girders · 3 s for each fall, a quarter of a second off for each spark', at: [4.4, -0.5, 0] },
     spiral: { title: 'BEST TIMES', sub: 'nineteen turns up to the bell · fastest, falls and all', at: [4.4, -0.5, 0], level: true }, // (on the beach at the foot of the tower, at the height of its sand: its stand where the game says, game.boardSpot)
     cars: { title: 'BEST TIMES', sub: 'three laps of the table · fastest', at: [4.4, -0.5, 0] },

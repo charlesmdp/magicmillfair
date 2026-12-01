@@ -1,7 +1,9 @@
 // Bee Fly: what is seen of it and how it is played. Its rules are in rules.js; here it is built — four
-// round combs of wax in their hoops of dark timber, hung over the sea from a great crook under a skep of straw,
-// the bees, the arch on the sand where one asks to play — and a run is played: a session that drives the player
-// (see PlayerController.driver). The wax one has broken is one's own: a comb is whole again for the next run.
+// round combs of wax in their hoops of dark timber, hung from a great crook under a skep of straw in a clearing of
+// the wooded slope south of the Great Pond, the net slung level under them on its posts, the bees, the arch on the
+// slope where one asks to play — and a run is played: a session that drives the player (see
+// PlayerController.driver). The wax one has broken is one's own: a comb is whole again for the next run. The trees
+// in the way are taken out of the wood while the game is on (rules.js: inTheWay): switched off, the wood is whole.
 import * as THREE from 'three';
 import { Parts, MeshBuilder } from '../../../props/MeshBuilder.js';
 import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
@@ -9,9 +11,9 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { formatTime } from '../course.js';
 import { V, clamp, gateArch, worldClock } from '../gates.js';
-import { HIVE, CELLS, KIND, holds, startRun, stepRun, botInput, droneAt, standing } from './rules.js';
+import { HIVE, CELLS, KIND, holds, startRun, stepRun, botInput, droneAt, standing, inTheWay } from './rules.js';
 
-const N = CELLS.length, COMBS = HIVE.levels.length, R = HIVE.cell, TAU = Math.PI * 2;
+const N = CELLS.length, COMBS = HIVE.levels.length, R = HIVE.cell, TAU = Math.PI * 2, B = HIVE.floor; // (the rules count heights from the net: B, over the sea)
 const FX = Math.sin(HIVE.view), FZ = Math.cos(HIVE.view);
 const NAMES = ['top comb', 'upper comb', 'lower comb', 'last comb'];
 // the wax: fresh, capped, with royal jelly in it — and as it gives way
@@ -81,17 +83,17 @@ export class Hive {
     for (let c = 0; c < COMBS; c++) for (let i = 0; i < N; i++) if (KIND[c][i]) lids.push(c * N + i);
     const caps = (this.caps = new THREE.InstancedMesh(capGeometry(), wax, lids.length));
     // (their instances move: what is tested against the view is one sphere round the four combs and what falls from them)
-    for (const m of [cells, caps]) { m.boundingSphere = new THREE.Sphere(V(C.x, (H.levels[0] + H.levels[COMBS - 1]) / 2, C.z), 23); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); }
+    for (const m of [cells, caps]) { m.boundingSphere = new THREE.Sphere(V(C.x, B + (H.levels[0] + H.levels[COMBS - 1]) / 2, C.z), 23); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); }
     cells.name = 'hive-cells'; caps.name = 'hive-caps';
     cells.setColorAt(0, new THREE.Color(1, 1, 1)); caps.setColorAt(0, new THREE.Color(1, 1, 1));
-    // ---- a great crook of timber stands in the sea on the side the camera looks at — never between it and the
+    // ---- a great crook of timber stands up the slope on the side the camera looks at — never between it and the
     // player — and arches over the combs: the skep hangs from its tip like a lantern
-    const POLE = 12.6, RH = H.radius + R + 0.4, HEAD = H.levels[0] + 11.2, RX = -FZ, RZ = FX;
+    const POLE = H.pole, RH = H.radius + R + 0.4, HEAD = B + H.levels[0] + 11.2, RX = -FZ, RZ = FX;
     /** A place round the combs: `off` metres towards where the camera looks, `side` metres to its right, at height y. */
     const at = (off, side, y) => V(C.x + FX * off + RX * side, y, C.z + FZ * off + RZ * side);
-    const foot = at(POLE, 0, 0), bed = Math.min(-1, this.data.heightAt(foot.x, foot.z)) - 0.6;
+    const foot = at(POLE, 0, 0), soil = this.data.heightAt(foot.x, foot.z), bed = soil - 0.6;
     wood.tint(...TIMBER, 1).cylinder(foot.x, bed, foot.z, 0.58, 0.42, HEAD - bed, 12, { capTop: false });
-    for (const y of [0.5, H.levels[COMBS - 1] - 2.6, HEAD - 0.5]) wood.tint(0.36, 0.3, 0.27, 1).cylinder(foot.x, y, foot.z, 0.62, 0.6, 0.36, 12); // (iron bands)
+    for (const y of [soil + 0.5, B + H.levels[COMBS - 1] - 2.6, HEAD - 0.5]) wood.tint(0.36, 0.3, 0.27, 1).cylinder(foot.x, y, foot.z, 0.62, 0.6, 0.36, 12); // (iron bands)
     const crook = [];
     for (let k = 0; k <= 10; k++) { const t = (k / 10) * (Math.PI / 2); crook.push([POLE * Math.cos(t), HEAD + 6 * Math.sin(t)]); }
     crook.push([-0.95, HEAD + 5.72], [-1.55, HEAD + 5.05], [-1.42, HEAD + 4.4], [-0.9, HEAD + 4.05]);
@@ -102,10 +104,10 @@ export class Hive {
     const round = (deg, y) => at(RH * Math.cos((deg * Math.PI) / 180), RH * Math.sin((deg * Math.PI) / 180), y);
     this.hoops = [];
     for (let c = 0; c < COMBS; c++) {
-      const L = H.levels[c], own = new Parts(), timber = own.get('woodDark'), cord = own.get('matte');
+      const L = B + H.levels[c], own = new Parts(), timber = own.get('woodDark'), cord = own.get('matte');
       for (let k = 0; k < 30; k++) { const a0 = (k / 30) * TAU, a1 = ((k + 1) / 30) * TAU; timber.tint(0.46, 0.36, 0.29, 1).beam(V(C.x + Math.sin(a0) * RH, L - 0.2, C.z + Math.cos(a0) * RH), V(C.x + Math.sin(a1) * RH, L - 0.2, C.z + Math.cos(a1) * RH), 0.3, 0.6); }
       timber.tint(...TIMBER, 1).beam(at(POLE, 0, L - 0.2), at(RH, 0, L - 0.2), 0.3, 0.38).beam(at(POLE, 0, L - 2.4), at(RH + 0.5, 0, L - 0.5), 0.2, 0.24);
-      if (c + 1 < COMBS) for (const deg of [-100, -50, 50, 100]) cord.tint(...ROPE, 1).rod(round(deg, H.levels[c + 1] + 0.1), round(deg, L - 0.5), 0.035, 5, { caps: false });
+      if (c + 1 < COMBS) for (const deg of [-100, -50, 50, 100]) cord.tint(...ROPE, 1).rod(round(deg, B + H.levels[c + 1] + 0.1), round(deg, L - 0.5), 0.035, 5, { caps: false });
       if (!c) for (const deg of [-100, 100]) cord.tint(...ROPE, 1).rod(round(deg, L + 0.1), at(POLE, 0, HEAD - 0.6), 0.04, 5, { caps: false });
       // (the wax is tied to its hoop: a peg to every cell of the rim that comes near it)
       for (let i = 0; i < N; i++) { const d = Math.hypot(CELLS[i].x, CELLS[i].z); if (d < H.radius - R * 0.9) continue; const ux = CELLS[i].x / d, uz = CELLS[i].z / d; timber.tint(0.5, 0.4, 0.3, 1).beam(V(C.x + ux * (d + R * 0.7), L - 0.3, C.z + uz * (d + R * 0.7)), V(C.x + ux * RH, L - 0.3, C.z + uz * RH), 0.1, 0.1); }
@@ -113,36 +115,86 @@ export class Hive {
       this.hoops.push(hoop);
       this.group.add(hoop);
     }
+    // ---- the net, where the sea was: slung level seven metres under the last comb, in a ring of timber on posts
+    // down to the slope (a head over it at the uphill rim, ten metres up at the downhill one). Its ropes cross on
+    // the diagonals of the way the camera looks: diamonds, as a net is seen. A run ends in it.
+    {
+      const RN = H.net, ring = RN + 0.12, mesh = 0.78, k0 = Math.ceil(RN / mesh);
+      for (let k = 0; k < 36; k++) { const a0 = (k / 36) * TAU, a1 = ((k + 1) / 36) * TAU; wood.tint(0.46, 0.36, 0.29, 1).beam(V(C.x + Math.sin(a0) * ring, B - 0.12, C.z + Math.cos(a0) * ring), V(C.x + Math.sin(a1) * ring, B - 0.12, C.z + Math.cos(a1) * ring), 0.24, 0.3); }
+      for (const s of [-1, 1]) {
+        const ux = (FX + s * RX) / Math.SQRT2, uz = (FZ + s * RZ) / Math.SQRT2; // (along one diagonal; its ropes are laid side by side across it)
+        for (let k = -k0; k <= k0; k++) { const o = k * mesh, half = Math.sqrt(Math.max(0, RN * RN - o * o)); if (half < 0.4) continue; const ox = C.x - uz * o, oz = C.z + ux * o; matte.tint(...ROPE, 1).rod(V(ox - ux * half, B - 0.02, oz - uz * half), V(ox + ux * half, B - 0.02, oz + uz * half), 0.035, 4, { caps: false }); }
+      }
+      this.posts = [];
+      // (the boulders of the slope round it — a boulder is drawn up to twice as wide as what stops the walker)
+      const stones = (world.rocks?.colliders || []).filter(([x, z]) => Math.hypot(x - C.x, z - C.z) < ring + 8), clear = (x, z) => stones.every(([sx, sz, r]) => Math.hypot(x - sx, z - sz) > 2 * r + 0.3);
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * TAU + 0.13, x = C.x + Math.sin(a) * (ring + 0.05), z = C.z + Math.cos(a) * (ring + 0.05), y0 = this.data.heightAt(x, z) - 0.4;
+        wood.tint(...TIMBER, 1).cylinder(x, y0, z, 0.2, 0.17, B - y0, 8);
+        // (a tall post downhill is braced out to the slope — turned aside rather than into a boulder)
+        if (B - y0 > 5) {
+          const turn = [0, 0.45, -0.45, 0.9, -0.9].find((t) => clear(x + Math.sin(a + t) * 2.6, z + Math.cos(a + t) * 2.6) && clear(x + Math.sin(a + t) * 1.9, z + Math.cos(a + t) * 1.9));
+          if (turn !== undefined) { const ox = x + Math.sin(a + turn) * 2.6, oz = z + Math.cos(a + turn) * 2.6; wood.tint(0.5, 0.4, 0.32, 1).rod(V(x, B - 2.2, z), V(ox, this.data.heightAt(ox, oz) - 0.3, oz), 0.11, 6); }
+        }
+        this.posts.push([x, z]);
+      }
+    }
     // ---- the skep: a dome of coiled straw on its round board, hung high over the top comb (the camera flies under it)
-    const base = H.levels[0] + 10.7, coils = [];
+    const base = B + H.levels[0] + 10.7, coils = [];
     wood.tint(0.5, 0.4, 0.32, 1).cylinder(C.x, base - 0.2, C.z, 3.9, 3.9, 0.2, 20, { capBottom: true });
     for (let k = 0; k <= 10; k++) { const t = k / 10, r = 3.5 * Math.cos(t * 1.42) ** 0.75, y = base + 4.2 * Math.sin(t * 1.42) / Math.sin(1.42); coils.push([r + 0.1, y + 0.08], [r - 0.02, y + 0.31]); }
     coils.push([0.26, base + 4.42], [0.001, base + 4.5]);
     matte.tint(...STRAW, 1).place(C.x, 0, C.z).lathe(coils, 18).pop();
     matte.tint(...ROPE, 1).rod(V(C.x, base + 4.4, C.z), at(-0.9, 0, HEAD + 4.05), 0.06, 6, { caps: false });
-    // (the way in, on the side of the beach: a dark mouth and its little board)
-    { const a = H.view, x = C.x + Math.sin(a) * 3.36, z = C.z + Math.cos(a) * 3.36; matte.tint(0.08, 0.05, 0.03, 1).place(x, base + 1.1, z, a, Math.PI / 2).cylinder(0, 0, 0, 0.6, 0.55, 0.14, 12).pop(); wood.tint(...TIMBER, 1).place(x, base + 0.42, z, a).box(-0.8, -0.05, -0.1, 0.8, 0.05, 0.62).pop(); }
-    // ---- the arch on the sand, where one asks
-    const g = H.gate, gy = this.data.heightAt(g.x, g.z);
+    // (the way in, on the side of the arch: a dark mouth and its little board)
+    { const a = Math.atan2(H.gate.x - C.x, H.gate.z - C.z), x = C.x + Math.sin(a) * 3.36, z = C.z + Math.cos(a) * 3.36; matte.tint(0.08, 0.05, 0.03, 1).place(x, base + 1.1, z, a, Math.PI / 2).cylinder(0, 0, 0, 0.6, 0.55, 0.14, 12).pop(); wood.tint(...TIMBER, 1).place(x, base + 0.42, z, a).box(-0.8, -0.05, -0.1, 0.8, 0.05, 0.62).pop(); }
+    // ---- the arch on the slope below the net, where one asks; its board of scores and that of its five sponsors
+    // to its right, along the slope (the kit puts them there: LAB_BOARD in main.js)
+    const g = H.gate, gy = this.data.heightAt(g.x, g.z), fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
     this.gate = { x: g.x, y: gy, z: g.z, yaw: g.yaw };
-    this.boardSpot = { x: g.x + 0.2, z: g.z - 4.2, yaw: g.yaw + Math.PI }; // (its stand: on the other side of the arch than the kit would put it, clear of the parasols on the sand)
-    {
-      // (the board of its five sponsors: across the arch from its stand, as in a mirror — beside the stand it would
-      // stand among the chairs of the Beach Lounge, or in the arch)
-      const b = this.boardSpot, fx = Math.sin(g.yaw), fz = Math.cos(g.yaw), vx = b.x - g.x, vz = b.z - g.z, d = vx * fx + vz * fz;
-      this.rollSpot = { x: g.x + 2 * d * fx - vx, z: g.z + 2 * d * fz - vz };
-    }
     gateArch(this.group, paint, g.x, gy, g.z, g.yaw, H.name.toUpperCase(), 'THE WAX YOU STAND ON GIVES WAY · HOW LONG CAN YOU HOLD?', { tone: [1.45, 0.92, 0.12], ink: '#2a1c0a' });
     this.group.add(parts.toMeshes(mats, { name: 'hive-frame', layers: [LAYER.STATIC_CASTER] }));
+    // (what stops the walker: the posts, the pole; what is taken away while the game is on: the trees in the way, the
+    // small plants of the arch and of the boards — the arch, the board 4.4 m to its right and its sponsors' 3.2 m on)
+    const spots = [[g.x, g.z, 2.6], ...[4.4, 7.6].map((r) => [g.x - fz * r - fx * 0.5, g.z + fx * r - fz * 0.5, 2.2])];
+    for (const [x, z] of this.posts) world.collision.addCircle(x, z, 0.3);
+    world.collision.addCircle(foot.x, foot.z, 0.7);
+    for (const [x, z, r] of spots) world.scatter?.keepClear?.(x, z, r);
+    this.cleared = this._clearing(spots);
     // ---- the bees
     const bees = (this.bees = new THREE.InstancedMesh(beeGeometry(), mats.paint, BEES));
-    bees.name = 'hive-bees'; bees.boundingSphere = new THREE.Sphere(V(C.x, (H.levels[0] + H.levels[COMBS - 1]) / 2 + 2, C.z), 23); bees.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    bees.name = 'hive-bees'; bees.boundingSphere = new THREE.Sphere(V(C.x, B + (H.levels[0] + H.levels[COMBS - 1]) / 2 + 2, C.z), 23); bees.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(bees);
     this._draw(null);
     this._fly(null, 0);
     this.group.updateMatrixWorld(true);
     world.scene.add(this.group);
     return this;
+  }
+
+  /**
+   * The trees of the wood that stand in the way of the combs (rules.js: inTheWay) are taken out while the game is
+   * on, as the coaster does for its rails: the cells its near trees are drawn from, the billboards of the far ones,
+   * what its shadows are baked from; the trunk of each lets go of who walks. Returns how many.
+   */
+  _clearing(spots) {
+    const forest = this.world.forest;
+    if (!forest?.grid || !forest.info || !forest.matrices) return 0;
+    const gone = new Set();
+    for (const list of forest.grid.values()) for (let k = list.length - 1; k >= 0; k--) {
+      const i = list[k], o = i * 6, x = forest.info[o], z = forest.info[o + 2];
+      if (Math.abs(x - HIVE.at.x) > 60 || Math.abs(z - HIVE.at.z) > 60 || !inTheWay(x, z, forest.info[o + 1], 2 * forest.info[o + 3], spots)) continue;
+      list.splice(k, 1); forest.matrices.fill(0, i * 16, i * 16 + 16); gone.add(`${x},${z}`);
+    }
+    for (const sp of forest.species || []) {
+      const ip = sp?.impostor?.geometry?.attributes?.iPos;
+      if (!ip) continue;
+      sp.trees.forEach((tr, j) => { if (gone.has(`${tr.x},${tr.z}`)) ip.setW(j, 0); });
+      ip.needsUpdate = true;
+    }
+    for (const sp of forest.species || []) if (sp) for (const v of sp.variants || []) for (const slot of [v.wood0, v.leaf0, v.lod1]) if (slot) slot.sum = -1;
+    for (const circle of this.world.collision?.circles || []) if (gone.has(`${circle[0]},${circle[1]}`)) circle[3] = 1e9;
+    return gone.size;
   }
 
   setBest(ms) { this.best = ms || 0; }
@@ -186,7 +238,7 @@ export class Hive {
           }
         }
         col.r *= lr; col.g *= lg; col.b *= lb;
-        p.set(C.x + CELLS[i].x, y, C.z + CELLS[i].z);
+        p.set(C.x + CELLS[i].x, B + y, C.z + CELLS[i].z);
         q.setFromEuler(_e.set(tilt, 0, tilt * 0.6));
         m.compose(p, q, s.setScalar(size));
         this.cells.setMatrixAt(k, m);
@@ -214,13 +266,13 @@ export class Hive {
       let x, y, z, yaw, size = 1.75, lean = 0;
       if (k < COMBS && st) {
         const d = droneAt(st, k, _d), show = this.shown[k];
-        x = C.x + d.x; z = C.z + d.z; y = H.levels[k] + d.up + Math.sin(now * 9 + k) * 0.05; yaw = d.heading; lean = d.flying > 0 && d.flying < 1 ? 0.35 : 0; size *= show;
+        x = C.x + d.x; z = C.z + d.z; y = B + H.levels[k] + d.up + Math.sin(now * 9 + k) * 0.05; yaw = d.heading; lean = d.flying > 0 && d.flying < 1 ? 0.35 : 0; size *= show;
       } else if (k < COMBS) {
         const a = now * 0.45 + k * 2.1, r = 3.4 + Math.sin(now * 0.31 + k) * 1.4;
-        x = C.x + Math.sin(a) * r; z = C.z + Math.cos(a) * r; y = H.levels[k] + 1.3 + Math.sin(now * 1.7 + k * 3) * 0.3; yaw = a + Math.PI / 2; lean = 0.2;
+        x = C.x + Math.sin(a) * r; z = C.z + Math.cos(a) * r; y = B + H.levels[k] + 1.3 + Math.sin(now * 1.7 + k * 3) * 0.3; yaw = a + Math.PI / 2; lean = 0.2;
       } else {
         const a = -now * (0.5 + 0.07 * k) + k * 1.9, r = 5.3 + Math.sin(now * 0.4 + k * 2) * 0.7;
-        x = C.x + Math.sin(a) * r; z = C.z + Math.cos(a) * r; y = H.levels[0] + 13 + Math.sin(now * 0.9 + k * 1.3) * 1.5; yaw = a - Math.PI / 2; lean = 0.25; size = 1.5;
+        x = C.x + Math.sin(a) * r; z = C.z + Math.cos(a) * r; y = B + H.levels[0] + 13 + Math.sin(now * 0.9 + k * 1.3) * 1.5; yaw = a - Math.PI / 2; lean = 0.25; size = 1.5;
       }
       p.set(x, y, z);
       q.setFromEuler(_e.set(lean, yaw, Math.sin(now * 23 + k * 2) * 0.12, 'YXZ'));
@@ -232,7 +284,7 @@ export class Hive {
 
   /**
    * A run is asked for: the player is put on the middle of the top comb, and it begins at the count of three.
-   * `io`: { play, note, splash }. Returns the session — the driver of the player (see src/extras/plug.js).
+   * `io`: { play, note }. Returns the session — the driver of the player (see src/extras/plug.js).
    */
   open(player, io) {
     const H = HIVE, C = H.at, seed = (Math.floor(worldClock() / 97) % 99991) + 1, st = startRun(seed), events = [], input = { x: 0, y: 0, jump: false };
@@ -258,25 +310,27 @@ export class Hive {
         for (const e of events) this._tell(e, st, io);
         events.length = 0;
         const speed = Math.hypot(st.vx, st.vz);
-        pl.pos.set(C.x + st.x, st.over ? -0.55 : st.y, C.z + st.z); pl.yaw = st.face; pl.pitch = 0; pl.roll = 0;
-        pl.speed = speed; pl.grounded = st.ground;
-        session.anim = st.over ? ANIM.swim : !st.ground ? ANIM.jump : speed > 0.7 ? ANIM.run : ANIM.idle;
         if (st.over) { S.after += dt; if (!session.over) { session.over = true; session.score = st.time; } if (S.after > 2) session.ended = true; }
+        // (in the net: caught, it gives under one and throws one up a little, twice, and one lies back in it)
+        const caught = st.over ? 0.75 * Math.abs(Math.sin(S.after * 6.5)) * Math.exp(-S.after * 2.6) - 0.12 : 0;
+        pl.pos.set(C.x + st.x, B + (st.over ? caught : st.y), C.z + st.z); pl.yaw = st.face; pl.pitch = 0; pl.roll = 0;
+        pl.speed = speed; pl.grounded = st.ground;
+        session.anim = st.over ? (S.after > 0.6 ? ANIM.lie : ANIM.jump) : !st.ground ? ANIM.jump : speed > 0.7 ? ANIM.run : ANIM.idle;
         session.line = S.count > 0 ? `${H.name} · ${Math.max(1, Math.ceil(S.count))}…`
           : st.over ? `${H.name} · held ${formatTime(st.time)}`
             : `${formatTime(Math.round(st.clock * 1000))} · ${NAMES[st.on]} · ${standing(st, st.on)} cells left on it`;
       },
       /** The camera: above the player and behind, always looking the same way — steep enough to read the wax round one's feet. */
       camera: (cam, dt) => {
-        const px = C.x + st.x, pz = C.z + st.z, py = Math.max(0, st.y);
-        _t.set(px - FX * 8.2, py + 9.8, pz - FZ * 8.2);
+        const px = C.x + st.x, pz = C.z + st.z, py = B + Math.max(0, st.y), E = H.eye;
+        _t.set(px - FX * E.back, py + E.up, pz - FZ * E.back);
         if (!S.cam) S.cam = _t.clone(); else { const k = Math.min(1, dt * 7); S.cam.x += (_t.x - S.cam.x) * k; S.cam.z += (_t.z - S.cam.z) * k; S.cam.y += (_t.y - S.cam.y) * Math.min(1, dt * 4.5); }
         _t.set(px + FX * 1.6, py + 0.5, pz + FZ * 1.6);
         if (S.look.lengthSq()) { const k = Math.min(1, dt * 9); S.look.x += (_t.x - S.look.x) * k; S.look.z += (_t.z - S.look.z) * k; S.look.y += (_t.y - S.look.y) * Math.min(1, dt * 5.5); } else S.look.copy(_t);
         cam.position.copy(S.cam); cam.up.set(0, 1, 0); cam.lookAt(S.look);
         return 58;
       },
-      /** The run is over (or left): the player is put back on the sand, before the arch. */
+      /** The run is over (or left): the player is put back on the slope, before the arch. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
       close: () => { if (this.session === session) { this.session = null; this._draw(null); } },
     };
@@ -292,7 +346,7 @@ export class Hive {
     else if (e.type === 'touch') io.play('tick', { volume: 0.22 });
     else if (e.type === 'throw') { io.play('boost'); io.note('Royal jelly! Back up you go.'); }
     else if (e.type === 'fall' && e.comb < COMBS - 1 && st.vy <= 0) io.play('whack', { volume: 0.35 });
-    else if (e.type === 'sea') { io.play('splash'); io.splash(HIVE.at.x + st.x, 0, HIVE.at.z + st.z, 1.5); io.note(`In the sea! You held ${formatTime(e.time)}.`, 3200); }
+    else if (e.type === 'net') { io.play('land'); io.play('boost', { volume: 0.4 }); io.note(`In the net! You held ${formatTime(e.time)}.`, 3200); }
   }
 
   /** Every frame: the wax as the run has it, the bees where they are. */

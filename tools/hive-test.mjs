@@ -1,17 +1,23 @@
-// Checks of Bee Fly, without a browser: the combs hang over the sea, clear of the pier, of the island, of
-// the beach lounge and of the sand bar of the waves, and the arch is on dry sand; a comb is round and whole and
-// nobody leaves it sideways; a cell one touches drops after its time and not before, whoever is still on it, and
-// does not come back; one falls from comb to comb and into the sea; a jump, a jump granted a moment late; the
-// royal jelly throws one back up, once; the bees take the wax apart on paths drawn from the seed; a player that
-// plays by itself holds a good while, the same run for the same seed and at any frame rate.
+// Checks of Bee Fly, without a browser: the combs hang where their owner drew a green cross, on the wooded slope
+// south of the Great Pond, over a net that is level and over the ground everywhere under it, clear of Jump the Logs
+// and of the paths, nothing of it over the sea any more; the trees in its way are few and near, and the camera of a
+// run never goes into the ground; the arch is on the slope below the net, looking up at it, a short walk up from
+// the path round the pond; a comb is round and whole and nobody leaves it sideways; a cell one touches drops after
+// its time and not before, whoever is still on it, and does not come back; one falls from comb to comb and into
+// the net; a jump, a jump granted a moment late; the royal jelly throws one back up, once; the bees take the wax
+// apart on paths drawn from the seed; a player that plays by itself holds a good while, the same run for the same
+// seed and at any frame rate.
 // usage: node tools/hive-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { check, done, ground, ROOT } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
-import { PIER, ISLAND, BEACH_LOUNGE, BOUNDS } from '../src/world/layout/layout.js';
-import { slideCourse } from '../src/world/zones/games/slide/track.js';
-import { HIVE, BOARD, BOUND, CELLS, KIND, NEAR, START, APOTHEM, PITCH, holds, cellAt, startRun, stepRun, gone, standing, droneAt, botInput, botRun, idleInput, hammerInput, runnerInput } from '../src/world/zones/games/hive/rules.js';
+import { PATHS, LEVELS, GAME_SIGNPOSTS } from '../src/world/layout/layout.js';
+import { HILL, slopeAt } from '../src/world/zones/games/hill/slope.js';
+import { SPECIES, SPECIES_ORDER } from '../src/world/vegetation/TreeBuilder.js';
+import { HIVE, BOARD, BOUND, CELLS, KIND, NEAR, START, APOTHEM, PITCH, holds, cellAt, startRun, stepRun, gone, standing, droneAt, botInput, botRun, idleInput, hammerInput, runnerInput, inTheWay } from '../src/world/zones/games/hive/rules.js';
 
-const H = HIVE, C = H.at, N = CELLS.length, RIM = H.radius + H.cell + 0.7, POLE = 12.6 + 0.6; // (the outside of the hoops; the foot of the crook, on the side the camera looks at)
+const H = HIVE, C = H.at, N = CELLS.length, B = H.floor, RIM = H.net + 0.12; // (the ring of the net, the widest of it)
 const FX = Math.sin(H.view), FZ = Math.cos(H.view), RX = -FZ, RZ = FX;
 /** The stick that pushes towards (dx, dz) of the world (the rules read it along the camera). */
 const towards = (dx, dz, out) => { const l = Math.hypot(dx, dz) || 1; out.y = (dx * FX + dz * FZ) / l; out.x = (dx * RX + dz * RZ) / l; return out; };
@@ -26,28 +32,42 @@ const standOn = (c, i, seed = 1) => { const st = startRun(seed); Object.assign(s
 const fmt = (ms) => `${(ms / 1000).toFixed(1)} s`;
 /** A cell of plain wax of comb `c`, next to the middle; and a plain one next to it. */
 const plain = (c) => NEAR[START].find((i) => KIND[c][i] === 0), beside = (c, i) => NEAR[i].find((j) => j !== START && KIND[c][j] === 0);
+/** The nearest point of a line of points to (x, z): [distance, x, z]. */
+const nearest = (P, x, z) => { let best = [Infinity, 0, 0]; for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))), px = ax + vx * t, pz = az + vz * t, d = Math.hypot(x - px, z - pz); if (d < best[0]) best = [d, px, pz]; } return best; };
 
 const height = await ground();
 {
-  // ---- where it stands
-  let shallow = -99, deep = 0;
-  for (let k = 0; k < 36; k++) for (const r of [0, 4, 8, RIM]) { const a = (k / 36) * Math.PI * 2, h = height(C.x + Math.sin(a) * r, C.z + Math.cos(a) * r); shallow = Math.max(shallow, h); deep = Math.min(deep, h); }
-  const foot = height(C.x + FX * POLE, C.z + FZ * POLE);
-  check('the combs hang over the sea: water under all of them, and round the foot of the crook', shallow < -1 && foot < -1 && H.levels.at(-1) > 5, `the bed of the sea ${(-shallow).toFixed(1)} to ${(-deep).toFixed(1)} m down, ${(-foot).toFixed(1)} m at the foot of the crook; the lowest comb ${H.levels.at(-1)} m over the water`);
-  // the pier, in its own frame: metres along it from its root, and to its side
-  const ph = PIER.heading, dx = C.x - PIER.rootX, dz = C.z - PIER.rootZ, along = dx * Math.cos(ph) + dz * Math.sin(ph), side = -dx * Math.sin(ph) + dz * Math.cos(ph);
-  const box = (a0, a1, half) => Math.hypot(Math.max(a0 - along, 0, along - a1), Math.max(Math.abs(side) - half, 0));
-  const pier = Math.min(box(0, PIER.length, PIER.width / 2), box(PIER.length - PIER.headLength, PIER.length, PIER.headWidth / 2)) - POLE;
-  const island = Math.hypot(C.x - ISLAND.x, C.z - ISLAND.z) - POLE - 36; // (its rock begins about 36 m from its middle)
-  const lounge = Math.hypot(C.x + FX * POLE - BEACH_LOUNGE.x, C.z + FZ * POLE - BEACH_LOUNGE.z) - BEACH_LOUNGE.r;
-  const P = slideCourse().main.points, end = P[P.length - 1], slide = Math.hypot(C.x - end.x, C.z - end.z) - RIM;
-  check('clear of the pier, of the island, of the beach lounge and of where the slide throws its riders', pier > 20 && island > 8 && lounge > 8 && slide > 15, `${pier.toFixed(0)} m from the pier, ${island.toFixed(0)} m from the rock of the island, ${lounge.toFixed(0)} m from the lounge, ${slide.toFixed(0)} m from the end of the slide`);
-  check('and north of the sand bar of the waves (which keeps south of z = -70 out there)', C.z + RIM < -73 && H.gate.z < -72, `its southern edge at z = ${(C.z + RIM).toFixed(1)}`);
-  // the arch: on dry sand that can be walked, level, with room round it
-  const g = H.gate, hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg)));
-  let inside = false; for (let i = 0, j = BOUNDS.length - 1; i < BOUNDS.length; j = i++) if ((BOUNDS[j][1] > g.z) !== (BOUNDS[i][1] > g.z) && g.x < ((BOUNDS[i][0] - BOUNDS[j][0]) * (g.z - BOUNDS[j][1])) / (BOUNDS[i][1] - BOUNDS[j][1]) + BOUNDS[j][0]) inside = !inside;
-  const looks = Math.atan2(C.x - g.x, C.z - g.z), room = Math.hypot(g.x - BEACH_LOUNGE.x, g.z - BEACH_LOUNGE.z) - BEACH_LOUNGE.r;
-  check('the arch is on dry sand of the beach, where one can walk, and looks at the combs', hg > 0.4 && hg < 2 && tilt < 0.6 && inside && room > 2.5 && Math.abs(looks - g.yaw) < 0.1, `${hg.toFixed(2)} m over the sea, ${room.toFixed(1)} m from the beanbags of the lounge`);
+  // ---- where it stands: on the green cross, over the wooded slope south of the Great Pond
+  check('the combs hang where their owner drew a green cross: their middle within three metres of (-213, 174)', Math.hypot(C.x + 213, C.z - 174) < 3, `(${C.x}, ${C.z}), the ground ${height(C.x, C.z).toFixed(1)} m over the sea there`);
+  // the net: level, over the ground everywhere under it — a head over it at its uphill rim — seven metres under the last comb, as the sea was
+  let low = Infinity, high = -Infinity, dry = Infinity;
+  for (let k = 0; k < 72; k++) for (const r of [0, 2, 4, 6, 7.6, RIM]) { const a = (k / 72) * Math.PI * 2, g = height(C.x + Math.sin(a) * r, C.z + Math.cos(a) * r); low = Math.min(low, B - g); high = Math.max(high, B - g); dry = Math.min(dry, g); }
+  check('the net is slung level over the slope: over the ground everywhere under it, a head over it at its uphill rim, seven metres under the last comb', low > 2 && high < 12 && H.levels.at(-1) === 7 && H.levels[0] === 25, `${B} m over the sea; the ground ${low.toFixed(1)} to ${high.toFixed(1)} m under it; the combs ${H.levels.map((l) => (B + l).toFixed(1)).join(', ')} m over the sea`);
+  const pole = [C.x + FX * H.pole, C.z + FZ * H.pole], arch = H.gate;
+  const under = Math.min(dry, height(...pole), height(arch.x, arch.z));
+  check('nothing of it over the sea, nor over the water of the Great Pond: dry ground under the net, the crook and the arch', under > LEVELS.pondBig + 5, `the lowest ground under them ${under.toFixed(1)} m over the sea (the pond: ${LEVELS.pondBig} m)`);
+  // the slope of the logs, its bench and the hollow of the old tree; the paths
+  const logs = Math.min(...Array.from({ length: 23 }, (_, k) => { const p = slopeAt(k * 4.2 - 4, 0); return Math.hypot(C.x - p.x, C.z - p.z) - HILL.half; }), Math.hypot(C.x + 124, C.z - 184)) - Math.max(H.pole, RIM);
+  const paths = Math.min(...PATHS.map((p) => nearest(p.points, C.x, C.z)[0] - p.width / 2)) - RIM;
+  check('clear of Jump the Logs (its slope, its bench, the Hollow of the Old Tree) and of every path', logs > 60 && paths > 30, `${logs.toFixed(0)} m from the logs' ground, ${paths.toFixed(0)} m from the nearest path`);
+  // the trees in the way: taken out while the game is on — those of the net, of the pole, of the camera's room
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/world/world.json'), 'utf8')), T = new Float32Array(fs.readFileSync(path.join(ROOT, 'public/assets/world/trees.bin')).buffer.slice(0));
+  const out = [];
+  for (let i = 0; i < meta.treeCount; i++) { const x = T[i * 6], z = T[i * 6 + 1], tall = SPECIES[SPECIES_ORDER[T[i * 6 + 4]]].height * T[i * 6 + 2]; if (inTheWay(x, z, height(x, z), tall, [[arch.x, arch.z, 2.6]])) out.push(Math.hypot(x - C.x, z - C.z)); }
+  check('the trees in its way are taken out — a clearing, not a hole in the wood: a few, all near', out.length >= 6 && out.length <= 30 && Math.max(...out) < 26 && !inTheWay(C.x + 60, C.z, height(C.x + 60, C.z), 30) && inTheWay(C.x + 3, C.z, height(C.x + 3, C.z), 15), `${out.length} trees, all within ${Math.max(...out).toFixed(1)} m of the middle`);
+  // the camera of a run: never in the ground, wherever one is on the combs or in the net
+  let room = Infinity;
+  for (let k = 0; k < 36; k++) for (const r of [0, 3.5, 7.6]) for (const y of [0, ...H.levels]) { const a = (k / 36) * Math.PI * 2, x = C.x + Math.sin(a) * r - FX * H.eye.back, z = C.z + Math.cos(a) * r - FZ * H.eye.back; room = Math.min(room, B + y + H.eye.up - height(x, z)); }
+  check('the camera of a run stays well over the slope, on its downhill side', room > 12, `${room.toFixed(1)} m over the ground at the least`);
+  // the arch: on the slope below the net, looking up at the combs, a short walk up from the path round the pond
+  const hg = height(arch.x, arch.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0]].map(([ax, az]) => Math.abs(height(arch.x + ax * Math.cos(arch.yaw), arch.z - ax * Math.sin(arch.yaw)) - hg)));
+  const looks = Math.atan2(C.x - arch.x, C.z - arch.z), apart = Math.hypot(arch.x - C.x, arch.z - C.z);
+  const loop = PATHS.find((p) => p.id === 'pondloop'), [walk, wx, wz] = nearest(loop.points, arch.x, arch.z);
+  let steep = 0, wet = Infinity; for (let k = 0; k <= 60; k++) { const t = k / 60, x = wx + (arch.x - wx) * t, z = wz + (arch.z - wz) * t, s = Math.hypot(height(x + 0.5, z) - height(x - 0.5, z), height(x, z + 0.5) - height(x, z - 0.5)); steep = Math.max(steep, s); wet = Math.min(wet, height(x, z) - LEVELS.pondBig); }
+  check('the arch stands on the slope below the net, its posts level, looking up at the combs', apart > RIM + 3 && apart < 22 && tilt < 0.5 && Math.abs(looks - arch.yaw) < 0.1, `${apart.toFixed(1)} m from the middle, ${(B - hg).toFixed(1)} m under the net`);
+  check('one walks up to it from the path round the pond: a short way, never steeper than one can walk, no water', walk < 45 && steep < 0.9 && wet > 0.5, `${walk.toFixed(0)} m from the path, at most ${steep.toFixed(2)} m up per metre`);
+  const post = GAME_SIGNPOSTS.filter((p) => p.to.includes('hive')), at = post.map((p) => Math.hypot(p.x - wx, p.z - wz));
+  check('a signpost of the games by the path names it where the way up leaves it — and none on the beach any more', post.length >= 1 && Math.min(...at) < 6 && post.every((p) => p.x < -100), post.map((p) => p.id).join(', '));
 }
 {
   // ---- the combs
@@ -77,9 +97,9 @@ const height = await ground();
   check('a cell that dropped does not come back', back.length === 0 && [0, 1, 2, 3].every((c) => standing(long, c) < N));
 }
 {
-  // ---- from comb to comb, and into the sea
+  // ---- from comb to comb, and into the net
   const st = startRun(1), seen = run(st, 20, null), order = seen.filter((e) => e.type !== 'touch' && e.type !== 'bee').map((e) => `${e.type}${e.comb ?? ''}`).join(' ');
-  check('who stands still falls from comb to comb and is in the sea within eight seconds', order === 'fall0 land1 fall1 land2 fall2 land3 fall3 sea' && st.over && st.time < 8000 && st.time === seen.at(-1).time, `${fmt(st.time)}: ${order}`);
+  check('who stands still falls from comb to comb and is in the net within eight seconds', order === 'fall0 land1 fall1 land2 fall2 land3 fall3 net' && st.over && st.time < 8000 && st.time === seen.at(-1).time, `${fmt(st.time)}: ${order}`);
   // a jump
   const up = standOn(0, KIND[0].findIndex((k) => k === 1)); let top = 0; const air = run(up, 2, (q, i, t) => { i.jump = t === 0; top = Math.max(top, q.y - H.levels[0]); }, (q, ev) => ev.some((e) => e.type === 'land')); // (off a capped cell: it is still there when one comes down)
   const flight = air.find((e) => e.type === 'land').at - air.find((e) => e.type === 'jump').at;
@@ -121,13 +141,13 @@ const height = await ground();
   const at = (dt) => { const st = startRun(11), input = { x: 0, y: 0, jump: false }; let acc = 0; for (let t = 0; t < 600 && !st.over; t += dt) { acc += dt; while (acc >= H.step && !st.over) { acc -= H.step; botInput(st, input); stepRun(st, H.step, input, null); } } return st.time; };
   check('the same run at 30 and at 144 frames a second', at(1 / 30) === at(1 / 144) && at(1 / 30) > 0);
   const idle = botRun(1, 600, idleInput).time, hammer = botRun(1, 600, hammerInput).time, wild = [1, 2, 3, 4, 5, 6].map((s) => botRun(s, 600, runnerInput).time);
-  check('who only hammers the jump is in the sea at once; who runs round without looking, long before the one who thinks', hammer < 8000 && idle < 7500 && Math.max(...wild) < least * 0.8 && Math.min(...wild) > idle, `still: ${fmt(idle)} · hammering: ${fmt(hammer)} · running round: ${wild.map(fmt).join(', ')}`);
+  check('who only hammers the jump is in the net at once; who runs round without looking, long before the one who thinks', hammer < 8000 && idle < 7500 && Math.max(...wild) < least * 0.8 && Math.min(...wild) > idle, `still: ${fmt(idle)} · hammering: ${fmt(hammer)} · running round: ${wild.map(fmt).join(', ')}`);
   // what nobody can pass: a bee lands on a cell nothing has touched every so often for as long as its comb has one,
   // so there comes a second when every cell of the four combs has been touched; a capped one holds longest; then
-  // nothing is left to stand on, and one is in the sea a throw and a fall later
+  // nothing is left to stand on, and one is in the net a throw and a fall later
   const eaten = Math.max(...H.drone.first) + (N - 1) * H.drone.every, bound = BOUND;
   const greedy = botRun(3, 600, (st, out) => { botInput(st, out); return out; }).state;
-  check('a run has an end, whatever one does: the bees have landed on every cell in time, and nobody holds longer than that', bound < 90 && most / 1000 < bound - 5 && [0, 1, 2, 3].every((c) => greedy.drop[c].every((t) => t <= eaten + H.capped + 1e-6 || t === Infinity) && standing(greedy, c) < N), `every cell touched by ${eaten.toFixed(0)} s, in the sea by ${bound.toFixed(0)} s at the very latest; the best of the twelve runs: ${fmt(most)}`);
+  check('a run has an end, whatever one does: the bees have landed on every cell in time, and nobody holds longer than that', bound < 90 && most / 1000 < bound - 5 && [0, 1, 2, 3].every((c) => greedy.drop[c].every((t) => t <= eaten + H.capped + 1e-6 || t === Infinity) && standing(greedy, c) < N), `every cell touched by ${eaten.toFixed(0)} s, in the net by ${bound.toFixed(0)} s at the very latest; the best of the twelve runs: ${fmt(most)}`);
   // (and players that push the stick and the jump at random: none passes that second, none is ever off the wax sideways)
   const rnd = (n, k) => { const v = Math.sin(n * 127.1 + k * 311.7 + 74.7) * 43758.5453; return v - Math.floor(v); };
   let longest = 0, astray = 0;
@@ -137,7 +157,7 @@ const height = await ground();
     if (!st.over) astray++;
     longest = Math.max(longest, st.time);
   }
-  check('sixty players that push the stick and the jump at random: all in the sea before that second, none ever off the wax sideways', astray === 0 && longest > 5000 && longest / 1000 < bound, `the luckiest held ${fmt(longest)}`);
+  check('sixty players that push the stick and the jump at random: all in the net before that second, none ever off the wax sideways', astray === 0 && longest > 5000 && longest / 1000 < bound, `the luckiest held ${fmt(longest)}`);
   const line = { order: 'desc', min: Math.floor(Math.min(idle, hammer) / 1000) * 1000, max: Math.ceil(bound) * 1000 };
   check('the board of scores in rules.js is the one these runs give: its least what one gets by not playing, its most the bound of a run', BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.max > most, JSON.stringify(BOARD));
   { const S = SERVER.hive || {}; check('the server keeps its board by the same line (server/scores.js), behind its switch', S.order === BOARD.order && S.min === BOARD.min && S.max === BOARD.max && S.release === 'hive' && S.each === 1 && S.unit === 'time', JSON.stringify(S)); }

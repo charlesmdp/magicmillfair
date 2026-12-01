@@ -90,9 +90,9 @@ forward"; "make it belong to our world". So:
 
 Where things stand already (keep clear of them; look before you build — a picture from above tells): the mill
 (-122, -6) and its valley down to the seafront (24, -6); the Great Pond (-168, 70) with the pond game on its east
-shore and the boats; the pier (from (16, 6) east, 132 m; the wheel on its head) with the machine of *Mostly Up
+shore and the boats, and the combs of Bee Fly up the wooded slope south of it (-213, 174); the pier (from (16, 6) east, 132 m; the wheel on its head) with the machine of *Mostly Up
 & Down* along its south side and the volcano of the lava at (188, 8); the north beach (the waves at (57, -56),
-the combs at (84, -84), the island at (150, -84)); the south beach (the spiral's tower at (168, 84), the cleft at
+the island at (150, -84)); the south beach (the spiral's tower at (168, 84), the cleft at
 (115, 106), the mine mouth of the Nuclear Cave at (89, 111), whose cave lies under x 36…160, z 141…296); *Mostly
 Up* at (0, 80); the slope of the logs; the acid pond (-236, -82) with the golf and the cars' table (-243, -56);
 the wheat fields (-62, -124), Lookout Hill (-2, -90), the quad track; in the north-east the Golden Cove

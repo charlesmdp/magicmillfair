@@ -7,10 +7,10 @@ import * as rules from '../world/zones/games/hive/rules.js';
 
 const { HIVE } = rules;
 
-/** Hangs the combs over the sea of `app` (the game, once it runs) and lets the player run on them. Returns the hive. */
+/** Hangs the combs over their net on the wooded slope south of the Great Pond, in the world of `app` (the game, once it runs), and lets the player run on them. Returns the hive. */
 export function attach(app) {
   const hive = new Hive(app.world).build();
-  app.world.bakeShadows(); // (the masts, the hoops and the skep were not there when the shadows of what never moves were drawn)
+  app.world.bakeShadows(); // (the crook, the hoops, the net and the skep were not there when the shadows of what never moves were drawn — and the trees taken out of their way were)
   return plug(app, hive, {
     id: 'hive', rules,
     more: true, // (the longer one held, the better)

@@ -765,9 +765,11 @@ export const WAYS = {
 export const GAME_SIGNPOSTS = [
   { id: 'games-arrival', x: -116.1, z: -43.7, to: ['slide', 'hill', 'pond', 'boats', 'hollow', 'crack', 'golf', 'cars', 'under'] },
   { id: 'games-plaza', x: -19.4, z: 2.5, to: ['slide', 'hollow', 'crack', 'pond', 'boats', 'hill', 'under'] },
-  { id: 'games-pondside', x: -136.4, z: 7.5, to: ['pond', 'boats', 'hill'] },
+  { id: 'games-pondside', x: -136.4, z: 7.5, to: ['pond', 'boats', 'hill', 'hive'] },
   { id: 'games-shore', x: 21.7, z: 53.8, to: ['hollow', 'crack', 'spiral', 'flip', 'lava'] },
-  { id: 'games-beach', x: 26.1, z: -82.1, to: ['slide', 'waves', 'hive'] },
+  { id: 'games-beach', x: 26.1, z: -82.1, to: ['slide', 'waves'] },
+  // (on the path round the great pond, south of the willow island, where the way up through the wood to Bee Fly leaves it)
+  { id: 'games-woods', x: -207.6, z: 125.4, to: ['hive'] },
 ];
 export const SIGNPOSTS = [
   // past the banner of the arrival, on the left of the lane: everything is ahead, the race is behind

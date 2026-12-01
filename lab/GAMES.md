@@ -10,7 +10,7 @@ They borrow the *mechanics* of games one knows — never their look, their names
 |---|---|---|---|
 | `waves` | **Big Tsunami** — a bank of sand off the beach and the sea of everybody: one runs, jumps, is thrown back by what catches one, for as long as one can | the north beach: a bank at about (57, -56), the arch at (40.4, -62.4) | `node tools/waves-test.mjs` (36) |
 | `lava` | **No Touch Lava!** — the lava only rises, columns come up out of it: one keeps to the summits, and keeps a way on | a small volcano east of the head of the pier, at (188, 8); the gate on the deck of the pier head at (142.4, 13.3) | `node tools/lava-test.mjs` (36) |
-| `hive` | **Bee Fly** — four combs of wax over the sea: the cell one sets foot on gives way | the north of the bay: combs at (84, -84), the gate on the beach at (43.5, -79.5) | `node tools/hive-test.mjs` (30) |
+| `hive` | **Bee Fly** — four combs of wax over a net: the cell one sets foot on gives way | the wooded slope south of the Great Pond: combs at (-213, 174) (the owner's green cross), the gate below the net at (-212.6, 158.6) | `node tools/hive-test.mjs` (35) |
 | `flip` | **Mostly Up & Down** — one runs on the spot in a machine of travelling girders, and one key turns gravity over | a tall frame in the sea along the south side of the pier; the gate on the south beach at (41.1, 42.8) | `node tools/flip-test.mjs` (45) |
 | `spiral` | **Spiral of Death** — a track wound round a tower: obstacles worse every turn, up to the bell | a tower in the south of the bay, at (168, 84); the gate on a little beach at its foot, at (154.1, 79.9), which one swims out to from the south beach | `node tools/spiral-test.mjs` (54) |
 | `cars` | **Karting Simulator** — radio-controlled cars raced on a table, seen from above | the meadow south of the acid pond: a table at (-243.5, -55.8), the arch at (-243.5, -45.9) | `node tools/cars-test.mjs` (40) |
@@ -186,22 +186,34 @@ under them (each browser draws its own round) — only those who leave together 
 
 ### Bee Fly (`hive`)
 
-Four round combs of wax, fifty-five cells each, hang one above the other over the sea in the north of the bay
-(25, 19, 13 and 7 m up — the fourth was asked for by its owner after trying three), from a great crook of
-timber with a straw skep at its tip; one asks to play on the sand of the north beach, at (43.5, -79.5). One
-runs on the combs, and **the cell one sets foot on gives way**: it holds a moment — 0.65 s on the top comb,
-then 0.6, 0.5 and 0.4 on the lowest — and drops, whether one is still on it or not; it does not come back.
-Through a hole one falls to the comb below; from the last one, into the sea, and that is the run: how long one
-held. A run is one's own, and starts when one asks.
+Four round combs of wax, fifty-five cells each, hang one above the other in a clearing of the wooded slope
+south of the Great Pond, where its owner drew a green cross on a picture of the place (their middle at
+(-213, 174); "mets bee fly sur la croix verte de mon screenshot") — from a great crook of timber standing up
+the slope, a straw skep at its tip. Under them a net is slung level across the slope, 33.4 m over the sea, on a
+ring of posts (a head over the ground at its uphill rim, ten metres up at the downhill one); the combs are 25,
+19, 13 and 7 m over it (the fourth was asked for by its owner after trying three). One asks to play at the arch
+on the slope below the net, at (-212.6, 158.6), a walk of 36 m up through the wood from the path round the
+pond (a signpost of the games stands where the way up leaves it). One runs on the combs, and **the cell one
+sets foot on gives way**: it holds a moment — 0.65 s on the top comb, then 0.6, 0.5 and 0.4 on the lowest —
+and drops, whether one is still on it or not; it does not come back. Through a hole one falls to the comb
+below; from the last one, into the net, and that is the run: how long one held. A run is one's own, and
+starts when one asks.
+
+*It hung over the sea in the north of the bay at first; the net is where the sea was, seven metres under the
+last comb, so the falls, the runs and the board are the same. The trees in the way (under the net or over it,
+by the pole, or up in the camera's room on the downhill side: fourteen of the twenty within 25 m of the middle)
+are taken out of the wood while the game is on (`rules.js`: `inTheWay`, as the coaster does for its rails):
+switched off, the wood is whole.*
 
 One is not alone up there: on each comb a bee takes the wax apart by itself, on a path drawn from the seed of
 the run — so nobody can stand and wait. Amber caps hold two seconds; on the three lower combs three cells of
 royal jelly throw the first foot that touches them back up to the comb above, once. The camera looks down from
-behind, towards the beach; the comb over one's head is hidden, those below are dimmed so that a hole reads as
-a hole.
+behind, up the slope (south), from over the trees on the downhill side; the comb over one's head is hidden,
+those below are dimmed so that a hole reads as a hole. Into the net, one is caught, thrown up a little, and lies
+back in it.
 
-The bot holds 61 to 75 s over the twelve seeds of the checks; who stands still is in the sea in 6.5 s. A run
-has an end whatever one does: the bees have landed on every cell by 76 s, and one is in the sea by 81 s at the
+The bot holds 61 to 75 s over the twelve seeds of the checks; who stands still is in the net in 6.5 s. A run
+has an end whatever one does: the bees have landed on every cell by 76 s, and one is in the net by 81 s at the
 very latest. For the game's boards: `hive: { order: 'desc', min: 6000, max: 81_000 }` (a run held longer than
 the bot's best, 74.8 s, waits for the owner).
 

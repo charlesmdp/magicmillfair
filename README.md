@@ -893,7 +893,7 @@ a panel says holds none of the words the chat hides.
 of the lab — all with a star on the map but the golf) have up to five sponsors. The one who bid the most has
 the panel over the board of scores, and keeps it; beside the board stands **the board of the five sponsors**
 (`drawSponsorList` in `Boards.js`, `roll` in `GamesZone.scoreStand`), the same way round, on the side away from
-the gate (the hive's across its arch: `rollSpot`): the five, the most first — a medal, a logo or initials, the
+the gate (or where the game says: `rollSpot`): the five, the most first — a medal, a logo or initials, the
 name and the line under it, the bid, the one on the panel and one's own marked — and the places still free
 ("Your brand here · from $1 · step up and bid"). Standing by it, "The sponsors of …" opens them in a list one
 reads (a click opens a site, counted for them), and the second action is the bid. Their places are
@@ -1057,7 +1057,8 @@ planks nailed to it that point the way to the games (*PIER GAMES*, *FLAPPY ROBOT
 *QUADMANIA*…), each saying how far it is — and, in front of the mill and where the path of the great pond
 leaves its yard, to *GET LIFE ADVICE* (Billy's deck). A plank points along the path to take. **The games
 of the lab get planks too, the moment they are switched on**: a post of their own beside five of the others
-(`GAME_SIGNPOSTS`), a plank for each game that is on, pointing straight at it and saying how far — planted
+(`GAME_SIGNPOSTS`) — and one on the path round the great pond, where the way up through the wood to Bee Fly
+leaves it —, a plank for each game that is on, pointing straight at it and saying how far — planted
 without loading the page again (`buildGameSignposts`). Their names are **painted
 by hand**: no font — each letter is a few strokes of a brush drawn by the game
 (`src/world/props/handpaint.js`), never twice quite the same, and the same on every device. Where they
@@ -2021,7 +2022,7 @@ second (those have a gate one asks to play under, and are plugged in by `src/ext
 |---|---|---|---|
 | `waves` | **Big Tsunami**: a bank of sand, and the sea of everybody that comes in over it — one jumps what comes | off the north beach | how long one held |
 | `lava` | **No Touch Lava!**: basalt columns in a crater; the lava only rises, columns come up out of it | a volcano off the head of the pier | how long one held |
-| `hive` | **Bee Fly**: four combs of wax over the sea; the cell one stands on gives way | the north of the bay | how long one held |
+| `hive` | **Bee Fly**: four combs of wax over a net; the cell one stands on gives way | a clearing of the wooded slope south of the Great Pond | how long one held |
 | `flip` | **Mostly Up & Down**: one runs by oneself in a machine of travelling girders, and one key turns gravity over | in the sea along the south side of the pier | the machine's time, 3 s more for each fall, a quarter of a second less for each spark |
 | `spiral` | **Spiral of Death**: a track wound round a tower, nineteen turns of obstacles up to its bell — a landing every 23 m up is a save: a fall puts one back on the last one reached | a tower in the south of the bay; its gate on a little beach at its foot, which one swims out to | a time, falls and all |
 | `cars` | **Karting Simulator**: radio-controlled cars on a table — three laps against three others that stay in the fight (ahead of one they ease off, behind they push), followed from behind one's own car (the mouse wheel: the whole table from above); while nobody plays, the table runs races by itself | the meadow south of the acid pond | a time |
