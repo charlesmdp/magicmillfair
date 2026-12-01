@@ -1791,6 +1791,18 @@ async function testShop({ port }) {
       && l1.list === before.list + 1 && l2.list === before.list + 1 && l3.list === before.list + 2 && nowhere.status === 404 && star.status === 404
       && after.visits['eagle-rest'] === was('eagle-rest') + 2 && after.visits.orka === was('orka') + 1 && after.list === before.list + 2 && !('*' in after.visits) && read.status === 405,
       [low, page.status, form && Object.fromEntries(form), sent.status, mine, picture?.status, demoSet.status, demo, demoSold.status, before, v1, v2, v3, v4, l1, l2, l3, nowhere.status, star.status, after, read.status]);
+    // (the village dressed as an example is thanked only once a payment is known for it — the administrator's word of
+    // what was paid: it is not for sale —, and then with the other places of the same sponsor, their amounts added up)
+    const thankedAs = async (name) => rankSponsors(json(await request(port, '/api/shop')).slots, {}).find((r) => r.name === name);
+    const unpaidRow = await thankedAs('orka.chat — the custom'), alsoSet = await post('/api/sponsors', { slot: 'hut:9', set: { title: 'Orka', subtitle: '', url: 'https://orka.chat', paid: 5000 } }, admin);
+    const onlyHut = await thankedAs('Orka'), paidSet = await post('/api/sponsors', { slot: 'village:orka', set: { title: 'Orka', subtitle: 'Live chat · Help center · AI agent', url: 'https://orka.chat', paid: 10000 } }, admin);
+    const bothRow = await thankedAs('Orka');
+    check('shop: the village dressed as an example is not thanked while nobody is known to pay for it; once the administrator says what was paid for it, it is — on the same line as the other places of its sponsor, their amounts added up',
+      !unpaidRow && alsoSet.status === 200 && onlyHut?.figure === '$50' && !/village/i.test(onlyHut.where) && paidSet.status === 200 && bothRow?.figure === '$150' && /Beach hut 9/.test(bothRow.where) && /A village in the sky/.test(bothRow.where),
+      [unpaidRow, alsoSet.status, onlyHut, paidSet.status, bothRow]);
+    // (as they were, for what follows: the village without a figure, the hut empty again)
+    await post('/api/sponsors', { slot: 'village:orka', set: { title: 'orka.chat — the customer support suite', subtitle: 'Live chat · Help center · AI agent', url: 'https://orka.chat', paid: 0 } }, admin);
+    await request(port, '/api/sponsors?slot=hut:9', { method: 'DELETE', headers: admin });
     // …and the picture of its site, for the computer one finds in the village on arriving: sent as its logo is (a PNG, a
     // JPEG or a WebP of at most 90 KB), served under a name of its own, kept when its holder writes again without one;
     // the administrator gives one to the village dressed as an example; only a sky village has one; it goes with the place
