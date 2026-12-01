@@ -66,6 +66,6 @@ export function attach(app) {
       if (climb.ended) leave(true);
     },
   });
-  Object.assign(app, { hill, climbHill: start, leaveHill: leave, hillClimb: () => climb });
+  Object.assign(app, { hill, climbHill: start, leaveHill: leave, hillClimb: () => climb, hillLength: HILL.length }); // (hillLength: the music of the climb rises to the bell — main.js)
   return hill;
 }
