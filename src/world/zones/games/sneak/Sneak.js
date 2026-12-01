@@ -298,7 +298,7 @@ export class Sneak {
    */
   open(player, io) {
     const st = startRun(worldClock() / 1000), events = [], input = { x: 0, y: 0, jump: false };
-    const Q = { after: 0, focus: null, eye: V(0, 0, 0), look: V(0, 0, 0), lean: 0, heard: 0, said: 0, w: V(0, 0, 0), bolt: { held: false, pad: false }, tossed: 0 };
+    const Q = { after: 0, focus: null, eye: V(0, 0, 0), look: V(0, 0, 0), lean: 0, heard: 0, said: 0, w: V(0, 0, 0), bolt: { held: false, pad: false }, tossed: 0, padAt: !!player?.input?.touch?.run }; // (padAt: the telephone's run button as the run found it — each bolt flips it, it is given back as it was)
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: st, auto: false, instance: 0,
       // (what the others are told of this run: crouched or not, the meter, caught)
@@ -344,7 +344,12 @@ export class Sneak {
       },
       /** The run is over (or left): the player is put back on the sand, before the arch. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
-      close: () => { if (this.session === session) { this.session = null; this.ring.visible = false; this.mark.visible = false; this.meterBack.visible = false; this.meterFill.visible = false; this.bolt.visible = false; this.clank.visible = false; } },
+      close: () => {
+        // (on a telephone the bolt is the small run button — an odd number of bolts left it the other way: one walked
+        // in the fair where one ran — it is put back as the run found it, and shown so)
+        const touch = player?.input?.touch;
+        if (touch && !!touch.run !== Q.padAt) { touch.run = Q.padAt; if (typeof document !== 'undefined') document.querySelector('[data-pad="run"]')?.setAttribute('aria-pressed', String(Q.padAt)); }
+        if (this.session === session) { this.session = null; this.ring.visible = false; this.mark.visible = false; this.meterBack.visible = false; this.meterFill.visible = false; this.bolt.visible = false; this.clank.visible = false; } },
     };
     this.session = session;
     session.step(0, player, false);
