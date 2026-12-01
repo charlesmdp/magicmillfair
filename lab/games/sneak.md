@@ -14,8 +14,13 @@ quarry face of up to 19 m, its front held by a wall of up to 9 m down to the slo
 that stood there go with it. In plan it keeps 20 m from the shelves of the sky villages, 40 m from The Sanctuary,
 53 m from the mine train, 57 m from the caves, 102 m from the coaster, and hundreds of metres from the rest (the
 check prints each). One asks to play at the foot of the mountain, at (-100, -171.5), between the track of the race
-and the lane; a stair of stone climbs the slope from the arch to where one starts. One is put at the near end of
-the yard and let go at the arch again.
+and the lane; a stair of stone climbs the slope from the arch (109 steps, 33 m up over 27 m) to a landing against
+the front of the shelf, in the bay past the near end of the yard, where the parapet is open. Every tread is over
+the ground across its width — where the slope bulges over the line of the flight, the tread sits on it, and the
+next ones no lower — and none is on the shelf, under its floor (*1 December 2026*: before, most of the stair ran
+under the slope and its top under the shelf; `stairOf` in rules.js makes it, for the picture and for its check
+alike); the boulders that reached over its way are taken away with it, by their size. One is put at the near end
+of the yard and let go at the arch again.
 
 **The yard is 30 × 64 m, five rooms in a row** between walls, and one goes through it westwards along the
 mountainside, "up" the screen. Containers are drawn cut low (1.5 m) so that every alley reads as on a map; crates, sandbags and
@@ -53,8 +58,11 @@ turns its head to where the noise was, for a second and a half. **One button tog
 crouches. No fighting, and the robots never chase.
 
 **Bolts** (*added on 1 December 2026*: "rends le jeu plus fun"). What the yard asked of a player was mostly to
-wait in an alcove for a round to come by; now the waits can be played. A second button (Q or Shift; on a
-telephone the small button beside the arrow) throws a bolt over the nearest robot within 12 m: it flies half a
+wait in an alcove for a round to come by; now the waits can be played. A second button (Shift — the same key on
+every keyboard, French ones too, and no letter: a letter would be where another layout walks; on a telephone
+each touch of the small button beside the arrow, the thumb on the stick or not) throws a bolt over the nearest robot within 12 m — of one's room (behind a container or not: it flies high), or of
+another that one sees through its door; never one behind a wall, which would look for nobody (with none, nothing is
+thrown and the bolt is kept, and a note says so): it flies half a
 second and clanks 2.2 m past the robot, on the far side from who threw it (short of a wall); every robot within
 5.5 m of it pricks up (amber), turns to look at it and keeps looking for two seconds and a half, its back to who
 threw — then turns back to its round. A patrol walking at one is made to look over its shoulder, the guard of
@@ -86,9 +94,10 @@ metres ahead and leaves as soon as nothing looks there — is caught 7 to 63 tim
 still ends at the door, in 5 to 28 minutes; the twelfth gets through by luck, never caught, in 2 min 15.
 Standing still, no time runs and nothing is reached.
 
-`node tools/sneak-test.mjs`: 35 checks (where it stands and what it keeps clear of, each distance printed; the
-bolts and the close call among them). `node tools/play-test.mjs sneak`: 13 of 13 on the quay, before the move
-— not run again since.
+`node tools/sneak-test.mjs`: 41 checks (where it stands and what it keeps clear of, each distance printed; the
+stair, tread by tread, against the ground; the bolts — the keys of the real Input of the game, the robot they go
+to — and the close call among them). `node tools/play-test.mjs sneak`: 13 of 13, in the mountains (its bot's run
+2:23).
 
 **What it does not do, and what nobody has seen.**
 

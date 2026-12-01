@@ -4,7 +4,9 @@
 // through that can be walked; the cones stop at what hides (and at what is low for who crouches); the meter fills
 // in half a second in plain sight, slower far away, at once at arm's length, and empties out of sight; a run is
 // heard and a robot turns to look, crouching is not; a bolt thrown past the nearest robot clanks on its far side and
-// it turns to look there — two a room, given back at each save; seen and not caught, a close call is counted;
+// it turns to look there — two a room, given back at each save; it is Shift on every keyboard and each touch of the
+// small button on a telephone, and goes to a robot of one's room or in sight, never over a wall; seen and not
+// caught, a close call is counted;
 // caught, one is put back at the last save with ten seconds
 // more; the gates open with their cores; the hiding places of the way are never seen, whatever the clock; the
 // player that plays by itself gets through unseen from any moment of the rounds, a clumsy one that runs everywhere
@@ -23,7 +25,7 @@ import { toWorld as hallAt, room as hallRoom, inCourt } from '../src/world/zones
 import { HIVE } from '../src/world/zones/games/hive/rules.js';
 import { CLEFT } from '../src/world/zones/games/crack/cleft.js';
 import { HILL } from '../src/world/zones/games/hill/slope.js';
-import { SNEAK, BOXES, CORES, NEED, opened, GATES, SAVES, ROOMS, DOOR, TOWER, VIEWERS, ROBOTS, ROUTE, SHORTEST, BOARD, poseAt, sight, clear, rateAt, seeRate, reach, startRun, stepRun, timeOf, coresOf, progressOf, heatOf, botInput, botRun, rnd } from '../src/world/zones/games/sneak/rules.js';
+import { SNEAK, BOXES, CORES, NEED, opened, GATES, SAVES, ROOMS, DOOR, TOWER, VIEWERS, ROBOTS, ROUTE, SHORTEST, BOARD, SHELF, STAIR, poseAt, sight, clear, rateAt, seeRate, reach, stairOf, startRun, stepRun, askBolt, timeOf, coresOf, progressOf, heatOf, botInput, botRun, rnd } from '../src/world/zones/games/sneak/rules.js';
 
 const S = SNEAK, STEP = S.step, TAU = Math.PI * 2, ALL = (1 << CORES.length) - 1; // (every core held)
 const fmt = (ms) => `${(ms / 1000).toFixed(1)} s`;
@@ -46,7 +48,7 @@ const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/world/wor
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 {
   // ---- where it stands: a shelf cut for it in the northern mountains, over the race
-  const HX = S.half.x + 1.2, HZ = S.half.z + 1.2, HE = HZ + S.bay, c = Math.cos(S.yaw), s = Math.sin(S.yaw); // (the shelf: -HZ … HE along the yard, its bay past the near end)
+  const { hx: HX, hz: HZ, he: HE } = SHELF, c = Math.cos(S.yaw), s = Math.sin(S.yaw); // (the shelf: -HZ … HE along the yard, its bay past the near end)
   /** How far (x, z) of the world is from the shelf, in plan (0: on it). */
   const off = (x, z) => { const a = (x - S.at.x) * c - (z - S.at.z) * s, b = (x - S.at.x) * s + (z - S.at.z) * c; return Math.hypot(Math.max(0, Math.abs(a) - HX), Math.max(0, -HZ - b, b - HE)); };
   let lo = 1e9, hi = -1e9, out = 0, n = 0, fx = [1e9, -1e9], fz = [1e9, -1e9];
@@ -78,9 +80,24 @@ const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
   const g = S.gate, hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg)));
   const pathOff = (id) => { const P = meta.paths.find((q) => q.id === id); return Math.min(...P.samples.map((q) => Math.hypot(q[0] - g.x, q[1] - g.z))) - P.width / 2; };
   const [sx, sz] = toWorld(SAVES[0].x, SAVES[0].z), race = pathOff('race'), lane = pathOff('lane');
-  check('its gate is at the foot of the mountain, on level ground one walks on, a few steps from the track of the race and from the lane — paths that exist —, off both; the stair from it climbs to where one starts',
+  check('its gate is at the foot of the mountain, on level ground one walks on, a few steps from the track of the race and from the lane — paths that exist —, off both, below where one starts',
     inside(meta.bounds, g.x, g.z) && tilt < 0.6 && race > 3 && race < 15 && lane > 3 && lane < 15 && Math.hypot(g.x - sx, g.z - sz) < 50 && off(g.x, g.z) > 20,
     `(${g.x}, ${g.z}) at ${hg.toFixed(1)} m, ${tilt.toFixed(2)} m of tilt; ${race.toFixed(1)} m from the edge of the race's track, ${lane.toFixed(1)} m from the lane; ${Math.hypot(g.x - sx, g.z - sz).toFixed(0)} m from where one starts, ${(S.deck - hg).toFixed(0)} m below it`);
+  // the stair from the arch, made by stairOf as Sneak.js draws it, on the ground as the game reads it (WorldData.heightAt:
+  // between the four points of the map round each place), measured on 9 × 25 points of each tread
+  const smooth = (x, z) => { const u = x - 0.5, v = z - 0.5, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, at = (a, b) => height(a + 0.5, b + 0.5); return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv; };
+  const yardGround = (x, z) => { const [wx, wz] = toWorld(x, z); return smooth(wx, wz) - S.deck; };
+  const st = stairOf(yardGround), W = STAIR.half, L = st.land, last = st.treads[st.treads.length - 1], on = (x, z) => Math.abs(x) < HX && z > -HZ && z < HE;
+  let under = 1e9, worst = -1, onShelf = 0, rmin = 1e9, rmax = -1e9, landed = 0;
+  st.treads.forEach((t, i) => {
+    for (let j = 0; j <= 8; j++) for (let k = 0; k <= 24; k++) { const a = t.a0 + ((t.a1 - t.a0) * j) / 8, w = -W + (2 * W * k) / 24, x = st.foot.x + st.ux * a + st.uz * w, z = st.foot.z + st.uz * a - st.ux * w, d = t.y - yardGround(x, z); if (d < under) { under = d; worst = i; } if (on(x, z)) onShelf++; }
+    if (i) { const r = t.y - st.treads[i - 1].y; rmin = Math.min(rmin, r); rmax = Math.max(rmax, r); }
+  });
+  for (const w of [-W, 0, W]) { const x = st.foot.x + st.ux * st.run + st.uz * w, z = st.foot.z + st.uz * st.run - st.ux * w; if (x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1) landed++; }
+  const wf = toWorld(st.foot.x, st.foot.z), deg = (Math.atan2(st.rise, st.run) * 180) / Math.PI;
+  check('the stair from the arch climbs to the shelf in the open: every tread over the ground across all its width and outside the shelf (not under its floor, behind its wall); no step over half a metre; it ends on a landing against the front of the shelf, at the height of its floor',
+    under >= 0 && onShelf === 0 && rmin >= 0 && rmax < 0.5 && Math.hypot(wf[0] - g.x, wf[1] - g.z) < 3 && Math.abs(last.y) < 1e-9 && landed === 3 && L.x1 <= -HX && L.x0 < L.x1 && L.z0 > HZ && L.z1 < HE && Math.abs(st.treads[0].y - yardGround(st.foot.x, st.foot.z) - STAIR.step) < 0.1,
+    `${st.treads.length} treads over ${st.run.toFixed(1)} m, ${st.rise.toFixed(1)} m up (${deg.toFixed(0)}°): the lowest point ${under.toFixed(2)} m over the ground (tread ${worst}), ${onShelf} points on the shelf; steps of ${rmin.toFixed(2)} to ${rmax.toFixed(2)} m; the landing x ${L.x0.toFixed(1)} … ${L.x1.toFixed(1)}, z ${L.z0.toFixed(1)} … ${L.z1.toFixed(1)}, its top the floor's`);
 }
 {
   // ---- the yard
@@ -181,6 +198,77 @@ const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
   const close = (secs) => { const q = put(-13 + poseAt(VIEWERS[0], 1, {}).x + 13 + 6, 25.5), seen = []; for (let t = 0; t < secs; t += STEP) { q.now = 1 - STEP; stepRun(q, STEP, { x: 0, y: 0 }, seen); } const peak = q.meter; q.x = -5.25; q.z = 30.8; for (let t = 0; t < 2; t += STEP) { q.now = 1 - STEP; stepRun(q, STEP, { x: 0, y: 0 }, seen); } return { q, peak, ev: seen.filter((e) => e.type === 'close') }; };
   const near = close(0.55), glimpse = close(0.2);
   check('seen until the meter is well up, and out of sight in time: a close call, counted; a mere glimpse is not one', near.ev.length === 1 && near.q.close === 1 && near.q.caught === 0 && near.peak >= S.close && glimpse.ev.length === 0 && glimpse.peak < S.close, `the meter at ${near.peak.toFixed(2)}: close call; at ${glimpse.peak.toFixed(2)}: nothing`);
+}
+{
+  // ---- the second button, as the game reads it (askBolt, once a frame after Input.update(), as main.js and the
+  // session do): the real Input of the game (src/core/Input.js), fed what a browser sends — the keys by their place
+  // and their letter, the stick and the small button as the HUD sets them (Hud.js, _touch)
+  const on = {};
+  globalThis.window = { addEventListener: (type, fn) => (on[type] ||= []).push(fn), innerWidth: 800, innerHeight: 600 };
+  globalThis.document ??= { addEventListener() {}, pointerLockElement: null };
+  globalThis.HTMLInputElement ??= class {}; globalThis.HTMLTextAreaElement ??= class {};
+  const { Input } = await import('../src/core/Input.js');
+  const inp = new Input({ addEventListener() {} });
+  const key = (type, code, k) => on[type]?.forEach((fn) => fn({ code, key: k, repeat: false, ctrlKey: false, metaKey: false, altKey: false, target: {}, preventDefault() {} }));
+  const tap = () => { inp.touch.run = !inp.touch.run; }, thumb = (down) => { inp.touch.active = down; inp.touch.y = down ? 1 : 0; if (down) inp.isTouch = true; };
+  /** A run begins (its first read, without control, as open() does), then `acts` are played, half a second apart: → how many bolts were asked for. */
+  const play = (acts, { toggled = false, touch = false } = {}) => {
+    inp.touch.run = toggled; thumb(false); inp.isTouch = touch; inp.keys.clear(); inp.update();
+    const was = { held: false, pad: false }; askBolt(inp, was);
+    let n = 0; for (const act of acts) { act?.(); for (let f = 0; f < 30; f++) { inp.update(); if (askBolt(inp, was)) n++; } }
+    return n;
+  };
+  const off = play([tap, null, () => thumb(true), () => thumb(false), () => thumb(true), () => thumb(false)], { touch: true });
+  const onStick = play([() => thumb(true), tap, () => thumb(false), () => thumb(true), tap, tap, () => thumb(false)], { touch: true });
+  const left = play([() => thumb(true), () => thumb(false), () => thumb(true), () => thumb(false), tap], { toggled: true, touch: true });
+  const shift = play([() => key('keydown', 'ShiftLeft', 'Shift'), null, () => key('keyup', 'ShiftLeft', 'Shift'), () => key('keydown', 'ShiftRight', 'Shift'), () => key('keyup', 'ShiftRight', 'Shift')]);
+  const laptop = play([() => thumb(true), () => thumb(false), () => key('keydown', 'ShiftLeft', 'Shift'), null, () => key('keyup', 'ShiftLeft', 'Shift')], { touch: true });
+  // (every letter key, by its place, as a QWERTY and as a French keyboard send it: none throws — among them the keys one walks with on one or the other)
+  let letters = 0;
+  for (let k = 0; k < 26; k++) { const code = `Key${String.fromCharCode(65 + k)}`, fr = { KeyA: 'q', KeyQ: 'a', KeyZ: 'w', KeyW: 'z', KeyM: ',' }[code] || code[3].toLowerCase(); for (const ch of [code[3].toLowerCase(), fr]) letters += play([() => key('keydown', code, ch), () => key('keyup', code, ch)]); }
+  inp.keys.clear(); key('keydown', 'KeyA', 'q'); inp.update(); const frQ = inp.move.x; key('keyup', 'KeyA', 'q'); inp.update();
+  check('the bolt on a telephone: each touch of the small button throws one, the thumb on the stick or not; touching or letting go of the stick never throws — nor does a toggle left on from walking about the fair',
+    off === 1 && onStick === 3 && left === 1, `thumb off the stick: ${off} for 1 touch; on it: ${onStick} for 3; toggle left on: ${left} for 1 (the stick touched and let go twice in each)`);
+  check('the bolt on a keyboard: Shift, once a press however long it is held (on a laptop with a touch screen too); no letter key throws, on a QWERTY or a French keyboard — the key printed Q there is where the others have A, and walks left',
+    shift === 2 && laptop === 1 && letters === 0 && frQ === -1, `Shift: ${shift} for 2 presses; with a touch screen: ${laptop} for 1; the 26 letters on both: ${letters}; the French Q walks ${frQ > 0 ? 'right' : 'left'}`);
+  // …and the keys the game shows say so, true on both keyboards (src/extras/sneak.js: what plug.js shows, through help.js)
+  const said = [...fs.readFileSync(path.join(ROOT, 'src/extras/sneak.js'), 'utf8').matchAll(/'([^']*throw a bolt[^']*)'/g)].map((m) => m[1].split(' · '));
+  const board = said.find((l) => l.some((p) => p.includes('W A S D'))) || [], phone = said.find((l) => l !== board) || [], throwBy = (l) => l.find((p) => p.includes('throw a bolt')) || '';
+  check('the keys shown say the same: Shift on a keyboard (the same key on every layout), the small button on a telephone; walking, by the keys of a QWERTY and of a French keyboard',
+    said.length === 2 && throwBy(board).startsWith('Shift: ') && !/\b[A-Z]\b/.test(throwBy(board).split(':')[0]) && throwBy(phone).startsWith('Small button: ') && board.some((p) => p.includes('W A S D') && p.includes('Z Q S D')), `"${throwBy(board).split(':')[0]}" · "${throwBy(phone).split(':')[0]}" · "${board[0]?.split(':')[0]}"`);
+}
+{
+  // ---- the bolt's robot: the nearest within 12 m of one's own room — behind a container or not: the bolt flies
+  // high —, or of another room if one sees it, through its door; never one behind a wall, which would look for nobody
+  const room = (z) => (z >= 19 ? 0 : z >= 6 ? 1 : z >= -6 ? 2 : z >= -19 ? 3 : 4), p = {};
+  const press = (x, z, now, cores = 0) => { const st = put(x, z, { now: now - STEP, cores }), ev = []; stepRun(st, STEP, { x: 0, y: 0, toss: true }, ev); return { st, e: ev.find((q) => q.type === 'toss') }; }; // (thrown at `now`: the first step of the clock)
+  /** Who the bolt went to before: the nearest robot within 12 m, wherever it was. */
+  const nearest = (x, z, now) => { let best = -1, bd = S.bolt.reach; for (let i = 0; i < ROBOTS; i++) { poseAt(VIEWERS[i], now, p); const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = i; } } return best; };
+  const hidden = (x, z, i, now, cores) => { poseAt(VIEWERS[i], now, p); return VIEWERS[i].room !== room(z) && !clear(x, z, p.x, p.z, false, cores); };
+  let presses = 0, over = 0, before = 0, kept = 0, none = 0;
+  for (let x = -14.5; x <= 14.5; x += 1) for (let z = -31.5; z <= 31.5; z += 1) {
+    if (solidAt(x, z, S.body, ALL)) continue;
+    for (let now = 0; now < 30; now += 0.5) {
+      const { st, e } = press(x, z, now, ALL); presses++;
+      if (e.by >= 0 && hidden(x, z, e.by, now, ALL)) over++;
+      const was = nearest(x, z, now); if (was >= 0 && hidden(x, z, was, now, ALL)) { before++; if (e.by < 0) { none++; if (st.bolts === S.bolt.carry && e.left === S.bolt.carry) kept++; } }
+    }
+  }
+  // where the player that plays by itself waits at (4.25, 22.5), the patrol of the first alley walking in, and a robot of the next room, behind the wall, nearer
+  let cases = 0, mine = 0, turned = 0;
+  for (let now = 0; now < VIEWERS[0].period; now += 0.25) {
+    if (nearest(4.25, 22.5, now) < 1 || Math.hypot(poseAt(VIEWERS[0], now, p).x - 4.25, p.z - 22.5) > S.bolt.reach) continue;
+    cases++; const st = put(4.25, 22.5, { now }), ev = run(st, 1.2, (q, i, t) => { i.toss = t < STEP / 2; });
+    if (ev.find((q) => q.type === 'toss')?.by === 0) mine++; if (ev.some((q) => q.type === 'heard' && q.bolt && q.by === 0)) turned++;
+  }
+  // under gate 1, open, on the porch of the third room: a robot of the second that one sees through it takes the bolt
+  let seenThrough = 0, gotIt = 0;
+  for (let now = 0; now < VIEWERS[1].period; now += 0.25) { const b = [1, 2].find((i) => { poseAt(VIEWERS[i], now, p); return Math.hypot(p.x + 11.75, p.z - 5.25) < S.bolt.reach && clear(-11.75, 5.25, p.x, p.z, false, 1); }); if (b === undefined) continue; seenThrough++; const { e } = press(-11.75, 5.25, now, 1); if (e.by >= 0 && VIEWERS[e.by].room === 1) gotIt++; }
+  check('a bolt goes to the nearest robot of one\'s room, or of another room seen through its door — never over a wall to one that would look for nobody: from every metre of the yard, every half second of the rounds; with none, nothing is thrown, the bolt kept',
+    over === 0 && before > 1000 && none > 0 && kept === none && seenThrough > 4 && gotIt === seenThrough,
+    `${presses} presses: ${over} over a wall (before: ${before}); ${none} with no robot of one's room nor in sight, the bolt kept in ${kept}; through the open gate 1: ${gotIt} of ${seenThrough}`);
+  check('…so the patrol of the first alley, walking at who waits at (4.25, 22.5), gets the bolt and turns — where a robot of the next room, behind the wall, is nearer',
+    cases > 4 && mine === cases && turned === cases, `${cases} moments of its round: the patrol got it ${mine} times and heard it ${turned} times`);
 }
 {
   // ---- caught: back to the last save, ten seconds more

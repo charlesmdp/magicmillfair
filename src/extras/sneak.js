@@ -17,7 +17,7 @@ export function attach(app) {
     leave: 'Leave the yard',
     left: 'You left the yard.',
     keys: (touch) => (touch
-      ? 'Stick: walk — pushed all the way: run (fast, but robots hear it) · Arrow button: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Small button: throw a bolt past the nearest robot — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door'
-      : 'W A S D or the arrows: run (fast, but robots hear it) · Space: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Q (or Shift): throw a bolt past the nearest robot — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door · E: leave · H: these keys again'),
+      ? 'Stick: walk — pushed all the way: run (fast, but robots hear it) · Arrow button: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Small button: throw a bolt past the nearest robot in the room or in sight — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door'
+      : 'W A S D (Z Q S D on a French keyboard) or the arrows: run (fast, but robots hear it) · Space: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Shift: throw a bolt past the nearest robot in the room or in sight — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door · E: leave · H: these keys again'),
   });
 }

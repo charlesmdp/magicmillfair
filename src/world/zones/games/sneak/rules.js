@@ -7,8 +7,9 @@
 //
 //   the stick walks (pushed fully while standing: one runs — fast, and HEARD: a robot within earshot turns to look)
 //   the button toggles crouching: slow, silent, and hidden behind what is low (crates, sandbags, tall grass)
-//   a second button throws a bolt: over the nearest robot, to clank on the ground just past it — it turns to look
-//   there, its back to who threw, for two seconds and a half. Two bolts a room: each save gives them back
+//   a second button throws a bolt: over the nearest robot of one's room (or one in sight, through a door), to clank
+//   on the ground just past it — it turns to look there, its back to who threw, for two seconds and a half. Never
+//   over a wall to a robot of another room, which would look for nobody. Two bolts a room: each save gives them back
 //
 // What waited for a round can now be played: a patrol walking at one is made to look over its shoulder, the
 // guard of the last alley to turn its back, the robot of the open yard to stop its turn — at the right moment.
@@ -53,7 +54,7 @@ export const SNEAK = {
   penalty: 10, // s added each time one is caught
   freeze: 1.3, // s one stands caught before being put back
   react: 0.25, // s: the player that plays by itself moves so long after it has seen its moment
-  bolt: { carry: 2, reach: 12, behind: 2.2, flight: 0.5, heard: 5.5, hold: 2.6 }, // two a room; thrown at the nearest robot within 12 m, to land 2.2 m past it after half a second; heard 5.5 m round, looked at for 2.6 s
+  bolt: { carry: 2, reach: 12, behind: 2.2, flight: 0.5, heard: 5.5, hold: 2.6 }, // two a room; thrown at the nearest robot within 12 m of one's room (or in sight), to land 2.2 m past it after half a second; heard 5.5 m round, looked at for 2.6 s
   close: 0.6, // the meter that rose so far and emptied again without catching: a close call
   limit: 1790, // s (with the seconds added): after that the run is called off
 };
@@ -117,8 +118,38 @@ export const GATES = BOXES.filter((b) => b.gate).sort((a, b) => a.gate - b.gate)
 /** The saves: the start, then the door of each room. */
 export const SAVES = [{ x: -11, z: 30.8 }, { x: 11, z: 18.2 }, { x: -11, z: 5.0 }, { x: 11, z: -7.2 }, { x: -11, z: -20.1 }];
 export const ROOMS = ['The first alley', 'Round the block', 'The camera and the beam', 'The open yard', 'The last alley'];
+/** The room (as ROOMS) that z is in: the walls between them stand at z 19, 6, -6 and -19. */
+export const roomAt = (z) => (z >= 19 ? 0 : z >= 6 ? 1 : z >= -6 ? 2 : z >= -19 ? 3 : 4);
 export const DOOR = { x: 0, z: -32.2 }; // the door out
 export const TOWER = { x: 14.2, z: -12.5 }; // where the searchlight stands
+
+// ------------------------------------------------------------------------------------------------ the way up
+
+/** The shelf cut for the yard, in its frame (m): its floor reaches hx to each side of the middle, hz towards the door, he past the near end (the bay). */
+export const SHELF = { hx: S.half.x + 1.2, hz: S.half.z + 1.2, he: S.half.z + 1.2 + S.bay };
+/** The stair: half as wide as its treads (m), so high a step where the ground does not lift it. */
+export const STAIR = { half: 1.2, step: 0.3 };
+/**
+ * The stair of stone from the arch up to the shelf, in the yard's frame (m; y over its floor): one flight from the
+ * foot of the arch to a landing against the front of the shelf, in the bay past its near end, where the parapet is
+ * open — never on the shelf itself, where it would be under its floor, behind its wall. Its treads rise evenly,
+ * but never into the slope: where the ground bulges over that line, a tread sits on the highest of it under its
+ * width, and the next ones no lower. `ground(x, z)`: the ground under (x, z) of the yard's frame, from its floor.
+ * What is drawn (Sneak.js) and what is checked (tools/sneak-test.mjs) are both made by it.
+ * → { foot, top, head, run, rise, ux, uz, treads: [{ a0, a1, y }] (m along the flight from its foot; y: its top), land: { x0, z0, x1, z1 } }
+ */
+export function stairOf(ground) {
+  const c = Math.cos(S.yaw), s = Math.sin(S.yaw), gx = S.gate.x - S.at.x, gz = S.gate.z - S.at.z, { hx, he } = SHELF, W = STAIR.half;
+  const foot = { x: gx * c - gz * s + 2.2, z: gx * s + gz * c }, top = { x: -hx - 1.3, z: he - 3 }, land = { x0: -hx - 2.2, z0: top.z - 1.6, x1: -hx, z1: top.z + 1.6 };
+  const run = Math.hypot(top.x - foot.x, top.z - foot.z), ux = (top.x - foot.x) / run, uz = (top.z - foot.z) / run, y0 = ground(foot.x, foot.z), steps = Math.max(8, Math.round(-y0 / STAIR.step)), treads = [];
+  for (let i = 0, y = y0; i < steps; i++) {
+    const a0 = (i * run) / steps, a1 = ((i + 1) * run) / steps;
+    let hi = -1e9;
+    for (let j = 0; j <= 4; j++) for (let k = 0; k <= 12; k++) { const a = a0 + ((a1 - a0) * j) / 4, w = -W + (2 * W * k) / 12; hi = Math.max(hi, ground(foot.x + ux * a + uz * w, foot.z + uz * a - ux * w)); }
+    treads.push({ a0, a1, y: (y = Math.max(y, y0 + ((i + 1) * -y0) / steps, hi + 0.05)) });
+  }
+  return { foot, top, head: Math.atan2(ux, uz), run, rise: -y0, ux, uz, treads, land };
+}
 
 // ------------------------------------------------------------------------------------------------ what watches
 
@@ -268,10 +299,16 @@ const _p = {};
 /** Where robot `i` looks now: its round, unless a noise turned its head. */
 export const lookOf = (st, i) => st.look[i];
 
-/** A bolt thrown: over the nearest robot within reach, to land `behind` m past it on the far side (short of what stands there). → that robot, or -1: none near enough, nothing thrown. */
+/**
+ * A bolt thrown: over the nearest robot within reach — of one's own room (behind a container or not: it flies high),
+ * or of another that one sees, through its door; never one behind a wall, which would turn its head for nobody —,
+ * to land `behind` m past it on the far side (short of what stands there). → that robot, or -1: none, nothing
+ * thrown (the bolt is kept).
+ */
 function toss(st, events) {
   let best = -1, bd = S.bolt.reach;
-  for (let i = 0; i < ROBOTS; i++) { const p = poseAt(VIEWERS[i], st.now, _p), d = Math.hypot(p.x - st.x, p.z - st.z); if (d < bd) { bd = d; best = i; } }
+  const room = roomAt(st.z);
+  for (let i = 0; i < ROBOTS; i++) { const p = poseAt(VIEWERS[i], st.now, _p), d = Math.hypot(p.x - st.x, p.z - st.z); if (d < bd && (VIEWERS[i].room === room || clear(st.x, st.z, p.x, p.z, false, st.cores))) { bd = d; best = i; } }
   if (best < 0 || st.bolts <= 0) { events?.push({ type: 'toss', by: -1, left: st.bolts }); return -1; }
   const p = poseAt(VIEWERS[best], st.now, _p), ux = (p.x - st.x) / Math.max(bd, 0.01), uz = (p.z - st.z) / Math.max(bd, 0.01), far = Math.max(0, reach(p.x, p.z, Math.atan2(ux, uz), S.bolt.behind + 0.4, false, st.cores) - 0.4);
   st.fx = st.x; st.fz = st.z; st.bx = p.x + ux * far; st.bz = p.z + uz * far; st.bt = S.bolt.flight; st.bw = best; st.bolts--;
@@ -405,6 +442,22 @@ export function stepRun(st, dt, input, events = null) {
   st.acc += Math.min(dt, 0.25);
   while (st.acc >= STEP - 1e-9 && !st.over) { st.acc -= STEP; tick(st, input, events); }
   return st;
+}
+
+/**
+ * The second button, read from the game's Input (src/core/Input.js) once a frame: → true once a press, on the frame
+ * it goes down. On a keyboard: Shift — the same key on every layout, and here it does not mean run (a keyboard
+ * always runs when it walks); no letter, which would be where another layout walks (the Q of a French keyboard is
+ * where the A of others is). A gamepad's B the same. On a telephone: the small button beside the arrow, which
+ * toggles inp.touch.run — each touch of it flips it, and the flip is the throw. Input folds that toggle into
+ * inp.run only while a thumb is on the stick: inp.run is not read for it then, else each touch and release of the
+ * stick would throw. `was`: what was read the frame before ({ held, pad }), kept by the caller — read once before
+ * the run is played, so that a toggle left on from walking about the fair throws nothing.
+ */
+export function askBolt(inp, was) {
+  const pad = !!inp.touch?.run, held = !!inp.run && !(pad && inp.touch.active), ask = (held && !was.held) || pad !== was.pad;
+  was.held = held; was.pad = pad;
+  return ask;
 }
 
 // ------------------------------------------------------------------------------------------------ the player that plays by itself
