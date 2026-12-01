@@ -843,7 +843,7 @@ export class Golf {
         }
         // a loop is watched from its side — the side its way out is on — while a ball rides it, and from the moment a ball runs at its foot: the ride is the show
         let ride = 0;
-        for (let i = 0; i < H.loops.length; i++) { const q = H.loops[i], dq = b.z - q.at[1]; if (b.loop === i || (st.phase === 'roll' && b.loop < 0 && dq > 0 && dq < 2.4 && b.vz < -2 && Math.abs(b.x - q.at[0]) < 0.5)) { ride = 1; C.loop = i; } }
+        for (let i = 0; i < H.loops.length; i++) { const q = H.loops[i], dq = b.z - q.at[1]; if (b.loop === i || (st.phase === 'roll' && b.loop < 0 && dq > 0 && dq < 2.4 && b.vz < -2 && Math.abs(b.x - (b.vx * dq) / b.vz - q.at[0]) < q.hw)) { ride = 1; C.loop = i; } } // (where the ball's line meets the foot: a putt that misses the way in is not watched as a ride)
         C.ride = fresh ? 0 : C.ride + (ride - C.ride) * Math.min(1, dt * (ride ? 5 : 2.2));
         if (C.ride > 0.002) {
           const q = H.loops[C.loop], sd = q.out < q.at[0] ? -1 : 1, s = C.ride * C.ride * (3 - 2 * C.ride), wide = cam.aspect < 1 ? 1 + 0.6 * (1 - cam.aspect) : 1, mx = (q.at[0] + q.out) / 2;

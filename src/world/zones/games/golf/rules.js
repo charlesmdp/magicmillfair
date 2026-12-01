@@ -157,7 +157,7 @@ export const HOLES = [
       { kind: 'sail', look: 'gondola', n: 6, z: -3.5, r: 2.2, up: 2.75, hw: 0.28, hd: 0.2, period: 14, max: 0.22, high: 0.45 },
       { kind: 'sail', look: 'gondola', n: 6, z: -7.7, r: 2.2, up: 2.75, hw: 0.28, hd: 0.2, period: 11, max: 0.22, high: 0.45 }] },
   // 8 — the plank over the acid, a wrecking ball swinging across it; the long way is the sandy shore on the right; the green is crowned, with nothing on its acid sides
-  { name: 'The Plank', place: 'the acid pond', tip: 'the plank has no kerb and a ball swings across it — or round by the sandy shore; sand where the plank lands, no kerb on the acid side of the green', par: 3, at: [-231, -84.9], yaw: Math.PI / 2, cup: [1.0, -10.4], acid: true, floor: -0.7,
+  { name: 'The Plank', place: 'the acid pond', tip: 'the plank has no kerb and a ball swings across it — or round by the sandy shore; sand where the plank lands, no kerb on the acid side of the green', par: 4, at: [-231, -84.9], yaw: Math.PI / 2, cup: [1.0, -10.4], acid: true, floor: -0.7,
     beds: [
       { poly: [[-1.2, 1.2], [1.2, 1.2], [1.2, -0.6], [1.2, -1.8], [0.32, -1.8], [-0.32, -1.8], [-1.2, -1.8]], open: [2, 4] },
       { poly: box(-0.32, -1.75, 0.32, -8.05), open: ALL, air: ALL, look: 'deck' },
@@ -325,7 +325,7 @@ export function moverAt(m, tw, out = {}) {
 
 // ---- the ball
 /** A ball at rest at (x, z) of a hole. */
-export function ballAt(H, x, z, b = {}) { b.x = x; b.z = z; b.y = feltAt(H, x, z); b.vx = 0; b.vz = 0; b.vy = 0; b.air = false; b.lip = false; b.pipe = -1; b.wait = 0; b.loop = -1; b.turn = 0; b.w = 0; b.off = 0; b.lean = 0; b.sped = false; return b; }
+export function ballAt(H, x, z, b = {}) { b.x = x; b.z = z; b.y = feltAt(H, x, z); b.vx = 0; b.vz = 0; b.vy = 0; b.air = false; b.lip = false; b.pipe = -1; b.wait = 0; b.loop = -1; b.back = false; b.turn = 0; b.w = 0; b.off = 0; b.lean = 0; b.sped = false; return b; }
 
 function collide(H, b, tw, ev) {
   // the cushions: the kerbs of the beds, the walls of the mill, the paws of the dog, the dog's bowl, the boards of the island
@@ -379,6 +379,7 @@ function collide(H, b, tw, ev) {
 /** A ball that stops in the way of what moves is put just clear of it (towards the tee, before the wheels). */
 function settle(H, b) {
   for (const m of H.movers) {
+    if (m.kind === 'slide' && Math.abs(b.x - (m.x0 || 0)) >= m.amp + m.hw + R) continue; // (out of its reach: the boulder never comes into the sandy pocket — moved, a ball stopped before the cannon went into its carriage)
     const band = m.band + R + 0.03;
     if (Math.abs(b.z - m.z) < band) b.z = m.z + (m.kind !== 'slide' || b.z >= m.z ? band : -band);
   }
@@ -389,10 +390,10 @@ export const MUZZLE = 0.5; // m: how high over the felt the muzzle of a cannon i
 const CLEAR_OF = 0.13, FOOT = 0.8; // m: how far before the foot of a loop a ball is let go; how far along the lane a foot reaches, in radii (under it the track is too low for a ball to pass)
 /** How much of its way across a loop the track has gone at `turn` (rad round from the foot; 0 … 1): none in its feet, all of it over the top. */
 export const shiftOf = (turn) => smooth((turn - Math.asin(FOOT)) / (TAU - 2 * Math.asin(FOOT)));
-/** A ball leaves a loop: at its far foot (`on`: it has gone round) or back where it came in, with the speed it has left along the lane. */
+/** A ball leaves a loop: at its far foot (`on`) or at the way in, with the speed it has left along the lane — it has gone round when that is not the foot it came in by (`b.back`: in at the far foot, riding it backwards). */
 function leave(H, b, q, on, w, ev) {
   b.x = (on ? q.out : q.at[0]) + b.off; b.z = q.at[1] + (on ? -CLEAR_OF : CLEAR_OF); b.y = q.y; b.vx = w * b.lean; b.vz = -w; b.vy = 0; b.loop = -1; b.turn = 0; b.w = 0;
-  if (ev) ev.push({ type: on ? 'looped' : 'unlooped', speed: Math.abs(w) });
+  if (ev) ev.push({ type: on !== !!b.back ? 'looped' : 'unlooped', speed: Math.abs(w) }); // (round: out by the other foot than the one it came in by)
   return ROLLS;
 }
 /**
@@ -468,7 +469,7 @@ export function ballStep(H, b, tw, ev) {
   for (let i = 0; i < H.loops.length; i++) {
     const q = H.loops[i], dz = b.z - q.at[1], back = dz < 0;
     if (Math.abs(dz - (back ? -0.05 : 0.05)) > 0.1 || Math.abs(b.x - (back ? q.out : q.at[0])) > q.hw - R || (back ? b.vz < 0.3 : b.vz > -0.3)) continue;
-    b.loop = i; b.turn = back ? TAU : 0; b.w = -b.vz; b.off = b.x - (back ? q.out : q.at[0]); b.lean = -b.vx / b.vz; b.vx = 0; b.vz = 0; b.vy = 0;
+    b.loop = i; b.back = back; b.turn = back ? TAU : 0; b.w = -b.vz; b.off = b.x - (back ? q.out : q.at[0]); b.lean = -b.vx / b.vz; b.vx = 0; b.vz = 0; b.vy = 0;
     if (ev) ev.push({ type: 'loop', n: i, speed: Math.abs(b.w), back });
     return ROLLS;
   }
@@ -667,7 +668,7 @@ export const reachFor = (d) => clamp(2.2 * d + 2.5, 5, GOLF.reach[1]);
  * by hole), `total`, `clock` (s), and at the end `over`, `time` (s) and `score`.
  */
 export function startRound(t0 = 0) {
-  const st = { t0, clock: 0, acc: 0, steps: 0, hole: 0, phase: 'tee', wait: GOLF.wait.tee, strokes: new Array(HOLES.length).fill(0), holed: new Array(HOLES.length).fill(false), total: 0, ball: {}, from: [0, 0], aim: 0, held: 0, dir: 0, gauge: 0, since: 0, far: GOLF.reach[1], power: 0, want: false, over: false, time: 0, score: 0, lost: 0, clumsy: 0, skill: 0, bot: null };
+  const st = { t0, clock: 0, spare: 0, acc: 0, steps: 0, hole: 0, phase: 'tee', wait: GOLF.wait.tee, strokes: new Array(HOLES.length).fill(0), holed: new Array(HOLES.length).fill(false), total: 0, ball: {}, from: [0, 0], aim: 0, held: 0, dir: 0, gauge: 0, since: 0, far: GOLF.reach[1], power: 0, want: false, over: false, time: 0, score: 0, lost: 0, clumsy: 0, skill: 0, bot: null };
   ballAt(HOLES[0], 0, 0, st.ball);
   return st;
 }
@@ -700,7 +701,7 @@ export function teeOff(st, n) {
   st.from[0] = 0; st.from[1] = 0; st.aim = 0;
   st.phase = 'tee'; st.wait = GOLF.wait.tee;
 }
-function pickUp(st, events) { st.phase = 'picked'; st.wait = GOLF.wait.picked; st.time = st.clock; if (events) events.push({ type: 'picked', hole: st.hole, strokes: st.strokes[st.hole] }); }
+function pickUp(st, events) { st.phase = 'picked'; st.wait = GOLF.wait.picked; st.time = st.clock - st.spare; if (events) events.push({ type: 'picked', hole: st.hole, strokes: st.strokes[st.hole] }); }
 
 /**
  * Advances a round by `dt` seconds. `input`: { x (-1 … 1: turns the aim), y (-1 … 1: held back, it slows the
@@ -735,7 +736,10 @@ function sub(st, input, events) {
   } else if (st.phase === 'roll') {
     const code = ballStep(H, b, st.t0 + st.clock, events);
     if (code === RESTS) { if (events) events.push({ type: 'rest' }); if (st.strokes[st.hole] >= GOLF.most) pickUp(st, events); else aimAgain(st); }
-    else if (code === HOLED) { st.phase = 'holed'; st.wait = st.strokes[st.hole] === 1 ? GOLF.wait.ace : GOLF.wait.holed; st.holed[st.hole] = true; st.time = st.clock; if (events) events.push({ type: 'holed', hole: st.hole, strokes: st.strokes[st.hole], par: H.par }); }
+    else if (code === HOLED) {
+      // (the longer pause after a hole in one is there to enjoy it: it is not counted in the time of the round — `spare`)
+      const ace = st.strokes[st.hole] === 1;
+      st.phase = 'holed'; st.wait = ace ? GOLF.wait.ace : GOLF.wait.holed; st.holed[st.hole] = true; st.time = st.clock - st.spare; if (ace) st.spare += GOLF.wait.ace - GOLF.wait.holed; if (events) events.push({ type: 'holed', hole: st.hole, strokes: st.strokes[st.hole], par: H.par }); }
     else if (code === ACID || code === OUT || code === WATER) {
       // lost: one stroke more (never more than seven), and back where it was hit from
       if (st.strokes[st.hole] < GOLF.most) { st.strokes[st.hole]++; st.total++; }

@@ -89,8 +89,8 @@ export const BOARDS = {
   // Balthazar Golf: nine holes, one stroke on the first at the least (through its loop), two on each of the other
   // eight (no stroke plays one of them in one go) and nine at most; its seconds (`length`) no fewer than its rules
   // wait — 0.9 s on each tee, 1.5 s after each hole but the last, a quarter of a second of aim before each stroke:
-  // 24 s. Its perfect player went round in 19 strokes and 84 s
-  golf: { order: 'asc', min: 17_000, fast: 19_084, max: 81_999, length: 24_000, unit: 'strokes', release: 'golf' },
+  // 24 s. Its perfect player went round in 19 strokes and 83 s (the longer pause after a hole in one is not counted)
+  golf: { order: 'asc', min: 17_000, fast: 19_083, max: 81_999, length: 24_000, unit: 'strokes', release: 'golf' },
   // …and six more (lab/NEWGAMES.md), each behind its own switch: times, the less the better. (Until a game is built
   // the figures only hold its place; its checks print the true ones.)
   ages: { order: 'asc', min: 95_000, fast: 127_000, max: 900_000, release: 'ages' }, // War Through the Ages: the time of the victory — its player wins in 2:07 at best, nothing found wins in under two minutes, and a war is called off after fifteen

@@ -440,7 +440,7 @@ cannon), chevrons of light running along a dark strip speed the ball, and the tr
 | 5 | The Floating Stones | stones in the air, each lower, a kerb behind each to stop the ball: on, then left, then on down to the green stone — or one long hop over the right of the first stone, into the green's sand | 3 |
 | 6 | The Golden Dog | down the hill, between the paws, sand to the corner, through the door of a wall — or the kennel pipe on the right of the hill; the cup on top of a mound that falls away all round | 3 |
 | 7 | The Big Wheel | the pier: no rail between the two wheels (off the left, the sea), gondolas across the lane, a hump-back — or down to the boardwalk on the right; then sand, and a pier head of steel with nothing behind it | 3 |
-| 8 | The Plank | a plank 64 cm wide over the acid, a wrecking ball swinging across it — or round by the sandy shore; sand where the plank lands, a crowned green with no kerb on its acid sides | 3 |
+| 8 | The Plank | a plank 64 cm wide over the acid, a wrecking ball swinging across it — or round by the sandy shore; sand where the plank lands, a crowned green with no kerb on its acid sides | 4 |
 | 9 | The Acid Test | past a boulder that rolls across the run-up, up the ramp, over the acid onto the island — or the pipe in the sandy pocket on the right, which ends in a cannon that fires the ball over the acid onto the island; the cup lies in a nest of low walls that opens to the back | 3 |
 
 The ball is putted: the stick aims, a gauge swings up and down by itself, the jump key hits at the strength it
@@ -458,20 +458,21 @@ off what ends in the air, comes back off the cushions, is carried by a pipe from
 down a level and not back up; the cup takes it only below 1.7 m/s (it was 2.4). In the water, in the acid or
 off the bed it comes back where it was hit from, a stroke more. **Nine strokes at most a hole** (it was seven),
 then on. The score is the strokes, time breaking ties: `strokes × 1000 + seconds`, written "31 strokes (2:07)".
-**Par is 27.**
+**Par is 28.**
 
 **Three players that play by themselves** (`botRound(t0, seed, limit, events, skill)`; `node
 tools/golf-test.mjs` prints what they score):
 
 - the **perfect** one plays every putt forward with the rules and hits it exactly. It is only the proof that
   every hole can be finished and the measure of the fewest strokes there can be: **1 2 2 2 2 3 2 2 2 = 18**
-  (in one on the first, through its loop, and on no other); a round of 19 strokes in 84 s. It is what `session.auto` plays (the play test).
+  (in one on the first, through its loop, and on no other); a round of 19 strokes in 83 s (the longer pause after a hole in one is there to enjoy it, and is not counted in the time). It is what `session.auto` plays (the play test).
 - the one with **a person's hand** plans the same way but chooses the putt that still ends well a little to
   either side, and then its hand is off — the aim by 1.7° or so, the strength by five hundredths of the gauge,
-  drawn from a seed. Twelve rounds: **23 23 23 25 26 26 26 27 28 28 29 30** (mean 26.2, par 27), the first
+  drawn from a seed. Twelve rounds: **23 23 23 25 26 26 26 27 28 28 29 30** (mean 26.2, par 28), the first
   hole in one in five of them. Its strokes depend on all those before (the seed), so twelve rounds say little of
   one hole: each hole played alone, 40 tries a hole (120 and 80 on the last two), gives **2.0 2.7 3.1 3.6 3.0 3.0 2.9 3.5 3.1**,
-  and the par is that, rounded. It plans far better than a person does (it knows what a slope will do): **a
+  and the par is that, rounded — and up on the plank (3.46 over 720 tries, but 3.2 to 3.7 from one batch to the
+  next: par 4, as before). It plans far better than a person does (it knows what a slope will do): **a
   person will need more** — above all on the plank, which it plays in two or in four and more, seldom in three.
 - the **clumsy** one (4° and nine hundredths, looks less closely): **33 to 50, mean 41.4**; it finishes 8.6
   holes of 9 within the nine strokes.
@@ -479,7 +480,7 @@ tools/golf-test.mjs` prints what they score):
 For the game's boards: `golf: { order: 'asc', min: 17_000, max: 81999, unit: 'strokes' }` (one stroke on the first
 hole at least, through its loop, and two on each of the others — no stroke plays one of them in one go —, nine
 strokes on all nine at most); the server also wants the seconds of a round to be no fewer than its rules wait
-(24 s), and a round better than the perfect one's (19 strokes in 84 s) waits for the owner (`fast`, see the boards' notes in `server/scores.js`).
+(24 s), and a round better than the perfect one's (19 strokes in 83 s) waits for the owner (`fast`, see the boards' notes in `server/scores.js`).
 
 What nobody knows yet: **no person has played these holes** — everything above is bots and pictures. The
 gauge's feel at 11 m, whether a first putt at the loop is firm enough more often than not (and whether "a

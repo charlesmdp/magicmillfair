@@ -145,7 +145,7 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
     under100in30s: (await tell('under', 100_999_999 - 30, 1000)).status, // a hundred found, the last at 0:00:30
   };
   f.t.now += 61_000;
-  const golf = await tell('golf', 18_090, 95_000); // eighteen strokes in 1:30: better than the perfect player's round (19 in 84 s)
+  const golf = await tell('golf', 18_090, 95_000); // eighteen strokes in 1:30: better than the perfect player's round (19 in 83 s)
   const sky = await tell('sky', 130_000, 115_000); // 2:10: better than a bot that never misses
   f.t.now += 61_000;
   const hive = await tell('hive', 76_000, 80_000); // longer than its bot ever held (74.8 s)
