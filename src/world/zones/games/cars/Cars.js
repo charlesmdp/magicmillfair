@@ -352,8 +352,6 @@ export class Cars {
     const seed = (Math.floor(worldClock() / 97) % 99991) + 1, st = startRace(seed), events = [], input = { x: 0, y: 0, jump: false };
     // (`view`: the camera one chose — 0 behind one's car, 1 from above —, `up`: where it is between the two; `yaw`: the way it looks from behind the car)
     const S = { count: 3, last: 4, acc: 0, after: 0, place: 4, since: 0, lit: false, cam: null, stand: V(C.at.x, this.deck, C.stand.z + 0.1), view: this.view, up: 1, yaw: st.cars[0].yaw, zoom: 0, shake: 0, lapAt: 0 };
-    /** Who holds place `p` now: 0 one's own car, 1 … the rivals. */
-    const holder = (p) => { for (let i = 1; i < st.cars.length; i++) if (placeOf(st, i) === p) return i; return 0; };
     this.show = null; this.bits.clear(); this.skids.clear();
     const session = {
       cars: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: st, auto: false, seed,
@@ -381,12 +379,16 @@ export class Cars {
         const place = placeOf(st, 0);
         if (S.count <= 0 && !st.over) {
           if (place !== S.place) { S.place = place; S.since = 0; } else if (S.since >= 0 && (S.since += dt) > 0.5 && st.clock > 2 && place !== S.told) {
+            // (who is ahead of one's car now: named, those that changed sides with it since its place was last told —
+            // several at once are all named, and never one that was not passed)
+            const ahead = st.cars.map((_, i) => i > 0 && placeOf(st, i) < place);
             if (S.told) {
-              const up = place < S.told, who = RIVALS[holder(up ? place + 1 : place - 1) - 1]?.name;
+              const up = place < S.told, names = RIVALS.filter((_, j) => ahead[j + 1] !== S.ahead[j + 1] && ahead[j + 1] !== up).map((r) => r.name);
+              const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
               io.play(up ? 'checkpoint' : 'tick', { volume: 0.4 });
-              io.note(up ? `${who ? `Past ${who}: ` : ''}${place === 1 ? 'you lead!' : `${ORD[place - 1]} place!`}` : who ? `${who} gets past: ${ORD[place - 1]}.` : `Down to ${ORD[place - 1]}.`, 1500);
+              io.note(up ? `${who ? `Past ${who}: ` : ''}${place === 1 ? 'you lead!' : `${ORD[place - 1]} place!`}` : who ? `${who} ${names.length > 1 ? 'get' : 'gets'} past: ${ORD[place - 1]}.` : `Down to ${ORD[place - 1]}.`, 1500);
             }
-            S.told = place;
+            S.told = place; S.ahead = ahead;
           }
         }
         pl.pos.set(S.stand.x, S.stand.y, S.stand.z); pl.vel?.set(0, 0, 0); pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
@@ -431,6 +433,14 @@ export class Cars {
         const pull = 1 + 0.3 * clamp((1 - cam.aspect) / 0.45, 0, 1);
         const sx = Math.sin(S.yaw), sz = Math.cos(S.yaw), back = (CHASE.back + CHASE.far * (share + rush)) * pull, y = this.tarmac + you.y * 0.6, k = S.shake * 0.12;
         _back.set(at.x + you.x - sx * back + (Math.random() - 0.5) * k, y + (CHASE.high + 0.25 * share) * pull + (Math.random() - 0.5) * k, at.z + you.z - sz * back + (Math.random() - 0.5) * k);
+        // (the hoop of fire: within 2.5 m of it the camera rises to keep 0.6 m over its tube at its largest pulse — it
+        // skimmed the tube inside the near plane, 0.35 m, and the tube was seen sliced open)
+        if (this.hoop) {
+          const h = this.hoop.position, ry = this.hoop.rotation.y, dx = _back.x - h.x, dz = _back.z - h.z;
+          const along = dx * Math.sin(ry) + dz * Math.cos(ry), across = dx * Math.cos(ry) - dz * Math.sin(ry);
+          const w = clamp((2.5 - Math.abs(along)) / 1.7, 0, 1), need = h.y + Math.sqrt(Math.max(0, (1.07 * (this.hoopR + 0.12) + 0.6) ** 2 - across * across));
+          if (w > 0 && need > _back.y) _back.y += (need - _back.y) * w * w * (3 - 2 * w);
+        }
         _qa.setFromRotationMatrix(_look.lookAt(_back, _aim.set(at.x + you.x + sx * CHASE.ahead, y + 0.15, at.z + you.z + sz * CHASE.ahead), UP));
         cam.position.lerpVectors(_back, _eye, e); cam.quaternion.slerpQuaternions(_qa, _qb, e);
         const base = CHASE.fov + CHASE.rush * rush, chase = cam.aspect < 1 ? Math.min(100, (360 / Math.PI) * Math.atan(Math.tan((base * Math.PI) / 360) / Math.sqrt(cam.aspect))) : base;
