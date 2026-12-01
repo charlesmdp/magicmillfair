@@ -1,11 +1,18 @@
 // Robots Can See You: its rules, without a renderer (the game, its checks and the player that plays by itself
-// read them). A yard of alleys on a quay — containers, crates, sandbags — five rooms in a row, and what watches
+// read them). A yard of alleys on a shelf quarried out of the northern mountains — containers, crates, sandbags —
+// five rooms in a row, and what watches
 // them: robots on their rounds, each with a cone of sight; cameras that sweep; a searchlight whose pool of light
-// crosses the open yard; beams of light that blink across an alley. One slips through, picks up three cores (each
-// opens a gate) and reaches the door at the far end.
+// crosses the open yard; beams of light that blink across an alley. One slips through, picks up four cores (the
+// first two open a gate each, the last two the door out) and reaches the door at the far end.
 //
 //   the stick walks (pushed fully while standing: one runs — fast, and HEARD: a robot within earshot turns to look)
 //   the button toggles crouching: slow, silent, and hidden behind what is low (crates, sandbags, tall grass)
+//   a second button throws a bolt: over the nearest robot, to clank on the ground just past it — it turns to look
+//   there, its back to who threw, for two seconds and a half. Two bolts a room: each save gives them back
+//
+// What waited for a round can now be played: a patrol walking at one is made to look over its shoulder, the
+// guard of the last alley to turn its back, the robot of the open yard to stop its turn — at the right moment.
+// Seen and not caught — the meter well up, then empty again —: a close call, felt and counted.
 //
 // Seen, a meter fills: full after half a second in plain sight (longer at the far end of a cone, at once at arm's
 // length) — caught: back to the last save, seconds added. Out of sight it empties. The rounds go by the clock
@@ -23,10 +30,14 @@ export const rnd = (a, b = 0) => { let h = (Math.imul(a | 0, 0x9E3779B1) ^ Math.
 
 export const SNEAK = {
   name: 'Robots Can See You',
-  at: { x: 106, z: 75 }, // the middle of the yard, on its quay in the south of the bay
-  yaw: -Math.PI / 2, // the way the yard is turned: one goes through it eastwards, out to sea
-  deck: 1.5, // m over the sea: the floor of the yard
-  gate: { x: 60, z: 80 }, // where one asks to play: on the sand, at the foot of the quay
+  // (no ledge of the mountains near the valley is flat enough for a yard of 31 × 65 m: across its width the ground
+  // rises 25 to 30 m wherever it was measured — and the gentler shoulders carry the coaster. So a shelf is cut for it,
+  // in the slope over the race, west of the lane: the rock behind it is a quarry face, a wall holds its front)
+  at: { x: -130.2, z: -206.6 }, // the middle of the yard, on its shelf in the mountains north of the race
+  yaw: (105 * Math.PI) / 180, // the way the yard is turned: one goes through it westwards, along the mountainside
+  deck: 45, // m over the sea: the floor of the yard — of its quarry
+  bay: 6, // m: the shelf is cut so much further into the slope past the near end of the yard — a bay where the stair arrives, over which the camera of a run hangs
+  gate: { x: -100, z: -171.5 }, // where one asks to play: at the foot of the mountain, by the race; a stair climbs from it to the shelf
   half: { x: 15, z: 32 },
   step: 1 / 120,
   body: 0.34, // m: the radius of whoever sneaks
@@ -42,6 +53,8 @@ export const SNEAK = {
   penalty: 10, // s added each time one is caught
   freeze: 1.3, // s one stands caught before being put back
   react: 0.25, // s: the player that plays by itself moves so long after it has seen its moment
+  bolt: { carry: 2, reach: 12, behind: 2.2, flight: 0.5, heard: 5.5, hold: 2.6 }, // two a room; thrown at the nearest robot within 12 m, to land 2.2 m past it after half a second; heard 5.5 m round, looked at for 2.6 s
+  close: 0.6, // the meter that rose so far and emptied again without catching: a close call
   limit: 1790, // s (with the seconds added): after that the run is called off
 };
 const S = SNEAK, STEP = S.step;
@@ -90,8 +103,15 @@ T(-15, -27.7, -6.5, -22.9); T(8, -27.7, 10.5, -22.9); T(13, -27.7, 15, -22.9); T
 T(-3.5, -27.7, 0.5, -22.9); T(3, -27.7, 5, -22.9); T(0.5, -26.1, 3, -22.9);
 L(-9.6, -31.2, -8.2, -30.5, 'crate'); L(8.6, -31.9, 10, -31.2, 'crate');
 
-/** The three cores: each opens a gate (the box of BOXES with the same number). */
-export const CORES = [{ x: -8.2, z: 12.25, gate: 1 }, { x: -4, z: -7.9, gate: 2 }, { x: 11.75, z: -26.9, gate: 3 }];
+/**
+ * The four cores: each opens a gate (the box of BOXES with the same number) — the door out wants two, the one at the
+ * far end of the last alley and the one in its far corner, where its patrol turns: one slips in as it walks away.
+ */
+export const CORES = [{ x: -8.2, z: 12.25, gate: 1 }, { x: -4, z: -7.9, gate: 2 }, { x: 11.75, z: -26.9, gate: 3 }, { x: -13.6, z: -31.3, gate: 3 }];
+/** The cores each gate wants, by its number (bits of a run's `cores`). */
+export const NEED = CORES.reduce((m, c, k) => { m[c.gate] = (m[c.gate] || 0) | (1 << k); return m; }, {});
+/** Is gate `n` open for who holds `cores`? */
+export const opened = (cores, n) => (cores & NEED[n]) === NEED[n];
 /** The gates, by their number - 1: where each stands (its middle), and the core that opens it. */
 export const GATES = BOXES.filter((b) => b.gate).sort((a, b) => a.gate - b.gate).map((b) => ({ n: b.gate, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, box: b }));
 /** The saves: the start, then the door of each room. */
@@ -167,8 +187,8 @@ export function poseAt(v, t, out = {}) {
 
 // ------------------------------------------------------------------------------------------------ what hides
 
-const opaque = (b, crouched, cores) => (b.gate ? !(cores & (1 << (b.gate - 1))) : b.k === 'tall' || crouched);
-const solid = (b, cores) => (b.gate ? !(cores & (1 << (b.gate - 1))) : b.k !== 'grass');
+const opaque = (b, crouched, cores) => (b.gate ? !opened(cores, b.gate) : b.k === 'tall' || crouched);
+const solid = (b, cores) => (b.gate ? !opened(cores, b.gate) : b.k !== 'grass');
 /** How far along the straight line from (ax, az) to (bx, bz) — 0 … 1 — something hides what is behind it; 1: nothing does. */
 export function sight(ax, az, bx, bz, crouched = false, cores = 0) {
   const dx = bx - ax, dz = bz - az;
@@ -231,12 +251,14 @@ export function startRun(now = 0) {
     meter: 0, tense: 0, watched: -1, sees: new Uint8Array(VIEWERS.length), by: -1,
     look: new Float32Array(ROBOTS), alert: new Float32Array(ROBOTS), wait: new Float32Array(ROBOTS), ax: new Float32Array(ROBOTS), az: new Float32Array(ROBOTS), fresh: true,
     caught: 0, backs: 0, freeze: 0, save: 0, cores: 0, over: false, out: false, time: 0, bot: null,
+    // the bolts: how many one holds; the one in the air (s left before it lands, where from, where to, at which robot); s since the last clank
+    bolts: S.bolt.carry, tossed: false, bt: 0, fx: 0, fz: 0, bx: 0, bz: 0, bw: -1, ct: Infinity, clank: false, peak: 0, close: 0,
   };
 }
 /** What a run has cost so far (ms): its clock, and the seconds added each time one was caught. */
 export const timeOf = (st) => Math.round((st.clock + st.caught * S.penalty) * 1000);
 /** How many cores one holds. */
-export const coresOf = (st) => (st.cores & 1) + ((st.cores >> 1) & 1) + ((st.cores >> 2) & 1);
+export const coresOf = (st) => { let n = 0; for (let k = 0; k < CORES.length; k++) n += (st.cores >> k) & 1; return n; };
 /** How far a run has come, 0 … 1: the saves reached and the cores held. */
 export const progressOf = (st) => (st.over && !st.out ? 1 : (st.save + coresOf(st)) / (SAVES.length + CORES.length));
 /** For its music, 0 … 1: how near one is to being caught (and was, a moment ago), and a little of how far one has got. */
@@ -245,6 +267,17 @@ export const heatOf = (st) => clamp(0.1 + 0.22 * progressOf(st) + 0.68 * Math.ma
 const _p = {};
 /** Where robot `i` looks now: its round, unless a noise turned its head. */
 export const lookOf = (st, i) => st.look[i];
+
+/** A bolt thrown: over the nearest robot within reach, to land `behind` m past it on the far side (short of what stands there). → that robot, or -1: none near enough, nothing thrown. */
+function toss(st, events) {
+  let best = -1, bd = S.bolt.reach;
+  for (let i = 0; i < ROBOTS; i++) { const p = poseAt(VIEWERS[i], st.now, _p), d = Math.hypot(p.x - st.x, p.z - st.z); if (d < bd) { bd = d; best = i; } }
+  if (best < 0 || st.bolts <= 0) { events?.push({ type: 'toss', by: -1, left: st.bolts }); return -1; }
+  const p = poseAt(VIEWERS[best], st.now, _p), ux = (p.x - st.x) / Math.max(bd, 0.01), uz = (p.z - st.z) / Math.max(bd, 0.01), far = Math.max(0, reach(p.x, p.z, Math.atan2(ux, uz), S.bolt.behind + 0.4, false, st.cores) - 0.4);
+  st.fx = st.x; st.fz = st.z; st.bx = p.x + ux * far; st.bz = p.z + uz * far; st.bt = S.bolt.flight; st.bw = best; st.bolts--;
+  events?.push({ type: 'toss', by: best, x: st.bx, z: st.bz, left: st.bolts });
+  return best;
+}
 
 function collide(st) {
   const r = S.body;
@@ -271,12 +304,14 @@ function tick(st, input, events) {
     if (st.freeze <= 0) {
       const s = SAVES[st.save];
       st.x = s.x; st.z = s.z; st.vx = 0; st.vz = 0; st.crouch = false; st.meter = 0; st.noise = 0; st.speed = 0; st.backs++; st.by = -1; st.watched = -1;
-      st.sees.fill(0); st.alert.fill(0); st.wait.fill(0);
+      st.sees.fill(0); st.alert.fill(0); st.wait.fill(0); st.bolts = S.bolt.carry; st.bt = 0; st.peak = 0;
       events?.push({ type: 'back', save: st.save });
     }
   } else {
     // ---- the button: down, or up again
     if (st.press) { st.crouch = !st.crouch; events?.push({ type: st.crouch ? 'crouch' : 'stand' }); }
+    // ---- the second button: a bolt thrown (one at a time)
+    if (st.tossed && st.bt <= 0) toss(st, events);
     // ---- the stick
     let ix = input.x || 0, iy = input.y || 0, m = Math.hypot(ix, iy);
     if (m > 1) { ix /= m; iy /= m; m = 1; }
@@ -291,11 +326,18 @@ function tick(st, input, events) {
     if (st.speed > 0.4) st.face = Math.atan2(st.vx, st.vz);
     st.noise = running && st.speed > S.walk + 0.4 ? S.noise : 0;
   }
-  st.press = false;
-  // ---- the robots: where each looks — its round, or towards a noise it heard
+  st.press = false; st.tossed = false;
+  // ---- the bolt in the air: it lands, and clanks
+  if (st.ct < 1e9) st.ct += STEP;
+  if (st.bt > 0) { st.bt -= STEP; if (st.bt <= 0) { st.bt = 0; st.clank = true; st.ct = 0; events?.push({ type: 'clank', x: st.bx, z: st.bz, at: st.bw }); } }
+  // ---- the robots: where each looks — its round, or towards a noise it heard (a bolt's clank, a run)
   for (let i = 0; i < ROBOTS; i++) {
     const v = VIEWERS[i], p = poseAt(v, now, _p);
     if (st.fresh) st.look[i] = p.yaw;
+    if (st.clank && Math.hypot(st.bx - p.x, st.bz - p.z) < S.bolt.heard) {
+      if (st.alert[i] <= 0) { events?.push({ type: 'heard', by: i, bolt: true }); st.wait[i] = S.alert.wait; }
+      st.alert[i] = S.bolt.hold; st.ax[i] = st.bx; st.az[i] = st.bz;
+    }
     if (st.noise > 0 && Math.hypot(st.x - p.x, st.z - p.z) < st.noise) {
       if (st.alert[i] <= 0) { events?.push({ type: 'heard', by: i }); st.wait[i] = S.alert.wait; }
       st.alert[i] = S.alert.hold; st.ax[i] = st.x; st.az[i] = st.z;
@@ -312,7 +354,7 @@ function tick(st, input, events) {
       if (Math.abs(d) <= w) { st.look[i] = p.yaw; if (st.alert[i] < 0) st.alert[i] = 0; } else st.look[i] = wrap(st.look[i] + Math.sign(d) * w);
     } else st.look[i] = p.yaw;
   }
-  st.fresh = false;
+  st.fresh = false; st.clank = false;
   if (st.freeze > 0 || st.over) return;
   // ---- who sees one: the meter
   let rate = 0, by = -1;
@@ -327,10 +369,15 @@ function tick(st, input, events) {
     if (st.watched < 0) events?.push({ type: 'seen', by });
     st.watched = by; st.by = by;
     st.meter = rate === Infinity ? 1 : Math.min(1, st.meter + rate * STEP);
-  } else { st.watched = -1; st.meter = Math.max(0, st.meter - STEP / S.see.drain); }
+  } else {
+    st.watched = -1; st.meter = Math.max(0, st.meter - STEP / S.see.drain);
+    // (seen, nearly caught, and out of sight again: a close call)
+    if (st.meter === 0 && st.peak > 0) { if (st.peak >= S.close) { st.close++; events?.push({ type: 'close', peak: st.peak }); } st.peak = 0; }
+  }
+  st.peak = Math.max(st.peak, st.meter);
   st.tense = Math.max(st.meter, st.tense - STEP / 5);
   if (st.meter >= 1) {
-    st.caught++; st.freeze = S.freeze; st.vx = 0; st.vz = 0; st.noise = 0; st.speed = 0;
+    st.caught++; st.freeze = S.freeze; st.vx = 0; st.vz = 0; st.noise = 0; st.speed = 0; st.peak = 0;
     events?.push({ type: 'caught', by, n: st.caught });
     if (timeOf(st) >= S.limit * 1000) { st.over = true; st.out = true; events?.push({ type: 'out' }); }
     return;
@@ -339,20 +386,21 @@ function tick(st, input, events) {
   for (let k = 0; k < CORES.length; k++) {
     if (st.cores & (1 << k)) continue;
     const c = CORES[k];
-    if (Math.hypot(st.x - c.x, st.z - c.z) < S.grab) { st.cores |= 1 << k; events?.push({ type: 'core', n: k + 1, gate: c.gate }); }
+    if (Math.hypot(st.x - c.x, st.z - c.z) < S.grab) { st.cores |= 1 << k; events?.push({ type: 'core', n: coresOf(st), gate: c.gate, open: opened(st.cores, c.gate) }); }
   }
-  for (let k = st.save + 1; k < SAVES.length; k++) if (Math.hypot(st.x - SAVES[k].x, st.z - SAVES[k].z) < 1.5) { st.save = k; events?.push({ type: 'save', n: k }); }
+  for (let k = st.save + 1; k < SAVES.length; k++) if (Math.hypot(st.x - SAVES[k].x, st.z - SAVES[k].z) < 1.5) { st.save = k; st.bolts = S.bolt.carry; events?.push({ type: 'save', n: k }); }
   if (st.z < -S.half.z - 0.6) { st.over = true; st.time = timeOf(st); events?.push({ type: 'finish', time: st.time, caught: st.caught }); }
   else if (timeOf(st) >= S.limit * 1000) { st.over = true; st.out = true; events?.push({ type: 'out' }); }
 }
 
 /**
  * The run goes on by `dt` s — in steps of 1/120 s, whatever the frames are. input: { x, y: the stick (y up: the
- * way one goes), jump: the button, pressed }. What happens is added to `events`: step, crouch, stand, heard, seen,
- * caught, back, core, save, finish, out.
+ * way one goes), jump: the button, pressed; toss: the second button, pressed }. What happens is added to `events`:
+ * step, crouch, stand, toss, clank, heard, seen, close, caught, back, core, save, finish, out.
  */
 export function stepRun(st, dt, input, events = null) {
   if (input.jump) st.press = true;
+  if (input.toss) st.tossed = true;
   if (st.over) return st;
   st.acc += Math.min(dt, 0.25);
   while (st.acc >= STEP - 1e-9 && !st.over) { st.acc -= STEP; tick(st, input, events); }
@@ -379,7 +427,9 @@ export const ROUTE = [
   { x: 11, z: -8.5 }, { x: 3.5, z: -11.4, h: 1 }, { x: 3.4, z: -8.0 }, { x: -0.5, z: -7.9, low: 1, h: 1 }, { x: -4, z: -7.9, low: 1, h: 1 }, { x: -7.6, z: -7.9, low: 1, h: 1 },
   { x: -11.6, z: -8.4 }, { x: -12.2, z: -13, h: 1 }, { x: -11, z: -17.3 }, { x: -11, z: -20.1, h: 1 },
   // room E
-  { x: -11, z: -21.5 }, { x: -5, z: -21.7 }, { x: -5, z: -24, h: 1 }, { x: -5, z: -26.4, h: 1 }, { x: -5, z: -28.6 }, { x: 1.75, z: -28.6 }, { x: 1.75, z: -26.9, h: 1 },
+  { x: -11, z: -21.5 }, { x: -5, z: -21.7 }, { x: -5, z: -24, h: 1 }, { x: -5, z: -26.4, h: 1 },
+  { x: -5, z: -28.6 }, { x: -13.6, z: -28.6 }, { x: -13.6, z: -31.3 }, { x: -13.6, z: -28.6 }, { x: -5, z: -28.6 }, { x: -5, z: -26.4, h: 1 }, // (the corner, and back)
+  { x: -5, z: -28.6 }, { x: 1.75, z: -28.6 }, { x: 1.75, z: -26.9, h: 1 },
   { x: 1.75, z: -28.6 }, { x: 6.5, z: -28.6 }, { x: 6.5, z: -26.4, h: 1 }, { x: 6.5, z: -28.6 }, { x: 11.75, z: -28.6 }, { x: 11.75, z: -26.9, h: 1 },
   { x: 11.75, z: -28.6 }, { x: 6.5, z: -28.6 }, { x: 6.5, z: -26.4, h: 1 }, { x: 6.5, z: -28.6 }, { x: 1.75, z: -28.6 }, { x: 1.75, z: -26.9, h: 1 },
   { x: 1.75, z: -28.8 }, { x: 0, z: -30.6 }, { x: 0, z: -33.4 },
@@ -465,6 +515,6 @@ export function botRun(now = 0, o = {}, onStep = null) {
 }
 
 /** The least a run can take, m: from the start to each core and gate in their order, as the crow flies. */
-export const SHORTEST = (() => { const way = [SAVES[0], SAVES[1], CORES[0], SAVES[2], SAVES[3], CORES[1], SAVES[4], CORES[2], DOOR]; let d = 0; for (let i = 1; i < way.length; i++) d += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); return d; })();
-/** Its board of scores (server/scores.js): the time from the first step to the door, the seconds of each time caught added — never under the shortest way, at a run (SHORTEST at 5.2 m/s: 27 s). */
+export const SHORTEST = (() => { const way = [SAVES[0], SAVES[1], CORES[0], SAVES[2], SAVES[3], CORES[1], SAVES[4], CORES[3], CORES[2], DOOR]; let d = 0; for (let i = 1; i < way.length; i++) d += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); return d; })();
+/** Its board of scores (server/scores.js): the time from the first step to the door, the seconds of each time caught added — never under the shortest way, at a run (SHORTEST at 5.2 m/s: 30 s). */
 export const BOARD = { order: 'asc', min: 26_000, max: 1800_000 };

@@ -102,8 +102,9 @@ waterfall (-268, 116) and its torrent up to the High Clearing (-357, 193); the s
 inside `BOUNDS` (`src/world/layout/layout.js`). **Built since**: War Through the Ages — a stage of 36 × 8 m in the
 west meadow at (-259, -19), its gate at (-240, -13), just south of the cars' table; Wild River — a headland of
 its own in the sea against the northern cliffs (x 258…524, z -511…-351), its gate on the north beach at
-(51.5, -116.5), 21 m from the slide's; Robots Can See You — a quay in the south of the bay (x 74…138,
-z 60…90), its gate on the south beach at (60, 80); the Sanctuary — dug into the cliff, its middle at (-224.5, -182), its court
+(51.5, -116.5), 21 m from the slide's; Robots Can See You — a shelf quarried out of the northern mountains over the race
+(x -166…-94, z -230…-182; on a quay in the south of the bay until 1 December 2026), its gate at the foot of the
+mountain at (-100, -171.5); the Sanctuary — dug into the cliff, its middle at (-224.5, -182), its court
 opening on the meadow at about (-205, -150), the tops of its towers and the lantern of its eye out on the slope. **Being built as this is written** (not in this branch yet): Run the Walls — a ruin on a rock in the
 sea off the south beach, at (258, 100); Little Mine Train — a station at (-263, -60) and a line of 1,100 m in
 and over the north-west mountains (x -438…-212, z -263…-27, y 31…105). The mountains beyond — north of

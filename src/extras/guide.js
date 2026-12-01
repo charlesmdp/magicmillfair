@@ -37,6 +37,7 @@ export function whereIs(x, z) {
   if (x < -200 && z < 0) return 'in the west meadow';
   if (x < -190 && x > -240 && z > 135 && z < 185) return 'in the wood south of the Great Pond, up from the path round it';
   if (Math.hypot(x + 168, z - 70) < 95) return 'at the Great Pond';
+  if (z < -160 && x > -200 && x < -60) return 'at the foot of the northern mountains, past the race: a stair climbs from there';
   if (z < -70) return 'north of the fields';
   return 'near the mill';
 }

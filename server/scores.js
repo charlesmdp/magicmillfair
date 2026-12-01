@@ -96,7 +96,7 @@ export const BOARDS = {
   ages: { order: 'asc', min: 95_000, fast: 127_000, max: 900_000, release: 'ages' }, // War Through the Ages: the time of the victory — its player wins in 2:07 at best, nothing found wins in under two minutes, and a war is called off after fifteen
   raft: { order: 'asc', min: 85_000, fast: 90_400, max: 900_000, release: 'raft' }, // Wild River: 644 m of river; the quickest water all the way, paddled flat out, takes 85 s (its crew: 90.4 s)
   walls: { order: 'asc', min: 38_000, fast: 49_000, max: 1800_000, release: 'walls' }, // Run the Walls (the whole way at the speed a bar throws one at: 38.3 s; its bot: 49 s)
-  sneak: { order: 'asc', min: 26_000, fast: 125_000, max: 1800_000, release: 'sneak' }, // Robots Can See You (the shortest way, at a run: 27 s; its player, never caught: 2:05 at best)
+  sneak: { order: 'asc', min: 26_000, fast: 125_000, max: 1800_000, release: 'sneak' }, // Robots Can See You (the shortest way, at a run: 30 s; its player, never caught and throwing no bolt: 2:32 at best)
   mine: { order: 'asc', min: 44_000, fast: 59_900, max: 1_800_000, release: 'mine' }, // Little Mine Train (its bold driver: 59.9 s)
   coaster: { order: 'asc', min: 100_000, fast: 126_500, max: 900_000, release: 'coaster' }, // Hold the Rails!: 2.4 km of rail; flat out all the way, by the short way at the fork, with nothing pushing the car off: 100.6 s (its rider, without a person's delay: 126.5 s)
   // Still Humming (src/extras/under.js): what is found over many visits, in a browser — the server cannot play it again,

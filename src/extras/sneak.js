@@ -7,17 +7,17 @@ import * as rules from '../world/zones/games/sneak/rules.js';
 
 const { SNEAK } = rules;
 
-/** Builds the yard on its quay in the south of the bay (the game, once it runs) and lets the player slip through it. Returns the game. */
+/** Builds the yard on its shelf in the northern mountains, over the race (the game, once it runs), and lets the player slip through it. Returns the game. */
 export function attach(app) {
   const sneak = new Sneak(app.world).build();
-  app.world.bakeShadows(); // (the quay was not there when the shadows of what never moves were drawn)
+  app.world.bakeShadows(); // (the shelf was not cut, nor its yard there, when the shadows of what never moves were drawn)
   return plug(app, sneak, {
     id: 'sneak', rules,
     label: () => `Play ${SNEAK.name}`,
     leave: 'Leave the yard',
     left: 'You left the yard.',
     keys: (touch) => (touch
-      ? 'Stick: walk — pushed all the way: run (fast, but robots hear it) · Arrow button: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Stay out of the cones of light · Pick up the 3 cores, reach the door'
-      : 'W A S D or the arrows: run (fast, but robots hear it) · Space: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Stay out of the cones of light · Pick up the 3 cores, reach the door · E: leave · H: these keys again'),
+      ? 'Stick: walk — pushed all the way: run (fast, but robots hear it) · Arrow button: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Small button: throw a bolt past the nearest robot — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door'
+      : 'W A S D or the arrows: run (fast, but robots hear it) · Space: crouch / stand up — slow, silent, hidden behind crates, sandbags and tall grass · Q (or Shift): throw a bolt past the nearest robot — it turns to look where it clanks (2 a room) · Stay out of the cones of light · Pick up the 4 cores, reach the door · E: leave · H: these keys again'),
   });
 }

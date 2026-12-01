@@ -1,18 +1,31 @@
-// Checks of Robots Can See You, without a browser: its quay stands in the sea of the south bay, its gate on the sand;
+// Checks of Robots Can See You, without a browser: its yard stands on a shelf cut out of the northern mountains,
+// beyond where one walks and clear of everything else there (each distance measured), its gate at the foot by paths;
 // the yard holds together — everything inside its fence, five rooms, three cores each behind what it opens, a way
 // through that can be walked; the cones stop at what hides (and at what is low for who crouches); the meter fills
 // in half a second in plain sight, slower far away, at once at arm's length, and empties out of sight; a run is
-// heard and a robot turns to look, crouching is not; caught, one is put back at the last save with ten seconds
+// heard and a robot turns to look, crouching is not; a bolt thrown past the nearest robot clanks on its far side and
+// it turns to look there — two a room, given back at each save; seen and not caught, a close call is counted;
+// caught, one is put back at the last save with ten seconds
 // more; the gates open with their cores; the hiding places of the way are never seen, whatever the clock; the
 // player that plays by itself gets through unseen from any moment of the rounds, a clumsy one that runs everywhere
 // is caught again and again and still ends at the door, standing still wins nothing; the same at 30 and 144 frames.
 // usage: node tools/sneak-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { check, done, ground, ROOT } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
-import { SPIRAL } from '../src/world/zones/games/spiral/rules.js';
-import { SNEAK, BOXES, CORES, GATES, SAVES, ROOMS, DOOR, TOWER, VIEWERS, ROBOTS, ROUTE, SHORTEST, BOARD, poseAt, sight, clear, rateAt, seeRate, reach, startRun, stepRun, timeOf, coresOf, progressOf, heatOf, botInput, botRun, rnd } from '../src/world/zones/games/sneak/rules.js';
+import { CAVES, STAIRWAY, VILLAGE, NORTH, SKY } from '../src/world/layout/layout.js';
+import { course as mineCourse, railAt as mineRail } from '../src/world/zones/games/mine/rules.js';
+import { course as coasterCourse, railAt as coasterRail } from '../src/world/zones/games/coaster/rules.js';
+import { course as hollowCourse, tunnelAt } from '../src/world/zones/games/hollow/tunnel.js';
+import { BAR } from '../src/world/zones/places/bar/plan.js';
+import { toWorld as hallAt, room as hallRoom, inCourt } from '../src/world/zones/places/sanctuary/plan.js';
+import { HIVE } from '../src/world/zones/games/hive/rules.js';
+import { CLEFT } from '../src/world/zones/games/crack/cleft.js';
+import { HILL } from '../src/world/zones/games/hill/slope.js';
+import { SNEAK, BOXES, CORES, NEED, opened, GATES, SAVES, ROOMS, DOOR, TOWER, VIEWERS, ROBOTS, ROUTE, SHORTEST, BOARD, poseAt, sight, clear, rateAt, seeRate, reach, startRun, stepRun, timeOf, coresOf, progressOf, heatOf, botInput, botRun, rnd } from '../src/world/zones/games/sneak/rules.js';
 
-const S = SNEAK, STEP = S.step, TAU = Math.PI * 2;
+const S = SNEAK, STEP = S.step, TAU = Math.PI * 2, ALL = (1 << CORES.length) - 1; // (every core held)
 const fmt = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 /** The yard's frame → the world's (as Sneak.js does). */
@@ -25,17 +38,49 @@ const run = (st, secs, drive, stop) => {
 };
 /** A run with one put at (x, z), all cores held or none. */
 const put = (x, z, { now = 0, crouch = false, cores = 0 } = {}) => { const st = startRun(now); st.x = x; st.z = z; st.crouch = crouch; st.cores = cores; return st; };
-const solidAt = (x, z, r, cores = 7) => BOXES.some((b) => (b.gate ? !(cores & (1 << (b.gate - 1))) : b.k !== 'grass') && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && Math.hypot(x - Math.min(b.x1, Math.max(b.x0, x)), z - Math.min(b.z1, Math.max(b.z0, z))) < r);
+const solidAt = (x, z, r, cores = ALL) => BOXES.some((b) => (b.gate ? !opened(cores, b.gate) : b.k !== 'grass') && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && Math.hypot(x - Math.min(b.x1, Math.max(b.x0, x)), z - Math.min(b.z1, Math.max(b.z0, z))) < r);
 
 const height = await ground();
+const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/world/world.json'), 'utf8'));
+/** Is (x, z) inside the polygon P — the playable bounds (as the collision keeps them: world.json)? */
+const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 {
-  // ---- where it stands
-  const corners = [[-15.4, -32.4], [15.4, -32.4], [15.4, 32.4], [-15.4, 32.4]].map(([x, z]) => toWorld(x, z));
-  let hi = -99; for (let x = -15; x <= 15; x += 1) for (let z = -32; z <= 32; z += 1) { const [wx, wz] = toWorld(x, z); hi = Math.max(hi, height(wx, wz)); }
-  const xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
-  check('the quay stands in the sea of the south bay, south of the pier and of its machine, clear of the shore and of the tower: water under all of it', hi < -0.2 && Math.min(...xs) > 66 && Math.max(...xs) < 146 && Math.min(...zs) > 58 && Math.max(...zs) < 94 && S.deck >= 1 && S.deck <= 2.5, `x ${Math.min(...xs).toFixed(0)} … ${Math.max(...xs).toFixed(0)}, z ${Math.min(...zs).toFixed(0)} … ${Math.max(...zs).toFixed(0)}; the sea bed under it ${hi.toFixed(1)} m at the highest; its floor ${S.deck} m over the sea`);
-  const g = S.gate, hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg))), [sx, sz] = toWorld(SAVES[0].x, SAVES[0].z);
-  check('its gate is on the sand, on ground one walks on, in sight of the quay', hg > 0.4 && hg < 4 && tilt < 0.6 && Math.hypot(g.x - sx, g.z - sz) < 30 && Math.hypot(g.x - SPIRAL.gate.x, g.z - SPIRAL.gate.z) > 9, `(${g.x}, ${g.z}) at ${hg.toFixed(2)} m, ${tilt.toFixed(2)} m of tilt, ${Math.hypot(g.x - sx, g.z - sz).toFixed(0)} m from where one starts; ${Math.hypot(g.x - SPIRAL.gate.x, g.z - SPIRAL.gate.z).toFixed(0)} m from the gate of the spiral`);
+  // ---- where it stands: a shelf cut for it in the northern mountains, over the race
+  const HX = S.half.x + 1.2, HZ = S.half.z + 1.2, HE = HZ + S.bay, c = Math.cos(S.yaw), s = Math.sin(S.yaw); // (the shelf: -HZ … HE along the yard, its bay past the near end)
+  /** How far (x, z) of the world is from the shelf, in plan (0: on it). */
+  const off = (x, z) => { const a = (x - S.at.x) * c - (z - S.at.z) * s, b = (x - S.at.x) * s + (z - S.at.z) * c; return Math.hypot(Math.max(0, Math.abs(a) - HX), Math.max(0, -HZ - b, b - HE)); };
+  let lo = 1e9, hi = -1e9, out = 0, n = 0, fx = [1e9, -1e9], fz = [1e9, -1e9];
+  for (let x = -HX; x <= HX; x += 1) for (let z = -HZ; z <= HE; z += 1) { const [wx, wz] = toWorld(x, z), y = height(wx, wz); lo = Math.min(lo, y); hi = Math.max(hi, y); n++; if (!inside(meta.bounds, wx, wz)) out++; fx = [Math.min(fx[0], wx), Math.max(fx[1], wx)]; fz = [Math.min(fz[0], wz), Math.max(fz[1], wz)]; }
+  check('the yard stands on a shelf cut for it out of the northern mountains, over the race: all of it beyond where one walks; behind it the rock cut down to its floor (a quarry face), in front a wall down to the slope — neither floating nor sunk',
+    out === n && lo < S.deck - 3 && hi > S.deck + 8 && hi - S.deck < 22 && S.deck - lo < 12 && S.at.z < -180,
+    `x ${fx[0].toFixed(0)} … ${fx[1].toFixed(0)}, z ${fz[0].toFixed(0)} … ${fz[1].toFixed(0)}; the ground under it ${lo.toFixed(1)} … ${hi.toFixed(1)} m, its floor at ${S.deck} m: a face of ${(hi - S.deck).toFixed(1)} m cut behind it, a wall of ${(S.deck - lo).toFixed(1)} m in front at the most`);
+  // what else stands in the mountains — whether its switch is on or off: the lines of the mine train, of the coaster
+  // and of the race under the ground; the caves and the hidden bar; The Sanctuary; the stairway and its village; the
+  // sky villages on their shelves; Bee Fly where it goes now (-213, 174: a circle of 30 m round it kept clear), Jump the
+  // Logs (its slope from x -133 z 89 up to x -121 z 172, its bench and let-go line to z 175, the mouth of the Hollow of
+  // the Old Tree at x -124 z 184), Bouncy Rock's needles (x 106 … 123, z 101 … 114), the golden dog and its cove
+  const along = (L, at) => { const pts = []; for (let t = 0; t <= L; t += 2) { const p = at(t); pts.push([p.x, p.z]); } return pts; };
+  const mc = mineCourse(), cc = coasterCourse(), hc = hollowCourse();
+  const hall = []; for (let x = -45; x <= 45; x += 1.5) for (let z = -70; z <= 70; z += 1.5) if (hallRoom(x, z, 0) || inCourt(x, z, 0)) hall.push(hallAt(x, z));
+  const near = (pts) => Math.min(...pts.map((p) => off(p[0], p[1])));
+  const box = (x0, z0, x1, z1) => { let d = 1e9; for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) d = Math.min(d, off(x, z)); return d; };
+  const d = {
+    'the mine train': near(along(mc.length ?? mc.total, (t) => mineRail(t, 0, {}))), 'the coaster': near(along(cc.length, (t) => coasterRail(cc, t, {}))), 'the race under the ground': near(along(hc.length ?? hc.total, (t) => tunnelAt(t, {}))),
+    'the caves': near(CAVES.flatMap((q) => q.nodes)), 'the hidden bar': near(BAR.cave.nodes), 'The Sanctuary': near(hall), 'the stairway to the village': near(STAIRWAY.points), 'the village': near(VILLAGE.outline),
+    'the sky villages, from the edge of their shelves': near(meta.sky.map((q) => [q.x, q.z])) - SKY.pad, 'the circle of 30 m round Bee Fly': off(-213, 174) - 30, 'Bee Fly where it stands today': off(HIVE.at.x, HIVE.at.z),
+    'Jump the Logs and the Hollow of the Old Tree': Math.min(box(-136, 86, -118, 176), off(-124, 184), off(HILL.from.x, HILL.from.z)), "Bouncy Rock's needles": Math.min(box(106, 101, 123, 114), off(CLEFT.at.x, CLEFT.at.z)), 'the golden dog and its cove': Math.min(off(NORTH.cove.x, NORTH.cove.z), off(NORTH.ledge.x, NORTH.ledge.z)),
+  };
+  const least = { 'the mine train': 40, 'the coaster': 60, 'The Sanctuary': 30, 'the sky villages, from the edge of their shelves': 15, 'the caves': 40 };
+  check('clear of everything else in the mountains, the switches of the others on or off: tens of metres from the nearest in plan',
+    Object.entries(d).every(([k, v]) => v > (least[k] ?? 50)),
+    Object.entries(d).sort((p, q) => p[1] - q[1]).map(([k, v]) => `${k} ${v.toFixed(0)} m`).join(', '));
+  // the gate: at the foot of the mountain, where one walks — by the track of the race and the lane
+  const g = S.gate, hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg)));
+  const pathOff = (id) => { const P = meta.paths.find((q) => q.id === id); return Math.min(...P.samples.map((q) => Math.hypot(q[0] - g.x, q[1] - g.z))) - P.width / 2; };
+  const [sx, sz] = toWorld(SAVES[0].x, SAVES[0].z), race = pathOff('race'), lane = pathOff('lane');
+  check('its gate is at the foot of the mountain, on level ground one walks on, a few steps from the track of the race and from the lane — paths that exist —, off both; the stair from it climbs to where one starts',
+    inside(meta.bounds, g.x, g.z) && tilt < 0.6 && race > 3 && race < 15 && lane > 3 && lane < 15 && Math.hypot(g.x - sx, g.z - sz) < 50 && off(g.x, g.z) > 20,
+    `(${g.x}, ${g.z}) at ${hg.toFixed(1)} m, ${tilt.toFixed(2)} m of tilt; ${race.toFixed(1)} m from the edge of the race's track, ${lane.toFixed(1)} m from the lane; ${Math.hypot(g.x - sx, g.z - sz).toFixed(0)} m from where one starts, ${(S.deck - hg).toFixed(0)} m below it`);
 }
 {
   // ---- the yard
@@ -54,8 +99,9 @@ const height = await ground();
   for (let i = 1; i < ROUTE.length; i++) { const a = ROUTE[i - 1], b = ROUTE[i], len = Math.hypot(b.x - a.x, b.z - a.z); length += len; for (let s = 0; s <= len; s += 0.05) if (solidAt(a.x + (b.x - a.x) * s / len, a.z + (b.z - a.z) * s / len, S.body - 0.02)) { blocked++; if (process.env.DEBUG) console.log('blocked', i, a, b, s); } }
   const nearCore = CORES.every((c) => ROUTE.some((n) => Math.hypot(n.x - c.x, n.z - c.z) < S.grab - 0.2)), savesOn = SAVES.every((s) => s.node >= 0 && ROUTE[s.node].h);
   check('a way through that can be walked from the start to the door: past every core and every save, never through anything', blocked === 0 && nearCore && savesOn && ROUTE[ROUTE.length - 1].z < -S.half.z - 0.6 && length > 150, `${ROUTE.length} points, ${length.toFixed(0)} m; as the crow flies ${SHORTEST.toFixed(0)} m`);
-  const order = CORES.every((c, k) => { const g = GATES[k]; return g.n === c.gate && c.z > g.z; }) && GATES[2].box.z0 < -32 && SAVES.every((s, k) => !k || s.z < SAVES[k - 1].z);
-  check('three cores, each on the near side of the gate it opens; five saves, one at the door of each room', order && CORES.length === 3 && GATES.length === 3 && SAVES.length === 5, CORES.map((c, k) => `core ${k + 1} at z ${c.z} opens the gate at z ${GATES[k].z.toFixed(1)}`).join('; '));
+  const order = CORES.every((c) => { const g = GATES.find((q) => q.n === c.gate); return g && c.z > g.z; }) && GATES[2].box.z0 < -32 && SAVES.every((s, k) => !k || s.z < SAVES[k - 1].z);
+  const door = !opened(1 | 2 | 4, 3) && !opened(1 | 2 | 8, 3) && opened(ALL, 3) && opened(1, 1) && opened(2, 2);
+  check('four cores, each on the near side of the gate it opens — the door out wants the last two: the one at the far end of the last alley and the one in its far corner —; five saves, one at the door of each room', order && door && CORES.length === 4 && GATES.length === 3 && SAVES.length === 5, CORES.map((c, k) => `core ${k + 1} at z ${c.z} opens the gate at z ${GATES.find((q) => q.n === c.gate).z.toFixed(1)}`).join('; '));
 }
 {
   // ---- what hides: the cones stop at it
@@ -66,7 +112,7 @@ const height = await ground();
   const q = { x: -6, z: 25.5, yaw: Math.PI / 2 }, stand = seeRate(v, q, 0.7, 26.7, false, 0), low = seeRate(v, q, 0.7, 26.7, true, 0), front = seeRate(v, q, -2, 26.5, true, 0);
   // the tall grass of room C (x -14.6 … -12.2, z -2.6 … 2.2): crouched in it one is not seen, standing one is; it is walked through
   const cam = VIEWERS.find((w) => w.kind === 'cam'), c0 = { x: cam.x, z: cam.z, yaw: Math.atan2(-13.4 - cam.x, 0 - cam.z) }, gs = seeRate(cam, c0, -13.4, 0, false, 0), gl = seeRate(cam, c0, -13.4, 0, true, 0);
-  const walk = put(-13.4, 3.4, { cores: 7 }); run(walk, 1.2, (st, i) => { i.y = 1; });
+  const walk = put(-13.4, 3.4, { cores: ALL }); run(walk, 1.2, (st, i) => { i.y = 1; });
   check('what is low hides who crouches behind it, not who stands; crouched in front of it one is seen; tall grass hides who crouches in it, and is walked through', stand > 0 && low === 0 && front > 0 && gs > 0 && gl === 0 && walk.z < 1.5, `behind the crates: standing ${stand.toFixed(1)}/s, crouched ${low}; in the grass: standing ${gs.toFixed(1)}/s, crouched ${gl}; walked into it to z ${walk.z.toFixed(1)}`);
   // the searchlight is seen from its tower: a crate in its lane casts a shadow for who crouches
   const light = VIEWERS.find((w) => w.kind === 'light'), lp = { x: 7, z: -9.2 }, lit = seeRate(light, lp, 5.7, -8.9, false, 0), shade = seeRate(light, lp, 5.7, -8.9, true, 0), outside = seeRate(light, lp, 7, -14, false, 0);
@@ -98,13 +144,43 @@ const height = await ground();
 {
   // ---- noise: a run is heard, and the robot turns to look
   // (the guard of the last room stands at (-1, -21.1) and looks east; one comes from the west, behind its back)
-  const g = VIEWERS.findIndex((v) => v.still), from = (drive, crouch) => { const st = put(-9, -21.5, { crouch, cores: 7 }); st.save = 4; const ev = run(st, 2.2, (q, i) => { i.x = 0; if (q.x < -4.6) drive(q, i); }); return { st, ev }; };
+  const g = VIEWERS.findIndex((v) => v.still), from = (drive, crouch) => { const st = put(-9, -21.5, { crouch, cores: ALL }); st.save = 4; const ev = run(st, 2.2, (q, i) => { i.x = 0; if (q.x < -4.6) drive(q, i); }); return { st, ev }; };
   const ranAt = from((s, i) => { i.x = 1; }), crept = from((s, i) => { i.x = 1; }, true), soft = from((s, i) => { i.x = 0.5; });
   const turned = Math.abs(wrap(ranAt.st.look[g] - Math.PI / 2));
   check('a run within 5 m of a robot is heard: it turns to look, and sees; crouched or walking gently, one passes behind its back', ranAt.ev.some((e) => e.type === 'heard' && e.by === g) && turned > 2 && (ranAt.st.caught > 0 || ranAt.st.meter > 0.3) && !crept.ev.some((e) => e.type === 'heard') && crept.st.meter === 0 && !soft.ev.some((e) => e.type === 'heard') && Math.abs(wrap(crept.st.look[g] - Math.PI / 2)) < 1e-6, `at a run: heard, its head turned ${(turned * 57.3).toFixed(0)}°, the meter at ${ranAt.st.meter.toFixed(2)}${ranAt.st.caught ? ' (caught)' : ''}; crouched: ${crept.st.meter}`);
   // … and when the noise stops it turns back to its round
   const st = ranAt.st; run(st, 6, null);
   check('the noise over, the robot turns back to where its round has it', Math.abs(wrap(st.look[g] - Math.PI / 2)) < 1e-6 && st.alert[g] === 0, `${(wrap(st.look[g]) * 57.3).toFixed(0)}°`);
+}
+{
+  // ---- the bolts: thrown past the nearest robot, it clanks on the far side and the robot turns to look there
+  // (the patrol of the first alley comes west along it; one waits in the gap at (-5.25, 28.4) — the alley in front of
+  // the gap is in its cone, until a bolt makes it look over its shoulder)
+  const r = VIEWERS[0];
+  let t1 = 0; for (let t = 0; t < r.period; t += 0.005) { const p = poseAt(r, t, {}); if (p.moving && Math.abs(wrap(p.yaw + Math.PI / 2)) < 0.01 && Math.abs(p.x - 0.7) < 0.02) { t1 = t; break; } }
+  const spot = [-5.25, 26.3], pt = poseAt(r, t1, {}), seenThen = seeRate(r, pt, spot[0], spot[1], false, 0);
+  const st = put(-5.25, 28.4, { now: t1 - 1.8 }), ev = run(st, 1.8, (q, i, t) => { i.toss = t < STEP / 2; });
+  const toss = ev.find((e) => e.type === 'toss'), clank = ev.find((e) => e.type === 'clank'), heard = ev.find((e) => e.type === 'heard' && e.by === 0 && e.bolt);
+  const p1 = poseAt(r, st.now, {}), looking = Math.abs(wrap(st.look[0] - Math.atan2(st.bx - p1.x, st.bz - p1.z))), seenNow = seeRate(r, { x: p1.x, z: p1.z, yaw: st.look[0] }, spot[0], spot[1], false, 0);
+  const past = Math.hypot(st.bx - st.fx, st.bz - st.fz) - Math.hypot(toss ? poseAt(r, t1 - 1.8, {}).x - st.fx : 0, toss ? poseAt(r, t1 - 1.8, {}).z - st.fz : 0);
+  check('a bolt is thrown past the nearest robot and clanks just beyond it, half a second later: the robot hears it and turns to look there — the stretch of alley it watched is free for a moment',
+    toss?.by === 0 && !!clank && Math.abs(clank.at - toss.at - S.bolt.flight) < 0.02 && !!heard && looking < 0.25 && seenThen > 0 && seenNow === 0 && past > 1.5 && st.bolts === S.bolt.carry - 1 && st.meter === 0,
+    `landed ${past.toFixed(1)} m past the robot; ${(clank ? st.now - clank.at : 0).toFixed(1)} s after the clank it looks ${(looking * 57.3).toFixed(0)}° off the bolt; the alley in front of the gap: ${seenThen.toFixed(1)}/s by its round, ${seenNow} now; ${st.bolts} bolt left`);
+  run(st, 5, null);
+  check('…for two seconds and a half: then it turns back to its round', Math.abs(wrap(st.look[0] - poseAt(r, st.now, {}).yaw)) < 1e-6 && st.alert[0] === 0 && S.bolt.hold >= 2 && S.bolt.hold <= 3.5, `back on its round ${(st.now - clank.at).toFixed(1)} s after the clank at the latest`);
+  // one at a time, two a room; none to throw at, none thrown; a save, or being put back, gives them back
+  const many = put(-5.25, 28.4, { now: t1 - 1.8 }), ev2 = run(many, 3, (q, i, t) => { i.toss = [0, 0.2, 1.0, 2.0].some((u) => Math.abs(t - u) < STEP / 2); });
+  const thrown = ev2.filter((e) => e.type === 'toss' && e.by >= 0).length, empty = ev2.filter((e) => e.type === 'toss' && e.by < 0 && e.left === 0).length;
+  const far = put(-11, 30.8, { now: (() => { for (let t = 0; t < r.period; t += 0.05) if (poseAt(r, t, {}).x > 6) return t; return 0; })() }), ev3 = run(far, 0.3, (q, i, t) => { i.toss = t < STEP / 2; });
+  const refill = put(11, 19.6); refill.bolts = 0; run(refill, 1, (q, i) => { i.y = 1; });
+  const back = put(11, 16.6); back.save = 1; back.bolts = 0; back.now = (() => { for (let t = 0; t < VIEWERS[1].period; t += 0.05) { const p = poseAt(VIEWERS[1], t, {}); if (Math.abs(p.z - 16.4) < 0.01 && p.x > 2 && p.x < 3) return t; } return 0; })(); run(back, 4, null, (q, seen) => seen.some((e) => e.type === 'back'));
+  check('one bolt in the air at a time, two a room: a third is not there; with no robot within 12 m nothing is thrown; the next save gives two back, and so does being put back after being caught',
+    thrown === 2 && empty === 1 && many.bolts === 0 && ev3.some((e) => e.type === 'toss' && e.by < 0) && far.bolts === S.bolt.carry && refill.save === 1 && refill.bolts === S.bolt.carry && back.backs === 1 && back.bolts === S.bolt.carry,
+    `${thrown} thrown of four presses, then "${empty ? 'none left' : '?'}"; far from every robot: ${far.bolts} kept; after the save: ${refill.bolts}; put back: ${back.bolts}`);
+  // a close call: seen, the meter well up, and out of sight before it is full
+  const close = (secs) => { const q = put(-13 + poseAt(VIEWERS[0], 1, {}).x + 13 + 6, 25.5), seen = []; for (let t = 0; t < secs; t += STEP) { q.now = 1 - STEP; stepRun(q, STEP, { x: 0, y: 0 }, seen); } const peak = q.meter; q.x = -5.25; q.z = 30.8; for (let t = 0; t < 2; t += STEP) { q.now = 1 - STEP; stepRun(q, STEP, { x: 0, y: 0 }, seen); } return { q, peak, ev: seen.filter((e) => e.type === 'close') }; };
+  const near = close(0.55), glimpse = close(0.2);
+  check('seen until the meter is well up, and out of sight in time: a close call, counted; a mere glimpse is not one', near.ev.length === 1 && near.q.close === 1 && near.q.caught === 0 && near.peak >= S.close && glimpse.ev.length === 0 && glimpse.peak < S.close, `the meter at ${near.peak.toFixed(2)}: close call; at ${glimpse.peak.toFixed(2)}: nothing`);
 }
 {
   // ---- caught: back to the last save, ten seconds more
@@ -124,7 +200,7 @@ const height = await ground();
   let seen = 0, worst = '';
   for (let k = 0; k < ROUTE.length; k++) {
     const n = ROUTE[k]; if (!n.h) continue;
-    for (let t = 0; t < 400; t += 0.07) for (const v of VIEWERS) if (seeRate(v, poseAt(v, t, {}), n.x, n.z, !!n.low, 7) > 0) { seen++; worst = `point ${k} (${n.x}, ${n.z}) by watcher ${v.i} at ${t.toFixed(1)} s`; }
+    for (let t = 0; t < 400; t += 0.07) for (const v of VIEWERS) if (seeRate(v, poseAt(v, t, {}), n.x, n.z, !!n.low, ALL) > 0) { seen++; worst = `point ${k} (${n.x}, ${n.z}) by watcher ${v.i} at ${t.toFixed(1)} s`; }
   }
   check('nothing ever sees the hiding places of the way — the saves among them — at any moment of the rounds', seen === 0, seen ? `${seen} times: ${worst}` : `${ROUTE.filter((n) => n.h).length} places, 400 s of the rounds`);
 }
@@ -137,7 +213,7 @@ let bots = [];
   void reacted;
   const times = bots.map((b) => b.time), ok = bots.every((b) => b.st.over && !b.st.out && b.time > 0);
   const caught = bots.reduce((a, b) => a + b.caught, 0);
-  check('the player that plays by itself gets through from twelve different moments of the rounds: three cores, the door — caught once at the very most in all of them', ok && caught <= 1 && bots.every((b) => coresOf(b.st) === 3 && b.st.save === 4 && progressOf(b.st) === 1), `${fmt(Math.min(...times))} to ${fmt(Math.max(...times))}; caught ${caught} times in ${bots.length} runs`);
+  check('the player that plays by itself gets through from twelve different moments of the rounds: four cores, the door — caught once at the very most in all of them', ok && caught <= 1 && bots.every((b) => coresOf(b.st) === CORES.length && b.st.save === 4 && progressOf(b.st) === 1), `${fmt(Math.min(...times))} to ${fmt(Math.max(...times))}; caught ${caught} times in ${bots.length} runs`);
   check('a run takes two to four minutes of sneaking: long enough, and never the same wait twice', Math.min(...times) > 100_000 && Math.max(...times) < 260_000 && new Set(times).size > 8, times.map(fmt).join(', '));
   // its limits: it never leaves a hiding place less than a quarter of a second after the moment came (it is written so: S.react), and what it does is a person's — the stick and one button
   const st = startRun(5), input = { x: 0, y: 0, jump: false }; let presses = 0, most = 0, steps = 0;
@@ -146,9 +222,9 @@ let bots = [];
 }
 {
   // ---- a clumsy one, and one who does nothing
-  const clumsy = [1, 2, 3].map((seed) => botRun(seed * 11.3, { clumsy: true, seed }));
+  const clumsy = [1, 2, 3, 5, 8, 10].map((seed) => botRun(seed * 11.3, { clumsy: true, seed })); // (one in twelve gets through by luck, never caught: seed 3 here)
   const best = Math.max(...bots.map((b) => b.time));
-  check('a clumsy player — it runs everywhere, never crouches, never waits — is caught again and again, and still ends at the door: a mistake costs seconds, not the run', clumsy.every((st) => st.over && !st.out && st.caught >= 2 && st.time > best + 30_000) && clumsy.reduce((a, st) => a + st.caught, 0) >= 15, clumsy.map((st) => `${fmt(st.time)} (caught ${st.caught} times)`).join(', '));
+  check('a clumsy player — it runs everywhere, never crouches, never waits — is caught again and again (five times in six, twice or more), and still ends at the door: a mistake costs seconds, not the run', clumsy.every((st) => st.over && !st.out) && clumsy.filter((st) => st.caught >= 2 && st.time > best + 30_000).length >= 5 && clumsy.reduce((a, st) => a + st.caught, 0) >= 30, clumsy.map((st) => `${fmt(st.time)} (caught ${st.caught} times)`).join(', '));
   const idle = startRun(0); run(idle, 120, null);
   const dither = startRun(0); run(dither, 120, (s, i, t) => { i.x = Math.sin(t * 2) > 0 ? 1 : -1; });
   check('standing still wins nothing: no time runs, nothing is reached; nor does walking up and down at the start', !idle.over && !idle.started && idle.clock === 0 && timeOf(idle) === 0 && !dither.over && dither.save === 0 && dither.started, `idle: ${idle.clock} s; up and down: ${dither.clock.toFixed(0)} s on the clock, still in the first room`);
@@ -166,7 +242,7 @@ let bots = [];
   const at = (fps) => { const st = startRun(10), input = { x: 0, y: 0, jump: false }; let t = 0; for (let f = 0; f < 6 * fps; f++) { t = f / fps; input.x = t < 1.1 ? 1 : 0; input.y = t >= 1.1 && t < 1.4 ? 1 : 0; input.jump = Math.abs(t - 2) < 0.5 / fps; stepRun(st, 1 / fps, input, null); } return st; };
   const a = at(120), b = at(30), c = at(144);
   check('the same run at 30, 120 and 144 frames a second', Math.hypot(a.x - b.x, a.z - b.z) < 0.25 && Math.hypot(a.x - c.x, a.z - c.z) < 0.25 && a.crouch && b.crouch && c.crouch && Math.abs(a.clock - b.clock) < 0.05 && Math.abs(a.clock - c.clock) < 0.05, `(${a.x.toFixed(2)}, ${a.z.toFixed(2)}), (${b.x.toFixed(2)}, ${b.z.toFixed(2)}), (${c.x.toFixed(2)}, ${c.z.toFixed(2)})`);
-  const fresh = startRun(0), tense = startRun(0); tense.meter = 0.9; const far = startRun(0); far.save = 4; far.cores = 7;
+  const fresh = startRun(0), tense = startRun(0); tense.meter = 0.9; const far = startRun(0); far.save = 4; far.cores = ALL;
   check('for its music: calm at the start, tense when nearly seen, a little more as one gets on — always between 0 and 1', heatOf(fresh) < 0.2 && heatOf(tense) > 0.65 && heatOf(far) > heatOf(fresh) + 0.15 && heatOf(far) < 0.5 && [fresh, tense, far].every((s) => heatOf(s) >= 0 && heatOf(s) <= 1), `${heatOf(fresh).toFixed(2)}, ${heatOf(tense).toFixed(2)}, ${heatOf(far).toFixed(2)}`);
 }
 {

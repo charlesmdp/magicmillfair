@@ -1,19 +1,22 @@
-// Robots Can See You: what is seen of it and how it is played. Its rules are in rules.js; here it is built — a quay
-// in the south of the bay with a yard on it: containers cut low so that the alleys read as a map, crates and
-// sandbags, tall grass, lamps whose warm pools are painted on the paving, the robots on their rounds, the cameras
-// on their poles, the searchlight on its tower, and the arch on the sand where one asks to play — and a run is
+// Robots Can See You: what is seen of it and how it is played. Its rules are in rules.js; here it is built — a shelf
+// quarried out of the northern mountains with a yard on it: containers cut low so that the alleys read as a map,
+// crates and sandbags, tall grass, lamps whose warm pools are painted on the paving, the robots on their rounds, the
+// cameras on their poles, the searchlight on its tower, and the arch at the foot of the mountain where one asks to
+// play, a stair from it up to the shelf — and a run is
 // played: a session that drives the player (see PlayerController.driver). What sees is drawn on the ground, every
 // frame, from the rules: each cone and the pool of the searchlight stop at what hides (at what is low too while
 // one crouches: what is drawn is where one would be seen as one stands), blue while calm, amber when it has
 // heard or begins to see one, red when one is caught. The camera hangs high over the yard, looks along it and
-// never turns.
+// never turns. A bolt thrown flies in an arc over the robot it was thrown at; where it clanks, a ring shows how far
+// it was heard, and every robot inside it turns amber and looks there.
 import * as THREE from 'three';
+import { makeMaterial } from '../../../../render/globals.js';
 import { Parts, MeshBuilder } from '../../../props/MeshBuilder.js';
 import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { formatTime } from '../course.js';
 import { V, clamp, gateArch, worldClock } from '../gates.js';
-import { SNEAK, BOXES, CORES, GATES, SAVES, ROOMS, TOWER, DOOR, VIEWERS, ROBOTS, poseAt, reach, startRun, stepRun, botInput, timeOf, coresOf } from './rules.js';
+import { SNEAK, BOXES, CORES, GATES, SAVES, ROOMS, TOWER, DOOR, VIEWERS, ROBOTS, poseAt, reach, startRun, stepRun, botInput, timeOf, coresOf, opened } from './rules.js';
 
 const S = SNEAK, STEP = S.step, TAU = Math.PI * 2;
 const CALM = [0.07, 0.5, 0.9], WARY = [0.95, 0.6, 0.04], RED = [1.15, 0.07, 0.03], LIGHT = [0.75, 0.7, 0.42];
@@ -57,7 +60,7 @@ export class Sneak {
     this.group.name = 'sneak';
     this.session = null;
     this.best = 0;
-    this.floor = S.deck; // how high the floor of the yard stands over the sea
+    this.floor = S.deck; // how high the floor of the yard stands over the sea (the floor of its quarry)
     this._c = Math.cos(S.yaw); this._s = Math.sin(S.yaw);
   }
 
@@ -69,11 +72,27 @@ export class Sneak {
     const matte = parts.get('matte'), paint = parts.get('paint'), wood = parts.get('woodDark'), glow = parts.get('glow');
     const yard = (this.yard = new THREE.Group());
     yard.name = 'sneak-yard'; yard.position.set(S.at.x, this.floor, S.at.z); yard.rotation.y = S.yaw;
-    const HX = S.half.x + 1.2, HZ = S.half.z + 1.2;
-    // ---- the quay: a slab on piles, its edge striped
-    matte.tint(0.1, 0.105, 0.12, 1).box(-HX, -0.7, -HZ, HX, -0.02, HZ);
-    for (let x = -HX + 1; x <= HX - 1; x += (2 * HX - 2) / 4) for (let z = -HZ + 1; z <= HZ - 1; z += (2 * HZ - 2) / 8) wood.tint(0.3, 0.24, 0.2, 1).cylinder(x, -7, z, 0.3, 0.3, 6.4, 8);
-    for (let i = 0, n = 44; i < n; i++) { const z0 = -HZ + (i * 2 * HZ) / n, z1 = z0 + (2 * HZ) / n, c = i % 2 ? [0.9, 0.7, 0.08] : [0.05, 0.05, 0.06]; for (const s of [-1, 1]) paint.tint(...c, 1).box(s > 0 ? HX - 0.35 : -HX, -0.02, z0, s > 0 ? HX : -HX + 0.35, 0.03, z1); }
+    const HX = S.half.x + 1.2, HZ = S.half.z + 1.2, HE = HZ + S.bay, c = this._c, sn = this._s; // (the shelf: -HZ … HE along the yard)
+    /** The ground of the world under (x, z) of the yard's frame, from its floor (m: over it, or under it). */
+    const ground = (x, z) => this.data.heightAt(S.at.x + x * c + z * sn, S.at.z - x * sn + z * c) - this.floor;
+    // ---- the shelf: a slab at the floor of the quarry; round it, rock from that floor to the slope — up to it where
+    // the mountain was cut away (the quarry face), down into it where the floor stands over it (the wall that holds
+    // the front, a parapet on top) —, and the edge of the floor striped
+    const rock = parts.get('rock');
+    matte.tint(0.1, 0.105, 0.12, 1).box(-HX, -0.7, -HZ, HX, -0.02, HE);
+    const rim = [[-HX, -HZ], [HX, -HZ], [HX, HE], [-HX, HE]];
+    for (let e = 0; e < 4; e++) {
+      const [x0, z0] = rim[e], [x1, z1] = rim[(e + 1) % 4], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.6);
+      for (let i = 0; i < n; i++) {
+        const xa = x0 + ((x1 - x0) * i) / n, za = z0 + ((z1 - z0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, zb = z0 + ((z1 - z0) * (i + 1)) / n;
+        const ga = ground(xa, za), gb = ground(xb, zb), k = 0.78 + 0.3 * rnd(e * 131 + i, 7), lo = (h) => Math.min(0, h) - 0.8, hi = (h) => Math.max(0.5, h + 0.3);
+        const A = V(xa, lo(ga), za), B = V(xb, lo(gb), zb), C = V(xb, hi(gb), zb), D = V(xa, hi(ga), za);
+        rock.tint(0.52 * k, 0.48 * k, 0.43 * k, 1).quad(A, B, C, D).quad(A, D, C, B);
+        // (the quarry face in beds: a darker line every metre and a half up it)
+        for (let y = 1.5; y < Math.min(ga, gb) - 0.3; y += 1.5) rock.tint(0.36 * k, 0.33 * k, 0.3 * k, 1).quad(V(xa, y, za), V(xb, y, zb), V(xb, y + 0.12, zb), V(xa, y + 0.12, za)).quad(V(xa, y, za), V(xa, y + 0.12, za), V(xb, y + 0.12, zb), V(xb, y, zb));
+      }
+    }
+    for (let i = 0, n = 44; i < n; i++) { const z0 = -HZ + (i * 2 * HZ) / n, z1 = z0 + (2 * HZ) / n, cc = i % 2 ? [0.9, 0.7, 0.08] : [0.05, 0.05, 0.06]; for (const sd of [-1, 1]) paint.tint(...cc, 1).box(sd > 0 ? HX - 0.35 : -HX, -0.02, z0, sd > 0 ? HX : -HX + 0.35, 0.03, z1); }
     // ---- the paving: slabs of a metre, dark, the warm pools of the lamps painted on them; brighter at the saves
     const lit = (x, z) => { let w = 0; for (const [lx, lz] of LAMPS) { const d2 = (x - lx) ** 2 + (z - lz) ** 2; w += Math.exp(-d2 / 14); } return Math.min(1, w); };
     for (let x = -15; x < 15; x++) for (let z = -32; z < 32; z++) {
@@ -135,20 +154,25 @@ export class Sneak {
     matte.tint(0.14, 0.15, 0.17, 1).cylinder(TOWER.x, 0, TOWER.z, 0.22, 0.14, 3.6, 8);
     paint.tint(1.4, 1.15, 0.15, 1).box(TOWER.x - 0.4, 3.6, TOWER.z - 0.4, TOWER.x + 0.4, 3.75, TOWER.z + 0.4);
     glow.tint(3, 2.8, 1.8, 1).box(TOWER.x - 0.26, 3.75, TOWER.z - 0.26, TOWER.x + 0.26, 4.2, TOWER.z + 0.26);
-    // ---- the way down to the sand: a gangway of planks from the near end of the quay, and the arch on the beach
-    const g = S.gate, gy = this.data.heightAt(g.x, g.z);
-    this.gate = { x: g.x, y: gy, z: g.z, yaw: Math.PI / 2 };
-    {
-      const gl = { x: (g.z - S.at.z) * 1, z: S.at.x - g.x }; // (the gate in the yard's frame: the yard is turned a quarter)
-      const end = gl.z - 3.2, drop = gy - this.floor;
-      for (let z = HZ, i = 0; z < end; z += 0.5, i++) { const y = (drop * (z - HZ)) / (end - HZ), k = 0.85 + 0.25 * rnd(i, 3); wood.tint(0.8 * k, 0.58 * k, 0.36 * k, 1).box(gl.x - 1.1, y - 0.12, z + 0.02, gl.x + 1.1, y - 0.02, z + 0.48); }
-      for (let z = HZ + 1; z < end; z += 3) for (const s of [-1, 1]) wood.tint(0.45, 0.33, 0.22, 1).cylinder(gl.x + s * 1.05, -6, z, 0.09, 0.09, 6.9 + (drop * (z - HZ)) / (end - HZ), 6);
+    // ---- the way up: the arch at the foot of the mountain, looking up at the shelf; from it a stair of stone climbs
+    // the slope to the near end of the yard, where one starts (each step down to the ground: it sits on the slope)
+    const g = S.gate, gy = this.data.heightAt(g.x, g.z), gl = { x: (g.x - S.at.x) * c - (g.z - S.at.z) * sn, z: (g.x - S.at.x) * sn + (g.z - S.at.z) * c };
+    this.gate = { x: g.x, y: gy, z: g.z, yaw: Math.atan2(c, -sn) };
+    const foot = { x: gl.x + 2.2, z: gl.z }, top = { x: SAVES[0].x, z: HE }, run = Math.hypot(top.x - foot.x, top.z - foot.z), bear = Math.atan2(top.x - foot.x, top.z - foot.z);
+    const y0 = ground(foot.x, foot.z), steps = Math.max(8, Math.round(-y0 / 0.3)), ux = (top.x - foot.x) / run, uz = (top.z - foot.z) / run;
+    this.stair = { foot, top, head: bear, run, steps, rise: -y0 };
+    for (let i = 0; i < steps; i++) {
+      const a0 = (i * run) / steps, a1 = ((i + 1) * run) / steps, y = y0 + ((i + 1) * -y0) / steps, mx = foot.x + (ux * (a0 + a1)) / 2, mz = foot.z + (uz * (a0 + a1)) / 2;
+      const low = Math.min(ground(foot.x + ux * a0 - uz * 1.2, foot.z + uz * a0 + ux * 1.2), ground(foot.x + ux * a0 + uz * 1.2, foot.z + uz * a0 - ux * 1.2), ground(foot.x + ux * a1, foot.z + uz * a1)) - 0.4, k = 0.85 + 0.2 * rnd(i, 11);
+      rock.tint(0.62 * k, 0.58 * k, 0.52 * k, 1).place(mx, 0, mz, bear).box(-1.2, Math.min(low, y - 0.3), -(a1 - a0) / 2 - 0.02, 1.2, y, (a1 - a0) / 2 + 0.02).pop();
+      if (i % 12 === 6) for (const sd of [-1, 1]) matte.tint(0.1, 0.11, 0.13, 1).place(mx, 0, mz, bear).cylinder(sd * 1.35, y, 0, 0.05, 0.05, 1.0, 6).pop();
     }
+    this._cut(HX, HZ, HE);
     const mesh = parts.toMeshes(mats, { name: 'sneak-yard', layers: [LAYER.STATIC_CASTER] });
     yard.add(mesh);
     // (the arch, in the frame of the world)
     const wparts = new Parts();
-    gateArch(this.group, wparts.get('paint'), g.x, gy, g.z, this.gate.yaw, S.name.toUpperCase(), 'SLIP THROUGH UNSEEN · THREE CORES · THE FASTEST TIME', { tone: [0.12, 0.5, 0.75], ink: '#0e1626' });
+    gateArch(this.group, wparts.get('paint'), g.x, gy, g.z, this.gate.yaw, S.name.toUpperCase(), 'UP THE STAIR · SLIP THROUGH UNSEEN · FOUR CORES', { tone: [0.12, 0.5, 0.75], ink: '#0e1626' });
     this.group.add(wparts.toMeshes(mats, { name: 'sneak-gate', layers: [LAYER.STATIC_CASTER] }));
     // ---- what moves: the robots, the heads of the cameras, the gates, the cores; what sees, drawn on the ground
     const robot = robotGeometry(), head = camGeometry();
@@ -182,6 +206,8 @@ export class Sneak {
     // (one's own: the ring a run is heard in, a bright ring under one's feet, the meter over one's head)
     const ring = (r0, r1, c) => { const gm = new THREE.RingGeometry(r0, r1, 48); gm.rotateX(-Math.PI / 2); const m = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 22; yard.add(m); return m; };
     this.ring = ring(0.955, 1, [0.9, 0.9, 0.75]); this.ring.name = 'sneak-noise';
+    this.clank = ring(0.9, 1, [1.2, 0.8, 0.2]); this.clank.name = 'sneak-clank';
+    { const mb = new MeshBuilder(); mb.tint(3, 2.5, 1.4, 1).cylinder(0, -0.09, 0, 0.24, 0.24, 0.18, 6); this.bolt = new THREE.Mesh(mb.build(), glowMat()); this.bolt.name = 'sneak-bolt'; this.bolt.visible = false; yard.add(this.bolt); } // (a nut of a bolt, drawn twice its size: it is seen from 17 m up)
     this.mark = ring(0.5, 0.62, [0.5, 1.2, 0.7]); this.mark.name = 'sneak-mark';
     const bar = (w, h, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 30; this.group.add(m); return m; };
     this.meterBack = bar(1.5, 0.26, [0.03, 0.03, 0.05]); this.meterFill = bar(1.4, 0.16, [1, 0.7, 0.05]);
@@ -193,6 +219,71 @@ export class Sneak {
     return this;
   }
 
+  /**
+   * The shelf is cut out of the mountain while the game is on: a hole in the terrain over its floor (the caves, the
+   * hidden bar and The Sanctuary have theirs: it is added to whatever holes are there), the ground cut away casting
+   * no shadow any more, and what grew on the slope there — trees, boulders, grass — taken away with the stair's way.
+   */
+  _cut(HX, HZ, HE) {
+    const world = this.world, c = this._c, sn = this._s, T = world.terrain;
+    const mouth = this.toWorld(0, HE, V(0, 0, 0));
+    this.hole = { x: mouth.x, z: mouth.z, dx: -sn, dz: -c, half: HX, depth: HZ + HE, floor: this.floor - 0.25, height: 1e4, shape: world.places?.holes?.[0]?.shape ?? 0.3 };
+    this._cutA = new THREE.Vector4(this.hole.x, this.hole.z, this.hole.dx, this.hole.dz); this._cutB = new THREE.Vector4(HX, HZ + HE, this.hole.floor, 0);
+    if (T?.setHoles) { this._dig(); this._shade(); }
+    // (in the yard's frame: the shelf with three metres round it, and the stair's way — and, for the trees, within
+    // sixteen metres of its front and of its near end any whose crown comes up over its floor: from high behind, the
+    // camera of a run looks down across the slope there, and those crowns would hide the alleys)
+    const st = this.stair, over = (x, z, top = -1e9) => {
+      const dx = x - S.at.x, dz = z - S.at.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c, m = top > this.floor - 2 && (lx < 0 || lz > HE) ? 16 : 3;
+      if (Math.abs(lx) < HX + m && lz > -HZ - m && lz < HE + m) return true;
+      const ux = Math.sin(st.head), uz = Math.cos(st.head), a = (lx - st.foot.x) * ux + (lz - st.foot.z) * uz;
+      return a > -2 && a < st.run + 2 && Math.abs((lx - st.foot.x) * uz - (lz - st.foot.z) * ux) < 3;
+    };
+    const forest = world.forest;
+    if (forest?.grid && forest.info && forest.matrices) {
+      const gone = new Set();
+      for (const list of forest.grid.values()) for (let k = list.length - 1; k >= 0; k--) { const i = list[k], o = i * 6, x = forest.info[o], z = forest.info[o + 2]; if (over(x, z, forest.info[o + 1] + 2 * forest.info[o + 3])) { list.splice(k, 1); forest.matrices.fill(0, i * 16, i * 16 + 16); gone.add(`${x},${z}`); } }
+      for (const sp of forest.species || []) { const at = sp?.impostor?.geometry?.attributes?.iPos; if (!at) continue; sp.trees.forEach((tr, j) => { if (gone.has(`${tr.x},${tr.z}`)) at.setW(j, 0); }); at.needsUpdate = true; }
+      for (const sp of forest.species || []) if (sp) for (const v of sp.variants || []) for (const slot of [v.wood0, v.leaf0, v.lod1]) if (slot) slot.sum = -1;
+      for (const q of world.collision?.circles || []) if (gone.has(`${q[0]},${q[1]}`)) q[3] = 1e9;
+      this.uprooted = gone.size;
+    }
+    const m = new THREE.Matrix4(), q = V(0, 0, 0), none = new THREE.Matrix4().makeScale(0, 0, 0);
+    world.rocks?.group.traverse((o) => { if (!o.isInstancedMesh) return; let hit = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); q.setFromMatrixPosition(m); if (over(q.x, q.z)) { o.setMatrixAt(i, none); hit = true; } } if (hit) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere?.(); } });
+    if (world.scatter?.keepClear) for (let z = -HZ; z <= HE; z += 6) for (let x = -HX; x <= HX; x += 6) { const w = this.toWorld(x, z, q); world.scatter.keepClear(w.x, w.z, 4.6); }
+    // (and no grass: its blades grow from the map of the ground's cover, at the height of the slope that is cut away —
+    // they would hang over the yard. The cover is taken out of that map over the shelf, as The Sanctuary does in its court)
+    const d = world.data;
+    if (d?.aux && d.auxTex) {
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (const [a, b] of [[-HX, -HZ], [HX, -HZ], [HX, HE], [-HX, HE]]) { const w = this.toWorld(a, b, q); x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x); z0 = Math.min(z0, w.z); z1 = Math.max(z1, w.z); }
+      for (let z = Math.floor(z0) - 1; z <= z1 + 1; z++) for (let x = Math.floor(x0) - 1; x <= x1 + 1; x++) { const dx = x + 0.5 - S.at.x, dz = z + 0.5 - S.at.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) < HX + 1 && lz > -HZ - 1 && lz < HE + 1) d.aux[d.index(x + 0.5, z + 0.5) * 4] = 0; }
+      d.auxTex.needsUpdate = true;
+    }
+  }
+
+  /** The hole of the shelf in the terrain, with the holes it has: put back if another extra wrote its own over it (as the hidden bar does). → whether it was put. */
+  _dig() {
+    const t = this.world.terrain, A = t?.uniforms?.uHoleA?.value || [], B = t?.uniforms?.uHoleB?.value || [], h = this.hole;
+    if (!t?.setHoles || !h || A.some((a) => Math.abs(a.x - h.x) < 1e-6 && Math.abs(a.y - h.z) < 1e-6)) return false;
+    t.setHoles([...A.map((a, i) => ({ x: a.x, z: a.y, dx: a.z, dz: a.w, half: B[i].x, depth: B[i].y, floor: B[i].z, height: B[i].w, shape: t.uniforms.uHoleShape?.value ?? h.shape })), h]);
+    return true;
+  }
+
+  /**
+   * The terrain's pass of shadows, skipping the ground cut away over the shelf — and what another extra cut before
+   * (the court of The Sanctuary: its boxes are kept). Made again if another extra puts its own in its place. → whether it was.
+   */
+  _shade() {
+    const T = this.world.terrain, cur = T?.mesh?.userData.depthMaterial, D = T?.depthMaterial;
+    if (!T?.mesh || !D || !this._cutA || cur === this._depth) return false;
+    const A = [...(cur?.uniforms?.uCutA?.value || []), this._cutA], B = [...(cur?.uniforms?.uCutB?.value || []), this._cutB];
+    const m = makeMaterial({ uniforms: { uRanges: T.uniforms.uRanges, uLodCam: T.uniforms.uLodCam, uCutA: { value: A }, uCutB: { value: B } }, defines: { DEPTH_ONLY: 1, CUTS: A.length }, vertexShader: D.vertexShader, fragmentShader: CUT_SHADOW });
+    Object.assign(m, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: D.polygonOffsetFactor, polygonOffsetUnits: D.polygonOffsetUnits });
+    T.mesh.userData.depthMaterial = this._depth = m;
+    return true;
+  }
+
   setBest(ms) { this.best = ms || 0; }
   near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 2.6 * 2.6; }
 
@@ -202,7 +293,7 @@ export class Sneak {
    */
   open(player, io) {
     const st = startRun(worldClock() / 1000), events = [], input = { x: 0, y: 0, jump: false };
-    const Q = { after: 0, focus: null, eye: V(0, 0, 0), look: V(0, 0, 0), lean: 0, heard: 0, said: 0, w: V(0, 0, 0) };
+    const Q = { after: 0, focus: null, eye: V(0, 0, 0), look: V(0, 0, 0), lean: 0, heard: 0, said: 0, w: V(0, 0, 0), toss: false, tossed: 0 };
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: st, auto: false, instance: 0,
       // (what the others are told of this run: crouched or not, the meter, caught)
@@ -212,7 +303,13 @@ export class Sneak {
         // (the rounds are the shared clock's: the run follows it, whatever the frames of this browser are)
         const due = st.over ? 0 : clamp(worldClock() / 1000 - st.now, 0, 0.25);
         if (session.auto) { for (let acc = due + st.acc; acc >= STEP - 1e-9 && !st.over; acc -= STEP) { botInput(st, input); stepRun(st, STEP, input, events); st.acc = 0; } }
-        else { input.x = control ? inp.move.x : 0; input.y = control ? inp.move.y : 0; input.jump = control && !!inp.jump; stepRun(st, due, input, events); }
+        else {
+          // (the second button: Q, C or Shift on a keyboard, as it goes down; on a telephone the small button beside
+          // the arrow — it toggles, so each touch of it is a throw)
+          const held = !!inp.run || inp.rise < 0, toss = control && held !== Q.toss && (held || !!inp.isTouch);
+          Q.toss = held;
+          input.x = control ? inp.move.x : 0; input.y = control ? inp.move.y : 0; input.jump = control && !!inp.jump; input.toss = toss; stepRun(st, due, input, events);
+        }
         for (const e of events) this._tell(e, st, io, Q);
         events.length = 0;
         const w = this.toWorld(st.x, st.z, Q.w);
@@ -226,15 +323,16 @@ export class Sneak {
           if (Q.after > 3.5) session.ended = true;
         }
         const room = st.save, t = formatTime(timeOf(st));
-        session.line = st.over ? (st.out ? `${S.name} · time is up` : `Out of the yard · ${formatTime(st.time)}${st.caught ? ` · caught ${st.caught}×` : ' · never seen!'}`)
+        session.line = st.over ? (st.out ? `${S.name} · time is up` : `Out of the yard · ${formatTime(st.time)}${st.caught ? ` · caught ${st.caught}×` : ' · never seen!'}${st.close ? ` · ${st.close} close call${st.close > 1 ? 's' : ''}` : ''}`)
           : !st.started ? `${S.name} · the clock starts at your first step`
-            : `${ROOMS[room]} · cores ${coresOf(st)}/3 · ${t}${st.caught ? ` · caught ${st.caught}× (+${st.caught * S.penalty} s)` : ''}${st.crouch ? ' · crouched' : ''}`;
+            : `${ROOMS[room]} · cores ${coresOf(st)}/${CORES.length} · bolts ${st.bolts} · ${t}${st.caught ? ` · caught ${st.caught}× (+${st.caught * S.penalty} s)` : ''}${st.crouch ? ' · crouched' : ''}`;
       },
       /** The camera: high behind one, looking along the yard — it follows softly and never turns. */
       camera: (cam, dt) => {
         const tall = cam.aspect < 1, up = tall ? 23 : 17.5, back = tall ? 10.5 : 9.5, ahead = tall ? 5 : 2.2;
         // (the middle of the picture: a little ahead of one, and never far off the middle of the yard — its whole width is in view on a wide screen)
-        const fx = tall ? clamp(st.x, -10, 10) : clamp(st.x * 0.45, -4, 4), fz = clamp(st.z - ahead, -S.half.z + 2, S.half.z - 4);
+        // (and never further back than over the bay cut past the near end: behind it the mountain would fill the picture)
+        const fx = tall ? clamp(st.x, -10, 10) : clamp(st.x * 0.45, -4, 4), fz = clamp(st.z - ahead, -S.half.z + 2, Math.min(S.half.z - 4, S.half.z + 1.2 + S.bay - back - 1.5));
         if (!Q.focus) Q.focus = V(fx, 0, fz); else { const k = 1 - Math.exp(-Math.min(dt, 0.1) * 5); Q.focus.x += (fx - Q.focus.x) * k; Q.focus.z += (fz - Q.focus.z) * k; }
         this.toWorld(Q.focus.x, Q.focus.z, Q.look); this.toWorld(Q.focus.x, Q.focus.z + back, Q.eye); Q.eye.y += up;
         cam.position.copy(Q.eye); cam.up.set(0, 1, 0); cam.lookAt(Q.look);
@@ -242,7 +340,7 @@ export class Sneak {
       },
       /** The run is over (or left): the player is put back on the sand, before the arch. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
-      close: () => { if (this.session === session) { this.session = null; this.ring.visible = false; this.mark.visible = false; this.meterBack.visible = false; this.meterFill.visible = false; } },
+      close: () => { if (this.session === session) { this.session = null; this.ring.visible = false; this.mark.visible = false; this.meterBack.visible = false; this.meterFill.visible = false; this.bolt.visible = false; this.clank.visible = false; } },
     };
     this.session = session;
     session.step(0, player, false);
@@ -251,12 +349,16 @@ export class Sneak {
 
   _tell(e, st, io, Q) {
     if (e.type === 'crouch') io.play('tick', { volume: 0.25 });
+    else if (e.type === 'heard' && e.bolt) io.play('tick', { volume: 0.45 });
     else if (e.type === 'heard') { io.play('tick', { volume: 0.7 }); if (Q.heard++ < 2) io.note('A robot heard you run! Crouch to move without a sound.', 2600); }
+    else if (e.type === 'toss') { if (e.by >= 0) io.play('click', { volume: 0.6 }); else io.note(e.left ? `No robot within ${S.bolt.reach} m to throw a bolt past.` : 'No bolt left: each save gives you two.', 2200); }
+    else if (e.type === 'clank') { io.play('ting', { volume: 0.8 }); if (Q.tossed++ < 2) io.note('Clank! The robots near it look there for two seconds — go.', 2400); }
+    else if (e.type === 'close') { io.play('land', { volume: 0.7 }); io.note(st.close > 1 ? `Close call! (${st.close})` : 'Close call!', 1500); }
     else if (e.type === 'seen') io.play('tick', { volume: 0.5 });
     else if (e.type === 'caught') { io.play('fail'); io.note(`Caught! Back to the last save · +${S.penalty} s`, 2400); }
-    else if (e.type === 'core') { io.play('checkpoint'); io.note(e.n === 3 ? 'The last core: the door out is open!' : `Core ${e.n} of 3: a gate opens.`, 2600); }
-    else if (e.type === 'save') { io.play('lap', { volume: 0.6 }); io.note(`Saved · ${ROOMS[e.n]}`, 2000); }
-    else if (e.type === 'finish') { io.play('victory'); io.note(`Out of the yard in ${formatTime(e.time)}${e.caught ? ` · caught ${e.caught}×` : ' · never seen!'}`, 4200); }
+    else if (e.type === 'core') { io.play('checkpoint'); io.note(e.n === CORES.length ? 'The last core: the door out is open!' : e.open ? `Core ${e.n} of ${CORES.length}: a gate opens.` : `Core ${e.n} of ${CORES.length}: the door out wants one more.`, 2600); }
+    else if (e.type === 'save') { io.play('lap', { volume: 0.6 }); io.note(`Saved · ${ROOMS[e.n]} · ${S.bolt.carry} bolts`, 2000); }
+    else if (e.type === 'finish') { io.play('victory'); io.note(`Out of the yard in ${formatTime(e.time)}${e.caught ? ` · caught ${e.caught}×` : ' · never seen!'}${st.close ? ` · ${st.close} close call${st.close > 1 ? 's' : ''}` : ''}`, 4200); }
     else if (e.type === 'out') io.note('Time is up: the run is called off.', 3500);
   }
 
@@ -303,11 +405,14 @@ export class Sneak {
     const geo = this.cones.geometry;
     geo.setDrawRange(0, n / 3); geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
     // the gates sink as they open; the cores turn, and are gone once held
-    for (const gt of this.gates) { const open = cores & (1 << (gt.n - 1)) ? 1 : 0; gt.open += (open - gt.open) * Math.min(1, (dt || 1) * 4); gt.mesh.position.y = -1.5 * gt.open; gt.mesh.visible = gt.open < 0.98; }
+    for (const gt of this.gates) { const open = opened(cores, gt.n) ? 1 : 0; gt.open += (open - gt.open) * Math.min(1, (dt || 1) * 4); gt.mesh.position.y = -1.5 * gt.open; gt.mesh.visible = gt.open < 0.98; }
     this.cores.forEach((m, j) => { m.visible = !(cores & (1 << j)); m.rotation.y = now * 1.7 + j; m.position.y = 0.08 * Math.sin(now * 2.4 + j); });
     // one's own marks
     const on = !!st && !st.over;
     this.mark.visible = on; this.ring.visible = on && st.noise > 0;
+    this.bolt.visible = on && st.bt > 0; this.clank.visible = on && st.ct < 0.8;
+    if (this.bolt.visible) { const k = 1 - st.bt / S.bolt.flight; this.bolt.position.set(st.fx + (st.bx - st.fx) * k, 1 + 6 * k * (1 - k), st.fz + (st.bz - st.fz) * k); /* (an arc that clears the head of the robot it goes over) */ this.bolt.rotation.set(now * 13, now * 7, 0); }
+    if (this.clank.visible) { const k = st.ct / 0.8; this.clank.position.set(st.bx, 0.07, st.bz); this.clank.scale.setScalar(S.bolt.heard * Math.min(1, 0.35 + 1.6 * k)); this.clank.material.opacity = 1 - k * k; }
     if (on) {
       this.mark.position.set(st.x, 0.04, st.z); this.mark.scale.setScalar(1 + 0.08 * Math.sin(now * 5));
       if (this.ring.visible) { this.ring.position.set(st.x, 0.06, st.z); this.ring.scale.setScalar(S.noise * (0.9 + 0.1 * ((now * 2.5) % 1))); }
@@ -337,6 +442,9 @@ export class Sneak {
   /** Every frame: the rounds as the shared clock has them — for whoever plays here, and for who only looks at the yard from near enough. */
   update(dt = 0, time = 0, cam = null) {
     const st = this.session ? this.session.state : null;
+    // (the cut of the shelf, kept: another extra that cuts the terrain after it may have written its holes, or its
+    // pass of shadows, over this one's — they are put back with theirs, and the shadows drawn again)
+    if ((this._ticks = (this._ticks || 0) + 1) % 30 === 1) { this._dig(); if (this._shade()) this.world.bakeShadows?.(); }
     if (!st && cam) { const far = (cam.position.x - S.at.x) ** 2 + (cam.position.z - S.at.z) ** 2 > 150 * 150; this.cones.visible = !far; if (far) return; }
     this.cones.visible = true;
     this._draw(st ? st.now : worldClock() / 1000, st, clamp(dt || 0, 0, 0.05), cam);
@@ -344,4 +452,17 @@ export class Sneak {
 }
 
 const _pose = {}, _w = new THREE.Vector3();
+// (the terrain's pass of shadows with boxes cut out of it, as The Sanctuary has it: what is over the floor of a box goes)
+const CUT_SHADOW = /* glsl */ `
+in vec3 vWorld;
+uniform vec4 uCutA[CUTS];
+uniform vec4 uCutB[CUTS];
+void main() {
+  for (int i = 0; i < CUTS; i++) {
+    vec2 d = vWorld.xz - uCutA[i].xy;
+    float along = dot(d, uCutA[i].zw), across = d.x * uCutA[i].w - d.y * uCutA[i].z;
+    if (along >= 0.0 && along <= uCutB[i].y && abs(across) < uCutB[i].x && vWorld.y > uCutB[i].z + 0.1) discard;
+  }
+  gl_FragColor = vec4(1.0);
+}`;
 void GATES; void DOOR; void TAU;
