@@ -6,10 +6,12 @@
 // drawn from them, the same way on every hole, in colours that always mean the same: felt is green with a fine
 // grid, and where it rises or falls lines of equal height are painted on it (light above the tee, dark below);
 // sand is yellow (it slows), ice and steel pale blue (they slide), a ramp to jump from orange, water blue and the
-// acid green (a stroke); a pipe is purple at both its ends. Round them: a path of
-// planks, a rope round the acid, poles of bunting and bulbs, benches, tubs of flowers and a ticket kiosk by the
-// gate. What moves (the swan, the paddles, the big wheels, the ball, the line of dots, the gauge, the putter) is
-// drawn where the rules have it, with a handful of pooled meshes; a round is a session that drives the player (see
+// acid green (a stroke); a pipe is purple at both its ends — and so is the muzzle of the cannon one of them ends
+// in; chevrons of light run along a dark strip the way it speeds the ball; the track of the loop is steel. Round
+// them: a path of planks, a rope round the acid, poles of bunting and bulbs, benches, tubs of flowers and a ticket
+// kiosk by the gate. What moves (the swan, the paddles, the big wheels, the chevrons, the ball and the trail it
+// leaves when it is fast, the line of dots, the gauge, the putter, the confetti of a hole in one) is drawn where
+// the rules have it, with a handful of pooled meshes; a round is a session that drives the player (see
 // PlayerController.driver). Nothing is built per frame.
 import * as THREE from 'three';
 import { Parts, MeshBuilder } from '../../../props/MeshBuilder.js';
@@ -18,13 +20,15 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { canvasBoard } from '../Boards.js';
 import { V, clamp, lerp, gateArch, stakeSign, worldClock } from '../gates.js';
-import { GOLF, HOLES, GROUNDS, STAIRS, toWorld, toLocal, levelOf, feltAt, moverAt, gaugeOf, sightLine, wayFrom, startRound, stepRound, teeOff, botInput, lineOf, formatScore } from './rules.js';
+import { GOLF, HOLES, GROUNDS, STAIRS, MUZZLE, toWorld, toLocal, levelOf, feltAt, moverAt, shiftOf, gaugeOf, sightLine, wayFrom, startRound, stepRound, teeOff, botInput, lineOf, formatScore } from './rules.js';
 
 const R = GOLF.ball, TAU = Math.PI * 2, STEP = GOLF.step;
 const FELT = [0.13, 0.8, 0.19], FELT2 = [0.11, 0.7, 0.2], TEE = [0.05, 0.4, 0.1], STONE = [1.1, 1.0, 0.9], CREAM = [1.65, 1.5, 1.2];
 /** The colour of each hole: its kerb and skirt are striped in it and cream, its flag and the disc of its number are painted in it. */
 const TONES = [[1.55, 0.15, 0.12], [0.3, 0.6, 1.55], [1.6, 1.15, 0.2], [0.2, 0.95, 0.4], [0.85, 0.35, 1.45], [1.6, 0.6, 0.12], [0.2, 0.45, 1.3], [0.6, 1.5, 0.2], [1.35, 0.2, 0.75]];
 const DOTS = 44, KERB = 0.2, MOVERS = 104, GANTRY = 2.3; // (how high the beam the wrecking ball hangs from)
+const TRAIL = 22, CONFETTI = 90, ARROWS = 4; // (the beads of the trail; the pieces of paper; the chevrons that run along a strip)
+const PAPER = [[1.6, 0.2, 0.18], [1.7, 1.4, 0.2], [0.25, 0.55, 1.5], [0.3, 1.2, 0.35], [1.6, 1.5, 1.3], [1.45, 0.3, 1.2]];
 const mul = (c, k) => c.map((v) => v * k);
 /** The camera of who putts: how far behind the ball, how high over it, how far ahead of it it looks — from the lowest (nothing in the way) to the highest (lifted over what stands between it and the ball). */
 const VIEWS = [[3.8, 2.0, 3.0], [3.4, 2.6, 2.4], [2.9, 3.3, 1.8], [2.3, 4.1, 1.1], [1.5, 4.9, 0.5]];
@@ -112,6 +116,11 @@ function wall(b, a, c, d, e, nx, nz) {
   if (n.x * nx + n.z * nz >= 0) b.quad(a, c, d, e); else b.quad(a, e, d, c);
 }
 
+/** A quad a-c-d-e that shows its face towards `n` (any way: the track of a loop turns right round). */
+function face(b, a, c, d, e, n) {
+  if (new THREE.Vector3().crossVectors(c.clone().sub(a), e.clone().sub(a)).dot(n) >= 0) b.quad(a, c, d, e); else b.quad(a, e, d, c);
+}
+
 /** The felt: its own material, a fine grid painted on it — a line every half metre, a stronger one every metre — so that what rises and what falls is read from how the lines bend. */
 function feltMaterial() {
   const N = 256, canvas = document.createElement('canvas');
@@ -158,6 +167,7 @@ export class Golf {
       for (const [x0, z0, x1, z1, high] of H.blocks) if (high > 0.3) solid.boxes.push([Math.min(x0, x1), -1, Math.min(z0, z1), Math.max(x0, x1), feltAt(H, (x0 + x1) / 2, (z0 + z1) / 2) + high, Math.max(z0, z1)]);
       for (const [ax, az, bx, bz, high, base] of H.walls) if (high > 0.3) solid.boxes.push([Math.min(ax, bx) - 0.06, -1, Math.min(az, bz) - 0.06, Math.max(ax, bx) + 0.06, (base ?? Math.max(feltAt(H, ax, az), feltAt(H, bx, bz), feltAt(H, (ax + bx) / 2, (az + bz) / 2))) + high, Math.max(az, bz) + 0.06]);
       for (const m of H.movers) if (m.kind !== 'slide') { const r = m.kind === 'wheel' ? m.hw + 0.1 : m.r + 0.3, d = m.kind === 'wheel' ? m.r + 0.1 : 0.45; solid.boxes.push([-r, -1, m.z - d, r, m.up + m.r + 0.2, m.z + d]); }
+      for (const q of H.loops) solid.boxes.push([Math.min(q.at[0], q.out) - q.hw - 0.1, 0.45, q.at[1] - q.r - 0.1, Math.max(q.at[0], q.out) + q.hw + 0.1, 2 * q.r + 0.15, q.at[1] + q.r + 0.1]); // (the ring; a ball on the felt beside it is seen under it)
       for (const b of all) b.place(H.at[0], lv, H.at[1], H.yaw);
       const wy = (bed, x, z) => bed.y + (bed.h ? bed.h(x, z) : 0);
       const below = (x, z) => { const w = toWorld(H, x, z); return ground(w[0], w[1]) - lv; }; // (the meadow there, from the felt of the tee)
@@ -228,20 +238,32 @@ export class Golf {
       }
       // the surfaces: sand (it slows), ice or steel (it slides), a ramp one jumps from — painted over the felt, following it
       for (const q of H.zones) {
-        const tone = q.kind === 'sand' ? [1.7, 1.08, 0.22] : q.kind === 'ice' ? [0.95, 1.5, 1.95] : [1.9, 0.5, 0.1], on = q.kind === 'ice' ? B.paint : B.felt;
+        const tone = q.kind === 'sand' ? [1.7, 1.08, 0.22] : q.kind === 'ice' ? [0.95, 1.5, 1.95] : q.kind === 'boost' ? [0.05, 0.06, 0.16] : [1.9, 0.5, 0.1], on = q.kind === 'ice' || q.kind === 'boost' ? B.paint : B.felt;
         const rough = H.beds.some((bed) => bed.h), yq = (x, z) => { const f = feltAt(H, x, z); return (f > -Infinity ? f : 0) + 0.005; };
-        felt(on, q, tone, yq, rough ? 0.45 : 0.8, (x, z) => (q.kind === 'sand' ? 0.86 + 0.2 * hash2(Math.round(x * 9), Math.round(z * 9)) : q.kind === 'ice' ? 0.94 + 0.1 * hash2(Math.round(x * 2), Math.round(z * 7)) : Math.round(z * 5) % 2 ? 1 : 0.8));
+        felt(on, q, tone, yq, rough ? 0.45 : 0.8, (x, z) => (q.kind === 'sand' ? 0.86 + 0.2 * hash2(Math.round(x * 9), Math.round(z * 9)) : q.kind === 'ice' ? 0.94 + 0.1 * hash2(Math.round(x * 2), Math.round(z * 7)) : q.kind === 'boost' ? 1 : Math.round(z * 5) % 2 ? 1 : 0.8));
+        // (a strip that speeds the ball: dark, a line of light along each side — the chevrons that run along it are put there every frame)
+        if (q.kind === 'boost') for (let k = 0; k < q.n; k++) { const a = q.poly[k], c = q.poly[(k + 1) % q.n], along = Math.abs((c[0] - a[0]) * q.fx + (c[1] - a[1]) * q.fz) > 0.5 * Math.hypot(c[0] - a[0], c[1] - a[1]); if (along) B.glow.tint(1.8, 1.5, 0.35, 1).beam(V(a[0], yq(a[0], a[1]) + 0.004, a[1]), V(c[0], yq(c[0], c[1]) + 0.004, c[1]), 0.05, 0.012); }
       }
       // the pipes: a purple funnel where the ball goes in, a purple spout where it comes out, a post with a purple ball at each
       for (const q of H.pipes) {
         const PIPE = [1.3, 0.28, 1.55], [ix, iz] = q.in, [ox, oz] = q.out, iy = feltAt(H, ix, iz), oy = feltAt(H, ox, oz), dx = Math.sin(q.aim), dz = -Math.cos(q.aim);
         B.matte.tint(0.02, 0.02, 0.03, 1).place(ix, iy + 0.007, iz).lathe([[q.r, 0], [0.001, 0]], 16).pop();
         B.paint.tint(...PIPE, 1).place(ix, iy, iz).lathe([[q.r + 0.13, 0.004], [q.r + 0.09, 0.05], [q.r, 0.012]], 16).pop();
-        B.paint.tint(...PIPE, 1).rod(V(ox - dx * 0.6, oy - 0.06, oz - dz * 0.6), V(ox - dx * 0.16, oy + 0.15, oz - dz * 0.16), 0.17, 10);
-        B.matte.tint(0.02, 0.02, 0.03, 1).rod(V(ox - dx * 0.2, oy + 0.13, oz - dz * 0.2), V(ox - dx * 0.15, oy + 0.155, oz - dz * 0.15), 0.13, 10);
-        const ay = oy + 0.006, a0 = V(ox + dx * 0.75, ay, oz + dz * 0.75), a1 = V(ox + dx * 0.42 - dz * 0.16, ay, oz + dz * 0.42 + dx * 0.16), a2 = V(ox + dx * 0.42 + dz * 0.16, ay, oz + dz * 0.42 - dx * 0.16);
-        B.paint.tint(...PIPE, 1).tri(a0, a1, a2).tri(a0, a2, a1);
-        for (const [x, z] of [[ix + 0.36, iz + 0.2], [ox - dx * 0.62 - dz * 0.3, oz - dz * 0.62 + dx * 0.3]]) {
+        if (q.up) {
+          // a cannon: a carriage of timber (a block of the rules: no ball rolls through it), two red wheels, and an iron barrel that points the way it fires — purple at the muzzle, as a pipe is at both its ends
+          const el = Math.atan2(q.up, q.speed), ce = Math.cos(el), se = Math.sin(el), at = (d) => V(ox + dx * ce * d, oy + MUZZLE + se * d, oz + dz * ce * d);
+          B.wp.tint(0.62, 0.42, 0.26, 1).box(ox - 0.22, oy, oz - 0.22, ox + 0.22, oy + 0.3, oz + 0.22);
+          for (const sd of [-1, 1]) B.wp.tint(1.5, 0.2, 0.18, 1).rod(V(ox - dz * sd * 0.23, oy + 0.21, oz + dx * sd * 0.23), V(ox - dz * sd * 0.3, oy + 0.21, oz + dx * sd * 0.3), 0.21, 12);
+          B.matte.tint(0.1, 0.1, 0.14, 1).rod(at(-0.6), at(-0.05), 0.15, 12);
+          B.paint.tint(...PIPE, 1).rod(at(-0.09), at(0), 0.18, 12);
+          B.matte.tint(0.02, 0.02, 0.03, 1).rod(at(0), at(0.012), 0.12, 12);
+        } else {
+          B.paint.tint(...PIPE, 1).rod(V(ox - dx * 0.6, oy - 0.06, oz - dz * 0.6), V(ox - dx * 0.16, oy + 0.15, oz - dz * 0.16), 0.17, 10);
+          B.matte.tint(0.02, 0.02, 0.03, 1).rod(V(ox - dx * 0.2, oy + 0.13, oz - dz * 0.2), V(ox - dx * 0.15, oy + 0.155, oz - dz * 0.15), 0.13, 10);
+          const ay = oy + 0.006, a0 = V(ox + dx * 0.75, ay, oz + dz * 0.75), a1 = V(ox + dx * 0.42 - dz * 0.16, ay, oz + dz * 0.42 + dx * 0.16), a2 = V(ox + dx * 0.42 + dz * 0.16, ay, oz + dz * 0.42 - dx * 0.16);
+          B.paint.tint(...PIPE, 1).tri(a0, a1, a2).tri(a0, a2, a1);
+        }
+        for (const [x, z] of q.up ? [[ix + 0.36, iz + 0.2]] : [[ix + 0.36, iz + 0.2], [ox - dx * 0.62 - dz * 0.3, oz - dz * 0.62 + dx * 0.3]]) {
           const y = Math.max(feltAt(H, x, z), iy, oy);
           B.paint.tint(1.6, 1.6, 1.6, 1).cylinder(x, y, z, 0.02, 0.02, 0.62, 6);
           B.paint.tint(...PIPE, 1).place(x, y + 0.62, z).lathe([[0.001, 0], [0.07, 0.03], [0.09, 0.09], [0.07, 0.15], [0.001, 0.18]], 8).pop();
@@ -255,8 +277,8 @@ export class Golf {
         if (high > 0.5) B.paint.tint(1.7, 1.25, 0.3, 1).beam(V(ax, y + high + 0.02, az), V(bx, y + high + 0.02, bz), 0.14, 0.04);
       }
       // the blocks no hole dresses itself: a divider of painted timber, a rock
-      H.blocks.forEach(([x0, z0, x1, z1, high], k) => {
-        if ((H.n === 3 && k < 2) || H.n === 5 || H.n === 6) return;
+      H.blocks.forEach(([x0, z0, x1, z1, high, own], k) => {
+        if (own || (H.n === 3 && k < 2) || H.n === 5 || H.n === 6) return; // (`own`: the foot of a loop, the carriage of a cannon — built with them)
         const y = feltAt(H, (x0 + x1) / 2, (z0 + z1) / 2), ax = Math.min(x0, x1), bx = Math.max(x0, x1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
         if (bx - ax < 0.7 && bz - az < 0.7) { B.granite.tint(0.95, 0.92, 0.86, 1).place((ax + bx) / 2, y, (az + bz) / 2).lathe([[(bx - ax) * 0.62, 0], [(bx - ax) * 0.66, high * 0.4], [(bx - ax) * 0.45, high * 0.85], [0.001, high]], 7).pop(); return; }
         const long = bz - az > bx - ax, n = Math.max(1, Math.round(Math.max(bz - az, bx - ax) / 0.5));
@@ -276,6 +298,7 @@ export class Golf {
         B.matte.tint(0.1, 0.1, 0.12, 1).cylinder(x, y + 0.1, z, r + 0.02, r + 0.02, 0.05, 16);
         B.paint.tint(1.7, 0.12, 0.1, 1).place(x, y + 0.15, z).lathe([[r, 0], [r * 0.98, 0.1], [r * 0.85, 0.2], [r * 0.5, 0.27], [0.001, 0.29]], 16).pop();
       }
+      for (const q of H.loops) this._loop(H, q, B, tone);
       this._decor(H, B, lv, wy, below, tone);
       for (const b of all) b.pop();
       // ---- the plate of the hole, on two posts at the left of its tee: its number, its name and its par
@@ -296,6 +319,34 @@ export class Golf {
     this.group.updateMatrixWorld(true);
     world.scene.add(this.group);
     return this;
+  }
+
+  /**
+   * A loop: a track of polished steel — pale blue, as all that slides — striped outside in the hole's colour, a gold
+   * rail along each edge, bulbs round it; and its two feet, where the track comes down to the felt: filled under,
+   * as far as the rules bar the lane there.
+   */
+  _loop(H, q, B, tone) {
+    const N = 48, [x0, zc] = q.at, y0 = feltAt(H, x0, zc + 0.3), T = 0.05, STEEL = [0.95, 1.5, 1.95], GOLD = [1.7, 1.25, 0.3], foot = Math.asin(0.8);
+    // a point of the track: `a` round from the foot, `sd` across it (-1 … 1), `out` metres outside the steel
+    const at = (a, sd, out = 0) => V(x0 + (q.out - x0) * shiftOf(a) + sd * q.hw, y0 + q.r - (q.r + out) * Math.cos(a), zc - (q.r + out) * Math.sin(a));
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU, c = ((i + 1) / N) * TAU, m = (a + c) / 2, n = V(0, Math.cos(m), Math.sin(m)), paint = i % 2 ? CREAM : tone; // (`n`: towards the middle of the loop)
+      face(B.paint.tint(...STEEL, 1), at(a, -1), at(a, 1), at(c, 1), at(c, -1), n);
+      face(B.wp.tint(...paint, 1), at(a, -1, T), at(a, 1, T), at(c, 1, T), at(c, -1, T), n.clone().negate());
+      for (const sd of [-1, 1]) {
+        face(B.wp.tint(...paint, 1), at(a, sd), at(a, sd, T), at(c, sd, T), at(c, sd), V(sd, 0, 0));
+        B.paint.tint(...GOLD, 1).rod(at(a, sd * 0.96, -0.04), at(c, sd * 0.96, -0.04), 0.026, 5, { caps: false });
+        // (under a foot: boards down to the felt on both sides)
+        if (m < foot || m > TAU - foot) face(B.wp.tint(...mul(paint, 0.8), 1), at(a, sd, T), at(c, sd, T), V(at(c, sd).x, y0, at(c, sd, T).z), V(at(a, sd).x, y0, at(a, sd, T).z), V(sd, 0, 0));
+        if (i % 4 === 2) { const b = at(m, sd * 1.14, T); B.glow.tint(1.8, 1.6, 0.8, 1).cylinder(b.x, b.y - 0.035, b.z, 0.04, 0.04, 0.07, 5); }
+      }
+    }
+    // (the end of each foot: a board across, from the felt up to the track)
+    for (const [a, way] of [[(Math.round((foot / TAU) * N) / N) * TAU, -1], [TAU - (Math.round((foot / TAU) * N) / N) * TAU, 1]]) {
+      const l = at(a, -1, T), r = at(a, 1, T);
+      face(B.wp.tint(...mul(tone, 0.8), 1), l, r, V(r.x, y0, r.z), V(l.x, y0, l.z), V(0, 0, way));
+    }
   }
 
   /** What makes each hole the place of the valley it takes after: the mill, the temple, the dog, the big wheel… (in the hole's frame, from the felt of its tee). */
@@ -524,6 +575,22 @@ export class Golf {
     this.dots.name = 'golf-dots'; this.dots.frustumCulled = false; this.dots.count = 0; this.dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dots.setColorAt(0, new THREE.Color(1, 1, 1));
     this.group.add(this.ball, this.ring, this.dots);
+    // the chevrons that run along a strip that speeds the ball: one V of light, so many to a strip
+    const vee = new MeshBuilder().tint(1, 1, 1, 1);
+    for (const sd of [-1, 1]) { const arm = [V(0, 0, -0.11), V(sd * 0.24, 0, 0.05), V(sd * 0.24, 0, 0.13), V(0, 0, -0.03)]; vee.poly(sd > 0 ? arm.reverse() : arm); } // (its two arms, facing up)
+    this._strips = HOLES.flatMap((H) => H.boosts.map((q) => ({ H, q, len: Math.abs((q.x1 - q.x0) * q.fx) + Math.abs((q.z1 - q.z0) * q.fz) })));
+    this.arrows = new THREE.InstancedMesh(vee.build(), glow, Math.max(1, this._strips.length * ARROWS));
+    this.arrows.name = 'golf-arrows'; this.arrows.frustumCulled = false; this.arrows.count = 0; this.arrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let k = 0; k < this.arrows.instanceMatrix.count; k++) this.arrows.setColorAt(k, _c.setRGB(1, 0.85, 0.3));
+    // the trail of a fast ball: beads of light behind it, smaller and smaller; the paper thrown up when a hole goes well
+    this.trail = new THREE.InstancedMesh(this.ball.geometry, glow, TRAIL);
+    this.trail.name = 'golf-trail'; this.trail.frustumCulled = false; this.trail.count = 0; this.trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.trail.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.paper = new THREE.InstancedMesh(box, flat, CONFETTI);
+    this.paper.name = 'golf-confetti'; this.paper.frustumCulled = false; this.paper.count = 0; this.paper.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.paper.setColorAt(0, new THREE.Color(1, 1, 1));
+    this._paper = { n: 0, p: new Float32Array(CONFETTI * 3), v: new Float32Array(CONFETTI * 3), life: new Float32Array(CONFETTI), floor: 0 };
+    this.group.add(this.arrows, this.trail, this.paper);
     // the gauge: a board that faces the camera, over the ball
     this.gauge = canvasBoard(256, 56, (ctx, w, h) => this._paintGauge(ctx, w, h), 1.7, 0.372);
     this.gauge.mesh.material.transparent = true; this.gauge.mesh.name = 'golf-gauge'; this.gauge.mesh.visible = false; this.gauge.mesh.renderOrder = 30; this.gauge.mesh.material.depthTest = false; this.gauge.mesh.frustumCulled = false;
@@ -612,20 +679,77 @@ export class Golf {
     M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
   }
 
+  /** The chevrons run along their strips, the way these speed the ball: out of nothing at one end, back to nothing at the other. */
+  _arrows(time) {
+    let n = 0;
+    for (const { H, q, len } of this._strips) {
+      const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+      _q.setFromAxisAngle(_y, H.yaw - (q.aim || 0));
+      for (let k = 0; k < ARROWS; k++, n++) {
+        const u = (k / ARROWS + time * 0.8) % 1, d = (u - 0.5) * (len - 0.3), x = cx + q.fx * d, z = cz + q.fz * d, w = toWorld(H, x, z, _w2);
+        _m.compose(_p.set(w[0], this.level[H.n] + feltAt(H, x, z) + 0.014, w[1]), _q, _s.setScalar(Math.min(1, u * 5, (1 - u) * 5)));
+        this.arrows.setMatrixAt(n, _m);
+      }
+    }
+    this.arrows.count = n;
+    if (n) this.arrows.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Paper is thrown up from a place of the world: `n` pieces (a hole in one: all there is). */
+  _burst(x, y, z, n) {
+    const P = this._paper;
+    P.floor = y;
+    for (let i = 0; i < n; i++) {
+      const k = (P.n + i) % CONFETTI, a = hash2(k, P.n + 1.7) * TAU, sp = 0.5 + 2.4 * hash2(k, P.n + 9.1), tone = PAPER[k % PAPER.length];
+      P.p[k * 3] = x; P.p[k * 3 + 1] = y + 0.1; P.p[k * 3 + 2] = z;
+      P.v[k * 3] = Math.sin(a) * sp; P.v[k * 3 + 1] = 3.0 + 3.6 * hash2(k, P.n + 4.3); P.v[k * 3 + 2] = Math.cos(a) * sp;
+      P.life[k] = 2.2 + 1.3 * hash2(k, 5.5);
+      this.paper.setColorAt(k, _c.setRGB(tone[0], tone[1], tone[2]));
+    }
+    P.n = (P.n + n) % CONFETTI;
+    this.paper.count = CONFETTI; this.paper.instanceColor.needsUpdate = true;
+  }
+
+  /** The paper flies up, turns as it comes down — slowly, as paper does — and is gone when it has lain a moment. */
+  _confetti(dt) {
+    const P = this._paper, M = this.paper;
+    if (!M.count) return;
+    let live = 0;
+    for (let k = 0; k < CONFETTI; k++) {
+      const i = k * 3;
+      let s = 0;
+      if (P.life[k] > 0) {
+        P.life[k] -= dt; live++;
+        const drag = Math.max(0, 1 - 1.6 * dt);
+        P.v[i] *= drag; P.v[i + 2] *= drag; P.v[i + 1] = Math.max(-1.5, P.v[i + 1] - 6.5 * dt);
+        P.p[i] += P.v[i] * dt; P.p[i + 1] = Math.max(P.floor + 0.02, P.p[i + 1] + P.v[i + 1] * dt); P.p[i + 2] += P.v[i + 2] * dt;
+        s = Math.min(1, Math.max(0, P.life[k]) * 3);
+      }
+      const t = P.p[i + 1] > P.floor + 0.03 ? P.life[k] * (5 + (k % 5)) : 0;
+      _q.setFromEuler(_e.set(t, t * 0.7 + k, 0));
+      _m.compose(_p.set(P.p[i], P.p[i + 1], P.p[i + 2]), _q, _s.set(0.1 * s, 0.012 * s, 0.065 * s));
+      M.setMatrixAt(k, _m);
+    }
+    M.instanceMatrix.needsUpdate = true;
+    if (!live) M.count = 0;
+  }
+
   /** Every frame: what moves goes where the clock says (in a round: where the round has it); what belongs to a round is put where it is. */
   update(dt, time, cam) {
     const s = this.session;
     this._movers(s ? s.state.t0 + s.state.clock : (worldClock() / 1000) % GOLF.cycle);
-    if (!s) { this.ball.visible = this.ring.visible = this.putter.visible = this.gauge.mesh.visible = false; this.dots.count = 0; return; }
+    this._arrows(time);
+    this._confetti(dt);
+    if (!s) { this.ball.visible = this.ring.visible = this.putter.visible = this.gauge.mesh.visible = false; this.dots.count = this.trail.count = 0; return; }
     s.show(dt, time, cam);
   }
 
   /** A round is asked for: the player is put at the first tee. `io`: { play, note, splash }. Returns the session — the driver of the player (see src/extras/plug.js). */
   open(player, io) {
     const st = startRound((worldClock() / 1000) % GOLF.cycle), events = [], input = { x: 0, y: 0, jump: false };
-    const S = { acc: 0, after: 0, spot: [0, 0], goal: [0, 0], hole: -1, walk: 0, alpha: 0, swing: -1, from: 0, ended: false, told: false, peek: false, steered: false, side: 1, stroke: -1 };
+    const S = { acc: 0, after: 0, spot: [0, 0], goal: [0, 0], hole: -1, walk: 0, alpha: 0, swing: -1, from: 0, ended: false, told: false, peek: false, steered: false, side: 1, stroke: -1, tp: new Float32Array(TRAIL * 3), tl: new Float32Array(TRAIL), th: 0, tx: 0, ty: 0, tz: 0 }; // (`tp`, `tl`, `th`: the beads of the trail — where, how much is left of each, the last one)
     // the camera: which hole it is on, since when, its heading (an aim of the hole), the ball as it follows it, how far it is lifted, how much of the view from above is shown
-    const C = { hole: -1, t: 0, yaw: 0, aim: 0, x: 0, y: 0, z: 0, ground: 0, lift: 0, view: 1, plan: true, skip: false };
+    const C = { hole: -1, t: 0, yaw: 0, aim: 0, x: 0, y: 0, z: 0, ground: 0, lift: 0, view: 1, plan: true, skip: false, ride: 0, loop: 0 };
     const _t = V(0, 0, 0), _c = V(0, 0, 0), _d = V(0, 0, 0), _w = [0, 0, 0, 0], _l = [0, 0];
     const self = this;
     const session = {
@@ -683,7 +807,7 @@ export class Golf {
       camera: (cam, dt) => {
         const H = HOLES[Math.min(st.hole, HOLES.length - 1)], b = st.ball, lv = self.level[H.n], bb = self._bounds(H);
         const fresh = C.hole !== H.n;
-        if (fresh) { C.hole = H.n; C.t = 0; C.yaw = C.aim = st.aim; C.x = b.x; C.z = b.z; C.y = C.ground = b.y; C.lift = 0; C.plan = !C.skip; C.view = C.plan ? 1 : 0; C.skip = false; }
+        if (fresh) { C.hole = H.n; C.t = 0; C.yaw = C.aim = st.aim; C.x = b.x; C.z = b.z; C.y = C.ground = b.y; C.lift = 0; C.plan = !C.skip; C.view = C.plan ? 1 : 0; C.skip = false; C.ride = 0; }
         C.t += dt;
         // its heading: one with the aim while the stick turns it; when the aim jumps (the ball has stopped somewhere else), it comes round gently
         const da = st.aim - C.aim; C.aim = st.aim;
@@ -693,8 +817,8 @@ export class Golf {
         if (st.phase !== 'lost') {
           const k = Math.min(1, dt * 6);
           C.x += (b.x - C.x) * k; C.z += (b.z - C.z) * k;
-          if (!b.air) C.ground = b.y;
-          C.y += (Math.max(b.y, C.ground - 0.6) - C.y) * Math.min(1, dt * 4);
+          if (!b.air && b.loop < 0) C.ground = b.y;
+          C.y += (Math.max(b.loop < 0 ? b.y : C.ground, C.ground - 0.6) - C.y) * Math.min(1, dt * 4); // (it does not go up a loop with the ball: it steps aside, see below)
         }
         const zoom = cam.aspect < 1 ? 1 + 0.45 * (1 - cam.aspect) : 1, dx = Math.sin(C.yaw), dz = -Math.cos(C.yaw);
         // lifted over what stands in the way: the lowest of its places from which the ball is seen
@@ -717,11 +841,24 @@ export class Golf {
           _o.set(_c.x - fx * far, _c.y + high, _c.z - fz * far);
           _d.lerp(_o, s); _t.lerp(_c, s);
         }
+        // a loop is watched from its side — the side its way out is on — while a ball rides it, and from the moment a ball runs at its foot: the ride is the show
+        let ride = 0;
+        for (let i = 0; i < H.loops.length; i++) { const q = H.loops[i], dq = b.z - q.at[1]; if (b.loop === i || (st.phase === 'roll' && b.loop < 0 && dq > 0 && dq < 2.4 && b.vz < -2 && Math.abs(b.x - q.at[0]) < 0.5)) { ride = 1; C.loop = i; } }
+        C.ride = fresh ? 0 : C.ride + (ride - C.ride) * Math.min(1, dt * (ride ? 5 : 2.2));
+        if (C.ride > 0.002) {
+          const q = H.loops[C.loop], sd = q.out < q.at[0] ? -1 : 1, s = C.ride * C.ride * (3 - 2 * C.ride), wide = cam.aspect < 1 ? 1 + 0.6 * (1 - cam.aspect) : 1, mx = (q.at[0] + q.out) / 2;
+          toWorld(H, mx + sd * 3.6 * wide, q.at[1] + 1.2, _l); _o.set(_l[0], lv + q.y + q.r + 0.9, _l[1]);
+          _o.y = Math.max(_o.y, self.data.heightAt(_o.x, _o.z) + 0.7);
+          toWorld(H, mx, q.at[1] + 0.25, _l); _c.set(_l[0], lv + q.y + q.r * 0.95, _l[1]);
+          _d.lerp(_o, s); _t.lerp(_c, s);
+        }
         cam.position.copy(_d); cam.up.set(0, 1, 0); cam.lookAt(_t);
         self._gauge(cam);
         // (on a screen held upright the picture is no wider than the lane: one's robot, beside the ball, would hide
-        // half of the hole while one aims — it is left out of one's own picture then, and is back as the ball leaves)
-        session.unseen = cam.aspect < 0.8 && C.view < 0.4 && (st.phase === 'aim' || st.phase === 'tee');
+        // half of the hole while one aims — it is left out of one's own picture then, and is back as the ball leaves;
+        // and while the camera watches a loop from its side, where the robot, running after its ball, would stand in
+        // front of the ride)
+        session.unseen = (cam.aspect < 0.8 && C.view < 0.4 && (st.phase === 'aim' || st.phase === 'tee')) || C.ride > 0.3;
         return 54;
       },
       /** What belongs to the round is put where it is: the ball, its ring, the dots, the gauge, the putter. */
@@ -730,7 +867,7 @@ export class Golf {
       goto: (n, plan = true) => { teeOff(st, clamp(n | 0, 0, HOLES.length - 1)); C.hole = -1; C.skip = !plan; },
       look: false, // (the whole hole from above, held)
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
-      close: () => { if (this.session === session) { this.session = null; this.ball.visible = this.ring.visible = this.putter.visible = this.gauge.mesh.visible = false; this.dots.count = 0; } },
+      close: () => { if (this.session === session) { this.session = null; this.ball.visible = this.ring.visible = this.putter.visible = this.gauge.mesh.visible = false; this.dots.count = this.trail.count = 0; } },
     };
     this.session = session;
     session.step(0, player, false);
@@ -783,10 +920,19 @@ export class Golf {
   _show(st, S, dt, time, cam, w) {
     const H = HOLES[st.hole], b = st.ball, lv = this.level[st.hole], aimPhase = st.phase === 'aim' || st.phase === 'tee';
     // the ball
-    const wp = toWorld(H, b.x, b.z), by = lv + b.y;
+    // (on a loop it rides the inside of the track: its middle goes round a smaller circle)
+    const on = b.loop >= 0 ? H.loops[b.loop] : null, k = on ? on.r - R * 1.5 : 0;
+    const wp = toWorld(H, b.x, on ? on.at[1] - k * Math.sin(b.turn) : b.z), by = lv + b.y;
     const hidden = st.phase === 'holed' || st.phase === 'lost' || st.phase === 'over' || b.pipe >= 0;
     this.ball.visible = !hidden;
-    this.ball.position.set(wp[0], by + R * 1.5, wp[1]);
+    this.ball.position.set(wp[0], on ? lv + on.y + on.r - k * Math.cos(b.turn) : by + R * 1.5, wp[1]);
+    // its trail: a bead of light where it was, every hand's breadth of a fast roll, each gone in a third of a second
+    const tp = S.tp, tl = S.tl, bp = this.ball.position;
+    if (st.phase === 'roll' && !hidden && (on ? Math.abs(b.w) : Math.hypot(b.vx, b.vy, b.vz)) > 1.6 && (bp.x - S.tx) ** 2 + (bp.y - S.ty) ** 2 + (bp.z - S.tz) ** 2 > 0.01) { const h = (S.th = (S.th + 1) % TRAIL) * 3; tp[h] = S.tx = bp.x; tp[h + 1] = S.ty = bp.y; tp[h + 2] = S.tz = bp.z; tl[S.th] = 1; }
+    let lit = 0;
+    for (let h = 0; h < TRAIL; h++) { tl[h] = Math.max(0, tl[h] - dt * 3); if (tl[h] > 0) lit++; _m.compose(_p.set(tp[h * 3], tp[h * 3 + 1], tp[h * 3 + 2]), _q.identity(), _s.setScalar(1.25 * tl[h] * tl[h])); this.trail.setMatrixAt(h, _m); }
+    this.trail.count = lit ? TRAIL : 0;
+    if (lit) this.trail.instanceMatrix.needsUpdate = true;
     this.ring.visible = !hidden && st.phase !== 'roll';
     this.ring.position.set(wp[0], by + 0.012, wp[1]);
     this.ring.scale.setScalar(1 + 0.12 * Math.sin(time * 6));
@@ -846,15 +992,20 @@ export class Golf {
     else if (e.type === 'land' && e.speed > 2) io.play('land', { volume: 0.4 });
     else if (e.type === 'lip') io.play('tick', { volume: 0.3 });
     else if (e.type === 'pipe') { io.play('pick', { volume: 0.7 }); io.note('Into the pipe…', 1500); }
-    else if (e.type === 'out') io.play('land', { volume: 0.35 });
+    else if (e.type === 'out') { io.play(e.fired ? 'bang' : 'land', { volume: e.fired ? 0.7 : 0.35 }); if (e.fired) io.note('Fire!', 1500); }
+    else if (e.type === 'boost') io.play('boost', { volume: 0.5 });
+    else if (e.type === 'loop') io.play('rocket', { volume: 0.45 });
+    else if (e.type === 'looped') { io.play('score'); io.note('Round the loop!', 1400); }
+    else if (e.type === 'unlooped') { io.play('miss'); io.note('Not fast enough: it rolls back out of the loop.', 2200); }
     else if (e.type === 'lost') {
       const w = toWorld(H, e.x, e.z);
       if (e.what === 'acid') { io.play('splash'); io.splash(w[0], this.level[st.hole] - 0.7, w[1], 1.2); io.note('Into the acid! A stroke more — back to where you hit from.', 3000); }
       else if (e.what === 'water') { io.play('splash', { volume: 0.6 }); io.splash(w[0], this.level[st.hole] + 0.02, w[1], 0.6); io.note(`Into the ${H.n === 1 ? 'swan pond' : H.n === 3 ? 'mill pond' : 'water'}! A stroke more — back to where you hit from.`, 3000); } else { io.play('fail', { volume: 0.5 }); io.note(`${H.beds.some((b) => b.look === 'stone') ? 'Down between the stones!' : H.n === 6 ? 'Off the pier!' : 'Off the bed!'} A stroke more — back to where you hit from.`, 3000); }
     } else if (e.type === 'holed') {
-      const d = e.strokes - e.par;
-      if (e.strokes === 1) { io.play('victory'); io.note('Hole in one!', 3200); }
-      else if (d <= 0) { io.play('bell'); io.note(d < 0 ? `${e.strokes} strokes: under par!` : `${e.strokes} strokes: par.`, 2600); }
+      // (it is celebrated: paper thrown up from the cup — all there is for a hole in one, a handful under par)
+      const d = e.strokes - e.par, w = toWorld(H, H.cup[0], H.cup[1]), y = this.level[st.hole] + feltAt(H, H.cup[0], H.cup[1]);
+      if (e.strokes === 1) { io.play('victory'); io.play('cheer'); this._burst(w[0], y, w[1], CONFETTI); io.note('HOLE IN ONE!', 3800); }
+      else if (d <= 0) { io.play('bell'); if (d < 0) { io.play('cheer', { volume: 0.5 }); this._burst(w[0], y, w[1], 36); } io.note(d < 0 ? `${e.strokes} strokes: under par!` : `${e.strokes} strokes: par.`, 2600); }
       else { io.play('checkpoint'); io.note(d === 1 ? `${e.strokes} strokes: one over par.` : `${e.strokes} strokes: ${d} over par.`, 2600); }
     } else if (e.type === 'picked') { io.play('fail'); io.note(`${GOLF.most} strokes: pick up and move on.`, 2800); }
     else if (e.type === 'tee') { io.play('checkpoint', { volume: 0.4 }); io.note(this._intro(HOLES[e.hole]), 4800); }
@@ -862,4 +1013,4 @@ export class Golf {
 }
 
 const _o = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _w2 = [0, 0], _l2 = [0, 0];
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _x = new THREE.Vector3(1, 0, 0), _z = new THREE.Vector3(0, 0, 1), _mv = {};
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _mv = {};

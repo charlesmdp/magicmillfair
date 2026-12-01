@@ -145,7 +145,7 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
     under100in30s: (await tell('under', 100_999_999 - 30, 1000)).status, // a hundred found, the last at 0:00:30
   };
   f.t.now += 61_000;
-  const golf = await tell('golf', 19_090, 95_000); // nineteen strokes in 1:30: better than the perfect player's round (20 in 81 s)
+  const golf = await tell('golf', 18_090, 95_000); // eighteen strokes in 1:30: better than the perfect player's round (19 in 84 s)
   const sky = await tell('sky', 130_000, 115_000); // 2:10: better than a bot that never misses
   f.t.now += 61_000;
   const hive = await tell('hive', 76_000, 80_000); // longer than its bot ever held (74.8 s)
@@ -156,12 +156,12 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
   check('under the floor of each board a score is refused: golf in nine strokes, or two a hole in ten seconds (its rules alone wait 24 s); a climb in 1:40; longer on the combs than the bees allow; a hundred found in half a minute',
     Object.values(refused).every((s) => s === 400), refused);
   check('better than any of its game\'s bots, a score is answered as if believed and kept apart: its author sees it, nobody else does; the owner finds it as "faster than any bot" (held longer, found faster…); a little slower than the bot is on the board at once',
-    [golf, sky, hive, under, fine].every((r) => r.status === 200) && golf.body.rank === 1 && !asOthers.all.length && asAce.all[0]?.score === 19_090 && !skyAll.all.length
+    [golf, sky, hive, under, fine].every((r) => r.status === 200) && golf.body.rank === 1 && !asOthers.all.length && asAce.all[0]?.score === 18_090 && !skyAll.all.length
     && why.golf === 'faster than any bot' && why.sky === 'faster than any bot' && why.hive === 'held longer than any bot' && why.under === 'found faster than any bot' && !why.cars && (await f.others('cars')).all[0]?.score === 36_000,
     why);
   const take = await f.call('POST', '/api/flagged', { id: list.find((e) => e.board === 'golf').id, accept: true }, '198.51.100.1', '', true);
   const after = await f.others('golf');
-  check('the owner takes it: on the four lists of its board for everybody, and off the list of those waiting', take.status === 200 && !take.body.flagged.some((e) => e.board === 'golf') && ['day', 'week', 'month', 'all'].every((p) => after[p][0]?.name === 'Ace' && after[p][0].score === 19_090), after.all);
+  check('the owner takes it: on the four lists of its board for everybody, and off the list of those waiting', take.status === 200 && !take.body.flagged.some((e) => e.board === 'golf') && ['day', 'week', 'month', 'all'].every((p) => after[p][0]?.name === 'Ace' && after[p][0].score === 18_090), after.all);
   check('every board\'s figure for its bots lies between what it believes, on the side of the better scores', Object.entries(BOARDS).every(([, b]) => b.fast === undefined || (b.fast >= b.min && b.fast <= b.max)) && LAB.filter((b) => b !== 'under' && b !== 'pond' && b !== 'waves').every((b) => Number.isFinite(BOARDS[b].fast)) && BOARDS.under.pace?.least < BOARDS.under.pace?.bot,
     Object.fromEntries(Object.entries(BOARDS).filter(([, b]) => b.fast !== undefined).map(([id, b]) => [id, `${b.min}…${b.fast}…${b.max}`])));
 }

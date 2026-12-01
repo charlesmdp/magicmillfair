@@ -14,7 +14,7 @@ They borrow the *mechanics* of games one knows — never their look, their names
 | `flip` | **Mostly Up & Down** — one runs on the spot in a machine of travelling girders, and one key turns gravity over | a tall frame in the sea along the south side of the pier; the gate on the south beach at (41.1, 42.8) | `node tools/flip-test.mjs` (45) |
 | `spiral` | **Spiral of Death** — a track wound round a tower: obstacles worse every turn, up to the bell | a tower in the south of the bay, at (168, 84); the gate on a little beach at its foot, at (154.1, 79.9), which one swims out to from the south beach | `node tools/spiral-test.mjs` (54) |
 | `cars` | **Karting Simulator** — radio-controlled cars raced on a table, seen from above | the meadow south of the acid pond: a table at (-243.5, -55.8), the arch at (-243.5, -45.9) | `node tools/cars-test.mjs` (40) |
-| `golf` | **Balthazar Golf** — nine holes of crazy golf round the acid pond | round the acid pond (-236, -82); the gate at (-225.5, -75.6) | `node tools/golf-test.mjs` (69) |
+| `golf` | **Balthazar Golf** — nine holes of crazy golf round the acid pond | round the acid pond (-236, -82); the gate at (-225.5, -75.6) | `node tools/golf-test.mjs` (79) |
 
 `node tools/play-test.mjs` plays all seven in the running game, in a headless browser: with its switch off
 nothing of a game is in the world; switched on the way the game does it, it is built, its board of scores by its
@@ -395,7 +395,9 @@ thin band and the cars hide behind its walls. The rivals keep to a line that nev
 ### Balthazar Golf (`golf`)
 
 *Rebuilt after its owner played it again ("change the tilt of the camera: one cannot see the slopes; and make
-the holes enormously more complex, so that it is harder").*
+the holes enormously more complex, so that it is harder"), then made more fun ("none of it makes one want to
+play; maybe add loop-the-loops"): a loop on the first hole, chevrons that speed the ball, a cannon on the ninth,
+a hole in one, a trail behind a fast ball and paper thrown up for a hole well played.*
 
 Nine holes of crazy golf round the acid pond (inside x -264 … -204, z -114 … -71; the gate, a striped ticket
 kiosk and the board of scores make its entrance at (-225.5, -75.6)). **Each hole takes after a place of the
@@ -414,52 +416,62 @@ along the right edge, clear of the map and the buttons). **The relief is painted
 grid (a line every half metre), and wherever it rises or falls there are lines of equal height every 10 cm —
 light above the level of the tee, dark below — and the felt itself is lighter on what faces the light. Colours
 mean the same everywhere: yellow sand slows, pale blue ice (or steel) slides, an orange ramp is one to jump
-from, blue water and the green acid cost a stroke, a pipe is purple at both ends.
+from, blue water and the green acid cost a stroke, a pipe is purple at both ends (and so is the muzzle of the
+cannon), chevrons of light running along a dark strip speed the ball, and the track of the loop is steel.
 
 | | | what it asks | par |
 |---|---|---|---|
-| 1 | The Big Red Button | three buttons that kick, in a triangle; a wall across with its door on the right, in sand that goes on up a ramp; a crowned green half a step up | 3 |
+| 1 | The Big Red Button | chevrons that speed the ball into a loop (too soft: it rolls back out); the loop lets it go as it came, onto a green a hand higher — a touch to the right of the lane goes for the cup; the big red button behind kicks back what comes too fast | 2 |
 | 2 | The Swan Pond | short: off the orange ramp, over the pond, down into sand — long: round by the left where the swan glides; the green is a terrace with no kerb behind it | 3 |
 | 3 | The Temple Stairs | three flights of 32 cm (too soft: it rolls back down), a balustrade on each landing with its door on the other side from the last, a basin in a dead corner; the cup inside the temple's three walls, open to the back | 3 |
 | 4 | The Water Mill | short: under the paddles and through the door, softly — the mill pond lies right behind it; long: round by the left, through sand and over a ridge; the green is a tier up | 4 |
 | 5 | The Floating Stones | stones in the air, each lower, a kerb behind each to stop the ball: on, then left, then on down to the green stone — or one long hop over the right of the first stone, into the green's sand | 3 |
 | 6 | The Golden Dog | down the hill, between the paws, sand to the corner, through the door of a wall — or the kennel pipe on the right of the hill; the cup on top of a mound that falls away all round | 3 |
 | 7 | The Big Wheel | the pier: no rail between the two wheels (off the left, the sea), gondolas across the lane, a hump-back — or down to the boardwalk on the right; then sand, and a pier head of steel with nothing behind it | 3 |
-| 8 | The Plank | a plank 64 cm wide over the acid, a wrecking ball swinging across it — or round by the sandy shore; sand where the plank lands, a crowned green with no kerb on its acid sides | 4 |
-| 9 | The Acid Test | past a boulder that rolls across the run-up, up the ramp, over the acid onto the island — or the pipe in the sandy pocket on the right; the cup lies in a nest of low walls that opens to the back | 4 |
+| 8 | The Plank | a plank 64 cm wide over the acid, a wrecking ball swinging across it — or round by the sandy shore; sand where the plank lands, a crowned green with no kerb on its acid sides | 3 |
+| 9 | The Acid Test | past a boulder that rolls across the run-up, up the ramp, over the acid onto the island — or the pipe in the sandy pocket on the right, which ends in a cannon that fires the ball over the acid onto the island; the cup lies in a nest of low walls that opens to the back | 3 |
 
 The ball is putted: the stick aims, a gauge swings up and down by itself, the jump key hits at the strength it
 shows (stick back slows the gauge). **At the tee the aim points straight down the lane** — never the line: on
 no hole does a putt straight down the lane go in, at any strength. **No stroke is stronger than 11 m of level
 felt** (it was 22): a hole is played in stages — nothing carries a ball up three flights, or through sand and
-up a ramp. The ball rolls with friction (3.2 times more in sand, 0.28 times on ice), follows the slopes, flies
+up a ramp —, all but the first: **its chevrons and its loop take a firm putt to the cup, the only hole one can
+hole in one** (an aim a few degrees right of the lane, the gauge from about half). The loop is a rail: the ball
+climbs it paying in speed, as on any slope — 4.85 m/s at its foot goes over the top (the gauge's half, from the
+tee), less climbs part of it and rolls back out to the tee side —, and lets it go as it came, as far off the
+middle and at the same angle, so one aims through it. The chevrons push a ball that rolls their way (5 m/s² over
+1.2 m) and no other: nothing see-saws on them. The pipe of the ninth ends in a cannon: it fires the ball 3.2 m
+high over the acid, and it comes down on the island, a putt or two from the cup. The ball rolls with friction (3.2 times more in sand, 0.28 times on ice), follows the slopes, flies
 off what ends in the air, comes back off the cushions, is carried by a pipe from its mouth to its spout, comes
 down a level and not back up; the cup takes it only below 1.7 m/s (it was 2.4). In the water, in the acid or
 off the bed it comes back where it was hit from, a stroke more. **Nine strokes at most a hole** (it was seven),
 then on. The score is the strokes, time breaking ties: `strokes × 1000 + seconds`, written "31 strokes (2:07)".
-**Par is 30.**
+**Par is 27.**
 
 **Three players that play by themselves** (`botRound(t0, seed, limit, events, skill)`; `node
 tools/golf-test.mjs` prints what they score):
 
 - the **perfect** one plays every putt forward with the rules and hits it exactly. It is only the proof that
-  every hole can be finished and the measure of the fewest strokes there can be: **2 2 2 2 2 3 2 2 2 = 19**
-  (never a hole in one); a round of 20 strokes in 81 s. It is what `session.auto` plays (the play test).
+  every hole can be finished and the measure of the fewest strokes there can be: **1 2 2 2 2 3 2 2 2 = 18**
+  (in one on the first, through its loop, and on no other); a round of 19 strokes in 84 s. It is what `session.auto` plays (the play test).
 - the one with **a person's hand** plans the same way but chooses the putt that still ends well a little to
   either side, and then its hand is off — the aim by 1.7° or so, the strength by five hundredths of the gauge,
-  drawn from a seed. Twelve rounds: **22 25 27 28 28 28 28 29 29 30 31 32** (mean 28.1, par 30); hole by hole
-  2.8 2.6 3.3 3.5 2.8 3.1 3.1 3.5 3.4. It plans far better than a person does (it knows what a slope will do):
-  **a person will need more** — the par is rounded up from it on the three holes with a carry over water or acid.
-- the **clumsy** one (4° and nine hundredths, looks less closely): **29 to 46, mean 40.4**; it finishes 8.5
+  drawn from a seed. Twelve rounds: **23 23 23 25 26 26 26 27 28 28 29 30** (mean 26.2, par 27), the first
+  hole in one in five of them. Its strokes depend on all those before (the seed), so twelve rounds say little of
+  one hole: each hole played alone, 40 tries a hole (120 and 80 on the last two), gives **2.0 2.7 3.1 3.6 3.0 3.0 2.9 3.5 3.1**,
+  and the par is that, rounded. It plans far better than a person does (it knows what a slope will do): **a
+  person will need more** — above all on the plank, which it plays in two or in four and more, seldom in three.
+- the **clumsy** one (4° and nine hundredths, looks less closely): **33 to 50, mean 41.4**; it finishes 8.6
   holes of 9 within the nine strokes.
 
-For the game's boards: `golf: { order: 'asc', min: 18_000, max: 81999, unit: 'strokes' }` (two strokes a hole at
-least — no stroke plays a hole in one go —, nine strokes on all nine at most); the server also wants the seconds
-of a round to be no fewer than its rules wait (24 s), and a round better than the perfect one's (20 strokes in
-81 s) waits for the owner (`fast`, see the boards' notes in `server/scores.js`).
+For the game's boards: `golf: { order: 'asc', min: 17_000, max: 81999, unit: 'strokes' }` (one stroke on the first
+hole at least, through its loop, and two on each of the others — no stroke plays one of them in one go —, nine
+strokes on all nine at most); the server also wants the seconds of a round to be no fewer than its rules wait
+(24 s), and a round better than the perfect one's (19 strokes in 84 s) waits for the owner (`fast`, see the boards' notes in `server/scores.js`).
 
 What nobody knows yet: **no person has played these holes** — everything above is bots and pictures. The
-gauge's feel at 11 m, whether the stages read as a plan or as a wall one runs into, whether the camera's lift
+gauge's feel at 11 m, whether a first putt at the loop is firm enough more often than not (and whether "a
+touch to the right" is found after one ride), whether the stages read as a plan or as a wall one runs into, whether the camera's lift
 over the dog and the wheels is comfortable in motion, how the low view sits on a telephone held upright: all
 unseen. The outlines of the beds are nearly those of before (the meadow round them was not re-surveyed for
 room), so the holes are complex in what they hold, not wide. The meadow's grass pokes through the path of

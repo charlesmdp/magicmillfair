@@ -7,9 +7,12 @@
 // felt in a striped kerb, raised half a metre and more over the meadow, and a real hole of crazy golf: levels
 // joined by ramps and stairs, humps and mounds, a green that falls away, doors in walls, sand that holds the ball
 // back and ice that lets it slide, water and acid that cost a stroke, a ramp to jump from, stones to hop, pipes
-// that carry the ball elsewhere, things that go by the clock — and nearly always two ways, a long safe one and a
-// short one that is not. None is holed by putting straight down its lane, and no stroke is strong enough to play a
-// hole in one go: one plays it in stages. One putts: the stick turns the aim left and right, a gauge swings up
+// that carry the ball elsewhere (one ends in a cannon), things that go by the clock — and nearly always two ways,
+// a long safe one and a short one that is not. The first is the one that makes one want to play: chevrons that
+// speed the ball, a loop it rides (too soft and it rolls back out), and beyond it the cup, on the very line the
+// loop lets it go along — the only hole one can hole in one, by the strength of the stroke alone. None of the
+// other eight is holed by putting straight down its lane, and no stroke is strong enough to play one of them in
+// one go: one plays them in stages. One putts: the stick turns the aim left and right, a gauge swings up
 // and down by itself (held back, the stick slows it), and the jump hits at the strength the gauge shows. On the
 // tee the aim is the tee's own axis, straight down the lane; further on it points along the way to the cup. The
 // ball rolls and slows on the felt, runs down what slopes, flies off what ends in the air, comes back off a
@@ -40,11 +43,11 @@ export const GOLF = {
   reach: [0.4, 11], // m on level felt: the least and the most of the gauge (the most is less near the cup): no stroke carries a ball up three flights of stairs, or through sand and up a ramp
   turn: [0.3, 2.4, 1.7], // rad/s: how fast the aim turns at first, how much faster each second the stick is held, at most
   most: 9, // strokes a hole
-  wait: { tee: 0.9, lost: 0.9, holed: 1.5, picked: 1.2 }, // s: before one may aim, before the ball is back, before the next hole
+  wait: { tee: 0.9, lost: 0.9, holed: 1.5, ace: 2.8, picked: 1.2 }, // s: before one may aim, before the ball is back, before the next hole (longer after a hole in one: it is looked at)
   cycle: 1386, // s: after so long everything that moves is back where it was (the clock of the world is read modulo this)
 };
-/** The board of scores: strokes × 1000 + seconds (at most 999). Two strokes a hole at best (no stroke plays a hole in one go); nine times nine strokes, at worst. */
-export const BOARD = { order: 'asc', min: 18_000, max: 81999 };
+/** The board of scores: strokes × 1000 + seconds (at most 999). One stroke on the first hole at best (through its loop) and two on each of the other eight (no stroke plays one of them in one go); nine times nine strokes, at worst. */
+export const BOARD = { order: 'asc', min: 17_000, max: 81999 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const hash = (n, k = 0) => { const s = Math.sin(n * 127.1 + k * 311.7 + 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -87,19 +90,24 @@ export const BOWL = round(0, -6.7, 0.24, 8, 0.5);
  * of its foot: a ball above it goes over and down, one below comes back off it). `bumpers`: (x, z, radius).
  * `pools`: water — round (x, z, radius) or with straight sides (x0, z0, x1, z1): a ball that rolls into it is
  * lost. `zones`: surfaces (`kind`: 'sand' slows, 'ice' slides, 'kick' only says that the ramp there is one to
- * jump from; `poly`). `pipes`: `in` (the mouth: x, z; `r` its radius), `out`, `aim` and `speed` (how it comes
- * out), `time` (s inside). `movers`: what goes by the clock. `links`: what the felt alone does not join — a hop, a
+ * jump from, 'boost' chevrons that speed a ball that rolls their way — along `aim`, by `push` m/s²; `poly`).
+ * `pipes`: `in` (the mouth: x, z; `r` its radius), `out`, `aim` and `speed` (how it comes out), `time` (s inside),
+ * `up` (a cannon: it comes out flying, so fast upwards, m/s; `to`, found when the hole is made ready: where it lays
+ * the ball down). `loops`: a loop the ball rides, standing along the
+ * lane — `at` (its foot, where a ball rolling down the hole goes in), `out` (the x it comes out at: the track
+ * shifts sideways as it goes round), `r` (its radius), `span` (the lane it bars, from kerb to kerb); a ball keeps to its own line of the track and comes
+ * out as far off its middle as it went in, at the angle to the lane it came at. `movers`: what goes by the clock. `links`: what the felt alone does not join — a hop, a
  * jump (x, z → x, z, as so many metres). `view`: how far the camera turns from the heading of the hole. `acid`:
- * the pond is its hazard. At the tee the aim is the tee's own axis, straight down the lane: on no hole is that
- * the line. Par is what the player with a person's hand needs (see the end of this file, and tools/golf-test.mjs).
+ * the pond is its hazard. At the tee the aim is the tee's own axis, straight down the lane: on no hole but the
+ * first (it leads into the loop) is that the line. Par is what the player with a person's hand needs (see the end of this file, and tools/golf-test.mjs).
  */
 export const HOLES = [
-  // 1 — three buttons that kick, in a triangle one threads; a wall across the lane with its door on the right, in a bed of sand that goes on up the ramp; a green half a step up, crowned, the cup on its left
-  { name: 'The Big Red Button', place: 'the big red button', tip: 'between the buttons (they kick), through the door on the right, up the sandy ramp onto the green', par: 3, at: [-230, -73.5], yaw: Math.PI / 2, cup: [-0.6, -9.75],
-    beds: [{ poly: [[-1.3, 1.2], [1.3, 1.2], [1.3, -9.7], [0.4, -10.6], [-1.3, -10.6]], h: (x, z) => 0.32 * step(z, -7.3, -8.3) + 0.1 * bump(Math.hypot(x + 0.1, z + 9.6) / 1.1) }],
-    bumpers: [[0, -3.3, 0.36], [-0.72, -4.9, 0.3], [0.72, -4.9, 0.3]],
-    walls: [[-1.3, -6.2, 0.45, -6.2, 0.3]],
-    zones: [{ kind: 'sand', poly: box(-1.3, -5.9, 1.3, -8.3) }] },
+  // 1 — the opener: chevrons that speed the ball into a loop (too soft and it rolls back out); the loop lets it go as it came, so that a putt straight down the lane stops beside the cup, on a green a hand higher, and one aimed a touch to the right goes for it; the big red button stands behind: what comes too fast is kicked back up the lane, between two small buttons
+  { name: 'The Big Red Button', place: 'the big red button', tip: 'a firm stroke rides the loop (too soft: it rolls back to you); it comes out as it went in — a touch to the right for the cup — and the big red button kicks back what comes too fast', par: 2, at: [-230, -73.5], yaw: Math.PI / 2, cup: [-0.3, -8.7],
+    beds: [{ poly: [[-1.3, 1.2], [1.3, 1.2], [1.3, -9.7], [0.4, -10.6], [-1.3, -10.6]], h: (x, z) => 0.2 * step(z, -4.4, -5.8) }],
+    bumpers: [[-0.66, -9.98, 0.42], [0.3, -7.4, 0.26], [0.85, -5.3, 0.26]],
+    loops: [{ at: [0, -2.6], out: -0.66, r: 0.75, span: [-1.3, 1.3] }],
+    zones: [{ kind: 'boost', poly: box(-0.33, -0.75, 0.33, -1.95), aim: 0, push: 5 }] },
   // 2 — the short way: off the ramp, over the pond (too soft: in it), down into the sand; the long one: round by the left, where the swan glides; the green is a terrace with no kerb behind it
   { name: 'The Swan Pond', place: 'the great pond and its swans', tip: 'off the ramp and over the pond — or round by the left, when the swan has passed; no kerb behind the green', par: 3, at: [-244, -73.5], yaw: Math.PI / 2, cup: [-0.7, -10.7], view: -0.15,
     beds: [{ poly: box(-1.5, 1.2, 1.5, -11.8), open: [2], h: (x, z) => kicker(x, z) + 0.3 * step(z, -8.2, -9.0) }],
@@ -149,7 +157,7 @@ export const HOLES = [
       { kind: 'sail', look: 'gondola', n: 6, z: -3.5, r: 2.2, up: 2.75, hw: 0.28, hd: 0.2, period: 14, max: 0.22, high: 0.45 },
       { kind: 'sail', look: 'gondola', n: 6, z: -7.7, r: 2.2, up: 2.75, hw: 0.28, hd: 0.2, period: 11, max: 0.22, high: 0.45 }] },
   // 8 — the plank over the acid, a wrecking ball swinging across it; the long way is the sandy shore on the right; the green is crowned, with nothing on its acid sides
-  { name: 'The Plank', place: 'the acid pond', tip: 'the plank has no kerb and a ball swings across it — or round by the sandy shore; sand where the plank lands, no kerb on the acid side of the green', par: 4, at: [-231, -84.9], yaw: Math.PI / 2, cup: [1.0, -10.4], acid: true, floor: -0.7,
+  { name: 'The Plank', place: 'the acid pond', tip: 'the plank has no kerb and a ball swings across it — or round by the sandy shore; sand where the plank lands, no kerb on the acid side of the green', par: 3, at: [-231, -84.9], yaw: Math.PI / 2, cup: [1.0, -10.4], acid: true, floor: -0.7,
     beds: [
       { poly: [[-1.2, 1.2], [1.2, 1.2], [1.2, -0.6], [1.2, -1.8], [0.32, -1.8], [-0.32, -1.8], [-1.2, -1.8]], open: [2, 4] },
       { poly: box(-0.32, -1.75, 0.32, -8.05), open: ALL, air: ALL, look: 'deck' },
@@ -157,16 +165,16 @@ export const HOLES = [
       { poly: [[1.2, -0.6], [3.4, -0.6], [3.4, -9.6], [1.7, -9.6], [1.7, -8.4], [2.2, -8.4], [2.2, -1.8], [1.2, -1.8]], open: [3, 7], h: (x, z) => 0.22 * bump((z + 5.0) / 1.5) }],
     zones: [{ kind: 'sand', poly: box(2.2, -2.6, 3.4, -4.4) }, { kind: 'sand', poly: box(2.2, -6.0, 3.4, -7.6) }, { kind: 'sand', poly: box(-0.9, -8.0, 1.7, -9.0) }],
     movers: [{ kind: 'slide', look: 'ball', z: -4.9, x0: 0, hw: 0.22, hd: 0.22, amp: 1.0, period: 5.5, phase: 0, high: 0.5 }] },
-  // 9 — a boulder rolls across the run-up; up the ramp, over the acid, onto the island (boards only right behind it), where the cup lies in a nest of low walls open to the back; the long way: a pocket of sand on the right and the smugglers' pipe, which comes out on the island
-  { name: 'The Acid Test', place: 'the island and its rolling boulder', tip: 'past the boulder, up the ramp, over the acid, onto the island — or the pipe in the sandy pocket on the right; the cup is in a nest that opens to the back', par: 4, at: [-246.2, -82], yaw: -Math.PI / 2, cup: [0.2, -10.6], acid: true, floor: -0.75, lift: 0.1,
+  // 9 — a boulder rolls across the run-up; up the ramp, over the acid, onto the island (boards only right behind it), where the cup lies in a nest of low walls open to the back; the long way: a pocket of sand on the right and the smugglers' pipe — which ends in their cannon: it fires the ball high over the acid, down onto the island
+  { name: 'The Acid Test', place: 'the island and its rolling boulder', tip: 'past the boulder, up the ramp, over the acid, onto the island — or the pipe in the sandy pocket on the right: the cannon fires the ball over; the cup is in a nest that opens to the back', par: 3, at: [-246.2, -82], yaw: -Math.PI / 2, cup: [0.2, -10.6], acid: true, floor: -0.75, lift: 0.1,
     beds: [
       { poly: [[-1.1, 1.2], [1.1, 1.2], [1.1, -1.4], [3.0, -1.4], [3.0, -4.4], [1.1, -4.4], [1.1, -5.6], [1.1, -7.6], [-1.1, -7.6], [-1.1, -5.6]], open: [7], h: ramp },
       { poly: ISLE, y: -0.42, air: ISLE.map((_, k) => k), isle: true }],
-    blocks: [[1.1, -4.4, 1.25, -2.5, 0.3]],
+    blocks: [[1.1, -4.4, 1.25, -2.5, 0.3], [2.38, -4.12, 2.82, -3.68, 0.3, 'cannon']],
     // (the back of the island is boarded up, but only right behind it; and the cup lies in a nest of three low walls that opens to those boards: one comes at it from behind, or off them)
     walls: [...[17, 18, 19, 0, 1].map((k) => [...ISLE[k], ...ISLE[(k + 1) % 20], 0.9]), [-0.25, -10.3, 0.65, -10.3, 0.3], [-0.25, -10.3, -0.25, -10.8, 0.3], [0.65, -10.3, 0.65, -10.8, 0.3]],
     zones: [{ kind: 'sand', poly: box(1.3, -1.4, 3.0, -2.9) }],
-    pipes: [{ in: [1.62, -4.0], out: [-0.8, -10.2], aim: Math.PI / 2, speed: 0.9, time: 1.6, r: 0.2 }],
+    pipes: [{ in: [1.62, -4.0], out: [2.6, -3.9], aim: -0.32, speed: 4.0, up: 7.25, time: 1.0, r: 0.2 }],
     movers: [{ kind: 'slide', look: 'boulder', z: -3.4, x0: 0, hw: 0.3, hd: 0.3, amp: 0.72, period: 4.5, phase: 0.3, high: 0.6 }],
     links: [[0, -7.4, 0, -9.3, 2.5]] },
 ];
@@ -201,7 +209,16 @@ export function prepare(H, i) {
   H.cos = Math.cos(H.yaw); H.sin = Math.sin(H.yaw);
   H.floor ??= -0.6;
   H.tee = [0, 0];
-  H.walls ||= []; H.blocks ||= []; H.bumpers ||= []; H.movers ||= []; H.links ||= []; H.pools ||= []; H.zones ||= []; H.pipes ||= [];
+  H.walls ||= []; H.blocks ||= []; H.bumpers ||= []; H.movers ||= []; H.links ||= []; H.pools ||= []; H.zones ||= []; H.pipes ||= []; H.loops ||= [];
+  // a loop bars its lane: its two feet — where the track goes up beyond the way in, and where it comes down
+  // before the way out, too low there for a ball to pass under — and a board from each to the kerb
+  for (const q of H.loops) {
+    if (q.hw) continue;
+    q.hw = Math.abs(q.out - q.at[0]) / 2; q.high ??= 0.4;
+    const [x, z] = q.at, d = FOOT * q.r;
+    H.blocks.push([x - q.hw, z - d, x + q.hw, z, q.high, 'loop'], [q.out - q.hw, z, q.out + q.hw, z + d, q.high, 'loop']);
+    H.walls.push([q.span[0], z, Math.min(x, q.out) - q.hw, z, q.high], [Math.max(x, q.out) + q.hw, z, q.span[1], z, q.high]);
+  }
   // (how far from its middle a mover can stop a ball, along the lane: a paddle of the wheel swings to and fro)
   for (const m of H.movers) m.band = m.hd + (m.kind === 'wheel' ? m.r * Math.sin(m.max) : 0);
   const walls = [];
@@ -217,9 +234,13 @@ export function prepare(H, i) {
   for (const [x0, z0, x1, z1, high] of H.blocks) { const bed = bedAt(H, (x0 + x1) / 2, (z0 + z1) / 2, 99) || H.beds[0]; wall(x0, z0, x1, z0, bed, high); wall(x1, z0, x1, z1, bed, high); wall(x1, z1, x0, z1, bed, high); wall(x0, z1, x0, z0, bed, high); }
   for (const [ax, az, bx, bz, high, base] of H.walls) wall(ax, az, bx, bz, H.beds.find((b) => b.isle) || H.beds[0], high, base);
   H.cushions = walls;
-  for (const z of H.zones) { z.n = z.poly.length; z.xs = Float64Array.from(z.poly, (q) => q[0]); z.zs = Float64Array.from(z.poly, (q) => q[1]); z.x0 = Math.min(...z.xs); z.x1 = Math.max(...z.xs); z.z0 = Math.min(...z.zs); z.z1 = Math.max(...z.zs); z.rub = RUB[z.kind] || 1; }
+  for (const z of H.zones) { z.n = z.poly.length; z.xs = Float64Array.from(z.poly, (q) => q[0]); z.zs = Float64Array.from(z.poly, (q) => q[1]); z.x0 = Math.min(...z.xs); z.x1 = Math.max(...z.xs); z.z0 = Math.min(...z.zs); z.z1 = Math.max(...z.zs); z.rub = RUB[z.kind] || 1; if (z.kind === 'boost') { z.fx = Math.sin(z.aim || 0); z.fz = -Math.cos(z.aim || 0); } }
+  H.boosts = H.zones.filter((z) => z.kind === 'boost');
   for (const q of H.pipes) { q.r ??= 0.22; q.time ??= 1.2; q.speed ??= 1.6; q.max ??= 4.5; q.steps = Math.round(q.time / STEP); }
   if (H.acid) H.acid = [...toLocal(H, GOLF.acid.x, GOLF.acid.z), GOLF.acid.r];
+  for (const q of H.loops) q.y = feltAt(H, q.at[0], q.at[1] + 0.3); // (the felt its foot stands on)
+  // (where a cannon lays the ball down — its shot is played once, here: the way to the cup goes by there)
+  for (const [i, q] of H.pipes.entries()) if (q.up) { const b = ballAt(H, q.out[0], q.out[1]); b.pipe = i; let n = 0, code = ROLLS; while (code === ROLLS && n++ < 3600) code = ballStep(H, b, 0, null); q.to = code === RESTS ? [b.x, b.z] : q.out; }
   return H;
 }
 
@@ -304,7 +325,7 @@ export function moverAt(m, tw, out = {}) {
 
 // ---- the ball
 /** A ball at rest at (x, z) of a hole. */
-export function ballAt(H, x, z, b = {}) { b.x = x; b.z = z; b.y = feltAt(H, x, z); b.vx = 0; b.vz = 0; b.vy = 0; b.air = false; b.lip = false; b.pipe = -1; b.wait = 0; return b; }
+export function ballAt(H, x, z, b = {}) { b.x = x; b.z = z; b.y = feltAt(H, x, z); b.vx = 0; b.vz = 0; b.vy = 0; b.air = false; b.lip = false; b.pipe = -1; b.wait = 0; b.loop = -1; b.turn = 0; b.w = 0; b.off = 0; b.lean = 0; b.sped = false; return b; }
 
 function collide(H, b, tw, ev) {
   // the cushions: the kerbs of the beds, the walls of the mill, the paws of the dog, the dog's bowl, the boards of the island
@@ -364,11 +385,23 @@ function settle(H, b) {
 }
 
 export const ROLLS = 0, RESTS = 1, HOLED = 2, ACID = 3, OUT = 4, WATER = 5;
+export const MUZZLE = 0.5; // m: how high over the felt the muzzle of a cannon is
+const CLEAR_OF = 0.13, FOOT = 0.8; // m: how far before the foot of a loop a ball is let go; how far along the lane a foot reaches, in radii (under it the track is too low for a ball to pass)
+/** How much of its way across a loop the track has gone at `turn` (rad round from the foot; 0 … 1): none in its feet, all of it over the top. */
+export const shiftOf = (turn) => smooth((turn - Math.asin(FOOT)) / (TAU - 2 * Math.asin(FOOT)));
+/** A ball leaves a loop: at its far foot (`on`: it has gone round) or back where it came in, with the speed it has left along the lane. */
+function leave(H, b, q, on, w, ev) {
+  b.x = (on ? q.out : q.at[0]) + b.off; b.z = q.at[1] + (on ? -CLEAR_OF : CLEAR_OF); b.y = q.y; b.vx = w * b.lean; b.vz = -w; b.vy = 0; b.loop = -1; b.turn = 0; b.w = 0;
+  if (ev) ev.push({ type: on ? 'looped' : 'unlooped', speed: Math.abs(w) });
+  return ROLLS;
+}
 /**
  * Advances a ball of hole `H` by one step of 1/120 s; `tw`: the second of the clock of the world at the end of
  * the step. Returns ROLLS, RESTS (it has stopped), HOLED, ACID, WATER or OUT (it is lost: in the acid, in the
  * water of a hole, or off the bed).
- * `events`: { type: 'bounce' (speed) | 'bump' | 'land' (speed) | 'lip' }.
+ * `events`: { type: 'bounce' (speed) | 'bump' | 'land' (speed) | 'lip' | 'pipe' | 'out' (n, fired: by a cannon) |
+ * 'loop' (it goes in: n, speed) | 'looped' (it has gone round: n, speed) | 'unlooped' (it rolled back out) |
+ * 'boost' (chevrons take hold of it: once a stroke) }.
  */
 export function ballStep(H, b, tw, ev) {
   const dt = STEP;
@@ -376,9 +409,27 @@ export function ballStep(H, b, tw, ev) {
     // in a pipe: it comes out at the other end, after a moment, the way the pipe points
     if (--b.wait > 0) return ROLLS;
     const q = H.pipes[b.pipe];
-    b.x = q.out[0]; b.z = q.out[1]; b.y = feltAt(H, b.x, b.z); b.vx = Math.sin(q.aim) * q.speed; b.vz = -Math.cos(q.aim) * q.speed; b.vy = 0; b.air = false;
-    if (ev) ev.push({ type: 'out', n: b.pipe });
+    // (a cannon throws it: it comes out of the muzzle flying)
+    b.x = q.out[0]; b.z = q.out[1]; b.y = feltAt(H, b.x, b.z) + (q.up ? MUZZLE : 0); b.vx = Math.sin(q.aim) * q.speed; b.vz = -Math.cos(q.aim) * q.speed; b.vy = q.up || 0; b.air = !!q.up;
+    if (ev) ev.push({ type: 'out', n: b.pipe, fired: !!q.up });
     b.pipe = -1;
+    return ROLLS;
+  }
+  if (b.loop >= 0) {
+    // on the track of a loop: what it climbs it pays in speed and gets back on the way down (as on any slope), and
+    // steel hardly rubs. Fast enough, it goes over the top and out at the far foot; else it stops on the way up
+    // and rolls back out where it came in. (The track holds the ball: it never drops off.) It keeps to its own
+    // line of the track — as far off its middle as it went in — and is let go at the angle to the lane it came at:
+    // a loop turns the ball over once and changes nothing else, so one aims through it.
+    const q = H.loops[b.loop], f = GOLF.friction * RUB.ice * dt, a = -GOLF.slope * Math.sin(b.turn);
+    if (Math.abs(b.w) < 0.04 && Math.abs(a) * dt <= f) {
+      // (no speed left where the rail is level: on the very top it tips over forwards; at a foot it is let go, at rest)
+      if (Math.cos(b.turn) < 0) b.w = 0.05; else return leave(H, b, q, b.turn > Math.PI, 0, ev);
+    } else { b.w += a * dt; b.w -= Math.sign(b.w) * Math.min(Math.abs(b.w), f); }
+    b.turn += (b.w * dt) / q.r;
+    if (b.turn >= TAU) return leave(H, b, q, true, b.w, ev);
+    if (b.turn <= 0) return leave(H, b, q, false, b.w, ev);
+    b.x = q.at[0] + b.off + (q.out - q.at[0]) * shiftOf(b.turn); b.z = q.at[1] - q.r * Math.sin(b.turn); b.y = q.y + q.r * (1 - Math.cos(b.turn));
     return ROLLS;
   }
   if (b.air) {
@@ -400,6 +451,8 @@ export function ballStep(H, b, tw, ev) {
   const bed = bedAt(H, b.x, b.z, b.y + 0.06), F = H.zones.length ? GOLF.friction * rubAt(H, b.x, b.z) : GOLF.friction;
   let ax = 0, az = 0;
   if (bed && bed.h) { const e = 0.01; ax = (-GOLF.slope * (bed.h(b.x + e, b.z) - bed.h(b.x - e, b.z))) / (2 * e); az = (-GOLF.slope * (bed.h(b.x, b.z + e) - bed.h(b.x, b.z - e))) / (2 * e); }
+  // chevrons speed a ball that rolls their way — and only that one: a ball that comes back over them, or stops on them, is left alone (it does not see-saw)
+  for (let i = 0; i < H.boosts.length; i++) { const q = H.boosts[i]; if (b.x >= q.x0 && b.x <= q.x1 && b.z >= q.z0 && b.z <= q.z1 && b.vx * q.fx + b.vz * q.fz > 0.3 && inPoly(q, b.x, b.z)) { ax += q.fx * q.push; az += q.fz * q.push; if (!b.sped) { b.sped = true; if (ev) ev.push({ type: 'boost', n: i }); } } }
   const sp = Math.hypot(b.vx, b.vz), pull = Math.hypot(ax, az);
   if (sp < 0.04) {
     if (pull <= F) { b.vx = 0; b.vz = 0; settle(H, b); return RESTS; }
@@ -411,6 +464,14 @@ export function ballStep(H, b, tw, ev) {
     const s2 = b.vx * b.vx + b.vz * b.vz; if (s2 > SPEED * SPEED) { const k = SPEED / Math.sqrt(s2); b.vx *= k; b.vz *= k; } // (down a long slope)
   }
   b.x += b.vx * dt; b.z += b.vz * dt;
+  // a loop takes a ball that rolls into its foot — down the hole at the way in, or back up it at the way out
+  for (let i = 0; i < H.loops.length; i++) {
+    const q = H.loops[i], dz = b.z - q.at[1], back = dz < 0;
+    if (Math.abs(dz - (back ? -0.05 : 0.05)) > 0.1 || Math.abs(b.x - (back ? q.out : q.at[0])) > q.hw - R || (back ? b.vz < 0.3 : b.vz > -0.3)) continue;
+    b.loop = i; b.turn = back ? TAU : 0; b.w = -b.vz; b.off = b.x - (back ? q.out : q.at[0]); b.lean = -b.vx / b.vz; b.vx = 0; b.vz = 0; b.vy = 0;
+    if (ev) ev.push({ type: 'loop', n: i, speed: Math.abs(b.w), back });
+    return ROLLS;
+  }
   collide(H, b, tw, ev);
   if (!bedAt(H, b.x, b.z, b.y + RISE)) { b.air = true; return ROLLS; } // (off an edge without a kerb)
   const fall = b.y + b.vy * dt - 0.5 * G * dt * dt;
@@ -463,7 +524,7 @@ function mapOf(H) {
   const node = (x, z) => nearest(M, x, z);
   // from the cup outwards (the links are taken backwards: they lead to the cup, not from it)
   const from = new Map();
-  for (const [ax, az, bx, bz, cost] of [...H.links, ...H.pipes.map((q) => [...q.in, ...q.out, 0.6])]) { const a = node(ax, az), b = node(bx, bz); if (a >= 0 && b >= 0) (from.get(b) || from.set(b, []).get(b)).push([a, cost]); }
+  for (const [ax, az, bx, bz, cost] of [...H.links, ...H.pipes.map((q) => [...q.in, ...(q.to || q.out), 0.6]), ...H.loops.map((q) => [q.at[0], q.at[1] + 0.3, q.out, q.at[1] - 0.3, 1.5])]) { const a = node(ax, az), b = node(bx, bz); if (a >= 0 && b >= 0) (from.get(b) || from.set(b, []).get(b)).push([a, cost]); }
   const heap = [], put = (d, n) => { heap.push([d, n]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
   const take = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[k][0] <= heap[c][0]) break; [heap[k], heap[c]] = [heap[c], heap[k]]; k = c; } } return top; };
   const c0 = node(H.cup[0], H.cup[1]);
@@ -580,6 +641,8 @@ export function sightLine(H, x, z, aim, far, out) {
     const t = along - Math.sqrt(rr - off2);
     if (t > 1e-6 && t < best) { best = t; nx = (x + dx * t - m[0]) / (m[2] + R); nz = (z + dz * t - m[1]) / (m[2] + R); }
   }
+  // (the foot of a loop: the ball goes in there — nothing sends it back)
+  for (const q of H.loops) { const t = dz < -1e-9 ? (q.at[1] + R + 0.02 - z) / dz : -1; if (t > 1e-6 && t < best && Math.abs(x + dx * t - q.at[0]) < q.hw - R) { best = t; nx = 0; nz = 0; } }
   // (the end of the felt, where no kerb stops the ball)
   for (let t = 0.1; t < best; t += 0.1) if (!bedAt(H, x + dx * t, z + dz * t, 99) || wet(H, x + dx * t, z + dz * t)) { best = t; nx = 0; nz = 0; break; }
   if (out) { out[0] = x + dx * best; out[1] = z + dz * best; const vn = dx * nx + dz * nz; out[2] = nx || nz ? dx - 2 * vn * nx : 0; out[3] = nx || nz ? dz - 2 * vn * nz : 0; }
@@ -665,14 +728,14 @@ function sub(st, input, events) {
     if (st.want && st.since >= 0.25) {
       const p = gaugeOf(st.gauge), v = speedOf(p, st.far);
       st.power = p; st.from[0] = b.x; st.from[1] = b.z;
-      b.vx = Math.sin(st.aim) * v; b.vz = -Math.cos(st.aim) * v; b.vy = 0; b.lip = false;
+      b.vx = Math.sin(st.aim) * v; b.vz = -Math.cos(st.aim) * v; b.vy = 0; b.lip = false; b.sped = false;
       st.strokes[st.hole]++; st.total++; st.phase = 'roll';
       if (events) events.push({ type: 'hit', power: p, speed: v });
     }
   } else if (st.phase === 'roll') {
     const code = ballStep(H, b, st.t0 + st.clock, events);
     if (code === RESTS) { if (events) events.push({ type: 'rest' }); if (st.strokes[st.hole] >= GOLF.most) pickUp(st, events); else aimAgain(st); }
-    else if (code === HOLED) { st.phase = 'holed'; st.wait = GOLF.wait.holed; st.holed[st.hole] = true; st.time = st.clock; if (events) events.push({ type: 'holed', hole: st.hole, strokes: st.strokes[st.hole], par: H.par }); }
+    else if (code === HOLED) { st.phase = 'holed'; st.wait = st.strokes[st.hole] === 1 ? GOLF.wait.ace : GOLF.wait.holed; st.holed[st.hole] = true; st.time = st.clock; if (events) events.push({ type: 'holed', hole: st.hole, strokes: st.strokes[st.hole], par: H.par }); }
     else if (code === ACID || code === OUT || code === WATER) {
       // lost: one stroke more (never more than seven), and back where it was hit from
       if (st.strokes[st.hole] < GOLF.most) { st.strokes[st.hole]++; st.total++; }

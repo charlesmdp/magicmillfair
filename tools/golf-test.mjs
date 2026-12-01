@@ -4,8 +4,11 @@
 // friction says — sooner in sand, later on ice —, bounces off a cushion, is taken by the cup when slow and not when
 // fast, rolls back down a flight of stairs too high for it, flies off a ramp, is carried by a pipe, comes down a
 // level and not back up, is lost in the water, between two floating stones, in the acid or off the bed with a
-// stroke more; what moves is the same for everybody; at every tee the aim is the tee's own axis and no putt along
-// it, at any strength, holes the ball. Three players that play by themselves: a perfect one (every hole can be
+// stroke more; the loop of the first hole takes a ball round when it is fast enough and gives it back when it is
+// not, and lets it go as it came; chevrons speed a ball that rolls their way and no other; the cannon of the ninth
+// fires the ball onto the island; what moves is the same for everybody; at every tee the aim is the tee's own axis
+// and no putt along it, at any strength, holes the ball — but the first hole can be holed in one, by an aim a
+// little off it and the right strength. Three players that play by themselves: a perfect one (every hole can be
 // finished, and the fewest strokes there can be), one with a person's hand (what a round is worth: near par) and
 // a clumsy one (well over par, but it finishes); so many strokes and on; the same round at any frame rate; the
 // score and its line of the board.
@@ -81,10 +84,11 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   const back = HOLES.every((H) => { const w = toWorld(H, 3.1, -4.4), l = toLocal(H, w[0], w[1]); return Math.hypot(l[0] - 3.1, l[1] + 4.4) < 1e-9; });
   check('the frame of a hole: world and local are the one the other', back);
   check('every tee is on its felt, every cup too, and one can get from one to the other by the felt', HOLES.every((H) => feltAt(H, 0, 0) > -Infinity && feltAt(H, H.cup[0], H.cup[1]) > -Infinity && farFrom(H, 0, 0) < 60), HOLES.map((H) => farFrom(H, 0, 0).toFixed(1)).join(' '));
-  check('par 3 to 5 a hole, the last two no lower than the first two', HOLES.every((H) => H.par >= 3 && H.par <= 5) && HOLES[7].par + HOLES[8].par >= HOLES[0].par + HOLES[1].par, `${HOLES.map((H) => H.par).join('')}: par ${HOLES.reduce((a, H) => a + H.par, 0)}`);
-  const kinds = { 'more than one level': (H) => H.beds.some((b) => b.y) || H.beds.some((b) => b.h), 'a wall with a door': (H) => H.walls.some((w) => w[4] >= 0.3 && w[5] !== -0.5), 'buttons that kick': (H) => H.bumpers.length > 0, sand: (H) => H.zones.some((z) => z.kind === 'sand'), 'ice or steel': (H) => H.zones.some((z) => z.kind === 'ice'), water: (H) => H.pools.length > 0, acid: (H) => !!H.acid, 'a pipe': (H) => H.pipes.length > 0, 'something that moves': (H) => H.movers.length > 0, 'a jump or a hop': (H) => H.links.length > 0, 'an edge with no kerb': (H) => H.beds.some((b) => b.air.length > 0) };
+  check('par 3 to 5 a hole — 2 on the first, the one that can be holed in one —, the last two no lower than the first two', HOLES.every((H, i) => H.par >= (i ? 3 : 2) && H.par <= 5) && HOLES[0].par === 2 && HOLES[7].par + HOLES[8].par >= HOLES[0].par + HOLES[1].par, `${HOLES.map((H) => H.par).join('')}: par ${HOLES.reduce((a, H) => a + H.par, 0)}`);
+  const kinds = { 'more than one level': (H) => H.beds.some((b) => b.y) || H.beds.some((b) => b.h), 'a wall with a door': (H) => H.walls.some((w) => w[4] >= 0.3 && w[5] !== -0.5), 'buttons that kick': (H) => H.bumpers.length > 0, sand: (H) => H.zones.some((z) => z.kind === 'sand'), 'ice or steel': (H) => H.zones.some((z) => z.kind === 'ice'), water: (H) => H.pools.length > 0, acid: (H) => !!H.acid, 'a pipe': (H) => H.pipes.length > 0, 'something that moves': (H) => H.movers.length > 0, 'a jump or a hop': (H) => H.links.length > 0, 'an edge with no kerb': (H) => H.beds.some((b) => b.air.length > 0), 'a loop': (H) => H.loops.length > 0, 'chevrons that speed': (H) => H.zones.some((z) => z.kind === 'boost'), 'a cannon': (H) => H.pipes.some((q) => q.up) };
+  const ONCE = ['ice or steel', 'buttons that kick', 'a loop', 'chevrons that speed', 'a cannon'];
   const count = Object.entries(kinds).map(([k, f]) => `${k}: ${HOLES.filter(f).map((H) => H.n + 1).join('')}`);
-  check('what the holes are made of: levels, sand, ice, water, acid, pipes, things that move, jumps, edges with no kerb — each on two holes at least (ice and the buttons on one), and every hole has three kinds or more', Object.entries(kinds).every(([k, f]) => HOLES.filter(f).length >= (k === 'ice or steel' || k === 'buttons that kick' ? 1 : 2)) && HOLES.every((H) => Object.values(kinds).filter((f) => f(H)).length >= 3), count.join(' · '));
+  check('what the holes are made of: levels, sand, ice, water, acid, pipes, things that move, jumps, edges with no kerb — each on two holes at least (ice, the buttons, the loop, the chevrons and the cannon on one), and every hole has three kinds or more', Object.entries(kinds).every(([k, f]) => HOLES.filter(f).length >= (ONCE.includes(k) ? 1 : 2)) && HOLES.every((H) => Object.values(kinds).filter((f) => f(H)).length >= 3), count.join(' · '));
 }
 {
   // ---- the ball
@@ -127,8 +131,8 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   const hops = Array.from({ length: 50 }, (_, k) => hop(0.05 + k * 0.01));
   check('the floating stones: too soft and the ball drops into the gap, firm enough and it hops onto the next stone, where the kerb behind stops it', hops.includes('lost') && hops.includes('stone') && hops.indexOf('lost') < hops.indexOf('stone') && hops.filter((h) => h === 'stone').length > 12, `lost at ${hops.filter((h) => h === 'lost').length} strengths of 50, on the stone at ${hops.filter((h) => h === 'stone').length}, from ${(0.05 + hops.indexOf('stone') * 0.01).toFixed(2)}`);
   // a pipe: in at one end, out at the other after a moment, the way it points
-  const pipes = HOLES.flatMap((H2) => H2.pipes.map((q) => { const r = roll(H2, q.in[0], q.in[1] + q.r + 0.12, 0, -0.9, 0, 2400), out = r.ev.findIndex((e) => e.type === 'out'), fromOut = Math.hypot(r.b.x - q.out[0], r.b.z - q.out[1]), along = (r.b.x - q.out[0]) * Math.sin(q.aim) - (r.b.z - q.out[1]) * Math.cos(q.aim); return { n: H2.n + 1, ok: r.ev.some((e) => e.type === 'pipe') && out >= 0 && r.code === RESTS && fromOut < 1.2 && along > 0.1 && r.n * STEP > q.time, d: fromOut, t: r.n * STEP }; }));
-  check('a pipe carries the ball: it rolls into the mouth, is gone a moment, and comes out at the other end rolling the way the pipe points', pipes.length >= 2 && pipes.every((q) => q.ok), pipes.map((q) => `hole ${q.n}: out and ${q.d.toFixed(2)} m on, ${q.t.toFixed(1)} s`).join(' · '));
+  const pipes = HOLES.flatMap((H2) => H2.pipes.filter((q) => !q.up).map((q) => { const r = roll(H2, q.in[0], q.in[1] + q.r + 0.12, 0, -0.9, 0, 2400), out = r.ev.findIndex((e) => e.type === 'out'), fromOut = Math.hypot(r.b.x - q.out[0], r.b.z - q.out[1]), along = (r.b.x - q.out[0]) * Math.sin(q.aim) - (r.b.z - q.out[1]) * Math.cos(q.aim); return { n: H2.n + 1, ok: r.ev.some((e) => e.type === 'pipe') && out >= 0 && r.code === RESTS && fromOut < 1.2 && along > 0.1 && r.n * STEP > q.time, d: fromOut, t: r.n * STEP }; }));
+  check('a pipe carries the ball: it rolls into the mouth, is gone a moment, and comes out at the other end rolling the way the pipe points', pipes.length >= 1 && pipes.every((q) => q.ok), pipes.map((q) => `hole ${q.n}: out and ${q.d.toFixed(2)} m on, ${q.t.toFixed(1)} s`).join(' · '));
   const fastIn = (() => { const H2 = HOLES[5], q = H2.pipes[0], r = roll(H2, q.in[0], q.in[1] + 0.6, 0, -6, 0, 60); return r.ev.some((e) => e.type === 'pipe'); })();
   check('but a ball that crosses the mouth at full speed goes over it', !fastIn);
   // levels: the pier and the boardwalk below it
@@ -138,6 +142,45 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   check('and the way to the cup knows it: from the boardwalk it is the way round, by the ramp at its end — longer than from the deck above', dist7[0] > dist7[1] + 0.4 && dist7[0] < 60, `${dist7[0].toFixed(1)} m from the boardwalk, ${dist7[1].toFixed(1)} m from the deck beside it`);
   const wall3 = [farFrom(h3, -0.2, -8.15), farFrom(h3, -0.2, -8.45)];
   check('nor does it go through a wall: just before a balustrade the cup is further than just behind it, by the door', wall3[0] > wall3[1] + 1, `${wall3[0].toFixed(1)} m before, ${wall3[1].toFixed(1)} m behind`);
+}
+{
+  // ---- the loop of the first hole, its chevrons, the cannon of the ninth
+  const h1 = HOLES[0], L = h1.loops[0], zin = L.at[1] + 0.6, bare = Math.sqrt(4 * G.slope * L.r), TAU = Math.PI * 2;
+  // (from just before its foot, down the lane at every speed: back out, or round)
+  const rides = []; for (let v0 = 3.0; v0 <= 6.21; v0 += 0.1) { const r = roll(h1, 0, zin, 0, -v0, 0, 2400), on = r.ev.find((e) => e.type === 'looped'), off = r.ev.find((e) => e.type === 'unlooped'); rides.push({ c: on ? 'O' : off ? 'b' : '-', r, went: r.ev.find((e) => e.type === 'loop')?.speed ?? 0, came: (on || off)?.speed ?? 0 }); }
+  const first = rides.find((x) => x.c === 'O'), backs = rides.filter((x) => x.c === 'b'), k1 = rides.indexOf(first);
+  check('the loop: too slow and the ball climbs part of it and rolls back out; fast enough and it goes over the top and on — the speed it takes is what the height of the loop says (√(4·slope·r)), and a little more for the rub of the steel', backs.length > 5 && k1 > 5 && rides.slice(0, k1).every((x) => x.c === 'b') && rides.slice(k1).every((x) => x.c === 'O') && first.went > bare && first.went < bare * 1.12, `${rides.map((x) => x.c).join('')} — round from ${first?.went.toFixed(2)} m/s at its foot (${bare.toFixed(2)} without rub)`);
+  check('… a ball that rolls back is given back on the tee side, no faster than it went in, and comes to rest there (it is never lost, nor stuck in the loop); one that goes round has been up twice the radius, and comes out a little slower than it went in', backs.every((x) => x.r.code === RESTS && x.r.b.z > L.at[1] && x.came <= x.went && x.r.top < 2 * L.r) && rides.slice(k1).every((x) => (x.r.code === RESTS || x.r.code === HOLED) && Math.abs(x.r.top - 2 * L.r) < 0.02 && x.came < x.went && x.came > x.went * 0.85), `back: ${backs.at(-1).went.toFixed(2)} m/s in, ${backs.at(-1).came.toFixed(2)} out, up ${backs.at(-1).r.top.toFixed(2)} m of ${(2 * L.r).toFixed(2)}; round: ${first.went.toFixed(2)} in, ${first.came.toFixed(2)} out`);
+  // (off the middle of the track and at an angle: it is let go as it came)
+  const b = ballAt(h1, 0.1, zin); b.vx = 0.2; b.vz = -5.4;
+  let inX = null, lean = 0, turned = 0, high = 0;
+  for (let k = 0; k < 1200; k++) { const was = b.loop, x = b.x, l = -b.vx / b.vz; ballStep(h1, b, 0, null); if (was < 0 && b.loop >= 0) { inX = x; lean = l; } if (b.loop >= 0) { turned = Math.max(turned, b.turn); high = Math.max(high, b.y); } if (was >= 0 && b.loop < 0) break; }
+  check('it rides the whole loop, once round, and is let go as it came: as far off the middle of the track, at the same angle to the lane (one aims through a loop)', inX !== null && b.loop < 0 && turned > TAU * 0.98 && Math.abs(high - 2 * L.r) < 0.02 && Math.abs(b.x - L.out - (inX - L.at[0])) < 0.02 && Math.abs(-b.vx / b.vz - lean) < 1e-9 && lean > 0.03 && b.vz < -3 && b.z < L.at[1], `in ${(inX - L.at[0]).toFixed(3)} m off the middle, leaning ${lean.toFixed(3)}; out ${(b.x - L.out).toFixed(3)} m off, leaning ${(-b.vx / b.vz).toFixed(3)}`);
+  const rev = roll(h1, L.out, L.at[1] - 0.6, 0, 5.6, 0, 2400), revIn = rev.ev.find((e) => e.type === 'loop');
+  check('and it works both ways: a ball that comes back up the lane into the way out goes round the other way and out at the way in', revIn?.back === true && rev.ev.some((e) => e.type === 'unlooped') && rev.b.z > L.at[1] && rev.code === RESTS, `ends at z ${rev.b.z.toFixed(2)} (the loop at ${L.at[1]})`);
+  let sneaked = 0, tried = 0;
+  for (let a = -0.6; a <= 0.6001; a += 0.04) for (const p of [0.45, 0.7, 1]) { const st = onHole(0), e = putt(st, a, p); tried++; if (st.ball.z < L.at[1] && !st.holed[0] && !e.some((x) => x.type === 'looped')) sneaked++; }
+  check('nothing gets past the loop but through it: its feet and the boards beside them bar the lane from kerb to kerb', sneaked === 0, `${tried} putts from the tee, ${sneaked} beyond the loop without riding it`);
+  // the chevrons
+  const Z = h1.zones.find((z) => z.kind === 'boost'), len = Z.z1 - Z.z0, speedAt = (z0, vz, zEnd) => { const q = ballAt(h1, 0, z0); q.vz = vz; for (let k = 0; k < 600 && (vz < 0 ? q.z > zEnd : q.z < zEnd); k++) if (ballStep(h1, q, 0, null) !== ROLLS) return 0; return Math.abs(q.vz); };
+  const with3 = speedAt(Z.z1 + 0.2, -3, Z.z0), want3 = Math.sqrt(9 + 2 * (Z.push - G.friction) * len - 2 * G.friction * 0.2), against = speedAt(Z.z0 - 0.2, 3, Z.z1), plain = Math.sqrt(9 - 2 * G.friction * (len + 0.2));
+  const still = (() => { const q = ballAt(h1, 0, (Z.z0 + Z.z1) / 2); return ballStep(h1, q, 0, null) === RESTS && q.z === (Z.z0 + Z.z1) / 2; })();
+  check('the chevrons speed a ball that rolls their way (as much as their push over their length says), and leave alone one that comes back over them or lies on them: nothing see-saws', Math.abs(with3 - want3) < 0.08 && with3 > 3.5 && Math.abs(against - plain) < 0.06 && still, `their way: 3.00 → ${with3.toFixed(2)} m/s (${want3.toFixed(2)}); against them: 3.00 → ${against.toFixed(2)} (${plain.toFixed(2)}, the felt alone); at rest on them: ${still ? 'stays' : 'MOVES'}`);
+  // from the tee: what the strength of the stroke does
+  const tee = []; for (let p = 0; p <= 1.0001; p += 0.01) { const st = onHole(0), e = putt(st, 0, p); tee.push(e.some((x) => x.type === 'looped') ? 'O' : e.some((x) => x.type === 'unlooped') ? 'b' : '-'); }
+  const least = tee.indexOf('O') / 100;
+  check('from the first tee, straight down the lane: a soft putt comes back out of the loop, a firm one goes round — from about half the gauge on, not only at its hardest', tee.filter((c) => c === 'b').length > 20 && least >= 0.4 && least <= 0.65 && tee.slice(tee.indexOf('O')).every((c) => c === 'O'), `${tee.join('')} — round from ${least.toFixed(2)}`);
+  const aces = []; for (let a = 0.01; a <= 0.1001; a += 0.01) for (let p = 0.5; p <= 0.9001; p += 0.02) { const st = onHole(0); putt(st, a, p); if (st.holed[0] && st.strokes[0] === 1) aces.push([a, p]); }
+  const mid = aces[aces.length >> 1] || [0.05, 0.66], one = onHole(0), e1 = putt(one, mid[0], mid[1]), waits = one.wait;
+  wait(one, G.wait.ace - 0.3); const still1 = one.hole === 0; wait(one, 0.5);
+  check('the first hole can be holed in one: an aim a little to the right of the lane (so that the loop lets the ball go at the cup) and a firm stroke — over a few degrees and a tenth of the gauge or so, neither a gift nor luck alone', aces.length >= 12 && aces.length <= 90 && aces.some(([a]) => a >= 0.03 && a <= 0.07), `${aces.length} of 210 putts (aims 0.01 … 0.10 rad, strengths 0.50 … 0.90), e.g. aim ${mid[0].toFixed(2)} at ${mid[1].toFixed(2)}`);
+  check(`… and it is looked at: ${G.wait.ace} s before the next tee, not the ${G.wait.holed} s of any other hole`, e1.some((x) => x.type === 'holed' && x.strokes === 1) && waits === G.wait.ace && G.wait.ace > G.wait.holed && still1 && one.hole === 1, `${waits} s`);
+  // the cannon
+  const h9 = HOLES[8], q9 = h9.pipes[0], isle9 = h9.beds.find((bed) => bed.isle), fire = () => roll(h9, q9.in[0], q9.in[1] + q9.r + 0.12, 0, -0.9, 0, 3600);
+  const shot = fire(), set = [q9.aim, q9.speed, q9.up]; let sure = 0;
+  for (const da of [-0.01, 0, 0.01]) for (const ds of [-0.05, 0, 0.05]) for (const du of [-0.1, 0, 0.1]) { q9.aim = set[0] + da; q9.speed = set[1] + ds; q9.up = set[2] + du; const r = fire(); if (r.code === RESTS && Math.abs(r.b.y - isle9.y) < 0.05) sure++; }
+  [q9.aim, q9.speed, q9.up] = set;
+  check('the cannon of the ninth: the pipe of the sandy pocket swallows the ball and fires it high over the acid — it comes down on the island and stays there, a putt or two from the cup; and so it does with the cannon set a little differently (it is not a matter of luck)', shot.ev.some((e) => e.type === 'pipe') && shot.ev.some((e) => e.type === 'out' && e.fired) && shot.top > 2.5 && shot.code === RESTS && Math.abs(shot.b.y - isle9.y) < 0.05 && farFrom(h9, shot.b.x, shot.b.z) < 2.5 && sure === 27, `up to ${shot.top.toFixed(1)} m, down at (${shot.b.x.toFixed(2)}, ${shot.b.z.toFixed(2)}), ${farFrom(h9, shot.b.x, shot.b.z).toFixed(1)} m from the cup by the felt, ${(shot.n * STEP).toFixed(1)} s; ${sure} of 27 settings round it stay on the island`);
 }
 {
   // ---- the acid, and off the bed
@@ -196,8 +239,8 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
     rows.push({ n: i + 1, got });
   }
   const fewest = rows.map((r) => Math.min(...r.got));
-  check('the perfect player holes every hole, whenever it begins, never over par — and never in one', rows.every((r, i) => r.got.every((s) => s <= HOLES[i].par && s >= 2)), rows.map((r) => `${r.n}:${[...new Set(r.got)].join('/')}`).join(' '));
-  check('the fewest strokes there can be (what it found): two a hole or more, well under par as a whole — bank shots and exact strengths no hand has', fewest.reduce((a, c) => a + c, 0) <= PAR - 5, `${fewest.join(' ')} = ${fewest.reduce((a, c) => a + c, 0)} of par ${PAR}`);
+  check('the perfect player holes every hole, whenever it begins, never over par — in one on the first (through its loop), and on no other', rows.every((r, i) => r.got.every((s) => s <= HOLES[i].par && s >= (i ? 2 : 1))) && rows[0].got.every((s) => s === 1), rows.map((r) => `${r.n}:${[...new Set(r.got)].join('/')}`).join(' '));
+  check('the fewest strokes there can be (what it found): one on the first, two a hole or more on the others, well under par as a whole — bank shots and exact strengths no hand has', fewest[0] === 1 && fewest.slice(1).every((n) => n >= 2) && fewest.reduce((a, c) => a + c, 0) <= PAR - 5, `${fewest.join(' ')} = ${fewest.reduce((a, c) => a + c, 0)} of par ${PAR}`);
   const t0 = Date.now(), runs = [0, 3].map((t) => botRound(t, 0));
   check('a round of the perfect one: all nine holed, under par, in under four minutes of play', runs.every((r) => r.over && r.holed.every(Boolean) && r.total < PAR && r.time < 240 && r.time > 40), runs.map((r) => `${r.total} strokes ${r.time.toFixed(0)} s`).join(' · '));
   // ---- the one with a person's hand: what a round is worth
@@ -206,7 +249,8 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   check(`a person's hand (the aim ${(HANDS[1].aim * 57.3).toFixed(1)}° off or so, the strength ${HANDS[1].power * 100} hundredths of the gauge, drawn from a seed): twelve rounds, each finished`, hand.every((r) => r.over && r.time < 600) && mean(hand.map((r) => r.holed.filter(Boolean).length)) > 8.5, `${sorted(tot).join(' ')} strokes; ${mean(hand.map((r) => r.time)).toFixed(0)} s a round`);
   check(`… near par (${PAR}), not far under: their mean within three strokes of it, the middle one not under by more than two, ten of the twelve within five strokes of it (a lucky round happens)`, Math.abs(mean(tot) - PAR) <= 3 && sorted(tot)[6] >= PAR - 2 && tot.filter((t) => Math.abs(t - PAR) <= 5).length >= 10, `mean ${mean(tot).toFixed(1)}, least ${sorted(tot)[0]}, middle ${sorted(tot)[6]}, most ${sorted(tot)[11]}`);
   check('… hole by hole: its mean within a stroke of the par of each, three to five strokes on most', perHole.every((m, i) => Math.abs(m - HOLES[i].par) <= 1) && perHole.filter((m) => m >= 2.75 && m <= 5).length >= 6, perHole.map((m, i) => `${i + 1}:${m.toFixed(1)}/${HOLES[i].par}`).join(' '));
-  check('… and it never holes in one, and seldom in two', hand.every((r) => r.strokes.every((s) => s >= 2)) && mean(hand.map((r) => r.strokes.filter((s) => s === 2).length)) < 4, `${mean(hand.map((r) => r.strokes.filter((s) => s === 2).length)).toFixed(1)} holes in two a round`);
+  const ones = hand.filter((r) => r.strokes[0] === 1).length, twos = mean(hand.map((r) => r.strokes.slice(1).filter((n) => n === 2).length));
+  check('… and it holes in one on the first only — in some rounds, not in all —, and seldom in two on the others', hand.every((r) => r.strokes.slice(1).every((n) => n >= 2)) && ones >= 1 && ones <= 10 && twos < 4, `the first in one in ${ones} rounds of 12; ${twos.toFixed(1)} of the other eight in two a round`);
   // ---- the clumsy one
   const clumsy = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => botRound(s * 11.3, s, 900, null, 2)), ctot = clumsy.map((r) => r.total);
   check(`a clumsy one never needs more than ${G.most} strokes on a hole (it picks up), and its round ends`, clumsy.every((r) => r.over && r.strokes.every((s) => s >= 1 && s <= G.most) && r.time < 800), clumsy.map((r) => `${r.total} (${r.strokes.join('')})`).join(' · '));
@@ -239,8 +283,8 @@ const putt = (st, aim, p, ev = []) => { st.aim = aim; st.gauge = p; st.since = 1
   check('a score is written "31 strokes (2:07)"', formatScore(31127) === '31 strokes (2:07)' && formatScore(9005) === '9 strokes (0:05)' && formatScore(81999) === '81 strokes (16:39)', formatScore(31127));
   const st = botRound(0, 0), fromRound = st.score;
   check('the score of a round is what its strokes and its time say, and lies on the board', fromRound === scoreOf(st.total, st.time) && fromRound >= BOARD.min && fromRound <= BOARD.max, `${fromRound} = ${formatScore(fromRound)}`);
-  const line = { order: 'asc', min: HOLES.length * 2 * 1000, max: HOLES.length * G.most * 1000 + 999 };
-  check(`the board of scores in rules.js is the one these rounds give: two strokes a hole at least (no stroke plays a hole in one go), ${G.most} strokes on all nine at most, the fewer the better`, BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.min <= fromRound && fromRound < BOARD.max, JSON.stringify(BOARD));
+  const line = { order: 'asc', min: (HOLES.length * 2 - 1) * 1000, max: HOLES.length * G.most * 1000 + 999 };
+  check(`the board of scores in rules.js is the one these rounds give: one stroke on the first hole at least and two on each of the others (no stroke plays one of them in one go), ${G.most} strokes on all nine at most, the fewer the better`, BOARD.order === line.order && BOARD.min === line.min && BOARD.max === line.max && BOARD.min <= fromRound && fromRound < BOARD.max, JSON.stringify(BOARD));
   { const S = SERVER.golf || {}; check('the server keeps its board by the same line (server/scores.js), behind its switch', S.order === BOARD.order && S.min === BOARD.min && S.max === BOARD.max && S.release === 'golf' && S.unit === 'strokes', JSON.stringify(S)); }
   console.log(`      for the board of scores (server/scores.js): golf: { order: '${line.order}', min: ${line.min}, max: ${line.max}, unit: 'strokes' }`);
 }

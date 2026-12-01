@@ -86,10 +86,11 @@ export const BOARDS = {
   flip: { order: 'asc', min: 67_000, fast: 67_800, max: 600_000, length: 84_000, added: 600_000, release: 'flip' },
   spiral: { order: 'asc', min: 144_000, fast: 161_000, max: 900_000, release: 'spiral' }, // Spiral of Death: from the first step to the bell (the fastest finish there can be: 144.9 s; its bot: 161 to 164 s)
   cars: { order: 'asc', min: 16_000, fast: 34_800, max: 180_000, release: 'cars' }, // Karting Simulator: three laps of the table (its least: the shortest way at the speed cap; its bot: 34.8 s)
-  // Balthazar Golf: nine holes, two strokes a hole at the least (no stroke plays a hole in one go) and nine at most;
-  // its seconds (`length`) no fewer than its rules wait — 0.9 s on each tee, 1.5 s after each hole but the last, a
-  // quarter of a second of aim before each stroke: 24 s. Its perfect player went round in 20 strokes and 81 s
-  golf: { order: 'asc', min: 18_000, fast: 20_081, max: 81_999, length: 24_000, unit: 'strokes', release: 'golf' },
+  // Balthazar Golf: nine holes, one stroke on the first at the least (through its loop), two on each of the other
+  // eight (no stroke plays one of them in one go) and nine at most; its seconds (`length`) no fewer than its rules
+  // wait — 0.9 s on each tee, 1.5 s after each hole but the last, a quarter of a second of aim before each stroke:
+  // 24 s. Its perfect player went round in 19 strokes and 84 s
+  golf: { order: 'asc', min: 17_000, fast: 19_084, max: 81_999, length: 24_000, unit: 'strokes', release: 'golf' },
   // …and six more (lab/NEWGAMES.md), each behind its own switch: times, the less the better. (Until a game is built
   // the figures only hold its place; its checks print the true ones.)
   ages: { order: 'asc', min: 95_000, fast: 127_000, max: 900_000, release: 'ages' }, // War Through the Ages: the time of the victory — its player wins in 2:07 at best, nothing found wins in under two minutes, and a war is called off after fifteen

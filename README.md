@@ -1814,8 +1814,8 @@ what is done is to make cheating pointless or tedious — and the checks that co
   asked for it. Posting a made-up score therefore takes as long as playing, and cannot be hurried;
 - what is believed is bounded per game (`BOARDS` in `server/scores.js`): what the rules of each game prove
   nobody can beat, or three quarters of the best its bots ever did — nobody climbs in under 112 seconds, and a
-  round of golf takes two strokes a hole at the least. **Better than any of the game's own bots** (`fast`: a
-  climb under 150 s, a race under 54 s…), a score is kept apart like one the referee did not believe — its
+  round of golf takes seventeen strokes at the least (one on the first hole, through its loop, two on each of
+  the others). **Better than any of the game's own bots** (`fast`: a climb under 150 s, a race under 54 s…), a score is kept apart like one the referee did not believe — its
   author sees it, nobody else — and waits in the back office, *faster than any bot*, for the owner to take or
   let go. Still Humming is held to the pace of its finds: never quicker than half its bot's fastest pace,
   and, quicker than its bot over its whole route — or more found since the last score than the time since
@@ -2025,7 +2025,7 @@ second (those have a gate one asks to play under, and are plugged in by `src/ext
 | `flip` | **Mostly Up & Down**: one runs by oneself in a machine of travelling girders, and one key turns gravity over | in the sea along the south side of the pier | the machine's time, 3 s more for each fall, a quarter of a second less for each spark |
 | `spiral` | **Spiral of Death**: a track wound round a tower, nineteen turns of obstacles up to its bell — a landing every 23 m up is a save: a fall puts one back on the last one reached | a tower in the south of the bay; its gate on a little beach at its foot, which one swims out to | a time, falls and all |
 | `cars` | **Karting Simulator**: radio-controlled cars on a table — three laps against three others that stay in the fight (ahead of one they ease off, behind they push), followed from behind one's own car (the mouse wheel: the whole table from above); while nobody plays, the table runs races by itself | the meadow south of the acid pond | a time |
-| `golf` | **Balthazar Golf**: nine holes of crazy golf, each the valley in miniature | round the acid pond | its strokes, then the seconds of the round |
+| `golf` | **Balthazar Golf**: nine holes of crazy golf, each the valley in miniature — a loop to ride on the first (a hole in one is possible there), a cannon on the last | round the acid pond | its strokes, then the seconds of the round |
 
 With a switch off nothing of its game is loaded, built or drawn: the fair is the fair as it was. Switched on,
 a game is built at once on every screen, its board of scores exists from that moment (`BOARDS` in
