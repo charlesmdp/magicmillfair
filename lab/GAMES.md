@@ -342,14 +342,28 @@ playing.
 
 ### Karting Simulator (`cars`)
 
-*Reworked after its owner drove it ("the up arrow should make it go forward; drift, brighter colours, fire").*
+*Reworked after its owner drove it ("the up arrow should make it go forward; drift, brighter colours, fire") —
+and again when he found that it did not make one want to play: the table now runs races by itself, the rivals
+stay in the fight, and the camera follows one's car.*
 
 A table stands in the meadow south of the acid pond ((-243.5, -55.8), 27 × 15.6 m), and on it a circuit of
-some eighty metres for radio-controlled cars, **seen from straight above** by a camera that does not move: a
+some eighty metres for radio-controlled cars: a
 toy track in bright colours — a striped green infield, kerbs and tyre walls of six colours, bunting round the
 table, a pad that glows, a patch of sand, a ramp under a hoop of fire, a patch of oil. One asks to play under an
 arch at (-243.5, -45.9); one's robot stands on a little deck by the table and drives the red car (a white ring
 and an arrow over it).
+
+**The camera flies behind one's car**, a little above it, and turns the way the car goes (not the way its nose
+points: a slide is seen as one) — the wheel is then one's own left and right all the way round; it falls back
+and widens at speed, and shakes when the car is hit. It hangs over the table and looks straight down, as it
+always did, for the count and after the flag, and whenever one asks: the mouse wheel (two fingers on a phone)
+goes from one view to the other, and the choice is kept for the next race. Every car but one's own carries a
+pennant of its colour on a whip, as a buggy does: from behind one's car it shows where the others are over the
+tyre walls of a bend (one's own has none: it would stand in the middle of the view).
+
+**While nobody plays, the table runs races by itself**: four cars alike that drive by themselves and pass each
+other all the way round, a new race every 48 s of the clock of the world — the same for everybody who looks on —,
+jets burning, sparks and all, without a sound (drawn only within 110 m of it).
 
 **The car is driven as a radio-controlled car is**: stick up (W, the up arrow) and it goes forward the way it
 faces; left and right are the car's own left and right; stick down brakes, then reverses. Thrown into a bend
@@ -359,14 +373,24 @@ tyres say how much: yellow, orange, blue), with flames out of the exhaust; skid 
 while. The jump key is a boost that comes back. Three jets of fire beside the straights burn every 3.2 s from
 the fifteenth second of a race, on one side of the road only: through a burst one keeps half one's speed.
 Three laps over sixteen gates (no corner is cut), a count of three, against the clock and against three cars
-that drive by themselves (Blue, Yellow, Pink). The cars are seen only by who races: another visitor sees the
-robot standing at the table, not the race.
+that drive by themselves (Blue, Yellow, Pink). **The three stay in the fight** (`CARS.pack`): a rival that is
+ahead of one's car drives at less of its own pace — down to six tenths, eighteen metres ahead —, one that is
+behind at a little more (never over what its line allows) and with its boost; all three boost off the line. So
+a beginner keeps them in sight, a driver in between trades places with them to the flag, and a clean one has to
+get past them on the track and is chased home. One's time — the score — is one's own driving all the same. A
+race is seen only by who drives it: another visitor sees the robot standing at the table, and the table's own
+race.
 
-Its bot: 34.8 s, first every time; the rivals 38, 40.6 and 43.3 s; a clumsy driver 37 to 42 s. For the game's
-boards: `cars: { order: 'asc', min: 16_000, max: 180_000 }`.
+Its bot: 35.1 to 35.8 s, first every time, past the quick one after some eight seconds (alone on the table it
+still does 34.8 s, as before: one's own car did not change, so the server's `fast` stays); the rivals 36.3 to 37.1,
+37.9 to 38.5 and 40 to 40.6 s behind it; a driver with a keyboard 37.4 to 43 s, first in half its races; a clumsy
+one 37 to 43 s; a tidy beginner 51 s, last, two seconds after them (they were thirteen seconds ahead before).
+For the game's boards: `cars: { order: 'asc', min: 16_000, max: 180_000 }`.
 
-What nobody has felt yet: the drift under a hand (it was only simulated). The rivals keep to a line that never
-drifts nor meets a jet. The table is only seen (one walks through it).
+What nobody has felt yet: the drift under a hand (it was only simulated), and the camera behind the car under a
+hand. The table's own race is seen at the table's edge and from above, hardly from the grass further off: the
+camera of the walk stands some 1.6 m over the tarmac there, fifteen metres away and more, so that the table is a
+thin band and the cars hide behind its walls. The rivals keep to a line that never drifts nor meets a jet. The table is only seen (one walks through it).
 
 ### Balthazar Golf (`golf`)
 

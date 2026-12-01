@@ -6,11 +6,13 @@
 // go a burst once it straightens up — the stronger the longer the slide —, bounces off the boards and off the others,
 // flies off the ramp, is kicked by the pad, loses its tyres on the oil, is slowed by the sand and by the jets of fire,
 // which burn for everybody at once; a gate out of its turn does not count; the car that drives by itself finishes its
-// three laps, the rivals too, in a spread of times, a clumsy driver later; the same race at 30 and 144 frames a second.
+// three laps, the rivals too, a clumsy driver later; the rivals stay in the fight — they wait for a beginner, chase
+// the car that drives by itself (which still wins), and trade places with a driver between the two —; the table runs
+// races by itself while nobody plays; the same race at 30 and 144 frames a second.
 // usage: node tools/cars-test.mjs
 import { check, done, ground } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
-import { CARS, TRACK, GATE, PAD, SAND, RAMP, OIL, JETS, RACING, RIVALS, SHORTEST, BOARD, gateEnds, jetTime, jetOn, flight, inZone, rampAt, putCar, startRace, stepRace, placeOf, lapsDone, lapOf, botInput, idleInput, clumsyInput, keysInput, raceRun } from '../src/world/zones/games/cars/rules.js';
+import { CARS, TRACK, GATE, PAD, SAND, RAMP, OIL, JETS, RACING, RIVALS, SHOWMAN, SHORTEST, BOARD, gateEnds, jetTime, jetOn, flight, inZone, rampAt, putCar, startRace, stepRace, placeOf, aheadBy, packOf, lapsDone, lapOf, botInput, idleInput, clumsyInput, keysInput, raceRun } from '../src/world/zones/games/cars/rules.js';
 
 const C = CARS, T = TRACK, M = T.m, DS = T.ds, LIM = C.wall - C.body, TAU = Math.PI * 2;
 const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
@@ -196,11 +198,48 @@ const height = await ground();
   check('a lap takes it about twelve seconds; it flies the ramp every lap and boosts; the pad it takes whenever a rival is not on it', laps.every((t) => t > 10.5 && t < 13.5) && runs.every((r) => r.events.jump === C.laps && r.events.boost >= C.laps) && runs.filter((r) => r.events.pad).length >= 10 && runs.reduce((n, r) => n + (r.events.pad || 0), 0) >= 1.5 * runs.length, `laps of ${laps.map((t) => t.toFixed(2)).join(', ')} s (seed 4)`);
   const rivals = [1, 2, 3].map((i) => runs.map((r) => r.state.cars[i].time)), mean = rivals.map((t) => t.reduce((a, b) => a + b, 0) / t.length);
   const wins = runs.filter((r) => r.place === 1).length;
-  check('the rivals finish too, in a spread of times: the best a few seconds behind what the track allows, the last a good eight', runs.every((r) => r.state.cars.every((c) => c.done && c.time > 0)) && runs.filter((r) => r.state.cars[1].time < r.state.cars[2].time && r.state.cars[2].time < r.state.cars[3].time).length >= 10 && mean[0] > best * 1.05 && mean[0] < best * 1.12 && mean[1] > mean[0] + 1500 && mean[2] > mean[1] + 1500 && mean[2] < best * 1.3 && rivals.every((t) => new Set(t).size > 6), RIVALS.map((r, i) => `${r.name} ${fmt(Math.min(...rivals[i]))} to ${fmt(Math.max(...rivals[i]))}`).join(' · ') + ` (the best of one's own car: ${fmt(best)})`);
+  check('the rivals finish too, behind it and each in its own time: the quick one a second or two after it, the slow one a good four', runs.every((r) => r.state.cars.every((c) => c.done && c.time > 0)) && runs.filter((r) => r.state.cars[1].time < r.state.cars[2].time && r.state.cars[2].time < r.state.cars[3].time).length >= 10 && runs.every((r) => r.state.cars.slice(1).every((c) => c.time > r.time + 500)) && mean[0] < best + 2500 && mean[1] > mean[0] + 1000 && mean[2] > mean[1] + 1000 && mean[2] > best + 4000 && mean[2] < best * 1.3 && rivals.every((t) => new Set(t).size > 6), RIVALS.map((r, i) => `${r.name} ${fmt(Math.min(...rivals[i]))} to ${fmt(Math.max(...rivals[i]))}`).join(' · ') + ` (the best of one's own car: ${fmt(best)})`);
   check('the car that drives by itself gets past them from the back of the grid, most of the time', wins >= 8 && runs.every((r) => r.place <= 2), `first in ${wins} races of ${runs.length}, never worse than second; ${fmt(best)} to ${fmt(worst)}`);
   const clumsy = [1, 2, 3, 4].map((s) => raceRun(s, clumsyInput)), keys = [1, 2, 3, 4].map((s) => raceRun(s, keysInput));
-  check('a clumsy driver — the throttle always full, the wheel hard over, never lifting — finishes too, off the boards, later', clumsy.every((r, i) => r.over && r.time > runs[i].time + 1500 && r.events.wall >= 5) && Math.max(...clumsy.map((r) => r.time)) < 60000, `${clumsy.map((r) => `${fmt(r.time)} (${r.events.wall} boards, place ${r.place})`).join(' · ')}`);
+  check('a clumsy driver — the throttle always full, the wheel hard over, never lifting — finishes too, off the boards, later', clumsy.every((r, i) => r.over && r.time > runs[i].time + 1000 && r.events.wall >= 5) && Math.max(...clumsy.map((r) => r.time)) < 60000, `${clumsy.map((r) => `${fmt(r.time)} (${r.events.wall} boards, place ${r.place})`).join(' · ')}`);
   check('a driver with a keyboard — each key pressed or not, tapped — finishes too, between the two', keys.every((r, i) => r.over && r.time > runs[i].time && r.time < 50000), `${keys.map((r) => `${fmt(r.time)} (place ${r.place})`).join(' · ')}`);
+  // ---- the pack: the rivals stay in the fight, whoever drives
+  // (a race watched step by step: how far the rivals got ahead of one's car and behind it (m along the race), the
+  // least and the most of its own pace any of them drove at, how often one's place changed after the first seconds)
+  const watch = (seed, play) => {
+    const st = startRace(seed), input = { x: 0, y: 0, jump: false }; let far = -99, back = 99, lo = 9, hi = 0, swaps = 0, was = 0;
+    while (st.clock < C.limit && !st.out && !st.cars.every((c) => c.done)) {
+      play(st, input); stepRace(st, C.step, input, null);
+      if (st.over) continue;
+      for (let i = 1; i < 4; i++) { const k = packOf(st, i); lo = Math.min(lo, k); hi = Math.max(hi, k); if (!st.cars[i].done && st.clock > 3) { const a = aheadBy(st, i); far = Math.max(far, a); back = Math.min(back, a); } }
+      const p = placeOf(st, 0); if (st.clock > 3 && was && p !== was) swaps++; was = p;
+    }
+    return { st, time: st.time, place: st.place, rivals: st.cars.slice(1).map((c) => c.time), far, back, lo, hi, swaps };
+  };
+  // (a tidy beginner: the stick of the car that drives by itself, but never over six tenths of the top speed, and no boost)
+  const beginner = (st, out) => { botInput(st, out); out.jump = false; if (speedOf(st.cars[0]) > 0.6 * C.top && out.y > 0) out.y = 0; return out; };
+  const slow = [1, 2, 3, 4].map((s) => watch(s, beginner)), quick = seeds.map((s) => watch(s, botInput)), mid = seeds.map((s) => watch(s, keysInput)), P = C.pack;
+  const flagged = startRace(1); flagged.cars[0].done = true;
+  check('the pack: a rival drives at less of its own pace ahead of one\'s car, at more behind it — within its bounds; one\'s own car never, nor anybody once one is home', [...slow, ...quick, ...mid].every((r) => r.lo >= 1 - P.ease - 1e-9 && r.hi <= 1 + P.push + 1e-9) && Math.min(...slow.map((r) => r.lo)) < 0.8 && Math.max(...quick.map((r) => r.hi)) > 1.03 && packOf(start, 0) === 1 && packOf(start, 1) < 1 && packOf(start, 1) > 0.9 && [1, 2, 3].every((i) => packOf(flagged, i) === 1), `from ${Math.min(...slow.map((r) => r.lo)).toFixed(2)} of its pace (before a beginner) to ${Math.max(...quick.map((r) => r.hi)).toFixed(2)} (behind the car that drives by itself); the bounds: ${(1 - P.ease).toFixed(2)} and ${(1 + P.push).toFixed(2)}`);
+  check('a beginner is waited for: the three stay in sight ahead, and the flag falls within a few seconds for all four', slow.every((r, i) => r.time > runs[i].time + 10000 && r.far < P.reach && r.time - Math.max(...r.rivals) < 3000 && Math.min(...r.rivals) > runs[i].state.cars[1].time + 8000), slow.map((r) => `${fmt(r.time)}, place ${r.place}: the rivals ${fmt(Math.min(...r.rivals))} to ${fmt(Math.max(...r.rivals))}, never more than ${r.far.toFixed(0)} m ahead`).join(' · '));
+  check('the car that drives by itself is chased: it has to get past them on the track, wins all the same, the quick one on its heels', quick.every((r) => r.place === 1 && r.rivals.every((t) => t > r.time) && r.rivals[0] < r.time + 2500 && r.back > -45) && quick.filter((r) => r.far > 0).length >= 10, `first in ${quick.filter((r) => r.place === 1).length} of ${quick.length}; ${RIVALS[0].name} ${fmt(Math.min(...quick.map((r) => r.rivals[0] - r.time)))} to ${fmt(Math.max(...quick.map((r) => r.rivals[0] - r.time)))} behind at the flag, the last never more than ${(-Math.min(...quick.map((r) => r.back))).toFixed(0)} m back`);
+  const placed = [1, 2, 3, 4].map((p) => mid.filter((r) => r.place === p).length);
+  check('between the two, a race: a driver with a keyboard wins some and loses some, and changes places all the way', placed[0] >= 3 && placed[0] <= 9 && placed.filter(Boolean).length >= 3 && mid.reduce((n, r) => n + r.swaps, 0) >= 2 * mid.length && mid.every((r) => r.far < P.reach && r.back > -P.reach - 12), `places ${placed.map((n, i) => `${n} × ${['1st', '2nd', '3rd', '4th'][i]}`).join(', ')}; ${(mid.reduce((n, r) => n + r.swaps, 0) / mid.length).toFixed(1)} changes of place a race`);
+  // ---- the races the table runs by itself while nobody plays
+  const show = (seed, stick) => {
+    const st = startRace(seed, true), events = []; let order = '', swaps = 0, walls = 0, fire = false, first = 0;
+    while (st.clock < 100 && !st.cars.every((c) => c.done)) {
+      stepRace(st, C.step, stick, events);
+      for (const e of events) if (e.type === 'wall') walls++;
+      events.length = 0; fire ||= JETS.some((_, j) => jetOn(st, j));
+      if (st.cars.some((c) => c.done)) { first ||= st.clock; continue; }
+      const o = st.cars.map((_, i) => placeOf(st, i)).join(''); if (order && o !== order) swaps++; order = o;
+    }
+    return { st, first, last: st.clock, swaps, walls, fire, key: st.cars.map((c) => `${c.time}:${c.x.toFixed(6)}`).join() };
+  };
+  const shows = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => show(s, null)), wild = show(3, { x: 1, y: -1, jump: true });
+  check('while nobody plays the table runs a race by itself: four cars alike, all home close together and in time for the next one, the jets burning', shows.every((r) => r.st.cars.every((c) => c.done && c.skill === SHOWMAN) && r.st.show && r.last < C.show.every - C.show.wait - 2 && r.last - r.first < 3 && r.fire && r.walls <= 2) && C.show.wait >= 1, `the last car home after ${Math.min(...shows.map((r) => r.last)).toFixed(1)} to ${Math.max(...shows.map((r) => r.last)).toFixed(1)} s, ${Math.max(...shows.map((r) => r.last - r.first)).toFixed(1)} s after the first at most; a race every ${C.show.every} s, ${C.show.wait} s on the grid`);
+  check('… a race worth looking at — they pass each other all the way round —, the same for everybody, and nobody\'s remote is read', shows.every((r) => r.swaps >= 4) && shows.reduce((n, r) => n + r.swaps, 0) >= 8 * shows.length && wild.key === shows[2].key && show(3, null).key === shows[2].key && shows[2].key !== shows[3].key, `${shows.map((r) => r.swaps).join(' · ')} changes of place`);
   const idle = raceRun(1, idleInput);
   check('who never touches the remote has no time: the race is called off at its limit, the rivals long home', idle.over && idle.state.out && idle.time === 0 && idle.events.out === 1 && Math.abs(idle.state.clock - C.limit) < 0.01 && idle.state.cars.slice(1).every((c) => c.done) && idle.state.cars[0].gate === 0, `called off at ${idle.state.clock.toFixed(0)} s`);
   const a = raceRun(7), b = raceRun(7), c = raceRun(8), same = (x, y) => x.time === y.time && x.state.cars.every((car, i) => car.time === y.state.cars[i].time && car.x === y.state.cars[i].x);

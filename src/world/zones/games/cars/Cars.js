@@ -2,9 +2,12 @@
 // the meadow with a toy circuit on it for radio-controlled cars: a bright infield, kerbs red and white, walls of
 // coloured tyres, a glowing pad, the sand, the oil, the ramp with its hoop of fire, the jets of fire beside the
 // track, bunting round the table, a stand to drive from and the arch where one asks to play — and a race is played:
-// a session that drives the player (see PlayerController.driver). The cars are only there while a race is on, drawn
-// large and bright; their sparks, flames, skid marks and the confetti at the end are drawn here, never in the rules.
-// The camera hangs over the table and looks straight down, so that the whole track is in view.
+// a session that drives the player (see PlayerController.driver). The cars are drawn large and bright; their sparks,
+// flames, skid marks and the confetti at the end are drawn here, never in the rules. While nobody plays, the table
+// runs races by itself — four cars that drive by themselves, on the clock of the world: whoever walks by sees the
+// same race, and something to want to join. In a race the camera flies behind one's own car, a little above it,
+// and turns the way it goes — the wheel is then one's own left and right —; for the count and after the flag (and
+// whenever one asks, with the mouse wheel) it hangs over the table and looks straight down at the whole track.
 import * as THREE from 'three';
 import { Parts, MeshBuilder } from '../../../props/MeshBuilder.js';
 import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
@@ -12,9 +15,10 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { formatTime } from '../course.js';
 import { V, clamp, gateArch, worldClock } from '../gates.js';
-import { CARS, TRACK, PAD, SAND, RAMP, OIL, JETS, GATE, startRace, stepRace, botInput, placeOf, lapOf, jetTime } from './rules.js';
+import { CARS, TRACK, PAD, SAND, RAMP, OIL, JETS, GATE, RIVALS, startRace, stepRace, botInput, placeOf, lapOf, jetTime } from './rules.js';
 
 const C = CARS, T = TRACK, M = T.m, DS = T.ds, TAU = Math.PI * 2, STEP = C.step, F = C.fire;
+const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 const ORD = ['1st', '2nd', '3rd', '4th'];
 // the cars: one's own, then the three rivals as they stand on the grid (rules.js: Blue, Yellow, Pink) — loud and far apart
 const PAINT = [[2.7, 0.06, 0.05], [0.08, 0.5, 2.7], [2.3, 2.0, 0.05], [2.4, 0.2, 1.5]];
@@ -23,8 +27,11 @@ const TYRES = [[2.2, 0.12, 0.1], [2.3, 1.8, 0.08], [0.1, 0.45, 2.4], [2.0, 2.0, 
 const FLAGS = [[2.4, 0.15, 0.1], [2.4, 2.0, 0.1], [0.1, 0.5, 2.6], [0.2, 1.8, 0.3], [2.4, 0.3, 1.6], [2.5, 0.9, 0.05]];
 const SPARK = [[1.6, 1.6, 1.6], [3, 2.6, 0.4], [3, 1.1, 0.1], [0.5, 1.2, 3.2]]; // smoke-white, then the sparks of a slide: yellow, orange, blue
 const FLAME = [[2.6, 1.2, 0.2], [3, 2.5, 0.4], [3, 1.1, 0.1], [0.6, 1.3, 3.4]]; // the flame of the jump; the burst of a slide by its sparks
-const BIG = 1.5; // the cars are drawn so much larger than they are to the boards and to each other (they were found small)
-const TOP = 0.03, FOV = 50; // the tarmac stands so far over the table; the camera's field of view (degrees)
+const BIG = 1.5, CLOSE = 1.15; // the cars are drawn so much larger than they are to the boards and to each other (they were found small) — less so seen from right behind, where they would run into each other
+const TOP = 0.03, FOV = 50; // the tarmac stands so far over the table; the camera's field of view from above (degrees)
+// the camera behind one's car: so far back and so high over the tarmac (and further at speed), looking so far ahead of it; how quickly it comes round to the way the car goes (1/s); its field of view, and what a boost adds; the seconds it takes down from above, or back up
+const CHASE = { back: 2.1, high: 1.3, far: 0.55, ahead: 1.4, turn: 5.5, fov: 62, rush: 9, swoop: 0.9 };
+const SEEN = 110; // the table runs its own races only for who is within so many metres of it
 
 const UP = V(0, 1, 0);
 /** A quad that faces `want` (up unless said): the order of its corners is found here. */
@@ -50,6 +57,16 @@ function carGeometry() {
   for (const [x, z] of [[-0.135, 0.13], [0.135, 0.13], [-0.135, -0.13], [0.135, -0.13]]) {
     b.tint(...tyre).place(x, 0.045, z, 0, 0, Math.PI / 2).cylinder(0, -0.021, 0, 0.045, 0.045, 0.042, 8).pop();
   }
+  return b.build();
+}
+/**
+ * The whip of a car's aerial and its pennant, as on a buggy: dark, and a white flag the instance paints. The cars
+ * are low behind the tyre walls: from behind one's own car, the pennants show where the others are in a bend.
+ */
+function aerialGeometry() {
+  const b = new MeshBuilder();
+  b.box(-0.074, 0.08, -0.134, -0.066, 0.5, -0.126, { color: [0.05, 0.05, 0.06, 1] });
+  b.box(-0.073, 0.4, -0.3, -0.067, 0.49, -0.134, { color: [1, 1, 1, 1] });
   return b.build();
 }
 /** The flame of a boost: a long cone out of the exhaust, white — each flame is tinted by what lit it. */
@@ -165,6 +182,10 @@ export class Cars {
     this.best = 0;
     this.top = 0; // how high the table stands: its mat
     this._lv = [0, 0, 0, 0]; // the sparks each car had when its slide let go: the colour of its flame
+    this.show = null; // the race the table runs by itself while nobody plays: { n (which one, on the clock of the world), st }
+    this.big = BIG; // how large the cars are drawn now
+    this.view = 0; // the camera one chose for one's races: 0 behind one's car, 1 from above
+    this._events = [];
   }
 
   build() {
@@ -303,9 +324,11 @@ export class Cars {
     this.cars = new THREE.InstancedMesh(carGeometry(), carMat, 4);
     this.flames = new THREE.InstancedMesh(flameGeometry(), glowMat(), 4);
     this.tongues = new THREE.InstancedMesh(tongueGeometry(), glowMat(new THREE.Color(1, 1, 1)), JETS.length * 2);
-    for (const m of [this.cars, this.flames, this.tongues]) { m.boundingSphere = ball; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; this.group.add(m); }
-    this.cars.name = 'cars-toys'; this.flames.name = 'cars-flames'; this.tongues.name = 'cars-jets';
-    PAINT.forEach((c, i) => this.cars.setColorAt(i, new THREE.Color(c[0], c[1], c[2])));
+    this.aerials = new THREE.InstancedMesh(aerialGeometry(), carMat, 4);
+    for (const m of [this.cars, this.aerials, this.flames, this.tongues]) { m.boundingSphere = ball; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; this.group.add(m); }
+    this.cars.name = 'cars-toys'; this.aerials.name = 'cars-aerials'; this.flames.name = 'cars-flames'; this.tongues.name = 'cars-jets';
+    this.cars.layers.enable(LAYER.DYNAMIC_CASTER); // (their shadow on the tarmac: it is what shows that a car flies)
+    PAINT.forEach((c, i) => { this.cars.setColorAt(i, new THREE.Color(c[0], c[1], c[2])); this.aerials.setColorAt(i, new THREE.Color(c[0], c[1], c[2])); });
     for (let i = 0; i < 4; i++) this.flames.setColorAt(i, new THREE.Color(1, 1, 1));
     for (let i = 0; i < JETS.length * 2; i++) this.tongues.setColorAt(i, new THREE.Color(1, 1, 1));
     this.bits = new Bits(this.group, 700);
@@ -327,12 +350,19 @@ export class Cars {
    */
   open(player, io) {
     const seed = (Math.floor(worldClock() / 97) % 99991) + 1, st = startRace(seed), events = [], input = { x: 0, y: 0, jump: false };
-    const S = { count: 3, last: 4, acc: 0, after: 0, place: 4, since: 0, lit: false, cam: null, stand: V(C.at.x, this.deck, C.stand.z + 0.1) };
-    this.bits.clear(); this.skids.clear();
+    // (`view`: the camera one chose — 0 behind one's car, 1 from above —, `up`: where it is between the two; `yaw`: the way it looks from behind the car)
+    const S = { count: 3, last: 4, acc: 0, after: 0, place: 4, since: 0, lit: false, cam: null, stand: V(C.at.x, this.deck, C.stand.z + 0.1), view: this.view, up: 1, yaw: st.cars[0].yaw, zoom: 0, shake: 0, lapAt: 0 };
+    /** Who holds place `p` now: 0 one's own car, 1 … the rivals. */
+    const holder = (p) => { for (let i = 1; i < st.cars.length; i++) if (placeOf(st, i) === p) return i; return 0; };
+    this.show = null; this.bits.clear(); this.skids.clear();
     const session = {
       cars: this, over: false, ended: false, score: 0, line: '', riding: false, anim: ANIM.idle, state: st, auto: false, seed,
       step: (dt, pl, control) => {
         const inp = pl.input;
+        // (the mouse wheel, or two fingers: back for the view from above, forward for the one behind the car — taken
+        // here, before the camera of the walk would read it as its own distance)
+        const z = control ? inp.consumeZoom?.() || 0 : 0;
+        if (z) { S.zoom = (z * S.zoom > 0 ? S.zoom : 0) + z; if (Math.abs(S.zoom) >= 1) { const v = S.zoom > 0 ? 1 : 0; S.zoom = 0; if (v !== S.view) { S.view = this.view = v; io.note(v ? 'From above: the whole table.' : 'Behind your car.', 1300); } } }
         if (S.count > 0) {
           S.count -= Math.min(dt, 0.25);
           if (Math.ceil(S.count) !== S.last && S.count > 0) { S.last = Math.ceil(S.count); io.play('tick'); }
@@ -344,13 +374,20 @@ export class Cars {
           input.x = control ? inp.move.x : 0; input.y = control ? inp.move.y : 0; input.jump = control && !!inp.jump;
           stepRace(st, dt, input, events);
         }
-        for (const e of events) this._tell(e, st, io);
+        for (const e of events) this._tell(e, st, io, S);
         events.length = 0;
         if (!S.lit && st.clock >= F.from && !st.over) { S.lit = true; io.note('The fire jets are lit!', 1500); io.play('boost', { volume: 0.3 }); }
-        // (the place one holds: told when it has held for a moment, not at every touch of wheels)
+        // (the place one holds: told when it has held for a moment, not at every touch of wheels — and who it was taken from, or who took it)
         const place = placeOf(st, 0);
         if (S.count <= 0 && !st.over) {
-          if (place !== S.place) { S.place = place; S.since = 0; } else if (S.since >= 0 && (S.since += dt) > 0.5 && st.clock > 2 && place !== S.told) { if (S.told) { io.play(place < S.told ? 'checkpoint' : 'tick', { volume: 0.4 }); io.note(place < S.told ? `${ORD[place - 1]} place!` : `Down to ${ORD[place - 1]}.`, 1400); } S.told = place; }
+          if (place !== S.place) { S.place = place; S.since = 0; } else if (S.since >= 0 && (S.since += dt) > 0.5 && st.clock > 2 && place !== S.told) {
+            if (S.told) {
+              const up = place < S.told, who = RIVALS[holder(up ? place + 1 : place - 1) - 1]?.name;
+              io.play(up ? 'checkpoint' : 'tick', { volume: 0.4 });
+              io.note(up ? `${who ? `Past ${who}: ` : ''}${place === 1 ? 'you lead!' : `${ORD[place - 1]} place!`}` : who ? `${who} gets past: ${ORD[place - 1]}.` : `Down to ${ORD[place - 1]}.`, 1500);
+            }
+            S.told = place;
+          }
         }
         pl.pos.set(S.stand.x, S.stand.y, S.stand.z); pl.vel?.set(0, 0, 0); pl.yaw = Math.PI; pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
         session.anim = ANIM.idle;
@@ -365,24 +402,41 @@ export class Cars {
             : you.done ? `finished ${ORD[you.rank - 1]} · ${formatTime(you.time)}`
               : `lap ${lapOf(you)} of ${C.laps} · ${ORD[place - 1]} · ${formatTime(now)}`;
       },
-      /** The camera: high over the middle of the table, looking straight down, the picture turned so that the long way of the table runs along the screen. */
+      /**
+       * The camera. From above: high over the middle of the table, looking straight down, the picture turned so
+       * that the long way of the table runs along the screen — for the count, once the race is over, and when one
+       * asked for it. Else behind one's car and a little above it, looking the way it goes (not the way its nose
+       * points: a slide is seen as one), further back and wider at speed. It glides from one to the other.
+       */
       camera: (cam, dt) => {
         S.cam = cam;
-        const portrait = cam.aspect < 1;
-        st.view = portrait ? Math.PI / 2 : Math.PI; // ("up" on the screen: east for a phone held upright, north otherwise)
+        const portrait = cam.aspect < 1, you = st.cars[0], at = C.at;
+        st.view = portrait ? Math.PI / 2 : Math.PI; // ("up" on the picture from above: east for a phone held upright, north otherwise)
         const t = Math.tan((FOV * Math.PI) / 360), across = portrait ? C.half.x : C.half.z, wide = portrait ? C.half.z : C.half.x;
         const dist = Math.max((across + 0.3) / t, (wide + 0.3) / (t * cam.aspect));
-        cam.position.set(C.at.x, this.top + dist, C.at.z);
-        cam.up.set(Math.sin(st.view), 0, Math.cos(st.view));
-        cam.lookAt(C.at.x, this.top, C.at.z);
-        return FOV;
+        _eye.set(at.x, this.top + dist, at.z);
+        _qb.setFromRotationMatrix(_look.lookAt(_eye, _aim.set(at.x, this.top, at.z), _up.set(Math.sin(st.view), 0, Math.cos(st.view))));
+        const want = S.view || S.count > 1.1 || st.over || st.out ? 1 : 0;
+        S.up += clamp(want - S.up, -dt / CHASE.swoop, dt / CHASE.swoop);
+        const e = S.up * S.up * (3 - 2 * S.up);
+        this.big = CLOSE + (BIG - CLOSE) * e;
+        // behind the car: the way it goes once it rolls forward (its nose when it stands, backs up or spins)
+        const v = Math.hypot(you.vx, you.vz), fx = Math.sin(you.yaw), fz = Math.cos(you.yaw), rush = clamp((v - C.top) / (C.boost.top - C.top), 0, 1), share = clamp(v / C.top, 0, 1);
+        S.yaw = wrap(S.yaw + wrap((v > 1.5 && you.vx * fx + you.vz * fz > 0 ? Math.atan2(you.vx, you.vz) : you.yaw) - S.yaw) * Math.min(1, dt * CHASE.turn));
+        if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 2.5);
+        if (e >= 1) { cam.position.copy(_eye); cam.quaternion.copy(_qb); return FOV; }
+        const sx = Math.sin(S.yaw), sz = Math.cos(S.yaw), back = CHASE.back + CHASE.far * (share + rush), y = this.tarmac + you.y * 0.6, k = S.shake * 0.12;
+        _back.set(at.x + you.x - sx * back + (Math.random() - 0.5) * k, y + CHASE.high + 0.25 * share + (Math.random() - 0.5) * k, at.z + you.z - sz * back + (Math.random() - 0.5) * k);
+        _qa.setFromRotationMatrix(_look.lookAt(_back, _aim.set(at.x + you.x + sx * CHASE.ahead, y + 0.15, at.z + you.z + sz * CHASE.ahead), UP));
+        cam.position.lerpVectors(_back, _eye, e); cam.quaternion.slerpQuaternions(_qa, _qb, e);
+        return CHASE.fov + CHASE.rush * rush + (FOV - CHASE.fov - CHASE.rush * rush) * e;
       },
       /** The race is over (or left): the player is put back on the grass, before the arch. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
       /** … and the game is put away: the cars, what flies, the marks — and the camera stood upright again (the view from above turned it). */
       close: () => {
         if (S.cam) { S.cam.up.set(0, 1, 0); S.cam.updateMatrixWorld(); S.cam = null; }
-        if (this.session === session) { this.session = null; this._draw(null); this.bits.clear(); this.skids.clear(); }
+        if (this.session === session) { this.session = null; this.big = BIG; this._draw(null); this.bits.clear(); this.skids.clear(); }
       },
     };
     this.session = session;
@@ -390,10 +444,20 @@ export class Cars {
     return session;
   }
 
-  _tell(e, st, io) {
-    const mine = e.car === 0, c = st.cars[e.car ?? 0];
-    if (e.type === 'lap' && mine) { io.play('lap'); io.note(e.lap === C.laps ? 'Last lap!' : `Lap ${e.lap} of ${C.laps}`, 1600); }
-    else if (e.type === 'finish' && mine) { io.play(e.place === 1 ? 'victory' : 'bell'); io.note(`${ORD[e.place - 1]} place · ${formatTime(e.time)}`, 4200); this._confetti(c, e.place === 1 ? 260 : 120); }
+  /**
+   * What an event of the race is to the ear and to the eye. `io` and `S` (the session's own: its camera, its laps)
+   * are only there in one's own race: a race the table runs by itself is seen, never heard nor told.
+   */
+  _tell(e, st, io, S) {
+    const mine = !!io && e.car === 0, c = st.cars[e.car ?? 0];
+    if (e.type === 'lap' && mine) {
+      // (the time of the lap one has just driven, and whether it was one's quickest of the race)
+      const lap = e.lap > 1 ? e.time - S.lapAt : 0, best = lap && (!S.bestLap || lap < S.bestLap);
+      S.lapAt = e.time; if (best) S.bestLap = lap;
+      io.play('lap'); io.note(`${e.lap === C.laps ? 'Last lap!' : `Lap ${e.lap} of ${C.laps}`}${lap ? ` · ${lap.toFixed(2)} s${best && e.lap > 2 ? ', your quickest' : ''}` : ''}`, 1800);
+    } else if (e.type === 'finish' && mine) { io.play(e.place === 1 ? 'victory' : 'bell'); io.note(`${ORD[e.place - 1]} place · ${formatTime(e.time)}${!this.best || e.time < this.best ? ' · your best!' : ''}`, 4200); this._confetti(c, e.place === 1 ? 260 : 120); }
+    else if (e.type === 'finish' && st.show && e.place === 1) this._confetti(c, 90); // (the table's own race: a little for whoever wins it)
+    else if (!io) { /* seen only: below */ }
     else if (e.type === 'boost' && mine) io.play('boost', { volume: 0.5 });
     else if (e.type === 'turbo' && mine) io.play('boost', { volume: 0.3 + 0.12 * e.level });
     else if (e.type === 'spark' && mine && e.level > 1) io.play('tick', { volume: 0.25 + 0.1 * e.level });
@@ -407,6 +471,8 @@ export class Cars {
     else if (e.type === 'land' && mine) io.play('land', { volume: 0.6 });
     else if (e.type === 'wrong' && mine) io.note('Wrong way! Turn round.', 2200);
     else if (e.type === 'out') io.note('Time is up: the race is called off.', 3500);
+    // (the camera behind one's car feels what hits it)
+    if (S && (mine || e.with === 0)) { if (e.type === 'wall' || e.type === 'bump') S.shake = Math.max(S.shake, clamp(e.speed / 5, 0.3, 1)); else if (e.type === 'land' || e.type === 'fire') S.shake = Math.max(S.shake, 0.7); }
     // what is seen of it, for every car
     const at = C.at, y = this.tarmac;
     if (e.type === 'bump') { const o = st.cars[e.with], x = at.x + (c.x + o.x) / 2, z = at.z + (c.z + o.z) / 2; for (let n = 0; n < 10; n++) this.bits.add(x, y + 0.08, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 3, 0.35, SPARK[1 + (n % 2)], 0.035); }
@@ -427,10 +493,10 @@ export class Cars {
   /** Puts the cars where the race has them (`st`), or away (null); and what goes with them — flames, sparks, marks, the jets. */
   _draw(st, dt = 0) {
     const n = st ? st.cars.length : 0;
-    this.cars.count = n; this.flames.count = 0; this.tongues.count = 0;
-    this.mark.visible = !!st;
+    this.cars.count = n; this.aerials.count = n; this.flames.count = 0; this.tongues.count = 0;
+    this.mark.visible = !!st && !st.show;
     if (!st) return;
-    const at = C.at, y0 = this.tarmac, m = _m, q = _q, p = _p, e = _e, wob = worldClock() / 1000;
+    const at = C.at, y0 = this.tarmac, m = _m, q = _q, p = _p, e = _e, wob = worldClock() / 1000, big = this.big, wide = (0.2 * big) / BIG;
     let f = 0;
     for (let i = 0; i < n; i++) {
       const c = st.cars[i], speed = Math.hypot(c.vx, c.vz);
@@ -438,15 +504,16 @@ export class Cars {
       const pitch = c.air ? Math.atan2(c.vy, Math.max(speed, 1)) : c.climb > 0.05 ? Math.atan2(C.ramp.high, C.ramp.length) : 0;
       p.set(at.x + c.x, y0 + c.y, at.z + c.z);
       q.setFromEuler(e.set(-pitch, c.yaw, clamp(c.slip * 0.03, -0.12, 0.12) * (c.drift ? 1 : 0), 'YXZ'));
-      m.compose(p, q, _s.setScalar(BIG));
+      m.compose(p, q, _s.setScalar(big));
       this.cars.setMatrixAt(i, m);
+      this.aerials.setMatrixAt(i, i || st.show ? m : _zero); // (one's own car has none: it would stand in the middle of the view from behind it)
       // (blackened by a jet for a moment: its paint comes back as the soot wears off)
       const soot = clamp(c.scorch / F.time, 0, 1) * 0.92, col = PAINT[i];
       this.cars.setColorAt(i, _c.setRGB(col[0] * (1 - soot) + 0.05 * soot, col[1] * (1 - soot) + 0.04 * soot, col[2] * (1 - soot) + 0.04 * soot));
       // the flame out of the exhaust: the jump's, or the burst of a slide (its colour that of the sparks it was)
       if (c.boost > 0 || c.turbo > 0) {
         const lv = c.boost > 0 ? 0 : this._lv[i] || 1, len = (lv ? 0.8 + 0.35 * lv : 1.2) * (0.8 + 0.4 * Math.random());
-        m.compose(p, q, _s.set(BIG * (lv === 3 ? 1.3 : 1), BIG, BIG * len));
+        m.compose(p, q, _s.set(big * (lv === 3 ? 1.3 : 1), big, big * len));
         this.flames.setMatrixAt(f, m); this.flames.setColorAt(f, _c.setRGB(...FLAME[lv])); f++;
         if (dt && Math.random() < 0.6) { const bx = p.x - Math.sin(c.yaw) * 0.45, bz = p.z - Math.cos(c.yaw) * 0.45; this.bits.add(bx, p.y + 0.09, bz, -Math.sin(c.yaw) * 1.5 + (Math.random() - 0.5), 0.4, -Math.cos(c.yaw) * 1.5 + (Math.random() - 0.5), 0.25, FLAME[lv], 0.05, -0.1); }
       }
@@ -454,14 +521,14 @@ export class Cars {
       // the rear tyres: sparks while it slides, the colour of its heat, and the marks they leave
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), lx = fz, lz = -fx;
       for (const s of [-1, 1]) {
-        const wx = p.x + lx * s * 0.2 - fx * 0.2, wz = p.z + lz * s * 0.2 - fz * 0.2, slides = !c.air && (c.drift || c.slip > 1.2);
+        const wx = p.x + lx * s * wide - fx * wide, wz = p.z + lz * s * wide - fz * wide, slides = !c.air && (c.drift || c.slip > 1.2);
         if (dt) this.skids.mark(i * 2 + (s > 0 ? 1 : 0), wx, y0 + c.y + 0.006, wz, slides);
         if (dt && slides && Math.random() < 0.5 + 0.15 * c.level) {
           const col = SPARK[c.level], v = 0.6 + Math.random() * 1.2, a = Math.atan2(-c.vx, -c.vz) + (Math.random() - 0.5) * 1.2;
           this.bits.add(wx, y0 + c.y + 0.03, wz, Math.sin(a) * v + c.vx * 0.3, 0.5 + Math.random() * (c.level ? 1.6 : 0.4), Math.cos(a) * v + c.vz * 0.3, c.level ? 0.3 : 0.5, col, c.level ? 0.03 + 0.008 * c.level : 0.07, c.level ? 1 : -0.1);
         }
       }
-      if (i === 0) { this.mark.position.set(p.x, p.y, p.z); this.mark.rotation.set(0, c.yaw, 0); this.mark.scale.setScalar(1.3 * (1 + 0.06 * Math.sin(worldClock() / 140))); }
+      if (i === 0) { this.mark.position.set(p.x, p.y, p.z); this.mark.rotation.set(0, c.yaw, 0); this.mark.scale.setScalar(((1.3 * big) / BIG) * (1 + 0.06 * Math.sin(worldClock() / 140))); }
     }
     this.flames.count = f;
     // the jets: a small blue pilot flame; glowing larger before a burst; a roaring tongue across their side while it burns
@@ -477,12 +544,29 @@ export class Cars {
       if (on && dt) for (let k = 0; k < 3; k++) { const d = Math.random() * (C.wall - 0.25), w = (Math.random() - 0.5) * 0.6; this.bits.add(J.x + J.nx * d + J.tx * w, J.y + 0.05, J.z + J.nz * d + J.tz * w, J.nx * 1.2, 0.8 + Math.random() * 1.2, J.nz * 1.2, 0.45, Math.random() < 0.5 ? FLAME[0] : FLAME[2], 0.08, -0.15); }
     }
     this.tongues.count = g;
-    for (const mesh of [this.cars, this.flames, this.tongues]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const mesh of [this.cars, this.aerials, this.flames, this.tongues]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
 
-  /** Every frame: the cars as the race has them, what flies about, the marks wearing away, the hoop flickering. */
-  update(dt = 0) {
-    const d = clamp(dt || 0, 0, 0.05), st = this.session ? this.session.state : null, w = worldClock() / 1000;
+  /**
+   * The race the table runs by itself while nobody plays: a new one every C.show.every seconds of the clock of the
+   * world — the same for everybody who looks on —, driven up to the second that clock says. It goes on out of sight
+   * too (a few steps a frame cost nothing, where catching up on a whole race at once would cost a frame or two each
+   * time one came near), but is drawn only within SEEN metres. Returns its state, or null where it is not drawn.
+   */
+  _show(cam) {
+    const at = C.at, now = worldClock() / 1000, n = Math.floor(now / C.show.every), t = now - n * C.show.every - C.show.wait;
+    const near = !cam || (cam.position.x - at.x) ** 2 + (cam.position.z - at.z) ** 2 <= SEEN * SEEN;
+    if (!this.show || this.show.n !== n) { this.show = { n, st: startRace((n % 99991) + 1, true) }; this.bits.clear(); this.skids.clear(); }
+    const st = this.show.st, events = near && t - st.clock <= 0.5 ? this._events : null; // (what happened out of sight, or before one looked, is not shown again)
+    for (let k = 0; st.clock + STEP <= t && k < 12000; k++) stepRace(st, STEP, null, events);
+    for (const e of this._events) this._tell(e, st, null, null);
+    this._events.length = 0;
+    return near ? st : null;
+  }
+
+  /** Every frame: the cars as the race has them — one's own, or the table's —, what flies about, the marks wearing away, the hoop flickering. */
+  update(dt = 0, time = 0, cam = null) {
+    const d = clamp(dt || 0, 0, 0.05), st = this.session ? this.session.state : this._show(cam), w = worldClock() / 1000;
     this._draw(st, d);
     this.bits.update(d, this.tarmac + 0.01); this.skids.update(d);
     if (this.hoop) {
@@ -493,5 +577,7 @@ export class Cars {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+// (the camera's: where it is from above and from behind the car, what it looks at, which way is up, and how it is turned in each)
+const _eye = new THREE.Vector3(), _back = new THREE.Vector3(), _aim = new THREE.Vector3(), _up = new THREE.Vector3(), _look = new THREE.Matrix4(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
 const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 void GATE;

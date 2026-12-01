@@ -17,7 +17,7 @@ export function attach(app) {
     leave: 'Leave the track',
     left: 'You left the track.',
     keys: (touch) => (touch
-      ? 'Stick up: go forward, the way the car faces · Stick down: brake, then reverse · Stick left / right: turn the car to its left / right · Arrow button: a boost that comes back · Fast into a bend: drift; straighten up for a burst · Fire jets: drive past on their far side'
-      : 'W or ↑: go forward, the way the car faces · S or ↓: brake, then reverse · A D or ← →: turn the car to its left / right · Space: a boost that comes back · Fast into a bend: drift; straighten up for a burst · E: leave · H: these keys again'),
+      ? 'Stick up: go forward, the way the car faces · Stick down: brake, then reverse · Stick left / right: turn the car to its left / right · Arrow button: a boost that comes back · Fast into a bend: drift; straighten up for a burst · Fire jets: drive past on their far side · Two fingers together: the whole table from above; apart: back behind your car'
+      : 'W or ↑: go forward, the way the car faces · S or ↓: brake, then reverse · A D or ← →: turn the car to its left / right · Space: a boost that comes back · Fast into a bend: drift; straighten up for a burst · Mouse wheel: the whole table from above, or back behind your car · E: leave · H: these keys again'),
   });
 }

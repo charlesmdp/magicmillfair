@@ -22,6 +22,11 @@
 // one starts last. Sixteen gates across the track are passed in their order, or the lap does not count. The score
 // is the time of the three laps (ms), counted from the green light.
 //
+// The three stay in the fight, whoever drives: a rival that is ahead of one's car eases off — the more the further
+// ahead —, one that is behind pushes and boosts, never beyond what its line allows: there is always a car to
+// catch and one in the mirror, and a clean driver still leaves them behind. And while nobody plays, the table
+// runs races by itself (`show`): four cars that drive by themselves, the same race for everybody who looks on.
+//
 // Places: metres from the middle of the table, `x` to the east and `z` to the south. Along the lap: samples of
 // the centre line (TRACK.ds apart, counted from the line), and `l`, metres to the left of it. Headings as in the
 // valley: 0 looks south. Time advances in steps of 1/120 s whatever the frame rate.
@@ -48,6 +53,8 @@ export const CARS = {
   ramp: { length: 1.4, high: 0.3 }, g: 9.8,
   bounce: 0.45, rub: 0.25, // off a board: the share of the speed given back; what rubbing along it costs
   fire: { every: 3.2, burst: 0.8, warn: 0.7, from: 15, keep: 0.55, time: 1.2 }, // the jets: a burst every so many seconds, so long, glowing so long before; quiet before the second `from`; what a burst leaves of the speed; how long the car stays black
+  pack: { reach: 18, ease: 0.4, push: 0.06, boost: 5, off: 2 }, // the rivals stay in the fight: so many m ahead of one's car (or more) a rival drives at so much less of its pace — in proportion when nearer —, so far behind at so much more (never over what its line and the top speed allow); it boosts once it is more than `boost` m behind — and off the line, in the first `off` seconds
+  show: { every: 48, wait: 2.5 }, // the races the table runs by itself while nobody plays: one every so many seconds of the world's clock, the cars so long on the grid first
 };
 
 const C = CARS, STEP = C.step, TAU = Math.PI * 2;
@@ -229,12 +236,14 @@ export const RACING = { off: OFF, speed: SPEED, lo: LO, hi: HI };
 // far it strays from its line, m), `boost` (does it use it), `delay` (how long it sleeps at the green light)
 /** The player that plays by itself: the checks, and `session.auto`. */
 export const ACE = { name: 'you', pace: 1, top: 1, wander: 0, boost: true, delay: 0 };
-/** The three rivals, as they stand on the grid: the best in front. */
+/** The three rivals, as they stand on the grid: the best in front. Each is as quick as this by itself; in a race it stays in the fight (C.pack) — and boosts only from behind. */
 export const RIVALS = [
-  { name: 'Blue', pace: 0.93, top: 0.97, wander: 0.1, boost: false, delay: 0.06 },
-  { name: 'Yellow', pace: 0.86, top: 0.94, wander: 0.2, boost: false, delay: 0.2 },
-  { name: 'Pink', pace: 0.8, top: 0.91, wander: 0.3, boost: false, delay: 0.32 },
+  { name: 'Blue', pace: 0.93, top: 0.97, wander: 0.1, boost: true, delay: 0.06 },
+  { name: 'Yellow', pace: 0.86, top: 0.94, wander: 0.2, boost: true, delay: 0.2 },
+  { name: 'Pink', pace: 0.8, top: 0.91, wander: 0.3, boost: true, delay: 0.32 },
 ];
+/** Who drives in the races the table runs by itself — all four cars alike: now quicker, now slower (`mood`: the share its pace swings by, each car in its own time), so that they pass each other all the way round. */
+export const SHOWMAN = { name: 'show', pace: 0.89, top: 0.95, wander: 0.25, boost: true, delay: 0.1, mood: 0.1 };
 
 /** Puts a car on the track: `s` metres along the lap from the line, `l` to the left of the centre line, going at `v` the way of the lap. */
 export function putCar(c, s, l = 0, v = 0) {
@@ -247,7 +256,7 @@ export function putCar(c, s, l = 0, v = 0) {
 
 /**
  * A race on the grid: car 0 is one's own, last; the three rivals before it. `seed`: what the rivals stray by, and
- * when the jets burn. A car: where it is (x, z; y over the tarmac), how it goes (vx, vz, vy), where its nose points
+ * when the jets burn. `show`: nobody holds a remote — all four drive by themselves (SHOWMAN). A car: where it is (x, z; y over the tarmac), how it goes (vx, vz, vy), where its nose points
  * (yaw) and how fast it turns (wr, rad/s), along the lap (k, s, l), `slip` (m/s it slides across), `drift` (it
  * slides), `heat` (s of the slide so far) and `level` (its sparks: 0 none, 1 yellow, 2 orange, 3 blue), `turbo` (s
  * left of the burst a slide let go), `air`, `boost` (s left of it) and `charge` (0 … 1: 1, it is there), `oil` (s
@@ -255,13 +264,13 @@ export function putCar(c, s, l = 0, v = 0) {
  * start), `done`, `time` (ms) and `rank`. The race: `clock` (s since the green light), `view` (the way "up" on the
  * picture looks: the camera's), `over`, `time` (ms) and `place` once one's own car is home — or `out`, called off.
  */
-export function startRace(seed = 1) {
+export function startRace(seed = 1, show = false) {
   const cars = [];
   for (let i = 0; i < 4; i++) {
-    const slot = i === 0 ? 3 : i - 1, skill = i === 0 ? ACE : RIVALS[i - 1];
-    cars.push(putCar({ skill, top: i === 0 ? 1 : skill.top, phase: hash(seed, i) * TAU, slip: 0, drift: false, heat: 0, level: 0, turbo: 0, turboTop: 0, wr: 0, airT: 0, boost: 0, charge: 1, scorch: 0, stuck: 0, backing: 0, guard: 0, oil: 0, slick: 0, spin: 0, wrong: 0, gate: 0, done: false, time: 0, rank: 0, walls: 0 }, -(0.9 + 0.9 * slot), slot % 2 ? -0.5 : 0.5));
+    const slot = i === 0 ? 3 : i - 1, skill = show ? SHOWMAN : i === 0 ? ACE : RIVALS[i - 1];
+    cars.push(putCar({ skill, top: skill.top, phase: hash(seed, i) * TAU, slip: 0, drift: false, heat: 0, level: 0, turbo: 0, turboTop: 0, wr: 0, airT: 0, boost: 0, charge: 1, scorch: 0, stuck: 0, backing: 0, guard: 0, oil: 0, slick: 0, spin: 0, wrong: 0, gate: 0, done: false, time: 0, rank: 0, walls: 0 }, -(0.9 + 0.9 * slot), slot % 2 ? -0.5 : 0.5));
   }
-  return { seed, view: C.view, cars, clock: 0, acc: 0, want: false, over: false, out: false, time: 0, place: 0, finished: 0 };
+  return { seed, show, view: C.view, cars, clock: 0, acc: 0, want: false, over: false, out: false, time: 0, place: 0, finished: 0 };
 }
 /** The laps a car has behind it, and the one it is on (1 …). */
 export const lapsDone = (c) => (c.gate ? Math.floor((c.gate - 1) / NG) : 0);
@@ -270,6 +279,19 @@ export const lapOf = (c) => Math.min(C.laps, lapsDone(c) + 1);
 const progress = (c) => { if (c.done) return 1e6 - c.rank; let d = GATE[c.gate % NG] - c.s; d -= Math.floor(d / M) * M; return c.gate + clamp(1 - d / (M / NG), 0, 0.999); };
 /** The place of car `i` in the race (1: in front). */
 export function placeOf(st, i = 0) { const mine = progress(st.cars[i]); let n = 1; for (let j = 0; j < st.cars.length; j++) if (j !== i && progress(st.cars[j]) > mine) n++; return n; }
+/** How far car `i` is ahead of one's own, along the race (m; negative: behind it). */
+export const aheadBy = (st, i) => ((progress(st.cars[i]) - progress(st.cars[0])) * LENGTH) / NG;
+/**
+ * The pack: the share of its own pace rival `i` drives at — less than 1 ahead of one's car (down to 1 - C.pack.ease,
+ * C.pack.reach metres ahead or more), more behind it (up to 1 + C.pack.push); 1 for one's own car, and for
+ * everybody once it or one's own is home.
+ */
+export function packOf(st, i) {
+  const c = st.cars[i], P = C.pack;
+  if (!i || c.done || st.cars[0].done) return 1;
+  const e = clamp(aheadBy(st, i) / P.reach, -1, 1);
+  return e > 0 ? 1 - P.ease * e : 1 - P.push * e;
+}
 
 /**
  * Advances a race by `dt` seconds. `input`: one's remote — { x (-1 … 1: the wheel, to the car's right), y (-1 … 1:
@@ -292,7 +314,7 @@ function sub(st, input, events) {
   st.clock += STEP;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
-    if (i === 0 && !c.done) { _cmd.steer = dead(input?.x); _cmd.throttle = dead(input?.y); _cmd.boost = st.want; } // one's own: the remote, as the car feels it
+    if (i === 0 && !c.done && !st.show) { _cmd.steer = dead(input?.x); _cmd.throttle = dead(input?.y); _cmd.boost = st.want; } // one's own: the remote, as the car feels it
     else botDrive(st, i, _cmd);
     drive(st, c, i, _cmd, events);
   }
@@ -308,12 +330,15 @@ function sub(st, input, events) {
     const push = (min - d) / 2, close = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz;
     a.x -= dx * push; a.z -= dz * push; b.x += dx * push; b.z += dz * push;
     if (close > 0) { const k = close * 0.75; a.vx -= dx * k; a.vz -= dz * k; b.vx += dx * k; b.vz += dz * k; if (close > 1) events?.push({ type: 'bump', car: i, with: j, speed: close }); }
+    capped(a); capped(b); // (hit from behind by one that boosts: sent on, but never over the cap)
     hold(a, i, null); hold(b, j, null);
   }
   for (let i = 0; i < cars.length; i++) gates(st, cars[i], i, events);
   if (!st.over && st.clock >= C.limit) { st.over = true; st.out = true; events?.push({ type: 'out' }); }
 }
 
+/** Nothing goes faster than the cap, whatever pushes it. */
+function capped(c) { const v = Math.hypot(c.vx, c.vz); if (v > C.cap) { c.vx *= C.cap / v; c.vz *= C.cap / v; } return Math.min(v, C.cap); }
 /** Keeps a car between the boards: it is put back, and bounces. */
 function hold(c, i, events) {
   locate(c.x, c.z, c.k, _at);
@@ -384,8 +409,7 @@ function drive(st, c, i, cmd, events) {
       if (c.drift && !surf) { c.heat += dt; const lv = c.heat >= D.heat[2] ? 3 : c.heat >= D.heat[1] ? 2 : c.heat >= D.heat[0] ? 1 : 0; if (lv > c.level) { c.level = lv; events?.push({ type: 'spark', car: i, level: lv }); } }
     }
   }
-  const now = Math.hypot(c.vx, c.vz);
-  if (now > C.cap) { c.vx *= C.cap / now; c.vz *= C.cap / now; }
+  const now = capped(c);
   c.x += c.vx * dt; c.z += c.vz * dt;
   hold(c, i, events);
   // ---- the ground under it: the ramp lifts it, and lets go of it at the lip
@@ -455,7 +479,10 @@ function botDrive(st, i, cmd, skill) {
   const c = st.cars[i], S = skill || c.skill, speed = Math.hypot(c.vx, c.vz);
   cmd.steer = 0; cmd.throttle = 0; cmd.boost = false;
   if (st.clock < S.delay) return cmd;
-  const pace = c.done ? 0.5 : S.pace, j = (c.k + Math.round((0.9 + speed * 0.2) / DS)) % M;
+  // (a rival stays in the fight: ahead of one's car it eases off, behind it pushes — its pace and its top speed both)
+  const share = skill ? 1 : packOf(st, i) * (S.mood ? 1 + S.mood * Math.sin(st.clock * 0.45 + c.phase) : 1); // (the pack; in a show, its mood too)
+  if (!skill) c.top = Math.min(1, S.top * share);
+  const pace = c.done ? 0.5 : Math.min(1, S.pace * share), j = (c.k + Math.round((0.9 + speed * 0.2) / DS)) % M;
   let off = OFF[j] + (S.wander ? S.wander * Math.sin(c.k * 0.045 + st.clock * 0.4 + c.phase) : 0);
   let may = SPEED[(c.k + 1) % M] * pace, pass = false;
   // (a car in its way where the road is straight, or beside it anywhere: it keeps to the side it is on — from
@@ -467,16 +494,19 @@ function botDrive(st, i, cmd, skill) {
     const gap = o.l - c.l, theirs = Math.hypot(o.vx, o.vz);
     if (ahead < -0.45 || ahead > 3 || Math.abs(gap) > 0.75 || (ahead > 0.3 && theirs > speed + 0.5)) continue;
     if (ahead > 0.6 && !FREE[c.k]) { if (ahead < 1.1 && Math.abs(gap) < 0.45) may = Math.min(may, theirs); continue; } // (in a bend it waits behind)
+    // (the room there is beside it: what the line may use over the next second or so — the oil and the jets on the way count)
+    let lo = LO[j], hi = HI[j]; for (let m = Math.round(Math.max(4, speed * 0.8) / DS), k = c.k; m > 0; m--, k = k + 1 === M ? 0 : k + 1) { if (LO[k] > lo) lo = LO[k]; if (HI[k] < hi) hi = HI[k]; }
     let side = Math.abs(gap) > 0.12 ? -Math.sign(gap) : o.l > 0 ? -1 : 1;
-    if ((side > 0 ? HI[j] - o.l : o.l - LO[j]) < 0.55) side = -side;
-    off = o.l + side * 0.8;
+    if ((side > 0 ? hi - o.l : o.l - lo) < 0.55) side = -side;
+    off = clamp(o.l + side * 0.8, lo, hi);
     if (ahead > 0 && ahead < 0.6 && Math.abs(gap) < 0.38) may = Math.min(may, theirs);
     if (ahead > 0.3) pass = true;
   }
   off = clamp(off, LO[j], HI[j]);
   const tx = PX[j] + NX[j] * off - c.x, tz = PZ[j] + NZ[j] * off - c.z, tl = Math.hypot(tx, tz) || 1;
   steerTo(c, tx, tz, tl, speed > may + 0.3 ? -1 : clamp(may / (C.top * c.top), 0.2, 1), cmd);
-  cmd.boost = !!S.boost && !c.done && c.charge >= 1 && !c.air && speed > 3 && FREE[c.k] > (pass ? 0 : 1);
+  // (the boost: where a straight is long enough — a rival off the line, and then only from behind one's car, to come back at it)
+  cmd.boost = !!S.boost && !c.done && c.charge >= 1 && !c.air && speed > 3 && FREE[c.k] > (pass ? 0 : 1) && (!i || st.show || st.clock < C.pack.off || aheadBy(st, i) < -C.pack.boost);
   return cmd;
 }
 /** The remote that says `cmd`. */
@@ -512,10 +542,11 @@ export function clumsyInput(st, out = { x: 0, y: 0, jump: false }) {
 /**
  * Runs a race with `play` at one's stick (the car that drives by itself, unless another is given), until every
  * car is home or `secs` have passed: { time (ms; 0: not home), place, over, state, laps (when each of one's laps
- * began, s), order (the gates one passed), events: how many of each }.
+ * began, s), order (the gates one passed), events: how many of each }. `show`: one of those the table runs by
+ * itself — nobody's stick is read.
  */
-export function raceRun(seed = 1, play = botInput, secs = C.limit + 5) {
-  const st = startRace(seed), input = { x: 0, y: 0, jump: false }, events = [], count = {}, laps = [], order = [];
+export function raceRun(seed = 1, play = botInput, secs = C.limit + 5, show = false) {
+  const st = startRace(seed, show), input = { x: 0, y: 0, jump: false }, events = [], count = {}, laps = [], order = [];
   while (st.clock < secs && !st.out && !(st.over && st.cars.every((c) => c.done))) {
     const home = st.cars[0].done; play(st, input); stepRace(st, STEP, input, events);
     for (const e of events) { if (home && e.car === 0) continue; if (e.car === 0 || e.type === 'out') count[e.type] = (count[e.type] || 0) + 1; if (e.car === 0 && e.type === 'gate') { order.push(e.gate); if (!e.gate) laps.push(e.time); } }
