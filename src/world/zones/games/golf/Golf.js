@@ -252,8 +252,8 @@ export class Golf {
         if (q.up) {
           // a cannon: a carriage of timber (a block of the rules: no ball rolls through it), two red wheels, and an iron barrel that points the way it fires — purple at the muzzle, as a pipe is at both its ends
           const el = Math.atan2(q.up, q.speed), ce = Math.cos(el), se = Math.sin(el), at = (d) => V(ox + dx * ce * d, oy + MUZZLE + se * d, oz + dz * ce * d);
-          B.wp.tint(0.62, 0.42, 0.26, 1).box(ox - 0.22, oy, oz - 0.22, ox + 0.22, oy + 0.3, oz + 0.22);
-          for (const sd of [-1, 1]) B.wp.tint(1.5, 0.2, 0.18, 1).rod(V(ox - dz * sd * 0.23, oy + 0.21, oz + dx * sd * 0.23), V(ox - dz * sd * 0.3, oy + 0.21, oz + dx * sd * 0.3), 0.21, 12);
+          B.wp.tint(0.62, 0.42, 0.26, 1).box(ox - 0.22, oy, oz - 0.22, ox + 0.22, oy + 0.3, oz + 0.43); // (under the breech too: the block of the rules is as long)
+          for (const sd of [-1, 1]) B.wp.tint(1.5, 0.2, 0.18, 1).rod(V(ox + sd * 0.22, oy + 0.21, oz + 0.1), V(ox + sd * 0.29, oy + 0.21, oz + 0.1), 0.21, 12); // (square to the carriage, inside its block: turned with the aim, a wheel stuck out and the ball rolled through it)
           B.matte.tint(0.1, 0.1, 0.14, 1).rod(at(-0.6), at(-0.05), 0.15, 12);
           B.paint.tint(...PIPE, 1).rod(at(-0.09), at(0), 0.18, 12);
           B.matte.tint(0.02, 0.02, 0.03, 1).rod(at(0), at(0.012), 0.12, 12);
@@ -850,6 +850,9 @@ export class Golf {
           toWorld(H, mx + sd * 3.6 * wide, q.at[1] + 1.2, _l); _o.set(_l[0], lv + q.y + q.r + 0.9, _l[1]);
           _o.y = Math.max(_o.y, self.data.heightAt(_o.x, _o.z) + 0.7);
           toWorld(H, mx, q.at[1] + 0.25, _l); _c.set(_l[0], lv + q.y + q.r * 0.95, _l[1]);
+          // (on a screen held upright, a ball still on its way to the foot is looked at — the loop as it gets there: from
+          // the side the picture is narrow, and the ball was out of it right after the putt)
+          if (cam.aspect < 1 && b.loop < 0) { toWorld(H, b.x, b.z, _l); _c.lerp(_p.set(_l[0], lv + b.y, _l[1]), clamp((b.z - q.at[1]) / 2.4, 0, 1)); }
           _d.lerp(_o, s); _t.lerp(_c, s);
         }
         cam.position.copy(_d); cam.up.set(0, 1, 0); cam.lookAt(_t);

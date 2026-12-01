@@ -170,7 +170,7 @@ export const HOLES = [
     beds: [
       { poly: [[-1.1, 1.2], [1.1, 1.2], [1.1, -1.4], [3.0, -1.4], [3.0, -4.4], [1.1, -4.4], [1.1, -5.6], [1.1, -7.6], [-1.1, -7.6], [-1.1, -5.6]], open: [7], h: ramp },
       { poly: ISLE, y: -0.42, air: ISLE.map((_, k) => k), isle: true }],
-    blocks: [[1.1, -4.4, 1.25, -2.5, 0.3], [2.38, -4.12, 2.82, -3.68, 0.3, 'cannon']],
+    blocks: [[1.1, -4.4, 1.25, -2.5, 0.3], [2.31, -4.12, 2.89, -3.47, 0.3, 'cannon']],
     // (the back of the island is boarded up, but only right behind it; and the cup lies in a nest of three low walls that opens to those boards: one comes at it from behind, or off them)
     walls: [...[17, 18, 19, 0, 1].map((k) => [...ISLE[k], ...ISLE[(k + 1) % 20], 0.9]), [-0.25, -10.3, 0.65, -10.3, 0.3], [-0.25, -10.3, -0.25, -10.8, 0.3], [0.65, -10.3, 0.65, -10.8, 0.3]],
     zones: [{ kind: 'sand', poly: box(1.3, -1.4, 3.0, -2.9) }],
