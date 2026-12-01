@@ -2047,8 +2047,13 @@ too, rising from pond to pond. *Bouncy Rock* again: **what there is to get good 
 one touches is held by itself — nothing to hold down —; a kick given within a fifth of a second of catching
 a wall is a *sharp* kick, which carries higher, rings, and counts in a streak shown on the screen; the game
 says so at the first walls. And nothing is left to luck: stones come down the walls only, never the middle,
-on the top quarter of the climb, each announced by a mark on its wall — one is on the other wall. The music
-of the climb rises with the climber. *Harbor Heaven*: nothing grows in front of its stand (no water lily,
+on the last five metres of the climb, each announced by a mark on its wall — one is on the other wall. **The
+cleft is fifty metres now, for forty, and thorns grow on its last nine**: three thickets on the walls above
+the last ledge, which nobody holds on to — who lands in them, or slides down into them, is pricked, lets go
+and drops a couple of metres to the bare rock under them. A kick is aimed: the dots that show where the next
+one goes turn red when it would end in thorns (one waits, sliding down a little, until they are gold again —
+or kicks sooner), and the stones break in the first thorns of their wall: the last ledge is a place to look
+up from. The music of the climb rises with the climber. *Harbor Heaven*: nothing grows in front of its stand (no water lily,
 reed or iris between whoever steers and the course: `keepClear` in `extras/boats.js`); **a start every ten seconds**, each with its name
 (Alpha, Bravo…), on the clock everybody shares — one joins the next until its last moment, and friends who
 take the same one race together: the race is where that clock says, so that every screen of one start is at

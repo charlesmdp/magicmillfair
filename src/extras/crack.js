@@ -5,7 +5,7 @@ import { Cleft } from '../world/zones/games/crack/Cleft.js';
 import { CLEFT } from '../world/zones/games/crack/cleft.js';
 import { keysHelp } from './help.js';
 
-const KEY = 'mmf.crack.best';
+const KEY = `mmf.crack.best.${CLEFT.height}`; // (the best time of a climb this high: one kept from a shorter cleft would never be beaten)
 
 /** Builds the cleft in the sea cliff of `app` (the game, once it runs) and lets the player climb it. Returns it. */
 export function attach(app) {
@@ -33,8 +33,8 @@ export function attach(app) {
     climb = rock.open(player, io);
     player.driver = climb;
     app.audio?.play('teleport');
-    keysHelp(app).set(app.input.isTouch ? 'Walk to a wall and jump: you hold it by yourself · the arrow again: a kick across to the other wall, and up · kick the moment you touch — a sharp kick goes higher, and they add up · the stick steers in the air; down lets go · near the top, stones come down the wall with the red mark: be on the other one'
-      : 'Walk to a wall (A / D) and jump (Space): you hold it by yourself · Space again: a kick across to the other wall, and up · kick the moment you touch — a sharp kick goes higher, and they add up · A / D steer in the air; S lets go · near the top, stones come down the wall with the red mark: be on the other one · E: leave · H: these keys again');
+    keysHelp(app).set(app.input.isTouch ? 'Walk to a wall and jump: you hold it by yourself · the arrow again: a kick across to the other wall, and up · kick the moment you touch — a sharp kick goes higher, and they add up · the stick steers in the air; down lets go · high up, thorns: nobody holds on to them — when the dots of your kick are red, wait until they are gold · at the top, stones come down the wall with the red mark: be on the other one'
+      : 'Walk to a wall (A / D) and jump (Space): you hold it by yourself · Space again: a kick across to the other wall, and up · kick the moment you touch — a sharp kick goes higher, and they add up · A / D steer in the air; S lets go · high up, thorns: nobody holds on to them — when the dots of your kick are red, wait until they are gold · at the top, stones come down the wall with the red mark: be on the other one · E: leave · H: these keys again');
   };
   world.actionSources.push((p) => {
     if (climb) return climb.over ? null : { label: 'Leave the climb', run: () => leave(false) };

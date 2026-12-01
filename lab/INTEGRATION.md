@@ -9,7 +9,7 @@ on over the game as it stands, each on its own, and with every switch off the ga
 | `pond` | **The Endless Pond**, three circuits on the Great Pond: fifteen seconds, twenty, then as long as one can | `src/world/zones/games/pond/`, `src/extras/pond.js` | `node tools/pond-test.mjs` (29) |
 | `boats` | **Harbor Heaven**, radio-controlled boats racing on the Great Pond | `src/world/zones/games/boats/`, `src/extras/boats.js` | `node tools/boats-test.mjs` (18) |
 | `hill` | **Jump the Logs**, up a long slope while logs, barrels and boulders roll down it | `src/world/zones/games/hill/`, `src/extras/hill.js` | `node tools/hill-test.mjs` (13) |
-| `crack` | **Bouncy Rock**, up a cleft between two needles of rock, from wall to wall | `src/world/zones/games/crack/`, `src/extras/crack.js` | `node tools/crack-test.mjs` (27) |
+| `crack` | **Bouncy Rock**, up a cleft between two needles of rock, from wall to wall | `src/world/zones/games/crack/`, `src/extras/crack.js` | `node tools/crack-test.mjs` (35) |
 | `hollow` | **The Nuclear Cave** (it was The Hollow Hill), a race flown under the ground, one lap against the clock | `src/world/zones/games/hollow/`, `src/extras/hollow.js` | `node tools/hollow-test.mjs` (32) |
 | `caves` | The caves are safe places: nearby chat only | `src/extras/caves.js` | `node tools/extras-test.mjs` (15, with the next) |
 | `stats` | The game in figures: counters, the page `/opendata`, a line in the settings | `src/extras/stats.js`, `server/stats.js`, `public/opendata/`, `public/opendate/` | the same |
@@ -165,7 +165,7 @@ owner — `fast` in `server/scores.js`).
 ## Bouncy Rock
 
 Two needles of layered rock stand in the sea before the cliff at the south end of the bay, and between them a
-cleft: forty metres from the planks at its foot to a bell at the top. It is played like any game of walls:
+cleft: fifty metres from the planks at its foot to a bell at the top. It is played like any game of walls:
 
 - left and right: one walks on a ledge, steers a little in the air, and holds on to a wall;
 - the jump: off the planks or a ledge it is a jump; off a wall it is a kick, which carries across to the other
@@ -173,12 +173,16 @@ cleft: forty metres from the planks at its foot to a bell at the top. It is play
 - on a wall one slides: slowly while one holds towards it, faster with nothing held, fast where water runs down
   the rock; "down" lets go. Nobody climbs a single wall.
 
-Seven ledges jut from the walls, to stand on and as roofs: stones come down by the clock of the world — along a
-wall or down the middle, none below thirteen metres, more of them the higher one is — and a stone knocks one off:
-for a moment one holds nothing, and falls. **There is no net**: who falls catches a wall again, lands on a ledge,
-or goes back to the planks. The way of the next jump is drawn in dots before the climber; a trail of stardust
-follows a kick. The checks have a climber that reads the cleft (12 to 15 s) and one that only hammers the jump
-(it never leaves the planks: it takes a wall).
+Eight ledges jut from the walls, to stand on. Above the last one thorns grow on the walls, in three thickets
+half a metre high: nobody holds on to them — who lands in them, or slides down into them, is pricked, lets go and
+drops a couple of metres to the bare rock under them. Stones come down by the clock of the world — along a wall,
+never down the middle; they break in the first thorns of their wall (or on its first ledge, where none grow
+above it), so that they are met on the last five metres only — and a stone knocks one off: for a moment one holds
+nothing, and falls. **There is no net**: who falls catches a wall again, lands on a ledge, or goes back to the
+planks. The way of the next jump is drawn in dots before the climber — red when it would end in thorns —; a trail
+of stardust follows a kick. The checks have a climber that reads the cleft (16 to 18 s, 29 or 30 jumps: it took
+24 when the cleft was forty metres) and one that only hammers the jump (it never leaves the planks: it takes a
+wall).
 
 **What it adds to the world** (only when it is on): the two needles, their ledges, what grows on them, the fall
 down the cliff behind (one group, `cleft`; the rock and the leaves are two materials of its own, which give them
@@ -188,7 +192,7 @@ between the needles — and, so that one can walk there, `collision.addPlatform`
 (a polygon round them) and two `collision.addBox` (the feet of the needles).
 
 The extra calls `app.crackDone?.(ms)`. For the game's boards: `crack: { order: 'asc', min: 9000, max: 1800_000 }`
-(three quarters of the best of the climber that reads the cleft, 12.7 s; a better time than that waits for the
+(six tenths of the best of the climber that reads the cleft, 16.2 s; a better time than that waits for the
 owner — `fast` in `server/scores.js`).
 
 ## The Nuclear Cave

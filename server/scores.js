@@ -71,7 +71,7 @@ export const BOARDS = {
   pond: { order: 'desc', min: 1000, max: 3600_000, each: 1, unit: 'time', release: 'pond' },
   boats: { order: 'asc', min: 37_000, fast: 45_983, max: 1800_000, release: 'boats' }, // Harbor Heaven: three laps (flat out all the way with every burst: 42.4 s; the helm of a boat that sails by itself: 45.98 s)
   hill: { order: 'asc', min: 18_000, fast: 19_300, max: 600_000, release: 'hill' }, // Jump the Logs: from the arch to the bell (run flat out with nothing in the way: 18.3 s; its bot's best of twelve starts: 19.3 s)
-  crack: { order: 'asc', min: 9000, fast: 12_700, max: 1800_000, release: 'crack' }, // Bouncy Rock: forty metres of cleft (the climber that reads it: 12.7 s at best)
+  crack: { order: 'asc', min: 9000, fast: 16_200, max: 1800_000, release: 'crack' }, // Bouncy Rock: fifty metres of cleft (the climber that reads it: 16.2 s at best)
   hollow: { order: 'asc', min: 16_000, fast: 22_100, max: 600_000, release: 'hollow' }, // The Nuclear Cave: one lap of the cave (the bot's clean lap: 22.1 s)
   // …and the seven games with a gate (src/extras/plug.js), each behind its own switch. Three are scored by how
   // long one held (as the pond is), three by a time; the golf by its strokes — a thousand for each — then by the

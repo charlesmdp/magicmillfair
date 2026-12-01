@@ -74,8 +74,8 @@ try {
   await frames(30);
   const during = await page.evaluate(() => { const a = window.__mmf, c = a.cleftClimb(); return { driven: a.player.driver === c, y: a.player.pos.y, line: c.line, keys: [...document.querySelectorAll('button')].some((b) => /keys/.test(b.textContent) && b.style.display !== 'none') }; });
   await page.waitForFunction(() => !window.__mmf.cleftClimb(), null, { timeout: 180000 });
-  const done = await page.evaluate(() => { const a = window.__mmf; return { told: window.__told.crack, best: Number(localStorage.getItem('mmf.crack.best')), y: a.player.pos.y, x: a.player.pos.x, z: a.player.pos.z, driver: !!a.player.driver, keys: [...document.querySelectorAll('button')].some((b) => /keys/.test(b.textContent) && b.style.display !== 'none') }; });
-  check('the cleft is climbed by its bot in the running game: the keys are offered meanwhile, the time is told and kept', during.driven && during.keys && /m of 40|to a wall/.test(during.line) && done.told > 9000 && done.told < 150000 && done.best === done.told, `${(done.told / 1000).toFixed(1)} s`);
+  const done = await page.evaluate((key) => { const a = window.__mmf; return { told: window.__told.crack, best: Number(localStorage.getItem(key)), y: a.player.pos.y, x: a.player.pos.x, z: a.player.pos.z, driver: !!a.player.driver, keys: [...document.querySelectorAll('button')].some((b) => /keys/.test(b.textContent) && b.style.display !== 'none') }; }, `mmf.crack.best.${CLEFT.height}`);
+  check('the cleft is climbed by its bot in the running game: the keys are offered meanwhile, the time is told and kept', during.driven && during.keys && new RegExp(`m of ${CLEFT.height}|to a wall`).test(during.line) && done.told > 9000 && done.told < 150000 && done.best === done.told, `${(done.told / 1000).toFixed(1)} s`);
   check('and the climber is put back on the planks before it, free again', !done.driver && !done.keys && Math.abs(done.y - CLEFT.floor) < 0.05 && Math.hypot(done.x - gates.crack.x, done.z - gates.crack.z) < 0.5);
 
   // ---- the cave: the lap of the bot is the lap the rules foretell
