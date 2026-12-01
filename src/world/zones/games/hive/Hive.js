@@ -11,7 +11,7 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { formatTime } from '../course.js';
 import { V, clamp, gateArch, worldClock } from '../gates.js';
-import { HIVE, CELLS, KIND, holds, startRun, stepRun, botInput, droneAt, standing, inTheWay } from './rules.js';
+import { HIVE, CELLS, KIND, holds, startRun, stepRun, botInput, droneAt, standing, inTheWay, netPosts } from './rules.js';
 
 const N = CELLS.length, COMBS = HIVE.levels.length, R = HIVE.cell, TAU = Math.PI * 2, B = HIVE.floor; // (the rules count heights from the net: B, over the sea)
 const FX = Math.sin(HIVE.view), FZ = Math.cos(HIVE.view);
@@ -125,18 +125,13 @@ export class Hive {
         const ux = (FX + s * RX) / Math.SQRT2, uz = (FZ + s * RZ) / Math.SQRT2; // (along one diagonal; its ropes are laid side by side across it)
         for (let k = -k0; k <= k0; k++) { const o = k * mesh, half = Math.sqrt(Math.max(0, RN * RN - o * o)); if (half < 0.4) continue; const ox = C.x - uz * o, oz = C.z + ux * o; matte.tint(...ROPE, 1).rod(V(ox - ux * half, B - 0.02, oz - uz * half), V(ox + ux * half, B - 0.02, oz + uz * half), 0.035, 4, { caps: false }); }
       }
-      this.posts = [];
-      // (the boulders of the slope round it — a boulder is drawn up to twice as wide as what stops the walker)
-      const stones = (world.rocks?.colliders || []).filter(([x, z]) => Math.hypot(x - C.x, z - C.z) < ring + 8), clear = (x, z) => stones.every(([sx, sz, r]) => Math.hypot(x - sx, z - sz) > 2 * r + 0.3);
-      for (let k = 0; k < 12; k++) {
-        const a = (k / 12) * TAU + 0.13, x = C.x + Math.sin(a) * (ring + 0.05), z = C.z + Math.cos(a) * (ring + 0.05), y0 = this.data.heightAt(x, z) - 0.4;
+      // (the posts, and a brace to every tall one downhill, out to the slope — turned aside rather than into a
+      // boulder, along the ring where one lies straight out: rules.js, netPosts)
+      this.posts = netPosts((x, z) => this.data.heightAt(x, z), world.rocks?.colliders);
+      for (const { x, z, y, brace } of this.posts) {
+        const y0 = y - 0.4;
         wood.tint(...TIMBER, 1).cylinder(x, y0, z, 0.2, 0.17, B - y0, 8);
-        // (a tall post downhill is braced out to the slope — turned aside rather than into a boulder)
-        if (B - y0 > 5) {
-          const turn = [0, 0.45, -0.45, 0.9, -0.9].find((t) => clear(x + Math.sin(a + t) * 2.6, z + Math.cos(a + t) * 2.6) && clear(x + Math.sin(a + t) * 1.9, z + Math.cos(a + t) * 1.9));
-          if (turn !== undefined) { const ox = x + Math.sin(a + turn) * 2.6, oz = z + Math.cos(a + turn) * 2.6; wood.tint(0.5, 0.4, 0.32, 1).rod(V(x, B - 2.2, z), V(ox, this.data.heightAt(ox, oz) - 0.3, oz), 0.11, 6); }
-        }
-        this.posts.push([x, z]);
+        if (brace) wood.tint(0.5, 0.4, 0.32, 1).rod(V(x, B - 2.2, z), V(brace.x, brace.y - 0.3, brace.z), 0.11, 6);
       }
     }
     // ---- the skep: a dome of coiled straw on its round board, hung high over the top comb (the camera flies under it)
@@ -157,7 +152,7 @@ export class Hive {
     // (what stops the walker: the posts, the pole; what is taken away while the game is on: the trees in the way, the
     // small plants of the arch and of the boards — the arch, the board 4.4 m to its right and its sponsors' 3.2 m on)
     const spots = [[g.x, g.z, 2.6], ...[4.4, 7.6].map((r) => [g.x - fz * r - fx * 0.5, g.z + fx * r - fz * 0.5, 2.2])];
-    for (const [x, z] of this.posts) world.collision.addCircle(x, z, 0.3);
+    for (const { x, z } of this.posts) world.collision.addCircle(x, z, 0.3);
     world.collision.addCircle(foot.x, foot.z, 0.7);
     for (const [x, z, r] of spots) world.scatter?.keepClear?.(x, z, r);
     this.cleared = this._clearing(spots);

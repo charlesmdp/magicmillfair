@@ -138,6 +138,29 @@ export function inTheWay(x, z, foot, tall, spots = []) {
 }
 
 /**
+ * The posts of the net — twelve round its ring, down to the slope — and the brace of each tall one: what the view
+ * draws and the checks count. [{ x, z, y (the ground at its foot), brace: { x, z, y (where it meets the slope),
+ * turn (how far aside from straight out) } or null }]. `heightAt(x, z)`: the ground; `stones`: the boulders round
+ * about ([x, z, r]: r stops the walker, and a boulder is drawn up to twice as wide). A post of more than five metres
+ * of timber (0.4 m of it in the ground) is braced out to the slope, its brace turned aside rather than into a
+ * boulder — as far as along the ring, where a boulder lies straight out from it, never in under the net.
+ */
+export function netPosts(heightAt, stones = []) {
+  const C = HIVE.at, ring = HIVE.net + 0.12, out = [], near = stones.filter(([x, z]) => Math.hypot(x - C.x, z - C.z) < ring + 8);
+  const clear = (x, z) => near.every(([sx, sz, r]) => Math.hypot(x - sx, z - sz) > 2 * r + 0.3);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2 + 0.13, x = C.x + Math.sin(a) * (ring + 0.05), z = C.z + Math.cos(a) * (ring + 0.05), y = heightAt(x, z);
+    let brace = null;
+    if (HIVE.floor - (y - 0.4) > 5) {
+      const turn = [0, 0.45, -0.45, 0.9, -0.9, Math.PI / 2, -Math.PI / 2].find((t) => clear(x + Math.sin(a + t) * 2.6, z + Math.cos(a + t) * 2.6) && clear(x + Math.sin(a + t) * 1.9, z + Math.cos(a + t) * 1.9));
+      if (turn !== undefined) { const bx = x + Math.sin(a + turn) * 2.6, bz = z + Math.cos(a + turn) * 2.6; brace = { x: bx, z: bz, y: heightAt(bx, bz), turn }; }
+    }
+    out.push({ x, z, y, brace });
+  }
+  return out;
+}
+
+/**
  * A run, on the middle of the top comb. `seed`: what the paths of the bees are drawn from. Its state: where one
  * is (x, y, z), `ground` and `on` (the comb one stands on, or stood on last), `cell` (the one under the feet, -1
  * in the air), `drop[comb][cell]` (the second of the run when the cell drops: Infinity while nothing touched it),

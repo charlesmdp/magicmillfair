@@ -2,7 +2,8 @@
 // south of the Great Pond, over a net that is level and over the ground everywhere under it, clear of Jump the Logs
 // and of the paths, nothing of it over the sea any more; the trees in its way are few and near, and the camera of a
 // run never goes into the ground; the arch is on the slope below the net, looking up at it, a short walk up from
-// the path round the pond; a comb is round and whole and nobody leaves it sideways; a cell one touches drops after
+// the path round the pond; every tall post of the net is braced, each brace on free ground, out of the boulders,
+// the trunks and the net; a comb is round and whole and nobody leaves it sideways; a cell one touches drops after
 // its time and not before, whoever is still on it, and does not come back; one falls from comb to comb and into
 // the net; a jump, a jump granted a moment late; the royal jelly throws one back up, once; the bees take the wax
 // apart on paths drawn from the seed; a player that plays by itself holds a good while, the same run for the same
@@ -10,12 +11,15 @@
 // usage: node tools/hive-test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
+import * as THREE from 'three';
 import { check, done, ground, ROOT } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { PATHS, LEVELS, GAME_SIGNPOSTS } from '../src/world/layout/layout.js';
 import { HILL, slopeAt } from '../src/world/zones/games/hill/slope.js';
 import { SPECIES, SPECIES_ORDER } from '../src/world/vegetation/TreeBuilder.js';
-import { HIVE, BOARD, BOUND, CELLS, KIND, NEAR, START, APOTHEM, PITCH, holds, cellAt, startRun, stepRun, gone, standing, droneAt, botInput, botRun, idleInput, hammerInput, runnerInput, inTheWay } from '../src/world/zones/games/hive/rules.js';
+import { Rocks } from '../src/world/props/Rocks.js';
+import { HIVE, BOARD, BOUND, CELLS, KIND, NEAR, START, APOTHEM, PITCH, holds, cellAt, startRun, stepRun, gone, standing, droneAt, botInput, botRun, idleInput, hammerInput, runnerInput, inTheWay, netPosts } from '../src/world/zones/games/hive/rules.js';
 
 const H = HIVE, C = H.at, N = CELLS.length, B = H.floor, RIM = H.net + 0.12; // (the ring of the net, the widest of it)
 const FX = Math.sin(H.view), FZ = Math.cos(H.view), RX = -FZ, RZ = FX;
@@ -68,6 +72,33 @@ const height = await ground();
   check('one walks up to it from the path round the pond: a short way, never steeper than one can walk, no water', walk < 45 && steep < 0.9 && wet > 0.5, `${walk.toFixed(0)} m from the path, at most ${steep.toFixed(2)} m up per metre`);
   const post = GAME_SIGNPOSTS.filter((p) => p.to.includes('hive')), at = post.map((p) => Math.hypot(p.x - wx, p.z - wz));
   check('a signpost of the games by the path names it where the way up leaves it — and none on the beach any more', post.length >= 1 && Math.min(...at) < 6 && post.every((p) => p.x < -100), post.map((p) => p.id).join(', '));
+}
+{
+  // ---- the posts of the net and their braces, as the view draws them (rules.js: netPosts), among the boulders of the
+  // slope as props/Rocks.js lays them — the very class, on the baked maps (no water near the net: none of them is
+  // left out there) — and the ground as the game reads it (bilinear). A brace is scenery: out of every boulder as
+  // drawn (a boulder is within the unit ball of its own frame), of every trunk, of the other posts and braces, and
+  // never in under the net.
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/world/world.json'), 'utf8')), T = new Float32Array(fs.readFileSync(path.join(ROOT, 'public/assets/world/trees.bin')).buffer.slice(0));
+  const { data, info } = await sharp(path.join(ROOT, 'public/assets/world/height.png')).raw().toBuffer({ resolveWithObject: true }), [lo, hi] = meta.heightRange, n = info.width, half = n / 2;
+  const texel = (i, j) => { const p = (Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))) * info.channels; return ((data[p] * 256 + data[p + 1]) / 65535) * (hi - lo) + lo; };
+  const heightAt = (x, z) => { const u = x + half - 0.5, v = z + half - 0.5, i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, a = texel(i, j), b = texel(i + 1, j), c = texel(i, j + 1), d = texel(i + 1, j + 1); return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz; };
+  const rocks = new Rocks({ data: { meta, heightAt, waterAt: () => -1000, inside: (x, z, m = 0) => Math.abs(x) < half - m && Math.abs(z) < half - m }, materials: {} });
+  const posts = netPosts(heightAt, rocks.colliders), tall = posts.filter((p) => B - p.y > 6), deg = (t) => Math.round((t * 180) / Math.PI);
+  check('every post of the net taller than six metres is braced out to the slope', tall.length >= 5 && tall.every((p) => p.brace), tall.map((p) => `post ${posts.indexOf(p)}: ${(B - p.y).toFixed(1)} m, ${p.brace ? `braced${p.brace.turn ? ` ${deg(p.brace.turn)}° aside` : ''}` : 'NOT BRACED'}`).join(' · '));
+  const lumps = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (const mesh of rocks.group.children) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); m.decompose(v, q, s); if (Math.hypot(v.x - C.x, v.z - C.z) < RIM + 12) lumps.push([m.clone().invert(), Math.min(s.x, s.y, s.z)]); }
+  const trunks = []; for (let i = 0; i < meta.treeCount; i++) { const x = T[i * 6], z = T[i * 6 + 1], sp = SPECIES[SPECIES_ORDER[T[i * 6 + 4]]], k = T[i * 6 + 2]; if (Math.hypot(x - C.x, z - C.z) < RIM + 12) trunks.push([x, z, sp.shrub ? sp.shrub * k : sp.trunk.radius * k * 1.15 + 0.1]); } // (every one round it, even those the game takes out: which of them stay is only known for sure in the running game)
+  const braced = posts.filter((p) => p.brace), rod = (p) => Array.from({ length: 41 }, (_, k) => [p.x + (p.brace.x - p.x) * (k / 40), B - 2.2 + (p.brace.y - 0.3 - B + 2.2) * (k / 40), p.z + (p.brace.z - p.z) * (k / 40)]);
+  let rock = Infinity, wood = Infinity, other = Infinity, cross = Infinity, under = Infinity;
+  for (const p of braced) {
+    const pts = rod(p), plan = [[p.x, p.z], [p.brace.x, p.brace.z]];
+    for (const [x, y, z] of pts) { under = Math.min(under, Math.hypot(x - C.x, z - C.z) - RIM); for (const [inv, least] of lumps) rock = Math.min(rock, (v.set(x, y, z).applyMatrix4(inv).length() - 1) * least - 0.11); } // (its room at the least: a unit of a boulder's own frame is never shorter in the world than its smallest scale)
+    for (const [x, z, r] of trunks) wood = Math.min(wood, nearest(plan, x, z)[0] - r - 0.11);
+    for (const o of posts) if (o !== p) other = Math.min(other, nearest(plan, o.x, o.z)[0] - 0.2 - 0.11);
+    for (const o of braced) if (o !== p) { const its = rod(o); for (const a of pts) for (const b of its) cross = Math.min(cross, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - 0.22); }
+  }
+  check('each brace stands on free ground: out of every boulder as drawn, of every trunk, of the other posts and braces — and never in under the net', braced.length >= tall.length && rock > 0 && wood > 0 && other > 0 && cross > 0 && under >= 0, `${braced.length} braces (posts ${braced.map((p) => posts.indexOf(p)).join(', ')}); the least room: ${rock.toFixed(2)} m to a boulder, ${wood.toFixed(2)} m to a trunk, ${other.toFixed(2)} m to another post, ${cross.toFixed(2)} m from brace to brace; ${under.toFixed(2)} m outside the ring at the nearest`);
 }
 {
   // ---- the combs
