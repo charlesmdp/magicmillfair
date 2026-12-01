@@ -58,6 +58,6 @@ export function attach(app) {
       if (climb.ended) leave(true);
     },
   });
-  Object.assign(app, { cleft: rock, climbCleft: start, leaveCleft: leave, cleftClimb: () => climb });
+  Object.assign(app, { cleft: rock, climbCleft: start, leaveCleft: leave, cleftClimb: () => climb, cleftHeight: CLEFT.height }); // (cleftHeight: the music of the climb rises to the top of it — main.js)
   return rock;
 }

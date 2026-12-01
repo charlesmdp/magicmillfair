@@ -3082,7 +3082,7 @@ async function boot() {
       if (ponding && !ponding.over && ponding.state?.clock > 0 && ponding.state.mode) ear.climb = Math.min(1, 0.16 + ponding.state.stage * 0.3 + Math.min(0.24, ponding.state.t / 90));
       // (…and of the cleft: it rises with the climber)
       const clefting = ear.climb === null ? app.cleftClimb?.() : null;
-      if (clefting && !clefting.over && clefting.state?.started) ear.climb = Math.min(1, Math.max(0.12, clefting.state.y / 40));
+      if (clefting && !clefting.over && clefting.state?.started) ear.climb = Math.min(1, Math.max(0.12, clefting.state.y / (app.cleftHeight || 40)));
       // (…and of the slope: it rises with the climber)
       const sloping = ear.climb === null ? app.hillClimb?.() : null;
       if (sloping && !sloping.over && sloping.state?.clock > 0) ear.climb = Math.min(1, Math.max(0.12, sloping.state.s / 66));
