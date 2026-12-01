@@ -2013,7 +2013,7 @@ second (those have a gate one asks to play under, and are plugged in by `src/ext
 | `slide` | **Mostly Down**, the water slide | from the cliffs to the sea | a time |
 | `pond` | **The Endless Pond**: three circuits, fifteen seconds, twenty, then as long as one can | the east bank of the Great Pond | how long one held |
 | `boats` | **Harbor Heaven**: radio-controlled boats, three laps against three that sail by themselves — and against whoever took the same start | the Great Pond | a time |
-| `hill` | **Jump the Logs**: up a slope while logs, barrels and boulders roll down it | between the Great Pond and the old tree | a time |
+| `hill` | **Jump the Logs**: up a long slope while logs, barrels, boulders — and ranks of barrels with one gap — roll down it | between the Great Pond and the old tree | a time |
 | `crack` | **Bouncy Rock**: up a cleft between two needles of rock, from wall to wall | in the sea, at the south end of the bay | a time |
 | `hollow` | **The Nuclear Cave** (it was The Hollow Hill): a race flown under the ground, one lap, through what was buried there — atoms to take, rock to shave past | a mine at the foot of the sea cliff | a time |
 
@@ -2071,10 +2071,21 @@ green, yellow, orange, red up to the bell: kerbs, a line, a sign — and whateve
 stretch where it stops, so one knows what can reach one where one stands. Waiting on the line for one's start,
 one picks one's spot along it (left, right — not up the slope before the start), and the board of the start, with
 the name of the game, is not shown to whoever climbs: from the line, the camera is behind it, and it hid the
-slope (everybody else still sees it). The slope is not rushed any more — its
-bot took eleven seconds, it takes about thirty-three, hit half a dozen times on the way —: it is read. Its
-board takes no time under eighteen seconds (run flat out with nothing in the way: 18.3 s), and the music of
-the climb rises with the climber.) The files of the lab are the lab's: `src/extras/**`,
+slope (everybody else still sees it). The slope is not rushed any more: it is read. And it is **longer again,
+eighty-four metres** (it was sixty-six): up the hillside, over its brow and on across the bench behind it, to a
+bell a few steps from the Hollow of the Old Tree — the camera of a climb rises as the brow comes, so that what
+rolls on the bench is seen before it comes over. **Keeping to a rope is no way up any more.** It was the way:
+things kept inside the ropes and few came by them, so whoever walked up along the left rope and jumped the logs
+was at the bell before the bot that read the slope (20.6 s against 24.3, hit once where the bot was hit three
+times). Now what is let go is aimed at the ropes as at the middle, and barrels also come in **ranks**, abreast
+from rope to rope, with one gap — never where the gap of the last rank was —: one reads where it is, and crosses.
+Along either rope, jumping the logs or not, a climb takes twice as long as the bot's or more (55 to 190 s
+against 27.5), and so does any other line across the slope. Nothing ever closes the slope: through every rank the
+way is kept clear of the barrels and boulders that come alone, those never come three abreast, a rank stands on
+the line of the top before it is let go, and whatever is let go gathers its speed (`tools/hill-test.mjs` holds
+all of it, the climbers who keep to a rope included). Its board takes no time under twenty-three seconds (run
+flat out with nothing in the way: 23.3 s — times made on the shorter slope do not compare), and the music of the
+climb rises with the climber.) The files of the lab are the lab's: `src/extras/**`,
 `src/world/zones/games/{slide,pond,boats,hill,crack,hollow}/**`, `server/stats.js`, `public/opendata/**`,
 `public/opendate/**`, `lab/**` and its tests are not edited here.
 

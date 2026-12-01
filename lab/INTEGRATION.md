@@ -8,7 +8,7 @@ on over the game as it stands, each on its own, and with every switch off the ga
 | `slide` | **Mostly Down**, the water slide | `src/world/zones/games/slide/`, `src/extras/slide.js` | `node tools/slide-test.mjs` |
 | `pond` | **The Endless Pond**, three circuits on the Great Pond: fifteen seconds, twenty, then as long as one can | `src/world/zones/games/pond/`, `src/extras/pond.js` | `node tools/pond-test.mjs` (29) |
 | `boats` | **Harbor Heaven**, radio-controlled boats racing on the Great Pond | `src/world/zones/games/boats/`, `src/extras/boats.js` | `node tools/boats-test.mjs` (18) |
-| `hill` | **Jump the Logs**, up a long slope while logs, barrels and boulders roll down it | `src/world/zones/games/hill/`, `src/extras/hill.js` | `node tools/hill-test.mjs` (13) |
+| `hill` | **Jump the Logs**, up a long slope while logs, barrels and boulders roll down it | `src/world/zones/games/hill/`, `src/extras/hill.js` | `node tools/hill-test.mjs` (26) |
 | `crack` | **Bouncy Rock**, up a cleft between two needles of rock, from wall to wall | `src/world/zones/games/crack/`, `src/extras/crack.js` | `node tools/crack-test.mjs` (35) |
 | `hollow` | **The Nuclear Cave** (it was The Hollow Hill), a race flown under the ground, one lap against the clock | `src/world/zones/games/hollow/`, `src/extras/hollow.js` | `node tools/hollow-test.mjs` (32) |
 | `caves` | The caves are safe places: nearby chat only | `src/extras/caves.js` | `node tools/extras-test.mjs` (15, with the next) |
@@ -139,28 +139,52 @@ the helm of a boat that sails by itself, 45.98 s, waits for the owner: `fast` in
 
 ## Jump the Logs
 
-A long open slope between the Great Pond and the old tree, sixty-six metres between two ropes, from an arch to a
-bell. One runs up it; things come down it: logs lie across (jumped, or gone round), barrels wander from side to
-side, boulders are wide — and neither is jumped. All are let go at the top, but each is stopped at one of the
-lines that cut the slope into four stretches — the boulders never come lower than the second line, the barrels
-than the first —: it gets worse as one climbs. What hits carries one back down a few metres, never to the start.
+A long open slope between the Great Pond and the old tree, eighty-four metres between two ropes, from an arch to
+a bell: up the hillside, over its brow and on across the bench behind it, as far as the ground allows (the path
+round the pond passes its foot; the mouth of the Hollow of the Old Tree is eleven metres behind its top). One
+runs up it; things come down it: logs lie across (jumped, or gone round), barrels wander from side to side,
+boulders are wide — and neither is jumped. All are let go at the top, but each is stopped at one of the lines
+that cut the slope into four stretches — the boulders never come lower than the second line, the barrels than
+the first —: it gets worse as one climbs. What hits carries one back down a few metres, never to the start.
+
+**No place across the slope is a place to stay.** On the slope of sixty-six metres one won by walking up along a
+rope: things kept inside the ropes, few came by them, and whoever kept to the left one and jumped the logs beat
+the bot that read the slope. Now (`slope.js`):
+
+- what is let go is aimed anywhere it could reach a climber from, the ropes included — what would overhang a rope
+  rolls along it;
+- barrels also come in **ranks**: five abreast in seven places from rope to rope, the two empty places side by
+  side — the gap, two metres of room for the middle of a climber. One rank every 3.6 s, all at one speed; the gap
+  moves two to four places from one rank to the next (`wayThrough`), so nobody waits for it where they stand. A
+  rank stands on the line of the top for 2.4 s before it is let go, and stops at the lines like the rest (none on
+  the first stretch);
+- there is always a way: a barrel or a boulder that would come into the lane of a gap, within six metres of its
+  rank, or that would make three abreast with two others, is not let go at all (`barred`);
+- whatever is let go gathers its speed for a second: who is near the bell sees it start.
+
+`tools/hill-test.mjs` measures those who do not read the slope against the bot — along each rope, jumping the logs
+or not, and along seven lines across it: all take twice as long or more (it prints the figures of before beside;
+`--as-it-was=<an older slope.js>` measures them again on older rules) — and holds that no rank lacks its gap, that
+nothing closes the slope from rope to rope, and that a rank is in sight at least two and a half seconds before it
+comes, all the way up: the camera of a climb rises as the brow of the hillside comes (`liftAt`), to see the bench.
 
 **Each stretch has a colour** — green at the foot, then yellow, orange, red by the bell —: the kerbs along both
 sides, the line across at its foot and the sign beside it. Whatever rolls wears the colour of the stretch where it
 is stopped (painted bands round a log, the hoops of a barrel, a band round a boulder): it never goes past the line
 of its colour. So in a stretch, what can reach one wears its colour or a colour below it (`stageOf` in `Hill.js`;
 the rules in `slope.js` are untouched). Everything that rolls is drawn — one instanced mesh per kind and material,
-as many copies as can roll at once (22 logs, 14 barrels, 14 boulders) —: the pools of seven logs, five barrels and
-four boulders were too small since things roll every four tenths of a second, and the newest ones near the bell
-were not drawn.
+as many copies as can roll at once (26 logs, 34 barrels — those of the ranks counted —, 12 boulders: the check
+counts what rolls against them) —: the pools of seven logs, five barrels and four boulders were too small since
+things roll every four tenths of a second, and the newest ones near the bell were not drawn.
 
 **A start every ten seconds, each with its name** (Red, Blue, Green… as for the quad race): what rolls goes by the
 clock of the world and the climbs leave together, so friends who take the same start run side by side with the
 same logs coming at them. The action at the gate says which start is next and in how long.
 
-The extra calls `app.hillDone?.(ms)`. For the game's boards: `hill: { order: 'asc', min: 18_000, max: 600_000 }`
-(run flat out with nothing in the way: 18.3 s; a time better than the bot's best start, 19.3 s, waits for the
-owner — `fast` in `server/scores.js`).
+The extra calls `app.hillDone?.(ms)`. For the game's boards: `hill: { order: 'asc', min: 23_000, max: 600_000 }`
+(`BOARD` in `slope.js`; run flat out with nothing in the way: 23.3 s, which is what the bot does whenever nothing
+hits it — so `fast`, in `server/scores.js`, holds for the owner only a time no climb can make). The times of the
+slope of sixty-six metres do not compare with those of this one.
 
 ## Bouncy Rock
 

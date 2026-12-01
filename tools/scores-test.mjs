@@ -266,7 +266,7 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
     refused.refused === 'the time does not match the run' && refused.tops === null && noNote.refused === 'the fair was too busy to note when this game began' && secondTry.shared === true && secondTry.tops?.day.some((e) => e.name === 'Eve'), [refused.refused, noNote.refused, secondTry.shared]);
   await game();
   plan.busy = 1;
-  const before = await s.submit('Fay', 23_000, null, () => { throw new Error('that page is gone'); });
+  const before = await s.submit('Fay', 23_600, null, () => { throw new Error('that page is gone'); });
   const kept = JSON.parse(sessionStorage.getItem('mmf.unsent') || '[]');
   timers.length = 0; // (the page is loaded again: its timers go with it)
   const { Scores: Again } = await import(`${pathToFileURL(path.join(dir, 'Scores.js')).href}?again`);
@@ -274,12 +274,12 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
   Again.resume((x) => { heard = x; });
   await pass(200_000);
   check('the page: loaded again while a score waited (a new version online), it sends that score and tells it',
-    before.waiting === true && kept.length === 1 && kept[0].body.name === 'Fay' && heard?.late === true && heard.board === 'hill' && heard.score === 23_000 && heard.tops?.day[0]?.name === 'Fay' && JSON.parse(sessionStorage.getItem('mmf.unsent')).length === 0, heard && { board: heard.board, score: heard.score, first: heard.tops?.day[0] });
+    before.waiting === true && kept.length === 1 && kept[0].body.name === 'Fay' && heard?.late === true && heard.board === 'hill' && heard.score === 23_600 && heard.tops?.day[0]?.name === 'Fay' && JSON.parse(sessionStorage.getItem('mmf.unsent')).length === 0, heard && { board: heard.board, score: heard.score, first: heard.tops?.day[0] });
   await game();
   plan.lost = 1; late = null;
   const t = new Again('hill');
   await t.start(); await pass(30_000);
-  const gone = await t.submit('Hal', 22_000, null, (x) => { late = x; });
+  const gone = await t.submit('Hal', 23_300, null, (x) => { late = x; });
   await pass(100_000);
   plan.broken = 2;
   const every = await Again.everywhere(), one = await new Again('hill').both();

@@ -14,12 +14,12 @@ export function attach(app) {
   world.bakeShadows();
   const read = () => { try { return parseInt(localStorage.getItem(KEY), 10) || 0; } catch { return 0; } };
   hill.setBest(read());
-  let climb = null, saved = false;
+  let climb = null, saved = false, keys = '';
   const io = { play: (name, options) => app.audio?.play(name, options), note: (text) => hud.note(text, 2600) };
   const leave = (rang) => {
     if (!climb) return;
     const s = climb;
-    climb = null; saved = false;
+    climb = null; saved = false; keys = '';
     app.fair.fov = null;
     hud.setRun(null);
     keysHelp(app).clear();
@@ -33,8 +33,12 @@ export function attach(app) {
     climb = hill.open(player, io);
     player.driver = climb;
     app.audio?.play('teleport');
-    keysHelp(app).set(app.input.isTouch ? `You leave with the ${climb.start.name} start · stick: up the slope, and aside — you step aside faster than you climb: read what comes, and be elsewhere · the arrow jumps (the logs: not the barrels, not the boulders) · four stretches, four colours: quiet at the foot (green), everything at once near the bell (red) — what rolls stops at the line of its colour · what hits you carries you back down`
-      : `You leave with the ${climb.start.name} start · W: up the slope · A / D: aside — you step aside faster than you climb: read what comes, and be elsewhere · Space jumps (the logs: not the barrels, not the boulders) · four stretches, four colours: quiet at the foot (green), everything at once near the bell (red) — what rolls stops at the line of its colour · what hits you carries you back down · E: leave · H: these keys again`);
+    // (few words: they are read on the line, waiting for the start. What is new to who knew the slope comes right
+    // after the keys — the ranks, and that keeping to a rope is no way up any more)
+    const met = 'a rank of barrels, from rope to rope: be in its gap — never where the last one was · no rope is a shelter: read what comes, and cross · what rolls stops at the line of its colour; what hits you carries you back';
+    keys = app.input.isTouch ? `You leave with the ${climb.start.name} start · stick: up the slope, and aside — faster than you climb · the arrow jumps the logs (not the barrels, not the boulders) · ${met}`
+      : `You leave with the ${climb.start.name} start · W: up the slope · A / D: aside — faster than you climb · Space jumps the logs (not the barrels, not the boulders) · ${met} · E: leave · H: these keys again`;
+    keysHelp(app).set(keys);
   };
   world.actionSources.push((p) => {
     if (climb) return climb.over ? null : { label: 'Leave the climb', run: () => leave(false) };
@@ -47,6 +51,9 @@ export function attach(app) {
       hill.update();
       if (!climb) return;
       if (player.dead || player.driver !== climb) { leave(false); return; }
+      // (once gone, the panel of the keys is taken off the slope — it lay where what comes down is first seen —: the
+      // button and H still show them)
+      if (keys && climb.state.clock > 0) { keysHelp(app).set(keys, { quiet: true }); keys = ''; }
       app.fair.fov = climb.camera(camera, dt);
       camera.updateMatrixWorld();
       hud.setRun(climb.line);

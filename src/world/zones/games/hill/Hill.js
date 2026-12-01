@@ -2,6 +2,9 @@
 // ropes along the slope, the arch of the start and the bell at the top, the lines where the barrels and the
 // boulders are stopped, what rolls — and a climb is run: a session that drives the player (see
 // PlayerController.driver). What rolls is drawn from the clock of the world: everybody sees the same.
+// The slope goes over the brow of the hillside and on across the bench behind it: the arch of the top is tall
+// enough to be seen over the brow from the line of the start, and the camera of a climb rises as the brow comes
+// near (`liftAt` in slope.js), to see what is rolling on the bench before it comes over.
 // Each of the four stretches has a colour — green at the foot, then yellow, orange, red by the bell —: its kerbs
 // along both sides, the line at its foot and its sign; and whatever rolls wears the colour of the stretch where
 // it is stopped (the line of its colour: it never goes past it). So, in a stretch, what can reach one wears its
@@ -12,7 +15,7 @@ import { LAYER } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { canvasBoard } from '../Boards.js';
 import { formatTime } from '../course.js';
-import { HILL, nextStart, startClimb, stepClimb, slopeAt, rolling, botInput, stretchOf } from './slope.js';
+import { HILL, nextStart, startClimb, stepClimb, slopeAt, rolling, botInput, stretchOf, liftAt } from './slope.js';
 import { sharedNow } from '../../../../net/api.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -23,8 +26,9 @@ const STAGE = [[0.15, 0.85, 0.3], [1.6, 1.3, 0.12], [1.6, 0.55, 0.06], [0.95, 0.
 const STAGE_HEX = ['#2fae4f', '#f2c14e', '#f08a24', '#e23b2e'], STAGE_NAME = ['green', 'yellow', 'orange', 'red'];
 /** The stretch where a thing that rolls is stopped (its colour): 1 … 4 — what `stretchOf(t.end)` says, counted without a list. */
 const stageOf = (t) => (t.end >= HILL.tiers[2] ? 4 : t.end >= HILL.tiers[1] ? 3 : t.end >= HILL.tiers[0] ? 2 : 1);
-// (how many of each can be rolling at once — over hours of the clock: 17 logs, 10 barrels, 10 boulders —, with room to spare)
-const ROLLING = { log: 22, barrel: 14, boulder: 14 };
+// (how many of each can be rolling at once — over hours of the clock: 21 logs, 27 barrels, those of the ranks and
+// the rank that stands ready counted, 8 boulders —, with room to spare; tools/hill-test.mjs counts them again)
+const ROLLING = { log: 26, barrel: 34, boulder: 12 };
 
 export class Hill {
   constructor(world) {
@@ -55,8 +59,8 @@ export class Hill {
       }
     }
     // ---- the arch of the start, the arch of the top and its bell
-    const arch = (s, tone, text, sub) => {
-      const a = this.at(s, -H.half - 0.9), b = this.at(s, H.half + 0.9), y = Math.max(a.y, b.y) + 3.6;
+    const arch = (s, tone, text, sub, tall = 3.6) => {
+      const a = this.at(s, -H.half - 0.9), b = this.at(s, H.half + 0.9), y = Math.max(a.y, b.y) + tall;
       for (const p of [a, b]) for (let h = p.y - 0.3, k = 0; h < y; h += 0.62, k++) paint.tint(...(k % 2 ? CREAM : tone), 1).cylinder(p.x, h, p.z, 0.13, 0.13, Math.min(0.62, y - h), 8);
       const board = canvasBoard(1024, 128, (ctx, w, hh) => {
         ctx.fillStyle = '#3a1410'; ctx.fillRect(0, 0, w, hh);
@@ -72,9 +76,14 @@ export class Hill {
     // (the board of the start bears the name of the game: whoever climbs does not see it — from the line, the camera
     // is behind it and it would hide the slope —, everybody else does; see open)
     this.title = arch(0, RED, H.name.toUpperCase(), `A START EVERY ${H.every} SECONDS · UP TO THE BELL · WHAT ROLLS STOPS AT THE LINE OF ITS COLOUR`).board;
-    const top = arch(H.length, NAVY, 'THE TOP', '');
+    // (the top is on the bench, behind the brow of the hillside: its arch is twice as tall as the other, so that its
+    // board shows over the brow from the line of the start — and whoever comes out of the Hollow of the Old Tree,
+    // a few steps behind it, still looks out over the valley under it; the bell hangs from it on a rope, low)
+    const top = arch(H.length, NAVY, 'THE TOP', '', 7.2);
     const bell = this.at(H.length + 0.4, 0);
-    paint.tint(...GOLD, 1).place(bell.x, top.y - 1.5, bell.z).lathe([[0.03, 0.4], [0.14, 0.36], [0.24, 0.1], [0.34, -0.05], [0.37, -0.12]], 10).pop();
+    // (…but over the boulders, which are let go behind it and pass under it: they stand 2.2 m tall)
+    matte.tint(...ROPE, 1).rod(V(bell.x, top.y - 0.9, bell.z), V(bell.x, bell.y + 2.85, bell.z), 0.025, 4, { caps: false });
+    paint.tint(...GOLD, 1).place(bell.x, bell.y + 2.5, bell.z).lathe([[0.03, 0.4], [0.14, 0.36], [0.24, 0.1], [0.34, -0.05], [0.37, -0.12]], 10).pop();
     // ---- the foot of each stretch, where part of what comes down is stopped: a line painted across in the colour
     // of the stretch above it — what wears that colour stops there —, and a board at the side that says so
     const sign = (s, k, text, sub) => {
@@ -163,13 +172,16 @@ export class Hill {
       const kind = this.kinds[t.kind], i = used[t.kind];
       if (i >= ROLLING[t.kind]) return;
       used[t.kind]++;
+      // (on the line of the top it grows into place — a third of a second —, rather than being there all at once:
+      // it is not within reach of anybody yet)
+      const grown = Math.min(1, 0.1 + (t.age + (t.rank ? HILL.rank.ready : 0)) * 3);
       this.at(t.s, t.u, p);
-      p.y += t.r;
+      p.y += t.r * grown;
       // (it lies across the slope and turns about that axis as it comes down; a boulder tumbles)
       q.setFromEuler(e.set(-t.turn, HILL.yaw, 0, 'YXZ'));
-      sc.set(t.kind === 'log' ? t.half * 2 : t.kind === 'barrel' ? 1.25 : 1, 1, 1);
+      sc.set(t.kind === 'log' ? t.half * 2 : t.kind === 'barrel' ? 1.25 : 1, 1, 1).multiplyScalar(grown);
       m.compose(p, q, sc);
-      const c = STAGE[stageOf(t) - 1], shade = 0.85 + (0.2 * ((t.n * 37) % 5)) / 5;
+      const c = STAGE[stageOf(t) - 1], shade = 0.85 + (0.2 * ((Math.abs(t.n) * 37) % 5)) / 5;
       for (const { key, mesh } of kind.meshes) {
         mesh.setMatrixAt(i, m);
         if (key === 'paint') mesh.instanceColor.setXYZ(i, c[0], c[1], c[2]);
@@ -193,7 +205,8 @@ export class Hill {
   open(player, io) {
     const H = HILL, start = this.nextStart(), events = [], input = { up: 0, side: 0, jump: false }, u0 = (Math.random() * 2 - 1) * (H.half - 1);
     let st = startClimb(start.at / 1000, u0);
-    const S = { gone: false, cam: null, look: V(0, 0, 0), after: 0, acc: 0, last: 9 }, _t = V(0, 0, 0), pos = V(0, 0, 0);
+    const S = { gone: false, cam: null, look: V(0, 0, 0), after: 0, acc: 0, last: 9 }, _t = V(0, 0, 0), _g = V(0, 0, 0), pos = V(0, 0, 0);
+    const E = H.eye, ground = (s) => this.at(s, st.u * 0.7, _g).y; // (the ground under the camera's line, for `liftAt`)
     const session = {
       hill: this, over: false, ended: false, time: 0, line: '', start, riding: false, anim: ANIM.idle, state: st, auto: false,
       step: (dt, pl, control) => {
@@ -217,6 +230,7 @@ export class Hill {
         }
         for (const e of events) this._tell(e, io);
         events.length = 0;
+        if (st.over && st.h > 0) { st.vh -= H.g * dt; st.h = Math.max(0, st.h + st.vh * dt); } // (the bell rung in mid-jump: one comes down — the climb is over, its clock is stopped)
         this.at(st.s, st.u, pos);
         pl.pos.set(pos.x, pos.y + st.h, pos.z); pl.yaw = H.yaw; pl.roll = 0; pl.pitch = st.knock > 0 ? -1.1 : 0;
         pl.speed = Math.hypot(st.vs, st.vu); pl.grounded = true;
@@ -227,16 +241,21 @@ export class Hill {
       },
       /** The camera: behind the climber and above, looking up the slope at what comes. */
       camera: (cam, dt) => {
-        const back = this.at(Math.max(-6, st.s - 6.2), st.u * 0.7, _t);
-        _t.set(back.x, back.y + 3.5, back.z);
+        // (near the brow the bench behind it is out of sight from so low: the camera rises — nothing on the even
+        // slope, eight metres as the brow comes, nothing again once on the bench; tools/hill-test.mjs holds that a
+        // rank is in sight in time all the way up)
+        const back = this.at(Math.max(-6, st.s - E.back), st.u * 0.7, _t), eye = back.y + E.up + liftAt(st.s, ground);
+        _t.set(back.x, eye, back.z);
         if (!S.cam) S.cam = _t.clone(); else S.cam.lerp(_t, Math.min(1, dt * 6));
-        this.at(st.s + 9, st.u * 0.5, _t); _t.y += 1.2;
+        // (…and, raised, it looks down enough to keep the climber in the picture: their feet never more than 28° under
+        // its middle — at its foot, the slope and the bench above them)
+        this.at(st.s + 9, st.u * 0.5, _t); _t.y = Math.min(_t.y + 1.2, eye - (E.back + 9) * Math.tan(Math.atan2(eye - pos.y, E.back) - 0.49));
         S.look.lerp(_t, S.look.lengthSq() ? Math.min(1, dt * 8) : 1);
         cam.position.copy(S.cam); cam.up.set(0, 1, 0); cam.lookAt(S.look);
         return 64;
       },
-      /** The climb is over (or left): the player is let go where they are — at the top, or back at the gate. */
-      drop: (pl, rang) => { pl.driver = null; pl.riding = false; pl.pitch = 0; const q = rang ? this.at(H.length + 2.5, st.u) : V(this.gate.x, 0, this.gate.z); pl.teleport(q.x, q.z, H.yaw); session.close(); },
+      /** The climb is over (or left): the player is let go at the top — past the bell, outside the rope on their side: out of the way of what is let go — or back at the gate. */
+      drop: (pl, rang) => { pl.driver = null; pl.riding = false; pl.pitch = 0; const q = rang ? this.at(H.length + 1.5, (st.u < 0 ? -1 : 1) * (H.half + 2.2)) : V(this.gate.x, 0, this.gate.z); pl.teleport(q.x, q.z, H.yaw); session.close(); },
       close: () => { if (this.session === session) { this.session = null; if (this.title) this.title.visible = true; } player.pitch = 0; },
     };
     this.session = session;
@@ -247,10 +266,14 @@ export class Hill {
 
   _tell(e, io) {
     if (e.type === 'jump') io.play('jump', { volume: 0.55 });
-    else if (e.type === 'hit') { io.play('hit'); io.note(e.kind === 'log' ? 'Rolled over by a log!' : e.kind === 'barrel' ? 'Bowled over by a barrel!' : 'Flattened by a boulder!'); }
+    else if (e.type === 'hit') { io.play('hit'); io.note(e.rank ? 'Bowled over by a rank of barrels — be in its gap!' : e.kind === 'log' ? 'Rolled over by a log!' : e.kind === 'barrel' ? 'Bowled over by a barrel!' : 'Flattened by a boulder!'); }
     else if (e.type === 'top') { io.play('bell'); io.play('victory', { volume: 0.7 }); io.note(`The top! ${formatTime(e.time)}`); }
   }
 
-  /** Every frame: what rolls is where the clock of the world says. */
-  update() { this._roll(this.clock() / 1000); }
+  /**
+   * Every frame: what rolls is where the clock of the world says — and, for who climbs, where the clock of their
+   * own climb says: it falls behind the world's whenever a frame takes too long, and what one sees must be what
+   * one can run into.
+   */
+  update() { const st = this.session?.state; this._roll(st && st.clock > 0 && !st.over ? st.t0 + st.clock : this.clock() / 1000); }
 }
