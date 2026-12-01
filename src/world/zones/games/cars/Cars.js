@@ -420,16 +420,21 @@ export class Cars {
         S.up += clamp(want - S.up, -dt / CHASE.swoop, dt / CHASE.swoop);
         const e = S.up * S.up * (3 - 2 * S.up);
         this.big = CLOSE + (BIG - CLOSE) * e;
-        // behind the car: the way it goes once it rolls forward (its nose when it stands, backs up or spins)
+        // behind the car: the way it goes once it rolls forward (its nose when it stands or backs up; on the oil, the
+        // way it slides — the nose spins there, and following it put the camera in front of the car, looking back)
         const v = Math.hypot(you.vx, you.vz), fx = Math.sin(you.yaw), fz = Math.cos(you.yaw), rush = clamp((v - C.top) / (C.boost.top - C.top), 0, 1), share = clamp(v / C.top, 0, 1);
-        S.yaw = wrap(S.yaw + wrap((v > 1.5 && you.vx * fx + you.vz * fz > 0 ? Math.atan2(you.vx, you.vz) : you.yaw) - S.yaw) * Math.min(1, dt * CHASE.turn));
+        S.yaw = wrap(S.yaw + wrap(((you.oil > 0 ? v > 0.3 : v > 1.5 && you.vx * fx + you.vz * fz > 0) ? Math.atan2(you.vx, you.vz) : you.yaw) - S.yaw) * Math.min(1, dt * CHASE.turn));
         if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 2.5);
         if (e >= 1) { cam.position.copy(_eye); cam.quaternion.copy(_qb); return FOV; }
-        const sx = Math.sin(S.yaw), sz = Math.cos(S.yaw), back = CHASE.back + CHASE.far * (share + rush), y = this.tarmac + you.y * 0.6, k = S.shake * 0.12;
-        _back.set(at.x + you.x - sx * back + (Math.random() - 0.5) * k, y + CHASE.high + 0.25 * share + (Math.random() - 0.5) * k, at.z + you.z - sz * back + (Math.random() - 0.5) * k);
+        // (a phone held upright: the picture is narrow, and the way out of a bend left it — the camera stands a little
+        // further back and higher, and sees as wide as a screen held across would: the taller the screen, the more)
+        const pull = 1 + 0.3 * clamp((1 - cam.aspect) / 0.45, 0, 1);
+        const sx = Math.sin(S.yaw), sz = Math.cos(S.yaw), back = (CHASE.back + CHASE.far * (share + rush)) * pull, y = this.tarmac + you.y * 0.6, k = S.shake * 0.12;
+        _back.set(at.x + you.x - sx * back + (Math.random() - 0.5) * k, y + (CHASE.high + 0.25 * share) * pull + (Math.random() - 0.5) * k, at.z + you.z - sz * back + (Math.random() - 0.5) * k);
         _qa.setFromRotationMatrix(_look.lookAt(_back, _aim.set(at.x + you.x + sx * CHASE.ahead, y + 0.15, at.z + you.z + sz * CHASE.ahead), UP));
         cam.position.lerpVectors(_back, _eye, e); cam.quaternion.slerpQuaternions(_qa, _qb, e);
-        return CHASE.fov + CHASE.rush * rush + (FOV - CHASE.fov - CHASE.rush * rush) * e;
+        const base = CHASE.fov + CHASE.rush * rush, chase = cam.aspect < 1 ? Math.min(100, (360 / Math.PI) * Math.atan(Math.tan((base * Math.PI) / 360) / Math.sqrt(cam.aspect))) : base;
+        return chase + (FOV - chase) * e;
       },
       /** The race is over (or left): the player is put back on the grass, before the arch. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
@@ -455,7 +460,11 @@ export class Cars {
       const lap = e.lap > 1 ? e.time - S.lapAt : 0, best = lap && (!S.bestLap || lap < S.bestLap);
       S.lapAt = e.time; if (best) S.bestLap = lap;
       io.play('lap'); io.note(`${e.lap === C.laps ? 'Last lap!' : `Lap ${e.lap} of ${C.laps}`}${lap ? ` · ${lap.toFixed(2)} s${best && e.lap > 2 ? ', your quickest' : ''}` : ''}`, 1800);
-    } else if (e.type === 'finish' && mine) { io.play(e.place === 1 ? 'victory' : 'bell'); io.note(`${ORD[e.place - 1]} place · ${formatTime(e.time)}${!this.best || e.time < this.best ? ' · your best!' : ''}`, 4200); this._confetti(c, e.place === 1 ? 260 : 120); }
+    } else if (e.type === 'finish' && mine) {
+      // (and the last lap's time, which no lap after it tells: `e.time` is in ms here, the laps' in seconds)
+      const lap = e.time / 1000 - S.lapAt, quick = S.bestLap && lap < S.bestLap;
+      io.play(e.place === 1 ? 'victory' : 'bell'); io.note(`${ORD[e.place - 1]} place · ${formatTime(e.time)} · last lap ${lap.toFixed(2)} s${quick ? ', your quickest' : ''}${!this.best || e.time < this.best ? ' · your best!' : ''}`, 4200); this._confetti(c, e.place === 1 ? 260 : 120);
+    }
     else if (e.type === 'finish' && st.show && e.place === 1) this._confetti(c, 90); // (the table's own race: a little for whoever wins it)
     else if (!io) { /* seen only: below */ }
     else if (e.type === 'boost' && mine) io.play('boost', { volume: 0.5 });
