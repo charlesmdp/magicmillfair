@@ -153,6 +153,33 @@ export class Presence {
 
   /** Players in the room, self included. */
   get count() { return this.peers.size + 1; }
+  /** …the visitors among them, self included: not the robots the page runs itself (see adopt). */
+  get humans() { let n = 1; for (const p of this.peers.values()) if (!p.regular) n++; return n; }
+
+  /**
+   * A robot the page runs itself (net/Regulars.js) joins the room as far as this page goes: a peer like the others
+   * for whoever draws or lists them — `peer.regular` says what it is —, placed by `place()` every frame instead of by
+   * the relay. Nothing of it is ever sent: the relay does not know it.
+   */
+  adopt(peer, place) {
+    if (!peer || !peer.regular || this.peers.has(peer.id) || this._disposed) return false;
+    this.peers.set(peer.id, peer);
+    this._tracks.set(peer.id, { sample: place });
+    this._emit('join', peer);
+    this._changed();
+    return true;
+  }
+  /** …and leaves it. */
+  disown(id) {
+    if (!this.peers.get(id)?.regular) return false;
+    this._leave(id);
+    this._changed();
+    return true;
+  }
+  /** One of them makes a gesture (told as a visitor's is: 'emote'). */
+  gesture(id, emote) { if (this.peers.get(id)?.regular) this._emit('emote', { id, emote }); }
+  /** What is shown of a peer has changed for this page (the administrator's view of one of them): 'identity' again. */
+  touch(id) { const peer = this.peers.get(id); if (peer) this._emit('identity', peer); }
   /** What the room in use is called on the screen. */
   get label() { return this._labels[this.room] || roomLabel(this.room); }
   /** Is the room in use one a player made? */

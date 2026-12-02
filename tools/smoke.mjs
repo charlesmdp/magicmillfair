@@ -69,6 +69,25 @@ try {
   console.log(`start ${JSON.stringify(a)}`);
   console.log(`after walking ${JSON.stringify(b)} (moved ${moved.toFixed(2)} m)`);
   if (moved < 0.5) { failed = true; console.log('FAIL: the character did not move'); }
+  // R, the key next to E: a touch of it moves nobody — it says to hold it —; held, it brings one back to the mill
+  // (it acted at once, and newcomers who missed E found themselves back where they had arrived)
+  if (!mobile) {
+    await page.evaluate(() => { const m = window.__mmf; m.player.teleport(5, 3, 0); m.rig.snap(m.player.pos, m.rig.yaw); });
+    await frames(3);
+    await page.keyboard.press('KeyR', { delay: 60 });
+    await frames(4);
+    const touched = await page.evaluate(() => { const p = window.__mmf.player.pos; return { far: +Math.hypot(p.x - 5, p.z - 3).toFixed(2), note: [...document.querySelectorAll('.note')].map((n) => n.textContent).join(' ') }; });
+    await page.keyboard.down('KeyR');
+    await page.waitForTimeout(1200);
+    await frames(3);
+    await page.keyboard.up('KeyR');
+    const held = await page.evaluate(() => { const p = window.__mmf.player.pos; return Math.hypot(p.x - 5, p.z - 3); });
+    console.log(`R: a touch ${JSON.stringify(touched)}; held: ${held.toFixed(1)} m from there`);
+    if (touched.far > 1 || !/Hold R/.test(touched.note) || held < 50) { failed = true; console.log('FAIL: R brings one back to the mill once held, never at a touch'); }
+    // (back where the walk ended: what follows is looked at from there)
+    await page.evaluate((b) => { const m = window.__mmf; m.player.teleport(b.x, b.z, m.player.yaw); m.rig.snap(m.player.pos, m.rig.yaw); }, b);
+    await frames(3);
+  }
   // the flying camera is the administrator's: a visitor has neither the button nor the key
   const fly = await page.evaluate(() => getComputedStyle(document.querySelector('[data-act="camera"]')).display);
   await page.keyboard.press('KeyF');

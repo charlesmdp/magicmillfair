@@ -1019,6 +1019,8 @@ export class Hud {
       const dot = el('i'); dot.style.background = hex(p.color);
       const text = el('span', 'id');
       const name = el('b'); name.textContent = p.me ? `${p.name} (you)` : p.name;
+      // (a robot the fair runs itself — net/Regulars.js: said to the administrator alone)
+      if (p.bot) { const badge = el('em', 'rank'); badge.textContent = 'bot'; badge.title = 'One of the regulars: a robot the fair runs itself (the switch "The regulars")'; name.append(' ', badge); }
       const where = el('small'); where.textContent = p.where || '';
       text.append(name, where);
       line.append(dot, text);
@@ -1418,7 +1420,8 @@ export class Hud {
     const dot = this.hud.querySelector('.players .dot');
     dot.className = `dot ${mode === 'online' ? 'online' : mode === 'local' ? 'local' : ''}`;
     const where = mode === 'online' && room && room.several ? `${room.label} · ` : '';
-    this.hud.querySelector('.players .count').textContent = count <= 1 ? (mode === 'online' ? (where ? `${where}on your own` : 'Online · on your own') : 'On your own') : `${where}${count} visitors`;
+    // (`room.bots`: how many of them are robots the fair runs itself — net/Regulars.js —, told to the administrator alone)
+    this.hud.querySelector('.players .count').textContent = count <= 1 ? (mode === 'online' ? (where ? `${where}on your own` : 'Online · on your own') : 'On your own') : `${where}${count} visitors${room?.bots ? ` · ${room.bots} bots` : ''}`;
     this.hud.querySelector('.net-info').textContent = mode === 'online'
       ? (where ? `Connected, in ${room.label}: the fair has several rooms just now. "Who is here" lists them — you change with a click, or copy a link for a friend to join you.` : 'Connected: everyone who opens this address sees each other.')
       : mode === 'local'

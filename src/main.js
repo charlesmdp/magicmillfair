@@ -43,6 +43,7 @@ import { formatTime } from './world/zones/games/course.js';
 import { formatScore as golfScore } from './world/zones/games/golf/score.js';
 import { buildGameSignposts } from './world/zones/games/Signposts.js';
 import { RemoteAvatars } from './net/RemoteAvatars.js';
+import { Regulars } from './net/Regulars.js';
 import { Benchmark } from './app/Benchmark.js';
 import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/layout.js';
 import { VILLAGE_PERKS, SPONSORS, VILLAGE_LIFE_PRICES, money } from './world/layout/sponsors.js';
@@ -249,6 +250,10 @@ async function boot() {
 
   // ---------- presence (other visitors)
   let presence = null, avatars = null;
+  // The regulars (net/Regulars.js): robots the fair runs itself in the common rooms, so that nobody arrives in an
+  // empty valley — the owner's switch `regulars`. The administrator is shown which they are; nobody else is.
+  let regulars = null, regularsOn = false;
+  const seesRegulars = () => who.admin;
   let liveScore = () => {}; // (set once the boards exist)
   // (the room one was in before the page loaded itself again — a refresh, a new version —: gone back to, as
   // long as the address still asks for the same thing)
@@ -257,7 +262,7 @@ async function boot() {
   // (what the interface says of the room one is in: its name, whether there are others — and, for the settings,
   // the rooms one may go to and one's own, where rooms are sold)
   const roomInfo = () => (presence && presence.mode === 'online' ? {
-    name: presence.room, label: presence.label, several: /^Room (?!1$)/.test(presence.label) || (roster.rooms || []).some((r) => r.name !== presence.room),
+    name: presence.room, label: presence.label, bots: seesRegulars() ? regulars?.count || 0 : 0, several: /^Room (?!1$)/.test(presence.label) || (roster.rooms || []).some((r) => r.name !== presence.room),
     rooms: roster.rooms || [], own: mine.on || presence.inOwn ? { room: mine.room, life: mine.life ? price(mine.life) : '', here: presence.inOwn ? { host: presence.host } : null } : null,
   } : null);
   // One browser, one visitor (app/OneTab.js): of two tabs of this browser, the one that came into the world last
@@ -359,7 +364,9 @@ async function boot() {
       // (a private village one was to go into once the fair was reached — the address of an invitation: now)
       if (gates.want?.later) { const { v, password } = gates.want; gates.want = null; enterVillage(v, password); }
     });
-    avatars = new RemoteAvatars({ scene, factory, presence, hud, rank, world });
+    avatars = new RemoteAvatars({ scene, factory, presence, hud, rank, world, marks: seesRegulars });
+    regulars = new Regulars({ world, presence, clock: sharedNow });
+    regulars.set(regularsOn);
     presence.on('score', ({ peer, board }) => liveScore(peer, board));
     presence.on('chat', ({ id, peer, text, near, important }) => {
       hud.addChat(peer.name, peer.color, text, false, important ? 'important' : near ? 'near' : '');
@@ -437,10 +444,11 @@ async function boot() {
     let shownMode = presence.mode;
     presence.on('status', ({ mode, count }) => { shownMode = mode; hud.setPresence(mode, count, roomInfo()); });
     // (in a crowd, comings and goings are not announced)
-    presence.on('join', (peer) => { if (presence.mode === shownMode && presence.count <= 30) hud.note(`${peer.name} joined`); if (hud.rosterOpen) showRoster(); });
-    presence.on('leave', (peer) => { if (presence.mode === shownMode && presence.count <= 30) hud.note(`${peer.name} left`); if (hud.rosterOpen) showRoster(); });
+    // (…nor are those of the regulars, who come thirty at a time when a room is entered)
+    presence.on('join', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} joined`); if (hud.rosterOpen) showRoster(); });
+    presence.on('leave', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} left`); if (hud.rosterOpen) showRoster(); });
     presence.connect();
-    Object.assign(app, { presence, avatars });
+    Object.assign(app, { presence, avatars, regulars });
     app.worldClock = sharedNow; // (the clock everybody shares, for the tools that look at two visitors at once)
   };
 
@@ -474,7 +482,7 @@ async function boot() {
     if (presence) {
       for (const o of [...presence.peers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
         const known = o.visible || o.far, d = known ? Math.hypot(o.x - p.x, o.z - p.z) : 0;
-        people.push({ id: o.id, name: o.name, color: o.color, where: known ? `${d < 1000 ? `${Math.round(d)} m away` : 'far away'}${zoneOf(o.x, o.z) ? ` · ${zoneOf(o.x, o.z)}` : ''}` : '' });
+        people.push({ id: o.id, name: o.name, color: o.color, bot: !!o.regular && seesRegulars(), where: known ? `${d < 1000 ? `${Math.round(d)} m away` : 'far away'}${zoneOf(o.x, o.z) ? ` · ${zoneOf(o.x, o.z)}` : ''}` : '' });
       }
     }
     hud.showRoster({ people, mode: presence?.mode || 'offline', admin: who.admin && presence?.admin, owner: who.owner, details: roster.details, bans: roster.bans, admins: roster.admins, visitors: roster.visitors, now: roster.now, rooms: roster.rooms, room: roomInfo(), badge: badgeOn,
@@ -548,6 +556,7 @@ async function boot() {
     } else {
       if (e.clip && me.resting) return false; // seated: gestures of the arms and animals of light only
       me.emote(i);
+      if (e.id === 'wave') regulars?.greeted(player.pos.x, player.pos.y, player.pos.z); // (those of the fair's own robots who stand close wave back)
       audio.play(e.id === 'cheer' || e.id === 'clap' || e.id === 'hype' || e.id === 'go' ? 'cheer' : e.id === 'rage' ? 'rage' : 'emote');
     }
     presence?.sendEmote(i);
@@ -1697,6 +1706,7 @@ async function boot() {
     return best ? { label: `Give your bouquet to ${best.name}`, run: () => {
       look.bouquet = false; look.kinds = undefined;
       presence?.sendEmote(BOUQUET);
+      if (best.regular) regulars?.given(best.id); // (one of the fair's own robots takes it)
       audio.play('pick');
       hud.note(`You hold out your bouquet to ${best.name}.`, 4000);
     } } : null;
@@ -1915,6 +1925,8 @@ async function boot() {
     const on = Object.fromEntries(EXTRA.map((k) => [k, release[k] === true]));
     if (EXTRA.some((k) => on[k])) import('./extras/index.js').then(({ loadExtras }) => loadExtras(app, on)).then(() => extrasBuilt()).catch((err) => console.error('[extras]', err));
     hud.setStars(release.stars !== false); // (the stars of the map: the owner's switch)
+    regularsOn = release.regulars === true; // (the regulars: they come, or are gone, at once)
+    regulars?.set(regularsOn);
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
     plaqueWall(release.plaqueWall === true); // (the wall of the companions: built the first time, then shown or taken away at once)
     // (the rooms that players make: their card in the shop and their corner of "Who is here" come and go with the switch)
@@ -2769,6 +2781,8 @@ async function boot() {
     hud.setFreeCamera(mayFly());
     showEmotes();
     if (CROWD) { if (who.admin) crowdOn(CROWD); else { crowdOn(0); crowdRefused(); } } // (the preview of a fair gone viral: the administrator's alone)
+    regulars?.retag(); // (the badge of the fair's own robots: the administrator's alone)
+    if (presence) hud.setPresence(presence.mode, presence.count, roomInfo());
     app.onAdmin?.(who.admin ? key : '');
   };
   // (the key in the address — #admin=… — is read when the page opens, and again whenever it is typed after
@@ -2802,6 +2816,8 @@ async function boot() {
       app.onAdmin?.('');
       hud.setVisitorView(true);
       crowdOn(0); // (no imaginary sponsors for a visitor: they come back with the administrator)
+      regulars?.retag(); // (nor a badge on the fair's own robots)
+      if (presence) hud.setPresence(presence.mode, presence.count, roomInfo());
       hud.note('You now see the game as a visitor does. The yellow pill, top left, brings the administrator back.', 7000);
     } else {
       const key = who.masked || store.get('mmf.admin') || '';
@@ -3104,6 +3120,7 @@ async function boot() {
     }
     if (presence) {
       presence.setLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.anim, packLook({ free: mode === 'free', ...look }));
+      regulars?.update(); // (who of the regulars is there now: brought, or let go)
       presence.update(dt);
     }
     world.update(dt, camera);

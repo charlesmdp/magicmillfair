@@ -5,7 +5,7 @@
 // WHO: the lines below say who makes and runs the game (a company, its registration number, its address) and
 // the mailbox people can write to. Left empty, the pages say how to reach the maker without them.
 export const LEGAL = {
-  updated: '30 November 2026',
+  updated: '2 December 2026',
   maker: 'MY BIG LEO',
   operator: 'It is made and run by MY BIG LEO, a SASU (a French simplified joint-stock company with a single shareholder) with a share capital of €36,000, registered in Paris (RCS Paris 880 338 827), 14 rue Charles V, 75004 Paris, France.',
   contact: 'atomicoasisgame@gmail.com',
@@ -63,7 +63,7 @@ export const TERMS = () => ({
       'You must be old enough to use online services on your own in your country (13 in many places, 15 or 16 in others) — or have the say-so of a parent or guardian, who then agrees to these terms for you. Buying anything needs an adult.',
     ] },
     { icon: '🤝', title: 'Behave like a guest', text: [
-      'Other visitors are real people. In the chat, with your name, with what you put on a panel or a plaque:',
+      'Other visitors are real people (the regulars of the fair aside: robots it runs itself while the valley is quiet — see the questions people ask). In the chat, with your name, with what you put on a panel or a plaque:',
       ['no harassment, hate, threats or sexual content;', 'nothing illegal, no spam, no advertising outside the places sold for it;', 'no cheating at the games, no tampering with the game or its servers, no pretending to be somebody else.'],
       'Administrators can remove a line from a board, put somebody out of a room, or keep them out — for an hour, a day or for good — when they judge it necessary. The chat masks web addresses, slurs and threats by itself — plain swearing is left alone —, and nobody reads it as it goes by. What is said in it is kept for fourteen days, for the administrators to read and act on abuse (see Privacy): say hello before you say anything else.',
     ] },

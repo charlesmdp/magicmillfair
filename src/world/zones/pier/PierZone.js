@@ -716,6 +716,8 @@ export class PierZone {
       }
     }
     const at = { x: 0, y: 0, z: 0, yaw: 0 };
+    /** Every seat of the wheel, two a car, car after car (the robots the fair runs itself ride them: net/Regulars.js). */
+    this.rideSeats = seats;
     /** The seat that can be boarded from where the player stands, if any (a moving seat: see Interact). */
     this.boarding = (pos) => {
       const dx = pos.x - PIER.rootX, dz = pos.z - PIER.rootZ;

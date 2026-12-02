@@ -14,13 +14,14 @@ export class RemoteAvatars {
    * @param {{ scene: THREE.Scene, factory: import('../player/Character.js').CharacterFactory,
    *           presence: import('./Presence.js').Presence, hud: import('../ui/Hud.js').Hud }} o
    */
-  constructor({ scene, factory, presence, hud, rank = null, world = null }) {
+  constructor({ scene, factory, presence, hud, rank = null, world = null, marks = null }) {
     this.scene = scene;
     this.factory = factory;
     this.presence = presence;
     this.hud = hud;
     this.rank = rank; // the animals of light (see RankEmotes)
     this.world = world;
+    this.marks = marks; // () => is this page shown which robots are the fair's own (net/Regulars.js)? The administrator's is.
     this.items = new Map();
     this.frame = 0;
     presence.on('join', (peer) => this._add(peer));
@@ -44,10 +45,13 @@ export class RemoteAvatars {
     for (const peer of presence.peers.values()) this._add(peer);
   }
 
-  // The name over a visitor — with a badge when they are an administrator who lets it be known.
+  // The name over a visitor — with a badge when they are an administrator who lets it be known; and, for the
+  // administrator alone, on the robots the fair runs itself (net/Regulars.js).
   _tag(peer) {
-    const tag = this.hud.tag(peer.id, peer.name, peer.color, peer.admin ? 'Admin' : '');
+    const bot = !!peer.regular && !!this.marks?.();
+    const tag = this.hud.tag(peer.id, peer.name, peer.color, peer.admin ? 'Admin' : bot ? 'Bot' : '');
     if (peer.admin) tag.classList.add('is-admin');
+    if (bot) tag.classList.add('is-bot');
     return tag;
   }
 
