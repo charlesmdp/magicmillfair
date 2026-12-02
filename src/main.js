@@ -2887,7 +2887,12 @@ async function boot() {
   input.on('sit', () => sitDown());
   input.on('drop', () => { if (look.bouquet) { look.bouquet = false; look.kinds = undefined; } });
   input.on('chat', () => { if (state.mode === 'walk' || state.mode === 'free') hud.toggleChat(true, talking ? talking.brain.ask || `Say something to ${talking.name}…` : undefined); });
-  input.on('respawn', () => { if (state.mode === 'walk') { endGame(); spawn(); hud.note('Back to the mill'); } });
+  // R: back to the mill — once the key has been held for a moment, not at its first touch. It used to act at once, and
+  // it is the key next to E: a newcomer who missed E as a gondola of the big wheel went by found themselves back where
+  // they had arrived ("ça les remet au début", said the owner). A touch of it says how; the loop below does it.
+  const RESPAWN_HOLD = 0.7;
+  const backToMill = () => { if (state.mode !== 'walk') return; endGame(); spawn(); hud.note('Back to the mill'); };
+  input.on('respawn', () => { if (state.mode === 'walk' && !fair.session && !player.dead) hud.note('Hold R to go back to the mill.', 2400); });
   input.on('menu', () => { accountView.close(); payView.close(); legalView.close(); helpView.close(); sponsorsView.close(); villagesView.close(); if (fair.session && (!fair.session.over || fair.kind === 'arcade')) { endGame(); hud.note('Game left.'); } hud.panel.classList.remove('on'); hud.emotes.classList.remove('on'); hud.toggleBigMap(false); hud.toggleChat(false); hud.closeChoice(); hud.closeRoster(); });
   input.on('map', () => { if (state.mode === 'walk' || state.mode === 'free') hud.toggleBigMap(); });
   hud.setMap(data.meta.map, PLACES);
@@ -2913,6 +2918,7 @@ async function boot() {
     input.update();
     state.time += dt;
     const mode = state.mode;
+    if (mode === 'walk' && input.heldLong('respawn', RESPAWN_HOLD)) backToMill(); // (R held: see above)
     if (mode === 'intro') {
       const a = INTRO.angle + Math.sin(state.time * 0.1) * INTRO.swing;
       const x = INTRO.x + Math.cos(a) * INTRO.radius, z = INTRO.z + Math.sin(a) * INTRO.radius;

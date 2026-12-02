@@ -264,7 +264,7 @@ room; `?village=name` arrives straight in a sky village.
 | Stuck somewhere | `/kill` in the chat: WASTED, then back at the mill | the same | |
 | Full screen | the button with four corners at the top right, or Settings → Display (Escape leaves) | the same, where the browser allows it (not on an iPhone) | |
 | Performance figures | P | Settings → Performance figures | |
-| Back to the mill | R | | |
+| Back to the mill | R, held for a moment (a touch of it only says so: the key is next to E, and a newcomer who missed E was sent back to the start) | | |
 
 The character walks, runs, jumps, and walks on the bridges, the steps and the pier. It swims in the ponds
 and in the sea (Shift for a sprint), sits on benches, logs, chairs and beanbags, lies in hammocks, and rides
