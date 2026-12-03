@@ -1,0 +1,33 @@
+/* The RPG's own page (rpg.html). Nothing here is the fair's: its styles are src/ui/styles.css, which this page does not load. */
+:root { --ink: #f6f1e4; --ink-soft: rgba(246, 241, 228, 0.74); --gold: #f2c14e; --night: #1b1340; --glow: #c56bff; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; color: var(--ink); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+#rpg { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#rpg a { color: var(--gold); pointer-events: auto; }
+
+/* the door: shown while the game is fetched — and all there is for who is not let in */
+.rpg-gate { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; background: radial-gradient(120% 90% at 50% 40%, #2a1d5c 0%, #0d0a1f 70%); transition: opacity 0.6s ease; pointer-events: auto; }
+.rpg-gate.gone { opacity: 0; pointer-events: none; }
+.rpg-gate h1 { margin: 0; font: 700 40px/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.01em; }
+.rpg-gate h1 em { font-style: normal; color: var(--gold); }
+.rpg-gate h1 small { font: 700 13px/1 system-ui, sans-serif; letter-spacing: 0.32em; vertical-align: 14px; padding: 4px 8px 4px 11px; margin-left: 6px; border: 1px solid var(--glow); border-radius: 999px; color: var(--glow); }
+.rpg-gate-line { margin: 0; color: var(--ink-soft); min-height: 2.9em; }
+.rpg-gate-bar { width: min(320px, 70vw); height: 4px; margin: 0 auto; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.rpg-gate-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--gold), var(--glow)); transition: width 0.25s ease; }
+.rpg-gate.shut .rpg-gate-bar { display: none; }
+
+/* what is over the picture once inside */
+.rpg-hud { position: absolute; inset: 0; }
+.rpg-pill { position: absolute; padding: 7px 13px; border-radius: 999px; background: rgba(12, 10, 28, 0.62); border: 1px solid rgba(246, 241, 228, 0.16); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.rpg-title { left: 14px; top: 12px; font: 600 15px/1 Georgia, serif; }
+.rpg-title b { color: var(--gold); font-weight: 600; }
+.rpg-title span { margin-left: 8px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.18em; color: var(--glow); }
+.rpg-hint { left: 50%; bottom: 16px; transform: translateX(-50%); font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; transition: opacity 0.8s ease; }
+.rpg-hint.gone { opacity: 0; }
+.rpg-back { right: 14px; top: 12px; font-size: 12.5px; pointer-events: auto; }
+.rpg-stats { position: absolute; left: 14px; top: 52px; margin: 0; padding: 8px 11px; border-radius: 10px; background: rgba(12, 10, 28, 0.62); font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; display: none; }
+.rpg-stats.on { display: block; }
+/* a name over another robot (the same two things the fair's HUD gives the avatars: a tag, a word said) */
+.rpg-tags { position: absolute; inset: 0; overflow: hidden; }
+.rpg-tags .tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 3px 9px; border-radius: 999px; background: rgba(12, 10, 28, 0.62); font-size: 12px; white-space: nowrap; will-change: transform; }
+.rpg-tags .tag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }

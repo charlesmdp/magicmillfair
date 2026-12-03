@@ -116,9 +116,18 @@ async function serveStatic(req, res, pathname) {
   let rel;
   try { rel = decodeURIComponent(pathname); } catch { return reply(req, res, 400, 'Bad request.\n'); }
   if (rel.endsWith('/')) rel += 'index.html';
-  const file = path.join(DIST, rel);
+  let file = path.join(DIST, rel);
   if (rel.includes('\0') || !file.startsWith(DIST + path.sep)) return reply(req, res, 403, 'Forbidden.\n'); // path traversal
-  const st = await fs.promises.stat(file).catch(() => null);
+  let st = await fs.promises.stat(file).catch(() => null);
+  // (a page asked for by its name alone — /rpg is rpg.html —, as Cloudflare serves the same files; with a slash
+  // after it, sent to the address without. Only what was not found comes here: nothing else is served differently)
+  if (!st && !path.extname(rel)) {
+    const page = `${file}.html`, found = await fs.promises.stat(page).catch(() => null);
+    if (found?.isFile()) { file = page; st = found; }
+  } else if (!st && pathname.length > 1 && pathname.endsWith('/')) {
+    const page = `${path.join(DIST, rel.slice(0, -'/index.html'.length))}.html`;
+    if (page.startsWith(DIST + path.sep) && (await fs.promises.stat(page).then((s) => s.isFile(), () => false))) return reply(req, res, 301, '', { Location: pathname.replace(/\/+$/, '') });
+  }
   // (a folder that has a page of its own — /opendata, /admin — asked for without its last slash)
   if (st && st.isDirectory() && (await fs.promises.stat(path.join(file, 'index.html')).then((s) => s.isFile(), () => false))) return reply(req, res, 301, '', { Location: `${pathname}/` });
   if (!st || !st.isFile()) {

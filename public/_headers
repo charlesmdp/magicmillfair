@@ -12,6 +12,11 @@
   Cache-Control: no-cache
 /version.json
   Cache-Control: no-store
+# The RPG (the page /rpg: rpg.html, with a bundle of its own — vite.rpg.config.js): the same two rules.
+/assets/rpg-*
+  Cache-Control: public, max-age=31536000, immutable
+/rpg
+  Cache-Control: no-cache
 # The back office: a page of plain files that asks everything of the API with a key. It loads nothing from
 # anywhere else, runs no script but its own, is never framed, never kept and never listed.
 /admin/*
