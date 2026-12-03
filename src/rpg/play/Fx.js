@@ -74,7 +74,7 @@ export class Fx {
     this.layer = document.createElement('div');
     this.layer.className = 'rpg-numbers';
     ui.append(this.layer);
-    this.numbers = Array.from({ length: MAX_NUMBERS }, () => { const el = document.createElement('b'); el.style.display = 'none'; this.layer.append(el); return { el, on: false, t: 0, x: 0, y: 0, z: 0, vx: 0 }; });
+    this.numbers = Array.from({ length: MAX_NUMBERS }, () => { const el = document.createElement('b'); el.style.display = 'none'; this.layer.append(el); return { el, on: false, t: 0, T: 0.9, x: 0, y: 0, z: 0, vx: 0 }; });
     this.nextNumber = 0;
     this.shake = 0;
     this._v = new THREE.Vector3();
@@ -120,11 +120,13 @@ export class Fx {
   mark(kind, x, y, z, r, T, col = ELEMENT.fire.edge) { if (this.marks.length < MAX_RINGS) this.marks.push({ kind, x, y, z, r, t: 0, T, col }); }
 
   /** A number flies off (x, y, z). `cls`: how it looks (rpg.css: .hit, .crit, .burn, .hurt, .xp…). */
-  number(text, x, y, z, cls = 'hit') {
+  number(text, x, y, z, cls = 'hit', color = null) {
     const n = this.numbers[this.nextNumber];
     this.nextNumber = (this.nextNumber + 1) % MAX_NUMBERS;
     n.on = true; n.t = 0; n.x = x + rnd(-0.3, 0.3); n.y = y; n.z = z + rnd(-0.3, 0.3); n.vx = rnd(-22, 22);
+    n.T = cls === 'found' ? 2.2 : 0.9; // (a name is read; a number is glimpsed)
     n.el.textContent = text; n.el.className = cls; n.el.style.display = '';
+    n.el.style.color = color === null ? '' : `#${(color >>> 0).toString(16).padStart(6, '0')}`;
   }
 
   update(dt, time) {
@@ -164,12 +166,12 @@ export class Fx {
     for (const num of this.numbers) {
       if (!num.on) continue;
       num.t += dt;
-      if (num.t > 0.9) { num.on = false; num.el.style.display = 'none'; continue; }
-      v.set(num.x, num.y + num.t * 1.6, num.z).project(this.camera);
+      if (num.t > num.T) { num.on = false; num.el.style.display = 'none'; continue; }
+      v.set(num.x, num.y + Math.min(num.t, 0.9) * 1.6, num.z).project(this.camera);
       if (v.z < -1 || v.z > 1) { num.el.style.display = 'none'; continue; }
       num.el.style.display = '';
       num.el.style.transform = `translate(${((v.x * 0.5 + 0.5) * w + num.vx * num.t).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -50%) scale(${(1 + Math.max(0, 0.18 - num.t) * 3).toFixed(2)})`;
-      num.el.style.opacity = Math.min(1, (0.9 - num.t) * 3).toFixed(2);
+      num.el.style.opacity = Math.min(1, (num.T - num.t) * 3).toFixed(2);
     }
     this.shake = Math.max(0, this.shake - dt * 1.6);
   }

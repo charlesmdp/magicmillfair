@@ -10,9 +10,9 @@ the plan. This file is brought up to date at every delivery.
 | M0 Documents | **done** |
 | M1 `/rpg` exists, alone | **done** |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
-| M3 The server's word | next |
-| M4 Loot and the character | — |
-| M5 The slice complete (first playable) | — |
+| M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
+| M4 The slice complete (first playable) | next |
+| M5 The server's word | — |
 | M6 The owner's tools | — |
 | M7, M8 | — |
 
@@ -23,10 +23,10 @@ What is in the code:
 | `rpg.html` | the page `/rpg`: a canvas, the loading card, one script (the door) |
 | `src/rpg/gate.js` | the door: asks `api/status`, lets in if the switch `rpg` is on, or an administrator (the key the fair keeps in this browser, `mmf.admin`), or on a development page; only then fetches the game |
 | `src/rpg/main.js` | the game: `start({ canvas, ui, admin, progress })` composes the fair's engine, world, robot, walker and camera (never the fair's entry), loads the ground, starts the fight; the frame; `window.__rpg` in development and test builds |
-| `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `territories.js` |
-| `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `instance.js` (heroes, machines, shots, strikes, burning ground; `join / move / cast / dash / revive`, `step()`, `drain()` → events) |
-| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers) |
-| `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `rpg.css` |
+| `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
+| `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard`, `character()`, `step()`, `drain()` → events) |
+| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
+| `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
 | `vite.rpg.config.js` | the RPG's own build: adds `rpg.html` and `assets/rpg-*` to `dist/`, touches nothing else |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
@@ -35,8 +35,16 @@ As it stands: on `/rpg` the robot is a **Pyromancer** (Ember on the left button,
 Meteor and Combustion on `1 2 3`, `Shift` dashes — twice). West of the valley, in **The West Wilds**, camps of
 **Skitters** (spiders: fast, they bite) and **Watchers** (drones: they keep their distance and shoot) wake when one
 comes near; packs are drawn from a seed, never twice the same; a cleared camp fills again when left alone. Shield
-over integrity, energy, experience and levels (kept for the visit only: nothing is saved yet). Destroyed, the shell
-starts again at the edge of the territory. Everything is decided by the rules in `core/`; the page only shows.
+over integrity, energy, experience and levels. Destroyed, the shell starts again at the edge of the territory.
+
+Fallen machines sometimes leave a **component** (a rare machine always does): a gem under a shaft of light the
+colour of its rarity — Common, Tuned, Rare, Legendary, Mythic. Walking over it picks it up. A component is a base
+(one of twelve, two a slot: Processor, Memory, Reactor, Chassis, Arms, Legs), a level, and words before and after
+its name, each a stat in a range (*Searing Ember Cell of Plenty*). Six **uniques** change how one plays (the
+fireball leaves as three; a dash that blinks and burns; a shell that restarts once a minute…). `I` opens the shell
+and its bag: a click puts a component on or takes it off; the robot shows what it wears. The hero — level,
+experience, what it wears and carries — is kept in this browser (`localStorage`, key `rpg.char`) and looked at by
+the rules before it is believed. Everything is decided by the rules in `core/`; the page only shows.
 
 ## Rules of this work (the owner's, not to be bent)
 
@@ -150,6 +158,11 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
   else along a way (A*, a few a step). Line of sight is the relief only — trees and walls do not stop a shot yet.
   The page puts each machine's feet on the real ground when it draws it.
+- **A component is a handful of numbers** (`{ b, l, r, a: [[affix, value]…], u }`): its name, lines and colour are
+  worked out from the tables. A new base or affix is a line in `tables/items.js`. A unique is a line there plus the
+  place in `Instance` where its `fx` is looked for (`h.fx.has('…')`: see `trident`, `pilot`, `echo`, `detonator`,
+  `blink`, `phoenix`). What a hero wears becomes factors in `h.mod` (`Instance._stats`): a new stat is a line in
+  `STATS`, a field of `h.mod`, and the place where it is used.
 - **Things used from the fair as they are** (no change to them): `world.sparks._spawn` (all the bright points),
   `Character._reach` (the arm stretched out when casting), `PlayerController.die / onRespawn / boost / canFly`,
   `Input.move / run` (written by the fight just before the walker reads them), `CameraRig.update` (given a point a
@@ -157,14 +170,41 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 
 ## Known limits of this first cut (none is hidden work: each is a later step)
 
-- Nothing is saved: level and experience last the visit (M4). No loot yet (M4).
-- No server: a visitor fights alone, and a page could cheat itself (M3 moves the instance into the room).
-- One class, five powers; two families; no modifiers, only a few rare machines (M5).
+- No server: a visitor fights alone, and its hero is kept in its own browser — a page can cheat itself (it can
+  only claim components the tables know: `validItem`). M5 moves the instance and the character to the server.
+  **Until then the switch `rpg` must stay off for visitors.**
+- One class, five powers; two families; no modifiers, only a few rare machines (M4).
+- Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
 - No phones: the fight has no touch controls yet (the page loads and one can walk).
-- Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M3.
-- The town is "everything east of the territory's box": there is no gate yet (M3: expeditions start at a gate).
+- Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
+- The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
 
-## Next: M3 — the server's word
+## Next: M4 — the slice complete
+
+What the owner asked for as the first playable version: three classes, a few powers each, several families of
+machines, a territory, loot, a progress that is kept, a first boss. Loot and progress are there; what is left:
+
+1. **Two more classes** (`tables/powers.js`, `CLASSES`): **Stormcaller** (lightning: a `chain` kind that jumps
+   between machines, a `blink` that moves the hero — the page moves, the rules check —, a status *shocked* that
+   interrupts a wind-up) and **Guardian** (a `barrier` kind: a wall that stops shots for a while; a `taunt`; a
+   repair). Choosing a class: a panel in the town (for now: a key, or beside the bag); each class keeps its own
+   powers, the level is shared. New kinds: a branch in `Instance._do` and its look in `Fight._heard`.
+2. **Two more families** (`tables/monsters.js`, `play/shapes.js`, `POSES`): a *golem* (slow, heavy, a ground slam
+   with a ring that warns: use a `strike` of its own) and a *scorpion* (a charge in a straight line: wind-up, then
+   a dash that hits what is in the way).
+3. **Ranks and modifiers** (`tables/modifiers.js`): Elite and Legendary machines; modifiers as data plus a hook
+   each (Regenerating, Volatile — bursts when it falls —, Hasted, Shielded, Splitting, Charged…). The page shows
+   them in the name (the target frame) and by a mark on the body.
+4. **The Lost Stair** (a second territory, `tables/territories.js`): the stairway up to the Lost Temple. The baked
+   map does not link the cells of a stair (`pure` links only): either bake an RPG map with the ways laid
+   (`tools/bake-nav.mjs` knows them: `Nav.to`), or let machines stand on the landings only.
+5. **The Warden of the Temple**: the first Guardian — a boss with phases (a wind-up bar, areas to leave, adds),
+   its core guaranteed at the first victory (`core` kept in the character), a Legendary component guaranteed.
+6. **The build screen**: more powers than slots (eight a class), chosen in the town.
+7. Tests: each new kind and modifier in `rpg-sim-test`; a boss fight scripted there from a seed; the class panel
+   and the boss in `rpg-test`.
+
+## Then: M5 — the server's word
 
 The same `Instance`, in a room of the server; two pages see the same fight; a forged cast is refused.
 
@@ -174,13 +214,16 @@ The same `Instance`, in a room of the server; two pages see the same fight; a fo
    only while the switch `rpg` is on (or for an administrator). Tests: `npm test` and `npm run test:cf` unchanged
    for the fair's rooms, plus new sections for an RPG room.
 2. `server/rpg/room.js`: holds an `Instance`; reads `nav.bin` once (Node: the file; Cloudflare: `env.ASSETS`);
-   joins a hero when a player says hello; takes `{t:'v', k:'rpg', d:{…}}` things from the page (`cast`, `dash`,
-   `revive`) — the place of a hero is the state the relay already carries —; steps on the relay's tick; sends
-   each player the events and the machines near it (small integers; only what changed).
-3. `src/rpg/play/Link.js`: a `RemoteLink` with the same face as `LocalLink` (`hero`, `monsters`, `update`, `cast`,
-   `dash`, `revive`, `alpha`, `now`), over `net/Presence.js` given the room explicitly; the page shows its own
-   casts at once and takes the server's word for what they did. `LocalLink` stays (offline, tests).
-4. Other players: `net/RemoteAvatars.js` with `Shell.tag / say`; their casts drawn from the events.
+   joins a hero when a player says hello — its character read from the server's notebook (`rpg:char:<account or
+   browser>`), no longer from the page —; takes `{t:'v', k:'rpg', d:{…}}` things from the page (`cast`, `dash`,
+   `revive`, `equip`…) — the place of a hero is the state the relay already carries —; steps on the relay's tick;
+   sends each player the events and the machines near it (small integers; only what changed); writes the
+   character back in batches and on leaving.
+3. `src/rpg/play/Link.js`: a `RemoteLink` with the same face as `LocalLink` (`hero`, `monsters`, `drops`, `update`,
+   `cast`, `dash`, `revive`, `equip`…, `alpha`, `now`), over `net/Presence.js` given the room explicitly; the page
+   shows its own casts at once and takes the server's word for what they did. `LocalLink` stays (offline, tests).
+4. Other players: `net/RemoteAvatars.js` with `Shell.tag / say`; their casts drawn from the events; their gear.
 5. Speed and reach of a hero checked by the room (a hero that moves faster than a dash allows is put back).
 6. Tests: `tools/rpg-net-test.mjs` (two scripted clients in one RPG room: same events; a cast on cooldown, without
-   energy, or from a player who is not there, is refused), on Node and on the local Workers runtime.
+   energy, or from a player who is not there, is refused; a component the server did not give is not worn), on
+   Node and on the local Workers runtime.

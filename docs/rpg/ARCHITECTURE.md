@@ -307,12 +307,18 @@ Each step ends with tests, a push, and `HANDOFF.md` brought up to date.
 | M0 | These documents | they are in the repository |
 | M1 | **`/rpg` exists, alone**: page, bundle, switch, the robot walking in the island, the proof that `/` is untouched | `tools/rpg-test.mjs` passes; the fair's tests pass |
 | M2 | **The fight, in the page**: data tables, one class, basic power + three powers + dash, shield/integrity/energy, two monster families drawn instanced with their behaviour, hits, numbers, sound — offline, no server yet | it is fun for five minutes against a pack |
-| M3 | **The server's word**: expedition rooms, the simulation, casts validated, monsters from the server | two pages see the same fight; a forged cast is refused |
-| M4 | **Loot and the character**: drops, the six slots, affixes, the bag, equipping, persistence, inspection | an item found is still there tomorrow, on the server |
-| M5 | **The slice complete**: three classes, eight powers each, four families, ranks and modifiers, the West Wilds and the Lost Stair, the Warden and its core, six uniques, the build screen | the first playable version asked for |
+| M3 | **Loot and the character**: drops, the six slots, affixes, uniques, the bag, equipping, the robot shows it — kept in the browser for now | an item found is still there at the next visit |
+| M4 | **The slice complete**: three classes, eight powers each, four families, ranks and modifiers, the West Wilds and the Lost Stair, the Warden and its core, the build screen | the first playable version asked for |
+| M5 | **The server's word**: expedition rooms, the same rules run by the room, casts validated, the character kept by the server | two pages see the same fight; a forged cast or a forged component is refused |
 | M6 | **The owner's tools**: tuning tab, stress test, watch | a number changed in the tab changes the game without a deploy |
 | M7 | Party, trade, town services; Cryomancer, Voidwalker, Necrobot; the other Act I territories and Guardians | Act I can be finished |
 | M8 | New maps (Act II), The Core, the Ultimate Machine, Meltdown tiers, arenas and duels | the endgame |
+
+*The order of M3 to M5 was changed while building (it was: the server, then loot, then the slice).* The owner's
+first wish is that fighting, finding components and improving the robot feel right before anything else; and the
+rules were written so that they do not care where they run (`src/rpg/core` has nothing of the browser). So the
+game is made fun in the page first, and the server takes the same files over afterwards — nothing is written
+twice. Until M5 the page is its own referee: the switch `rpg` stays off, the game is the owner's to try.
 
 ## 13. Decisions taken by default (the owner may overrule any)
 

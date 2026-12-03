@@ -101,10 +101,11 @@ export class Bars {
   /** Experience gained: said small, by the bar. */
   gain(n) { this.say(`+${n} experience`, 'xp'); }
   level(level) { this.banner(`Level ${level}`, 'Integrity, shield and energy raised — and whole again'); }
-  /** A line that passes. */
-  say(text, cls = '') {
+  /** A line that passes. `color`: its colour (a number), unless its class says. */
+  say(text, cls = '', color = null) {
     const n = el('div', cls);
     n.textContent = text;
+    if (color !== null) n.style.color = `#${(color >>> 0).toString(16).padStart(6, '0')}`;
     this.note.append(n);
     while (this.note.children.length > 4) this.note.firstChild.remove();
     setTimeout(() => n.remove(), 2200);

@@ -7,12 +7,20 @@
 import { Instance } from '../core/instance.js';
 import { viewOf } from './Monsters.js';
 
+// What is kept of one's hero from one visit to the next — in this browser for now (the server's notebook later: M5
+// of docs/rpg/HANDOFF.md). The rules look at it before they believe it (Instance.join).
+const KEEP = 'rpg.char';
+const kept = () => { try { const c = JSON.parse(localStorage.getItem(KEEP)); return c && typeof c === 'object' ? c : null; } catch { return null; } };
+
 export class LocalLink {
   /** @param hero { cls, level, xp, x, y, z } — who comes in */
   constructor({ ground, seed, territory, hero }) {
     const inst = (this.inst = new Instance({ ground, seed, territory }));
     this.id = 1;
-    this.hero = inst.join(this.id, hero); // (what the rules hold of one's own hero: read, never written, by the page)
+    this.hero = inst.join(this.id, { ...hero, ...kept(), x: hero.x, y: hero.y, z: hero.z }); // (what the rules hold of one's own hero: read, never written, by the page)
+    this.drops = new Map(); // what lies on the ground for this hero: id → { item, x, y, z }
+    this._dirty = false; this._saved = 0;
+    window.addEventListener('pagehide', () => this.save());
     this.step = inst.dt;
     this.acc = 0;
     this.monsters = new Map();
@@ -32,7 +40,20 @@ export class LocalLink {
     this.acc += Math.min(dt, 0.3);
     while (this.acc >= this.step) { this.acc -= this.step; inst.step(); this._mirror(); }
     inst.late = this.acc;
-    return inst.drain();
+    const events = inst.drain();
+    for (const ev of events) {
+      if (ev.e === 'drop') { if (ev.who === this.id) this.drops.set(ev.d, { item: ev.item, x: ev.x, y: ev.y, z: ev.z }); }
+      else if (ev.e === 'got' || ev.e === 'gone') this.drops.delete(ev.d);
+      if ((ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'xp') && (ev.who === undefined || ev.who === this.id)) this._dirty = true;
+    }
+    // (what changed is kept — at once for a component, now and then for experience)
+    if (this._dirty && (events.some((ev) => ev.e === 'got' || ev.e === 'gear' || ev.e === 'level') || inst.t - this._saved > 8)) this.save();
+    return events;
+  }
+  /** Keeps one's hero for the next visit. */
+  save() {
+    this._dirty = false; this._saved = this.inst.t;
+    try { localStorage.setItem(KEEP, JSON.stringify(this.inst.character(this.id))); } catch { /* no storage: it lasts the visit */ }
   }
   /** After a step: what each machine has become. */
   _mirror() {
@@ -52,4 +73,7 @@ export class LocalLink {
   cast(slot, aim) { return this.inst.cast(this.id, slot, aim); }
   dash() { return this.inst.dash(this.id); }
   revive(x, y, z) { this.inst.revive(this.id, x, y, z); }
+  equip(index) { return this.inst.equip(this.id, index); }
+  unequip(slot) { return this.inst.unequip(this.id, slot); }
+  discard(index) { return this.inst.discard(this.id, index); }
 }

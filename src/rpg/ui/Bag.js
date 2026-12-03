@@ -1,0 +1,112 @@
+// The shell and its bag: what the hero wears in its six slots, what it carries, and what all of it is worth. A
+// panel over the picture (the key I, or the button at the bottom); a click puts a component on or takes it off, a
+// right click — twice — throws it away. It asks (onEquip, onUnequip, onDiscard); the rules do.
+import { SLOTS, SLOT_NAMES, RARITIES, STATS, DROPS } from '../tables/items.js';
+import { itemName, itemLines, itemScore, slotOf, gearTotals } from '../core/loot.js';
+
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
+// (a drawing for each slot, 24 × 24)
+const ICON = {
+  processor: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" fill="none" stroke="currentColor" stroke-width="2"/>',
+  memory: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 17v4M12 17v4M17 17v4" fill="none" stroke="currentColor" stroke-width="2"/>',
+  reactor: '<circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(120 12 12)"/>',
+  chassis: '<path d="M12 2l8 3v6c0 5.5-3.4 9.3-8 11-4.6-1.700-8-5.500-8-11V5z"/>',
+  arms: '<path d="M4 5h7v5l5 3 4-2v6l-5 3-8-4-3 1z"/>',
+  legs: '<path d="M7 2h5l1 9-2 7h5v4H6l1-10z"/><path d="M14 2h4l-1 8h-3z" opacity=".6"/>',
+};
+
+export class Bag {
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen });
+    const p = (this.panel = el('div', 'rpg-bag'));
+    p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
+      + '<div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
+      + '<footer>Click a component to put it on or take it off · Right click twice to throw it away · <b>I</b> closes</footer><div class="rpg-tip"></div>';
+    this.who = p.querySelector('.who'); this.worn = p.querySelector('.rpg-worn'); this.totals = p.querySelector('.rpg-totals'); this.carried = p.querySelector('.rpg-carried'); this.tip = p.querySelector('.rpg-tip');
+    this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><i></i>');
+    this.button.type = 'button';
+    this.button.title = 'Your shell and its bag (I)';
+    this.button.addEventListener('click', () => this.toggle());
+    p.querySelector('.x').addEventListener('click', () => this.toggle(false));
+    p.addEventListener('contextmenu', (e) => e.preventDefault());
+    root.append(p, this.button);
+    this.open = false; this.hero = null; this.sure = -1; this.fresh = 0;
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
+      if (e.code === 'KeyI') this.toggle();
+      else if (e.code === 'Escape' && this.open) this.toggle(false);
+    });
+  }
+
+  toggle(on = !this.open) {
+    this.open = on;
+    this.panel.classList.toggle('on', on);
+    if (on) { this.fresh = 0; this.button.classList.remove('new'); this.draw(); }
+    this.tip.classList.remove('on');
+    this.onOpen?.(on);
+  }
+  /** The hero as the rules have it (its gear, its bag, what it is worth): shown again when it has changed. */
+  show(hero) { this.hero = hero; if (this.open) this.draw(); }
+  /** Something new is in the bag: the button says so until the panel is opened. */
+  found() { if (!this.open) { this.fresh++; this.button.classList.add('new'); } }
+
+  _cell(item, label) {
+    const c = el('div', `rpg-item${item ? '' : ' none'}`);
+    if (item) {
+      const slot = slotOf(item);
+      c.style.setProperty('--rarity', hex(RARITIES[item.r].color));
+      c.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor">${ICON[slot]}</svg><small>${item.l}</small>`;
+      c.dataset.rarity = item.r;
+    } else if (label) c.innerHTML = `<span>${label}</span>`;
+    return c;
+  }
+  _tip(cell, item, worn) {
+    const t = this.tip, lines = itemLines(item).map((l, i, all) => `<li${item.u && i === all.length - 1 ? ' class="does"' : ''}>${l}</li>`).join('');
+    let html = `<b style="color:${hex(RARITIES[item.r].color)}">${itemName(item)}</b><small>${RARITIES[item.r].name} ${SLOT_NAMES[slotOf(item)]} · level ${item.l}</small><ul>${lines}</ul>`;
+    if (worn) html += `<div class="rpg-tip-worn"><small>Worn now — ${itemName(worn)}${itemScore(item) > itemScore(worn) ? ' <em class="up">▲ this one looks better</em>' : ''}</small><ul>${itemLines(worn).map((l) => `<li>${l}</li>`).join('')}</ul></div>`;
+    else if (worn === null) html += '<div class="rpg-tip-worn"><small>Nothing worn there yet</small></div>';
+    t.innerHTML = html;
+    // (beside the panel, level with the component — under it where there is no room beside)
+    const r = cell.getBoundingClientRect(), p = this.panel.getBoundingClientRect();
+    if (p.left > 290) { t.style.left = '-276px'; t.style.top = `${Math.max(0, Math.min(p.height - 120, r.top - p.top - 6))}px`; }
+    else { t.style.left = `${Math.min(p.width - 270, Math.max(8, r.left - p.left - 110))}px`; t.style.top = `${r.bottom - p.top + 8}px`; }
+    t.classList.add('on');
+  }
+
+  draw() {
+    const h = this.hero;
+    if (!h) return;
+    this.who.textContent = `Level ${h.level}`;
+    this.worn.textContent = ''; this.carried.textContent = '';
+    for (const slot of SLOTS) {
+      const item = h.gear[slot], row = el('div', 'rpg-worn-row'), cell = this._cell(item, '');
+      row.append(cell, el('div', 'rpg-worn-name', item ? `<small>${SLOT_NAMES[slot]}</small><b style="color:${hex(RARITIES[item.r].color)}">${itemName(item)}</b>` : `<small>${SLOT_NAMES[slot]}</small><i>empty</i>`));
+      if (item) {
+        row.addEventListener('click', () => this.onUnequip(slot));
+        row.addEventListener('mouseenter', () => this._tip(cell, item));
+        row.addEventListener('mouseleave', () => this.tip.classList.remove('on'));
+      }
+      this.worn.append(row);
+    }
+    for (let i = 0; i < DROPS.bag; i++) {
+      const item = h.bag[i], cell = this._cell(item);
+      if (item) {
+        const worn = h.gear[slotOf(item)];
+        if (!worn || itemScore(item) > itemScore(worn)) cell.classList.add('better');
+        if (i === this.sure) cell.classList.add('sure');
+        cell.addEventListener('click', () => { this.sure = -1; this.onEquip(i); });
+        cell.addEventListener('contextmenu', () => {
+          if (this.sure === i) { this.sure = -1; this.onDiscard(i); }
+          else { this.sure = i; this.draw(); setTimeout(() => { if (this.sure === i) { this.sure = -1; if (this.open) this.draw(); } }, 2500); }
+        });
+        cell.addEventListener('mouseenter', () => this._tip(cell, item, worn));
+        cell.addEventListener('mouseleave', () => this.tip.classList.remove('on'));
+      }
+      this.carried.append(cell);
+    }
+    // what it is all worth
+    const { stats, fx } = gearTotals(h.gear), lines = Object.entries(stats).map(([k, v]) => `<li>${STATS[k].replace('#', v)}</li>`);
+    this.totals.innerHTML = `<small>Integrity ${h.integrityMax} · Shield ${h.shieldMax} · Energy ${h.energyMax}</small><ul>${lines.join('') || '<li class="none">Bare: fallen machines sometimes leave a component — walk over it to pick it up.</li>'}</ul>${fx.size ? `<small class="fx">${fx.size} unique effect${fx.size > 1 ? 's' : ''} at work</small>` : ''}`;
+  }
+}

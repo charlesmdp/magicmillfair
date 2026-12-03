@@ -9,6 +9,11 @@
 //   · a machine that reaches zero falls, gives its experience; enough of it is a level;
 //   · the same seed and the same doings give the same fight, event for event; another seed, another one;
 //   · a hero that leaves is let go of; a cleared camp left alone fills again, with another pack;
+//   · components: drawn from a seed — a base, a rarity, words before and after its name, each a stat within its
+//     range; the better ones rarer, less so with luck; a machine leaves some when it falls, for who was near, and
+//     walking over one picks it up — unless the bag is full; put on, a component changes what the shell is worth;
+//     taken off, it goes back; what a page claims to own is looked at, and what the tables do not know is left out;
+//     each unique does what it says;
 //   · sixty machines awake: what a step costs.
 // usage: node tools/rpg-sim-test.mjs
 import fs from 'node:fs';
@@ -20,6 +25,9 @@ import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING, xpFor } from '../src/rpg/tables/tuning.js';
 import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
 import { MONSTERS } from '../src/rpg/tables/monsters.js';
+import { SLOTS, RARITIES, BASES, AFFIXES, UNIQUES, DROPS } from '../src/rpg/tables/items.js';
+import { rollItem, validItem, itemName, itemLines, itemStats, slotOf, gearTotals, dropsFor } from '../src/rpg/core/loot.js';
+import { rngOf } from '../src/rpg/core/rng.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -241,6 +249,114 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   inst.move(1, camp.x + 10, 0, camp.z);
   const second = run(inst, 2).filter((e) => e.e === 'spawn').map((e) => `${e.m.fam}@${e.m.x.toFixed(1)},${e.m.z.toFixed(1)}`);
   check('left alone long enough it fills again — never the same pack in the same places', second.length >= 2 && JSON.stringify(first) !== JSON.stringify(second), { first, second });
+}
+
+// ---- components
+{
+  const rng = rngOf(77), count = [0, 0, 0, 0, 0], lucky = [0, 0, 0, 0, 0];
+  let valid = true, named = true, inRange = true, slotsOk = true;
+  const seen = new Set();
+  for (let i = 0; i < 6000; i++) {
+    const item = rollItem(rng, 1 + (i % 12), 0);
+    count[item.r]++;
+    if (!validItem(item)) valid = false;
+    if (!itemName(item).includes(item.u ? UNIQUES[item.u].name : BASES[item.b].name) || itemLines(item).length < 1) named = false;
+    const [lo, hi] = RARITIES[item.r].affixes;
+    if (item.a.length < lo || item.a.length > hi) inRange = false;
+    for (const [id, v] of item.a) { const A = AFFIXES[id], k = 1 + A.per * (item.l - 1); if (v < Math.floor(A.range[0] * k) || v > Math.ceil(A.range[1] * k) || (A.slots && !A.slots.includes(slotOf(item)))) inRange = false; }
+    if (new Set(item.a.map(([id]) => AFFIXES[id].stat)).size !== item.a.length) slotsOk = false;
+    seen.add(slotOf(item));
+    lucky[rollItem(rng, 5, 300).r]++;
+  }
+  check('a component is drawn from a seed: one the tables know, with a name and its lines', valid && named);
+  check('…as many words as its rarity says, each a stat within its range, on a slot that takes it, never the same stat twice', inRange && slotsOk);
+  check(`…of every slot; the better ones rarer (of 6000: ${count.join(', ')})`, seen.size === SLOTS.length && count[0] > count[1] && count[1] > count[2] && count[2] > count[3] && count[3] > count[4] && count[3] > 0);
+  check(`…less so with luck (${lucky.join(', ')})`, lucky[2] + lucky[3] + lucky[4] > (count[2] + count[3] + count[4]) * 2);
+  const a = rollItem(rngOf(5), 7, 50), b = rollItem(rngOf(5), 7, 50);
+  check('the same seed draws the same component', JSON.stringify(a) === JSON.stringify(b));
+  // what a page may claim: only what the tables know
+  const good = { b: 'plate', l: 5, r: 1, a: [['reinforced', 12]] };
+  const forged = [{ b: 'plate', l: 5, r: 1, a: [['reinforced', 9999]] }, { b: 'nothing', l: 1, r: 0, a: [] }, { b: 'plate', l: 5, r: 3, a: [] }, { b: 'plate', l: 5, r: 1, a: [['swift', 4]] }, { b: 'plate', l: 500, r: 0, a: [] }, { b: 'ember', l: 5, r: 3, a: [], u: 'phoenix' }, null, 'plate'];
+  check('a component with a number out of range, an unknown base, a word its slot does not take, a unique on the wrong base… is not one', validItem(good) && forged.every((f) => !validItem(f)), forged.map((f) => validItem(f)));
+
+  // a machine leaves some; walking over one picks it up
+  const x = -200, z = -40, y = ground.heightAt(x, z, 0);
+  const inst = new Instance({ ground, seed: 41 }), h = inst.join(1, { x, y, z });
+  const m = inst.spawn('spider', x + 8, z, { rank: 1 });
+  inst.drain();
+  inst._hurt(m, 1e6, 1);
+  const fell = inst.drain(), left = fell.filter((e) => e.e === 'drop');
+  check('a rare machine always leaves a component, for who was near', left.length >= 1 && left.every((e) => e.who === 1 && validItem(e.item)) && inst.drops.length === left.length, fell.map((e) => e.e));
+  run(inst, 5);
+  check('…which stays on the ground while nobody walks over it', inst.drops.length === left.length && h.bag.length === 0);
+  inst.move(1, left[0].x + 0.5, left[0].y, left[0].z);
+  const got = run(inst, 2);
+  check('walked over, it is picked up: it is in the bag', got.some((e) => e.e === 'got' && e.who === 1) && h.bag.length >= 1 && inst.drops.length < left.length, got.map((e) => e.e));
+  // a full bag
+  const inst2 = new Instance({ ground, seed: 42 }), h2 = inst2.join(1, { x, y, z, bag: Array.from({ length: DROPS.bag }, () => good) });
+  inst2.drops.push({ id: 999, item: good, x, y, z, who: 1, until: 1e9, told: false });
+  const full = run(inst2, 3);
+  check('a full bag takes nothing more — said once —, and the component stays there', h2.bag.length === DROPS.bag && inst2.drops.length === 1 && full.filter((e) => e.e === 'full').length === 1, full.map((e) => e.e));
+  inst2.drops[0].until = inst2.t;
+  check('left too long, a component is gone', run(inst2, 2).some((e) => e.e === 'gone') && inst2.drops.length === 0);
+
+  // put on, taken off
+  const inst3 = new Instance({ ground, seed: 43 });
+  const plate = { b: 'plate', l: 5, r: 2, a: [['reinforced', 14], ['shielded', 9], ['bulwark', 10]] }, ward = { b: 'ward', l: 3, r: 0, a: [] };
+  const h3 = inst3.join(1, { x, y, z, bag: [plate, ward], gear: { legs: good } }); // (a chassis claimed as legs: left out)
+  const base = { i: h3.integrityMax, s: h3.shieldMax };
+  check('what is claimed for the wrong slot is not worn', h3.gear.legs === null && h3.bag.length === 2);
+  const on = inst3.equip(1, 0), worth = itemStats(plate);
+  check('put on, a component gives what it says', on.ok && h3.gear.chassis && h3.integrityMax === base.i + worth.integrity && h3.shieldMax === base.s + worth.shield && h3.bag.length === 1, { max: h3.integrityMax, worth });
+  inst3.equip(1, 0);
+  check('another put on in its place: the first goes back to the bag', h3.gear.chassis.b === 'ward' && h3.bag.length === 1 && h3.bag[0].b === 'plate' && h3.integrityMax === base.i && h3.shieldMax === base.s + itemStats(ward).shield);
+  check('taken off, it goes back to the bag and the shell is what it was', inst3.unequip(1, 'chassis').ok && h3.gear.chassis === null && h3.bag.length === 2 && h3.shieldMax === base.s && h3.shield <= h3.shieldMax);
+  check('thrown away, it is gone; what is not there cannot be put on, taken off or thrown away', inst3.discard(1, 0).ok && h3.bag.length === 1 && !inst3.equip(1, 7).ok && !inst3.unequip(1, 'arms').ok && !inst3.discard(1, 7).ok);
+  // what is kept from one visit to the next gives the same shell
+  inst3.equip(1, 0);
+  const kept = inst3.character(1), again = new Instance({ ground, seed: 44 }).join(1, { ...kept, x, y, z });
+  check('what is kept of a hero gives the same shell at the next visit', JSON.stringify(again.gear) === JSON.stringify(h3.gear) && JSON.stringify(again.bag) === JSON.stringify(h3.bag) && again.integrityMax === h3.integrityMax && again.level === h3.level);
+
+  // what the numbers do
+  const wear = (gear) => { const i = new Instance({ ground, seed: 45 }), hero = i.join(1, { x, y, z, gear }); return { i, hero }; };
+  const fast = wear({ processor: { b: 'lattice', l: 1, r: 1, a: [['overclocked', 6]] }, memory: { b: 'buffer', l: 1, r: 1, a: [['thrift', 6]] }, reactor: { b: 'ember', l: 1, r: 1, a: [['searing', 10]] } });
+  const t0 = fast.i.spawn('spider', x + 10, z, {});
+  t0.hp = t0.hpMax = 1e6;
+  fast.i.cast(1, 1, aimAt(fast.hero, t0));
+  check('powers come back sooner, cost less, and fire hits harder, by what is worn', Math.abs(fast.hero.ready[1] - POWERS.fireball.cooldown * 0.91) < 1e-6 && Math.abs(fast.hero.energy - (fast.hero.energyMax - POWERS.fireball.cost * 0.94)) < 1e-6 && Math.abs(fast.hero.mod.fire - 1.17) < 1e-9, { ready: fast.hero.ready[1], energy: fast.hero.energy, fire: fast.hero.mod.fire });
+
+  // the uniques
+  const unique = (id, slot) => ({ [slot]: { b: UNIQUES[id].base, l: 3, r: UNIQUES[id].rarity, a: [], u: id } });
+  const tri = wear(unique('trident', 'reactor')), tm = tri.i.spawn('spider', x + 12, z, {});
+  tm.hp = tm.hpMax = 1e6; tri.i.drain();
+  tri.i.cast(1, 1, aimAt(tri.hero, tm));
+  check('Trident Cell: the fireball leaves as three, in a fan', tri.i.shots.length === 3 && tri.i.drain().find((e) => e.e === 'cast').shots.length === 3 && new Set(tri.i.shots.map((s) => `${s.dx.toFixed(3)} ${s.dz.toFixed(3)}`)).size === 3);
+  const pil = wear(unique('pilot', 'memory')), pm = pil.i.spawn('spider', x + 10, z, {});
+  pm.hp = pm.hpMax = 1e6; pm.next = 1e9;
+  let lit = 0;
+  for (let i = 0; i < 8; i++) { pm.burnUntil = 0; pil.hero.ready.fill(0); pil.hero.busyUntil = 0; pil.i.cast(1, 0, aimAt(pil.hero, pm)); if (run(pil.i, 4).some((e) => e.e === 'lit')) lit++; pm.x = x + 10; pm.z = z; pm.target = 0; pm.state = STATE.idle; }
+  check(`Pilot Light: Ember sets its target on fire every time (${lit} of 8)`, lit === 8, lit);
+  const det = wear(unique('detonator', 'arms')), dm = det.i.spawn('spider', x + 10, z, {}), near = det.i.spawn('spider', x + 11.5, z + 1, {});
+  near.hp = near.hpMax = 1e6; dm.burnUntil = 1e9; dm.burnDps = 1; dm.burnBy = 1; dm.burnTick = 1e9; det.i.drain();
+  det.i._hurt(dm, 1e6, 1);
+  const burst = det.i.drain();
+  check('Detonator Arms: a machine that falls on fire bursts, and what is near is hit', burst.some((e) => e.e === 'boom') && burst.some((e) => e.e === 'hit' && e.m === near.id), burst.map((e) => e.e));
+  const pho = wear(unique('phoenix', 'chassis'));
+  pho.i.drain();
+  pho.i._harm(pho.hero, 1e6, 0);
+  const risen = pho.i.drain();
+  check('Phoenix Shell: destroyed, the shell starts again at once', !pho.hero.dead && risen.some((e) => e.e === 'phoenix') && !risen.some((e) => e.e === 'down') && pho.hero.integrity > 0 && pho.hero.shield === pho.hero.shieldMax);
+  run(pho.i, 15);
+  pho.i._harm(pho.hero, 1e6, 0);
+  check('…once a minute: the second time, it falls', pho.hero.dead && pho.i.drain().some((e) => e.e === 'down'));
+  const blk = wear(unique('blinkers', 'legs'));
+  blk.i.drain(); blk.i.dash(1);
+  check('Blinkers: the ground burns where the dash began', blk.i.drain().some((e) => e.e === 'zone') && blk.i.zones.length === 1 && blk.hero.fx.has('blink'));
+  const ech = wear(unique('echo', 'processor'));
+  let twice = 0;
+  for (let i = 0; i < 300; i++) { ech.hero.ready.fill(0); ech.hero.busyUntil = 0; ech.hero.energy = ech.hero.energyMax; ech.i.cast(1, 0, { dx: 1, dy: 0.5, dz: 0 }); twice += run(ech.i, 4).filter((e) => e.e === 'cast' && e.echo).length; }
+  check(`Echo Lattice: about one power in four is cast a second time (${twice} of 300)`, twice > 45 && twice < 110, twice);
+  check('a shell with no unique has none of their effects', gearTotals({ chassis: good }).fx.size === 0 && wear({ chassis: good }).hero.fx.size === 0);
 }
 
 // ---- what a step costs

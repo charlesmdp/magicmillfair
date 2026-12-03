@@ -13,6 +13,8 @@ import { NONE } from './ground.js';
 import { TUNING, xpFor } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
+import { SLOTS, DROPS } from '../tables/items.js';
+import { validItem, slotOf, gearTotals, dropsFor } from './loot.js';
 
 /** What a machine is doing. */
 export const STATE = { idle: 0, chase: 1, windup: 2, recover: 3, home: 4 };
@@ -49,6 +51,9 @@ export class Instance {
     this.late = 0; // s since the last step: told by the host before it hands in what a hero does (see `now`)
     this.heroes = new Map();
     this.monsters = []; this.shots = []; this.strikes = []; this.zones = [];
+    this.drops = []; // components on the ground: { id, item, x, y, z, who, until }
+    this.echoes = []; // casts to be made again a moment later (a unique's doing)
+    this.lootRng = rngOf(hash(this.seed, 0x100f)); // (what falls from the machines)
     this.events = [];
     this.nextId = 1;
     this.rng = rngOf(hash(this.seed, 0x51)); // (what a fight draws: how hard a hit, a critical one, a fire)
@@ -64,11 +69,18 @@ export class Instance {
   drain() { const out = this.events; this.events = []; return out; }
 
   // ------------------------------------------------------------------------------------------------ heroes
-  /** A hero comes in. `slots`: the six powers worn (the class's own unless said). */
-  join(id, { cls = 'pyro', level = 1, xp = 0, slots = null, x = 0, y = 0, z = 0 } = {}) {
+  /**
+   * A hero comes in. `slots`: the six powers worn (the class's own unless said). `gear`: { slot: component } — what
+   * it wears —, `bag`: the components it carries: both are looked at, and what the tables do not know is left out.
+   */
+  join(id, { cls = 'pyro', level = 1, xp = 0, slots = null, gear = null, bag = null, x = 0, y = 0, z = 0 } = {}) {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: (slots || c.slots).slice(0, 6), ready: [0, 0, 0, 0, 0, 0],
-      hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1 };
+      hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0 };
+    const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
+    for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
+    for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
     this._stats(h);
     h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
     this.heroes.set(id, h);
@@ -76,10 +88,52 @@ export class Instance {
     return h;
   }
   leave(id) { if (this.heroes.delete(id)) this.events.push({ e: 'leave', who: id }); }
+  /** What a hero is worth: its level, and what it wears. */
   _stats(h) {
-    const H = this.T.hero, L = h.level - 1;
-    h.integrityMax = H.integrity + H.perLevel.integrity * L; h.shieldMax = H.shield + H.perLevel.shield * L; h.energyMax = H.energy + H.perLevel.energy * L;
-    h.power = 1 + H.perLevel.damage * L;
+    const H = this.T.hero, L = h.level - 1, { stats: s, fx } = gearTotals(h.gear), pct = (k, cap = 1e9) => Math.min(cap, s[k] || 0) / 100;
+    h.integrityMax = Math.round(H.integrity + H.perLevel.integrity * L + (s.integrity || 0)); h.shieldMax = Math.round(H.shield + H.perLevel.shield * L + (s.shield || 0)); h.energyMax = Math.round(H.energy + H.perLevel.energy * L + (s.energy || 0));
+    h.power = (1 + H.perLevel.damage * L) * (1 + pct('damage'));
+    // (each a factor, or a chance, ready to be used)
+    h.mod = { fire: 1 + pct('fire'), basic: 1 + pct('basic'), crit: H.crit + pct('crit'), critTimes: H.critTimes + pct('critTimes'), haste: 1 - pct('haste', 50), thrift: 1 - pct('thrift', 50),
+      regen: 1 + pct('regen'), recharge: 1 + pct('recharge'), speed: 1 + pct('speed', 40), blast: 1 + pct('blast'), burn: 1 + pct('burn'), xp: 1 + pct('xp'), luck: s.luck || 0 };
+    h.fx = fx;
+    h.integrity = Math.min(h.integrity, h.integrityMax); h.shield = Math.min(h.shield, h.shieldMax); h.energy = Math.min(h.energy, h.energyMax);
+  }
+  /** What is kept of a hero from one visit to the next. */
+  character(id) {
+    const h = this.heroes.get(id);
+    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag })) : null;
+  }
+
+  /** A hero puts on the component at place `index` of its bag; what it wore there goes to the bag in its place. → { ok } */
+  equip(id, index) {
+    const h = this.heroes.get(id), item = h?.bag[index];
+    if (!h || h.dead || !item) return { ok: false, why: h ? (h.dead ? 'down' : 'none') : 'nobody' };
+    const slot = slotOf(item), was = h.gear[slot];
+    h.gear[slot] = item;
+    if (was) h.bag[index] = was; else h.bag.splice(index, 1);
+    this._stats(h);
+    this.events.push({ e: 'gear', who: id, slot });
+    return { ok: true };
+  }
+  /** …takes off what it wears in `slot` (if there is room in the bag). */
+  unequip(id, slot) {
+    const h = this.heroes.get(id), item = h?.gear[slot];
+    if (!h || h.dead || !item) return { ok: false, why: 'none' };
+    if (h.bag.length >= DROPS.bag) return { ok: false, why: 'full' };
+    h.gear[slot] = null;
+    h.bag.push(item);
+    this._stats(h);
+    this.events.push({ e: 'gear', who: id, slot });
+    return { ok: true };
+  }
+  /** …throws away the component at place `index` of its bag. */
+  discard(id, index) {
+    const h = this.heroes.get(id);
+    if (!h || !h.bag[index]) return { ok: false, why: 'none' };
+    h.bag.splice(index, 1);
+    this.events.push({ e: 'gear', who: id });
+    return { ok: true };
   }
   /** Where a hero is: its page's word. */
   move(id, x, y, z, yaw = 0) {
@@ -100,33 +154,49 @@ export class Instance {
     if (!p) return no('none');
     if (now < h.busyUntil - 0.02) return no('busy');
     if (now < h.ready[slot] - 0.02) return no('cooldown');
-    if (h.energy < p.cost) return no('energy');
+    const cost = p.cost * h.mod.thrift;
+    if (h.energy < cost) return no('energy');
     let dx = +aim?.dx || 0, dy = +aim?.dy || 0, dz = +aim?.dz || 0;
     const l = Math.hypot(dx, dy, dz);
     if (!(l > 1e-6) || !Number.isFinite(l)) return no('aim');
     dx /= l; dy /= l; dz /= l;
-    h.energy -= p.cost;
-    h.ready[slot] = now + p.cooldown;
+    h.energy -= cost;
+    h.ready[slot] = now + p.cooldown * h.mod.haste;
     h.busyUntil = now + this.T.hero.busy;
+    this._do(h, pid, slot, { dx, dy, dz, px: +aim.px, pz: +aim.pz });
+    // (a unique: one power in four is cast a second time, a moment later, for nothing)
+    if (h.fx.has('echo') && this.rng.chance(0.25)) this.echoes.push({ at: now + 0.28, who: id, pid, slot, dx, dy, dz, px: +aim.px, pz: +aim.pz });
+    return { ok: true };
+  }
+  /** What a cast does, once it is allowed (`aim`: a unit direction, and a point on the ground for what falls). */
+  _do(h, pid, slot, aim, echo = false) {
+    const p = this.powers[pid], now = this.now, id = h.id, { dx, dy, dz } = aim;
     const ox = h.x, oy = h.y + this.T.hero.chest, oz = h.z;
     const ev = { e: 'cast', who: id, power: pid, slot, x: ox, y: oy, z: oz, dx, dy, dz };
+    if (echo) ev.echo = 1;
     this.events.push(ev);
     if (p.kind === 'bolt') {
-      const s = { id: this.nextId++, team: 0, by: id, power: pid, p, x: ox + dx * 0.6, y: oy + dy * 0.6, z: oz + dz * 0.6, dx, dy, dz, speed: p.speed, left: p.range, r: p.radius, t: now };
-      this.shots.push(s);
-      ev.shot = s.id;
+      // (a unique: the fireball leaves as three, in a fan, each a little weaker)
+      const fan = pid === 'fireball' && h.fx.has('trident') ? [-0.16, 0, 0.16] : [0];
+      ev.shots = [];
+      for (const turn of fan) {
+        const c = Math.cos(turn), s2 = Math.sin(turn), fx = dx * c - dz * s2, fz = dx * s2 + dz * c;
+        const s = { id: this.nextId++, team: 0, by: id, power: pid, p, slot, share: fan.length > 1 ? 0.62 : 1, x: ox + fx * 0.6, y: oy + dy * 0.6, z: oz + fz * 0.6, dx: fx, dy, dz: fz, speed: p.speed, left: p.range, r: p.radius, t: now };
+        this.shots.push(s);
+        ev.shots.push([s.id, fx, fz]);
+      }
+      ev.shot = ev.shots[0][0];
     } else if (p.kind === 'cone') this._cone(h, p, dx, dz);
     else if (p.kind === 'strike') {
       // where it falls: the point asked for — no further than the power reaches —, on the ground
-      let px = +aim.px, pz = +aim.pz;
+      let px = aim.px, pz = aim.pz;
       if (!Number.isFinite(px) || !Number.isFinite(pz)) { px = h.x + dx * p.range; pz = h.z + dz * p.range; }
       const d = Math.hypot(px - h.x, pz - h.z);
       if (d > p.range) { px = h.x + ((px - h.x) * p.range) / d; pz = h.z + ((pz - h.z) * p.range) / d; }
       const k = { id: this.nextId++, by: id, power: pid, p, x: px, y: this.ground.heightAt(px, pz, h.y), z: pz, at: now + p.delay };
       this.strikes.push(k);
-      ev.px = k.x; ev.py = k.y; ev.pz = k.z; ev.delay = p.delay; ev.r = p.blast;
+      ev.px = k.x; ev.py = k.y; ev.pz = k.z; ev.delay = p.delay; ev.r = p.blast * h.mod.blast;
     } else if (p.kind === 'detonate') this._detonate(h, p, pid);
-    return { ok: true };
   }
 
   /** A hero dashes: nothing hits it for a moment. (The move itself is its page's.) → { ok } */
@@ -137,6 +207,8 @@ export class Instance {
     h.dashes--;
     h.safeUntil = now + D.safe;
     this.events.push({ e: 'dash', who: id });
+    // (a unique: the ground burns where the dash began)
+    if (h.fx.has('blink')) this._burnGround(h, h.x, h.y, h.z, 3, 3, 10);
     return { ok: true };
   }
 
@@ -152,10 +224,10 @@ export class Instance {
 
   // ------------------------------------------------------------------------------------------------ hits
   /** How hard a power of hero `h` hits machine `m` this time. */
-  _roll(h, p, m, share = 1) {
-    const H = this.T.hero, crit = this.rng.chance(H.crit);
-    let n = this.rng.range(p.damage[0], p.damage[1]) * h.power * share;
-    if (crit) n *= H.critTimes;
+  _roll(h, p, m, share = 1, basic = false) {
+    const H = this.T.hero, crit = this.rng.chance(h.mod.crit);
+    let n = this.rng.range(p.damage[0], p.damage[1]) * h.power * share * (p.element === 'fire' ? h.mod.fire : 1) * (basic ? h.mod.basic : 1);
+    if (crit) n *= h.mod.critTimes;
     if (m && h.y - m.y > H.high) n *= H.highTimes;
     return { n, crit };
   }
@@ -173,12 +245,25 @@ export class Instance {
     const camp = this.camps[m.camp];
     if (camp) camp.alive--;
     this.events.push({ e: 'die', m: m.id, by, x: m.x, y: m.y, z: m.z });
-    // the experience goes to everybody near
-    const X = this.T.xp;
+    // (a unique: a machine that falls while on fire bursts)
+    const killer = this.heroes.get(by);
+    if (killer && killer.fx.has('detonator') && m.burnUntil > this.now) {
+      this.events.push({ e: 'boom', x: m.x, y: m.y + m.height * 0.5, z: m.z, r: 3.5, power: 'combust' });
+      this._blast(m.x, m.y + m.height * 0.5, m.z, 3.5, killer, { damage: [14, 20], element: 'fire', burn: 1 }, m);
+    }
+    // the experience goes to everybody near — and each finds what the machine leaves for them
+    const X = this.T.xp, g = this.ground;
     for (const h of this.heroes.values()) {
       if (h.dead || Math.hypot(h.x - m.x, h.z - m.z) > X.share) continue;
-      h.xp += m.xp;
-      this.events.push({ e: 'xp', who: h.id, n: m.xp });
+      for (const item of dropsFor(this.lootRng, m.level, m.rank, h.mod.luck)) {
+        const a = this.lootRng() * TAU, r = 0.4 + this.lootRng() * 1.1, x = m.x + Math.cos(a) * r, z = m.z + Math.sin(a) * r;
+        const d = { id: this.nextId++, item, x, y: g.heightAt(x, z, m.y - m.fly), z, who: h.id, until: this.now + DROPS.lasts, told: false };
+        this.drops.push(d);
+        this.events.push({ e: 'drop', d: d.id, who: h.id, item, x: d.x, y: d.y, z: d.z });
+      }
+      const gain = Math.round(m.xp * h.mod.xp);
+      h.xp += gain;
+      this.events.push({ e: 'xp', who: h.id, n: gain });
       while (h.level < 50 && h.xp >= xpFor(h.level, this.T)) {
         h.xp -= xpFor(h.level, this.T);
         h.level++;
@@ -193,7 +278,7 @@ export class Instance {
     if (m.dead || !p.burn || !(sure || this.rng.chance(p.burn))) return;
     const B = this.T.burn, now = this.now;
     if (!(m.burnUntil > now)) { m.burnTick = now + B.tick; this.events.push({ e: 'lit', m: m.id }); }
-    m.burnUntil = now + B.time; m.burnDps = Math.max(m.burnDps, B.dps * h.power); m.burnBy = h.id;
+    m.burnUntil = now + B.time; m.burnDps = Math.max(m.burnDps, B.dps * h.power * h.mod.fire * h.mod.burn); m.burnBy = h.id;
   }
   _push(m, fromX, fromZ, force) {
     const dx = m.x - fromX, dz = m.z - fromZ, d = Math.hypot(dx, dz) || 1;
@@ -248,7 +333,23 @@ export class Instance {
     const s = Math.min(h.shield, n);
     h.shield -= s; h.integrity -= n - s; h.hitAt = now;
     this.events.push({ e: 'hurt', who: h.id, n, s, by });
-    if (h.integrity <= 0) { h.integrity = 0; h.dead = true; h.downAt = now; this.events.push({ e: 'down', who: h.id }); }
+    if (h.integrity > 0) return;
+    if (h.fx.has('phoenix') && now >= h.phoenixAt) {
+      // (a unique: destroyed, the shell starts again at once in a burst of fire — once a minute)
+      h.phoenixAt = now + 60;
+      h.integrity = Math.round(h.integrityMax * 0.4); h.shield = h.shieldMax; h.safeUntil = now + 1;
+      this.events.push({ e: 'phoenix', who: h.id }, { e: 'boom', x: h.x, y: h.y + 0.6, z: h.z, r: 6, power: 'meteor' });
+      this._blast(h.x, h.y + 0.6, h.z, 6, h, { damage: [40, 60], element: 'fire', burn: 1, push: 8 });
+      return;
+    }
+    h.integrity = 0; h.dead = true; h.downAt = now;
+    this.events.push({ e: 'down', who: h.id });
+  }
+  /** The ground burns round a point for a while: `r` m, `time` s, `dps` a second (at level 1). */
+  _burnGround(h, x, y, z, r, time, dps) {
+    const now = this.now, zone = { id: this.nextId++, x, y, z, r, until: now + time, dps: dps * h.power * h.mod.fire, by: h.id, tick: now + this.T.burn.tick, p: { burn: 1 } };
+    this.zones.push(zone);
+    this.events.push({ e: 'zone', id: zone.id, x, y, z, r, t: time });
   }
 
   // ------------------------------------------------------------------------------------------------ machines
@@ -475,16 +576,16 @@ export class Instance {
       shots[i] = shots[shots.length - 1]; shots.pop();
       if (s.team === 0) {
         const h = this.heroes.get(s.by), p = s.p;
-        this.events.push({ e: 'pop', s: s.id, x: px, y: py, z: pz, power: s.power, m: hit ? hit.id : 0, r: p.blast || 0 });
+        this.events.push({ e: 'pop', s: s.id, x: px, y: py, z: pz, power: s.power, m: hit ? hit.id : 0, r: (p.blast || 0) * (h ? h.mod.blast : 1) });
         if (!h) continue;
         if (hit) {
-          const roll = this._roll(h, p, hit);
+          const roll = this._roll(h, p, hit, s.share || 1, s.slot === 0);
           this._hurt(hit, roll.n, h.id, p.element, roll.crit);
-          this._lit(hit, h, p);
+          this._lit(hit, h, p, s.power === 'ember' && h.fx.has('pilot'));
           if (p.push) this._push(hit, s.x, s.z, p.push);
           if (p.gain) h.energy = Math.min(h.energyMax, h.energy + p.gain);
         }
-        if (p.blast) this._blast(px, py, pz, p.blast, h, p, hit);
+        if (p.blast) this._blast(px, py, pz, p.blast * h.mod.blast, h, p, hit, s.share || 1);
       } else {
         this.events.push({ e: 'pop', s: s.id, x: px, y: py, z: pz, m: 0, who: hit ? hit.id : 0, r: 0 });
         if (hit) this._harm(hit, s.dmg, s.by);
@@ -498,11 +599,11 @@ export class Instance {
       if (now < k.at) continue;
       this.strikes.splice(i, 1);
       const h = this.heroes.get(k.by), p = k.p;
-      this.events.push({ e: 'boom', x: k.x, y: k.y, z: k.z, r: p.blast, power: k.power });
       if (!h) continue;
-      this._blast(k.x, k.y + 0.5, k.z, p.blast, h, p);
+      this.events.push({ e: 'boom', x: k.x, y: k.y, z: k.z, r: p.blast * h.mod.blast, power: k.power });
+      this._blast(k.x, k.y + 0.5, k.z, p.blast * h.mod.blast, h, p);
       if (p.zone) {
-        const z = { id: this.nextId++, x: k.x, y: k.y, z: k.z, r: p.zone.radius, until: now + p.zone.time, dps: p.zone.dps * h.power, by: k.by, tick: now + B.tick, p };
+        const z = { id: this.nextId++, x: k.x, y: k.y, z: k.z, r: p.zone.radius, until: now + p.zone.time, dps: p.zone.dps * h.power * h.mod.fire, by: k.by, tick: now + B.tick, p };
         this.zones.push(z);
         this.events.push({ e: 'zone', id: z.id, x: z.x, y: z.y, z: z.z, r: z.r, t: p.zone.time, power: k.power });
       }
@@ -527,6 +628,20 @@ export class Instance {
     }
   }
 
+  /** What lies on the ground: picked up by who it is for when they walk over it (if their bag has room); gone after a while. */
+  _loot() {
+    const now = this.t, drops = this.drops;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i], h = this.heroes.get(d.who);
+      if (now >= d.until || !h) { drops.splice(i, 1); this.events.push({ e: 'gone', d: d.id }); continue; }
+      if (h.dead || Math.hypot(h.x - d.x, h.z - d.z) > DROPS.reach || Math.abs(h.y - d.y) > 3) { d.told = false; continue; }
+      if (h.bag.length >= DROPS.bag) { if (!d.told) { d.told = true; this.events.push({ e: 'full', who: h.id }); } continue; }
+      h.bag.push(d.item);
+      drops.splice(i, 1);
+      this.events.push({ e: 'got', who: h.id, d: d.id, item: d.item });
+    }
+  }
+
   /** One step: a tenth of a second goes by. */
   step() {
     const H = this.T.hero, D = this.T.dash, dt = this.dt;
@@ -535,14 +650,23 @@ export class Instance {
     const now = this.t;
     for (const h of this.heroes.values()) {
       if (h.dead) continue;
-      h.energy = Math.min(h.energyMax, h.energy + H.energyRate * dt);
-      if (now - h.hitAt >= H.shieldDelay && h.shield < h.shieldMax) h.shield = Math.min(h.shieldMax, h.shield + H.shieldRate * dt);
+      h.energy = Math.min(h.energyMax, h.energy + H.energyRate * h.mod.regen * dt);
+      if (now - h.hitAt >= H.shieldDelay && h.shield < h.shieldMax) h.shield = Math.min(h.shieldMax, h.shield + H.shieldRate * h.mod.recharge * dt);
       if (h.dashes < D.charges && now >= h.dashAt) { h.dashes++; h.dashAt = now + D.recharge; }
     }
     this._camps();
     this._think();
     this._fly();
     this._fall();
+    this._loot();
+    // casts to be made again (a unique)
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const k = this.echoes[i];
+      if (now < k.at) continue;
+      this.echoes.splice(i, 1);
+      const h = this.heroes.get(k.who);
+      if (h && !h.dead) this._do(h, k.pid, k.slot, k, true);
+    }
     if (this.monsters.some((m) => m.dead)) this.monsters = this.monsters.filter((m) => !m.dead);
   }
 }

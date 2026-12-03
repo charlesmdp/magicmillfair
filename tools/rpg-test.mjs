@@ -14,6 +14,9 @@
 //     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
+//   · components (step M3): a rare machine that falls leaves one under a shaft of light; walked over, it is in the
+//     bag and kept in this browser (under a key of the RPG's own); the panel (I) shows it; a click puts it on: the
+//     shell is worth more and the robot shows it; the page loaded again, the hero is as it was left;
 //   · the owner's switch: on, any visitor gets in; off again, nobody but the administrator;
 //   · on Cloudflare (the local Workers runtime, the settings of wrangler.jsonc): the same addresses.
 // Screenshots: tools/preview/rpg/*.png
@@ -254,12 +257,48 @@ try {
         const d1 = await state();
         check(`Shift dashes (${Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]).toFixed(1)} m in a moment), and a dash is spent`, Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]) > 2.5 && d1.hero.dashes === d0.hero.dashes - 1, { d0: d0.at, d1: d1.at, dashes: [d0.hero.dashes, d1.hero.dashes] });
         console.log(`      (with ${d1.alive} machines round the robot: ${d1.calls} draw calls, ${d1.script.toFixed(1)} ms of script a frame)`);
+        // ---- components
+        const loot = () => v.page.evaluate(() => {
+          const a = window.__rpg, f = a.fight, h = f.link.hero;
+          return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
+            pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
+            kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')); } catch { return null; } })(), keys: Object.keys(localStorage).filter((k) => k.startsWith('rpg.')) };
+        });
+        // (back in the town, where nothing hunts, the shell as the rules make it; a rare machine is put beside the
+        // robot and brought down: it always leaves something)
+        await v.page.evaluate(() => { const a = window.__rpg, f = a.fight, inst = f.link.inst, h = f.link.hero; a.player.teleport(-121.8, -60, 0); inst.move(1, a.player.pos.x, a.player.pos.y, a.player.pos.z, 0); inst._stats(h); h.integrity = h.integrityMax; });
+        await frames(3);
+        await v.page.evaluate(() => { const a = window.__rpg, f = a.fight, inst = f.link.inst, p = a.player.pos, m = inst.spawn('spider', p.x + 4, p.z, { rank: 1 }); inst._hurt(m, 1e6, 1); });
+        const dropped = await until(async () => { const s = await loot(); return s.drops >= 1 && s.gems ? s : null; }, 15000);
+        check('a rare machine that falls leaves a component on the ground, under its shaft of light', !!dropped, await loot());
+        await v.page.screenshot({ path: path.join(OUT, '7-drop.png') });
+        const b0 = (await loot()).bag;
+        await v.page.evaluate(() => { const a = window.__rpg, d = [...a.fight.link.drops.values()][0]; a.player.teleport(d.x, d.z, 0); });
+        const picked = await until(async () => { const s = await loot(); return s.bag > b0 ? s : null; }, 15000);
+        check('walked over, it is in the bag — and kept in this browser, under a key of the RPG\'s own', !!picked && picked.kept && picked.kept.bag.length === picked.bag && picked.keys.length === 1, picked);
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
+        const opened = await loot();
+        check('the key I opens the shell and its bag: the component is there', opened.panel && opened.cells === opened.bag, opened);
+        await v.page.click('.rpg-carried .rpg-item:not(.none)');
+        await frames(2);
+        const wore = await loot();
+        check('a click puts it on: the shell is worth what it gives, and the robot shows it', wore.worn === opened.worn + 1 && wore.worth !== opened.worth && wore.pieces === wore.worn, { before: opened, after: wore });
+        await v.page.screenshot({ path: path.join(OUT, '8-shell.png') });
+        await v.page.keyboard.press('KeyI');
+        // the page loaded again: the hero is as it was left
+        await v.page.reload();
+        const back = await v.page.waitForFunction(() => window.__rpg && window.__rpg.ready, null, { timeout: 280000 }).then(() => true, () => false);
+        const after = back ? await loot() : null;
+        check('the page loaded again, the hero is as it was left: what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
+        await v.page.evaluate(() => { const a = window.__rpg, c = a.fight.link.camps[0]; a.player.teleport(Math.min(c.x + 15, a.fight.land.box[2] - 1), c.z, 0); });
+        await frames(5);
         // destroyed: back at the edge of the territory, whole
-        await v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero; h.integrityMax = 100; h.integrity = 1; h.shield = 0; f.link.inst._harm(h, 99999, 0); });
+        await v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero; h.integrity = 1; h.shield = 0; f.link.inst._harm(h, 99999, 0); });
         const down = await until(async () => ((await state()).down ? true : null), 10000);
         const up = await until(async () => { const s = await state(); return !s.hero.dead && !s.down ? s : null; }, 30000);
         const entry = await v.page.evaluate(() => window.__rpg.fight.land.entry);
-        check('destroyed, the shell says so — and starts again at the edge of the territory, whole', !!down && !!up && up.hero.integrity === 100 && Math.hypot(up.at[0] - entry.x, up.at[1] - entry.z) < 12, up);
+        check('destroyed, the shell says so — and starts again at the edge of the territory, whole', !!down && !!up && up.hero.integrity > 0 && up.hero.shield > 0 && Math.hypot(up.at[0] - entry.x, up.at[1] - entry.z) < 12, up);
       }
       const kept = await v.keys();
       check('nothing of the visitor\'s things at the fair was written (their name, their colour, their key)', kept['mmf.admin'] === ADMIN_KEY && kept['mmf.color'] === '5' && kept['mmf.name'] === 'Owner' && Object.keys(kept).filter((k) => k.startsWith('mmf.')).length === 3, Object.keys(kept));

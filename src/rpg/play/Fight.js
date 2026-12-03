@@ -9,6 +9,10 @@ import { LocalLink } from './Link.js';
 import { Monsters } from './Monsters.js';
 import { Fx } from './Fx.js';
 import { Bars } from '../ui/Bars.js';
+import { Bag } from '../ui/Bag.js';
+import { Loot, Gear } from './Loot.js';
+import { RARITIES } from '../tables/items.js';
+import { itemName, itemScore, slotOf } from '../core/loot.js';
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { TERRITORIES } from '../tables/territories.js';
@@ -32,6 +36,18 @@ export class Fight {
       return false;
     };
     this.bars = new Bars(ui, { powers: this.link.hero.slots.map((id) => (id ? { id, ...POWERS[id] } : null)), cls: CLASSES[this.link.hero.cls] });
+    // components: on the ground, on the robot, in the bag
+    this.loot = new Loot(scene);
+    this.gear = new Gear(me);
+    this.gear.show(this.link.hero.gear);
+    const again = () => { this.gear.show(this.link.hero.gear); this.bag.show(this.link.hero); };
+    this.bag = new Bag(ui, {
+      onEquip: (i) => { if (this.link.equip(i).ok) { audio.play('click', { volume: 0.6 }); again(); } },
+      onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
+      onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
+      onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
+    });
+    this.bag.show(this.link.hero);
     this.held = [false, false, false, false, false, false];
     this.fresh = [false, false, false, false, false, false]; // pressed since the last frame
     this.aim = { dx: 0, dy: 0, dz: 1, px: 0, py: 0, pz: 0, target: null };
@@ -73,7 +89,7 @@ export class Fight {
         let x = input.move.x, y = input.move.y;
         if (Math.hypot(x, y) < 0.2) { x = 0; y = 1; }
         const l = Math.hypot(x, y), yaw = this.rig.heading, sin = Math.sin(yaw), cos = Math.cos(yaw);
-        this.dashX = x / l; this.dashY = y / l; this.dashT = D.time;
+        this.dashX = x / l; this.dashY = y / l; this.dashT = D.time * (this.link.hero.fx.has('blink') ? 2 : 1);
         player.vel.x = (-sin * this.dashY + cos * this.dashX) * RUN * D.speed; player.vel.z = (-cos * this.dashY - sin * this.dashX) * RUN * D.speed;
         this.audio.play('boost', { volume: 0.5, rate: 1.5 });
       } else if (!player.dead) this.bars.deny('dash');
@@ -81,10 +97,10 @@ export class Fight {
     if (this.dashT > 0) {
       this.dashT -= dt;
       input.move.x = this.dashX; input.move.y = this.dashY;
-      player.boost = D.speed;
+      player.boost = D.speed * this.link.hero.mod.speed;
       const p = player.pos;
       for (let k = 0; k < 3; k++) this.fx.spark({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.2, z: p.z + (Math.random() - 0.5) * 0.5, vx: 0, vy: 0.3, vz: 0, life: 0.3, r: 1, g: 0.75, b: 0.35, glow: 2, size: 0.25 });
-    } else player.boost = 1;
+    } else player.boost = this.link.hero.mod.speed; // (what the legs give)
   }
 
   /** Where the camera is to look: a little to the right of the robot, so that it does not stand in the way of the aim. */
@@ -162,6 +178,7 @@ export class Fight {
       fx.spark({ x: v.rx + (Math.random() - 0.5) * v.radius, y: v.ry + Math.random() * v.height * 0.7, z: v.rz + (Math.random() - 0.5) * v.radius, vx: 0, vy: 1.5 + Math.random() * 1.5, vz: 0, life: 0.3 + Math.random() * 0.3, r: 1, g: 0.4 + Math.random() * 0.35, b: 0.1, glow: 1.5, size: 0.2 + Math.random() * 0.3, drag: 0.5 });
     }
     this._rain(dt);
+    this.loot.update(time, link.drops);
     this.monsters.update(dt, time, link.monsters, link.alpha, this.engine.camera, this.aim.target);
     fx.update(dt, time);
     // (a burst near by shakes the picture a little)
@@ -185,7 +202,11 @@ export class Fight {
     switch (ev.e) {
       case 'cast': {
         const power = POWERS[ev.power];
-        if (ev.shot) { fx.shot(ev.shot, ev.x + ev.dx * 0.6, ev.y + ev.dy * 0.6, ev.z + ev.dz * 0.6, ev.dx, ev.dy, ev.dz, power.speed, power.range, power.element, power.blast ? 0.62 : 0.34); audio.play('shot', { volume: power.blast ? 0.6 : 0.32, rate: power.blast ? 0.7 : 1.3 + Math.random() * 0.2 }); }
+        if (ev.shots) {
+          // (one, or several in a fan: a unique's doing)
+          for (const [id, fx2, fz2] of ev.shots) fx.shot(id, ev.x + fx2 * 0.6, ev.y + ev.dy * 0.6, ev.z + fz2 * 0.6, fx2, ev.dy, fz2, power.speed, power.range, power.element, power.blast ? 0.62 : 0.34);
+          audio.play('shot', { volume: power.blast ? 0.6 : 0.32, rate: power.blast ? 0.7 : 1.3 + Math.random() * 0.2 });
+        }
         else if (power.kind === 'cone') {
           // a sheet of flame thrown out in front
           const yaw = Math.atan2(ev.dx, ev.dz), half = (power.angle * Math.PI) / 180;
@@ -245,6 +266,26 @@ export class Fight {
         for (let k = 0; k < 40; k++) { const a = (k / 40) * 6.283; fx.spark({ x: p.x + Math.cos(a) * 0.8, y: p.y + 0.2, z: p.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 1.5, vy: 3 + Math.random() * 2, vz: Math.sin(a) * 1.5, life: 0.9, r: 1, g: 0.85, b: 0.4, glow: 2.4, size: 0.3, drag: 1 }); }
         break;
       case 'cleared': fx.number('Camp cleared', ev.x, ev.y + 2.5, ev.z, 'cleared'); audio.play('checkpoint', { volume: 0.6 }); break;
+      case 'drop': {
+        if (ev.who !== me) break;
+        // a component falls: its name over it when it is worth a look, and a sound that says how rare
+        const r = ev.item.r;
+        if (r > 0) fx.number(itemName(ev.item), ev.x, ev.y + 1.2, ev.z, 'found', RARITIES[r].color);
+        audio.play(r >= 3 ? 'victory' : r === 2 ? 'checkpoint' : 'coin', { volume: r >= 2 ? 0.8 : 0.4, rate: r >= 3 ? 1.2 : 1 });
+        for (let k = 0; k < 6 + r * 6; k++) { const c = RARITIES[r].color; fx.spark({ x: ev.x, y: ev.y + 0.3, z: ev.z, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 0.6 + Math.random() * 0.4, r: ((c >> 16) & 255) / 255, g: ((c >> 8) & 255) / 255, b: (c & 255) / 255, glow: 1.8, size: 0.14 + Math.random() * 0.14, grav: 6, drag: 0.6 }); }
+        break;
+      }
+      case 'got': {
+        if (ev.who !== me) break;
+        const worn = this.link.hero.gear[slotOf(ev.item)], better = !worn || itemScore(ev.item) > itemScore(worn);
+        bars.say(`${better ? '▲ ' : ''}${itemName(ev.item)}`, 'got', RARITIES[ev.item.r].color);
+        audio.play('pick', { volume: 0.6 });
+        this.bag.found(); this.bag.show(this.link.hero);
+        break;
+      }
+      case 'full': if (ev.who === me) { bars.say('The bag is full (I)'); audio.play('miss', { volume: 0.3 }); } break;
+      case 'gear': if (ev.who === me) { this.gear.show(this.link.hero.gear); this.bag.show(this.link.hero); } break;
+      case 'phoenix': if (ev.who === me) { bars.banner('Phoenix Shell', 'The shell starts again'); audio.play('respawn', { volume: 0.8 }); } break;
       default:
     }
   }
