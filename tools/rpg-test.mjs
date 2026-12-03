@@ -14,6 +14,8 @@
 //     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
+//   · classes (step M4): the panel offers three; chosen in the town, another class wears its own five powers and
+//     is kept; out in a territory the class is not changed;
 //   · components (step M3): a rare machine that falls leaves one under a shaft of light; walked over, it is in the
 //     bag and kept in this browser (under a key of the RPG's own); the panel (I) shows it; a click puts it on: the
 //     shell is worth more and the robot shows it; the page loaded again, the hero is as it was left;
@@ -220,6 +222,17 @@ try {
       check('the fight is there: five powers worn, the three bars, a territory with its camps', !!f0 && f0.slots === 5 && f0.bars === 3 && f0.camps >= 8, f0);
       check('nothing hunts in the town', !!f0 && f0.monsters === 0 && !f0.inside, f0);
       if (f0) {
+        // ---- classes: chosen in the town
+        const who = () => v.page.evaluate(() => { const h = window.__rpg.fight.link.hero; return { cls: h.cls, slots: h.slots.filter(Boolean), titles: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.title.split(' — ')[0]), chips: document.querySelectorAll('.rpg-class').length, kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.cls; } catch { return null; } })() }; });
+        const c0 = await who();
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
+        const chips = (await who()).chips;
+        await v.page.click('.rpg-class:not(.on)');
+        await frames(3);
+        const c1 = await who();
+        await v.page.keyboard.press('KeyI');
+        check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own five powers — and is kept`, chips === 3 && c1.cls !== c0.cls && c1.slots.length === 5 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
         // to the camp nearest the way in, a sturdy shell for the time of the checks
         await v.page.evaluate(() => {
           const a = window.__rpg, f = a.fight, e = f.land.entry, c = [...f.link.camps].sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0], h = f.link.hero;
@@ -230,6 +243,8 @@ try {
         const woke = await until(async () => { const s = await state(); return s.alive >= 2 && s.drawn >= 2 ? s : null; }, 30000);
         check(`west of the valley a camp wakes when one comes near (${woke?.alive} machines)`, !!woke, woke);
         check(`…drawn in a handful of draw calls whatever their number (${woke?.meshes} meshes of the RPG in the picture)`, !!woke && woke.meshes >= 2 && woke.meshes <= 8, woke?.meshes);
+        const refused = await v.page.evaluate(() => { const f = window.__rpg.fight, was = f.link.hero.cls, r = f.link.setClass(was === 'pyro' ? 'guard' : 'pyro'); return { ok: r.ok, why: r.why, same: f.link.hero.cls === was }; });
+        check('out in a territory the class is not changed', refused.ok === false && refused.why === 'territory' && refused.same, refused);
         await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });
         // the real mouse: the camera on a machine, the left button held
         await v.page.mouse.move(480, 300);
@@ -249,7 +264,7 @@ try {
         await v.page.keyboard.press('Digit2');
         await frames(3);
         const cast = await state();
-        check('a power costs its energy and cools (the key 2: the meteor)', cast.hero.energy < e0 - 25 && cast.cooling[3] === true, { e0, now: cast.hero.energy, cooling: cast.cooling });
+        check('a power costs its energy and cools (the key 2)', cast.hero.energy < e0 - 25 && cast.cooling[3] === true, { e0, now: cast.hero.energy, cooling: cast.cooling });
         // a dash
         const d0 = await state();
         await v.page.keyboard.press('ShiftLeft');
@@ -260,7 +275,7 @@ try {
         // ---- components
         const loot = () => v.page.evaluate(() => {
           const a = window.__rpg, f = a.fight, h = f.link.hero;
-          return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
+          return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.cls, h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
             pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
             kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')); } catch { return null; } })(), keys: Object.keys(localStorage).filter((k) => k.startsWith('rpg.')) };
         });
@@ -290,7 +305,7 @@ try {
         await v.page.reload();
         const back = await v.page.waitForFunction(() => window.__rpg && window.__rpg.ready, null, { timeout: 280000 }).then(() => true, () => false);
         const after = back ? await loot() : null;
-        check('the page loaded again, the hero is as it was left: what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
+        check('the page loaded again, the hero is as it was left: its class, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
         await v.page.evaluate(() => { const a = window.__rpg, c = a.fight.link.camps[0]; a.player.teleport(Math.min(c.x + 15, a.fight.land.box[2] - 1), c.z, 0); });
         await frames(5);
         // destroyed: back at the edge of the territory, whole

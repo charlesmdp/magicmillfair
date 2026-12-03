@@ -168,3 +168,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-tip .up { color: #7be07a; font-style: normal; }
 .rpg-note .got { font-weight: 600; }
 .rpg-numbers .found { font-size: 15px; }
+
+/* ---- the classes (in the panel of the shell) */
+.rpg-classes { display: flex; gap: 6px; margin: 0 0 10px; }
+.rpg-class { flex: 1; padding: 6px 8px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08); color: var(--ink); font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.rpg-class i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--class); box-shadow: 0 0 7px var(--class); }
+.rpg-class:hover { background: rgba(255, 255, 255, 0.13); }
+.rpg-class.on { box-shadow: inset 0 0 0 2px var(--class); background: color-mix(in srgb, var(--class) 18%, transparent); cursor: default; }

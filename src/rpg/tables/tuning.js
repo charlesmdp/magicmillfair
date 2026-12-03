@@ -32,6 +32,8 @@ export const TUNING = {
     ],
     rare: 0.07, // one machine in so many is a rare one
   },
+  shock: { times: 1.15 }, // a machine that is shocked takes so many times what it would
+  slow: { times: 0.55 }, // a machine that is slowed goes so many times as fast
   burn: { time: 4, tick: 0.5, dps: 6 }, // s a fire lasts, s between two bites of it, and what it takes a second (at level 1)
 };
 

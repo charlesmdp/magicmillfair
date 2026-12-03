@@ -44,10 +44,10 @@ export class LocalLink {
     for (const ev of events) {
       if (ev.e === 'drop') { if (ev.who === this.id) this.drops.set(ev.d, { item: ev.item, x: ev.x, y: ev.y, z: ev.z }); }
       else if (ev.e === 'got' || ev.e === 'gone') this.drops.delete(ev.d);
-      if ((ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'xp') && (ev.who === undefined || ev.who === this.id)) this._dirty = true;
+      if ((ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'xp' || ev.e === 'class') && (ev.who === undefined || ev.who === this.id)) this._dirty = true;
     }
     // (what changed is kept — at once for a component, now and then for experience)
-    if (this._dirty && (events.some((ev) => ev.e === 'got' || ev.e === 'gear' || ev.e === 'level') || inst.t - this._saved > 8)) this.save();
+    if (this._dirty && (events.some((ev) => ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'class') || inst.t - this._saved > 8)) this.save();
     return events;
   }
   /** Keeps one's hero for the next visit. */
@@ -73,6 +73,7 @@ export class LocalLink {
   cast(slot, aim) { return this.inst.cast(this.id, slot, aim); }
   dash() { return this.inst.dash(this.id); }
   revive(x, y, z) { this.inst.revive(this.id, x, y, z); }
+  setClass(cls) { return this.inst.setClass(this.id, cls); }
   equip(index) { return this.inst.equip(this.id, index); }
   unequip(slot) { return this.inst.unequip(this.id, slot); }
   discard(index) { return this.inst.discard(this.id, index); }

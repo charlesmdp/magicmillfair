@@ -17,11 +17,12 @@ const ICON = {
 };
 
 export class Bag {
-  constructor(root, { onEquip, onUnequip, onDiscard, onOpen }) {
-    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen });
+  /** `classes`: { id: { name, color, says } } — the classes one may be; `onClass(id)`: asked when one is pressed. */
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass });
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
-      + '<div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
+      + '<div class="rpg-classes"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
       + '<footer>Click a component to put it on or take it off · Right click twice to throw it away · <b>I</b> closes</footer><div class="rpg-tip"></div>';
     this.who = p.querySelector('.who'); this.worn = p.querySelector('.rpg-worn'); this.totals = p.querySelector('.rpg-totals'); this.carried = p.querySelector('.rpg-carried'); this.tip = p.querySelector('.rpg-tip');
     this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><i></i>');
@@ -77,7 +78,17 @@ export class Bag {
   draw() {
     const h = this.hero;
     if (!h) return;
-    this.who.textContent = `Level ${h.level}`;
+    this.who.textContent = `${this.classes[h.cls]?.name || ''} · Level ${h.level}`;
+    // the classes: the one worn, and the others — changed in the town
+    const row = this.panel.querySelector('.rpg-classes');
+    row.textContent = '';
+    for (const [id, c] of Object.entries(this.classes)) {
+      const b = el('button', `rpg-class${id === h.cls ? ' on' : ''}`, `<i></i>${c.name}`);
+      b.type = 'button'; b.title = `${c.says}${id === h.cls ? '' : ' (Changed in the town.)'}`;
+      b.style.setProperty('--class', hex(c.color));
+      if (id !== h.cls) b.addEventListener('click', () => this.onClass?.(id));
+      row.append(b);
+    }
     this.worn.textContent = ''; this.carried.textContent = '';
     for (const slot of SLOTS) {
       const item = h.gear[slot], row = el('div', 'rpg-worn-row'), cell = this._cell(item, '');

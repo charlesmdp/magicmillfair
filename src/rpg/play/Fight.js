@@ -46,6 +46,8 @@ export class Fight {
       onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
       onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
       onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
+      classes: CLASSES,
+      onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
     });
     this.bag.show(this.link.hero);
     this.held = [false, false, false, false, false, false];
@@ -212,8 +214,26 @@ export class Fight {
           const yaw = Math.atan2(ev.dx, ev.dz), half = (power.angle * Math.PI) / 180;
           for (let k = 0; k < 46; k++) { const a = yaw + (Math.random() * 2 - 1) * half, v = power.reach * (1.6 + Math.random() * 1.6), hot = Math.random(); fx.spark({ x: ev.x, y: ev.y - 0.3 + Math.random() * 0.5, z: ev.z, vx: Math.sin(a) * v, vy: Math.random() * 1.5, vz: Math.cos(a) * v, life: 0.3 + Math.random() * 0.25, r: 1, g: 0.25 + hot * 0.45, b: 0.03 + hot * 0.15, glow: 1.3 + hot * 0.6, size: 0.35 + Math.random() * 0.6, drag: 2.2 }); }
           audio.play('jet', { volume: 0.7, rate: 1.3 });
-        } else if (power.kind === 'strike') { fx.mark(0, ev.px, ev.py, ev.pz, ev.r, ev.delay); this.falling = { x: ev.px, y: ev.py, z: ev.pz, t: ev.delay }; audio.play('rocket', { volume: 0.6, rate: 0.6 }); }
+        } else if (power.kind === 'strike') { fx.mark(0, ev.px, ev.py, ev.pz, ev.r, ev.delay, fx.colors(power.element).edge); if (power.element === 'fire') this.falling = { x: ev.px, y: ev.py, z: ev.pz, t: ev.delay }; audio.play('rocket', { volume: 0.6, rate: power.element === 'fire' ? 0.6 : 1.5 }); }
         else if (power.kind === 'detonate') audio.play('press', { volume: 0.5 });
+        else if (power.kind === 'chain') audio.play('boost', { volume: 0.6, rate: 2 });
+        else if (power.kind === 'nova') { fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element); audio.play('bang', { volume: 0.7, rate: 1.4 }); }
+        else if (power.kind === 'blink') {
+          fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element);
+          if (ev.who === me && ev.to) { player.teleport(ev.to[0], ev.to[2], player.yaw); fx.ring(ev.to[0], ev.to[1] + 0.6, ev.to[2], 1.5, power.element); }
+          audio.play('teleport', { volume: 0.7 });
+        } else if (power.kind === 'ward') { fx.ring(ev.x, ev.y - 0.4, ev.z, 1.6, power.element); audio.play('respawn', { volume: 0.5, rate: 1.4 }); }
+        else if (power.kind === 'dome') { fx.mark(1, ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, ev.t, fx.colors(power.element).edge); fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element); audio.play('rank', { volume: 0.6 }); }
+        break;
+      }
+      case 'arc': fx.arc(ev.pts, POWERS[ev.power]?.element || 'lightning'); audio.play('squirt', { volume: 0.35 * near(ev.pts[0][0], ev.pts[0][2]), rate: 2.2 }); break;
+      case 'class': {
+        if (ev.who !== me) break;
+        const h = link.hero;
+        bars.setClass(h.slots.map((id) => (id ? { id, ...POWERS[id] } : null)), CLASSES[h.cls]);
+        bars.banner(CLASSES[h.cls].name, CLASSES[h.cls].says);
+        this.bag.show(h);
+        audio.play('rank', { volume: 0.7 });
         break;
       }
       case 'shot': fx.shot(ev.s, ev.x, ev.y, ev.z, ev.dx, ev.dy, ev.dz, ev.speed, ev.range, 'corrupt', 0.36); audio.play('squirt', { volume: 0.5 * near(ev.x, ev.z), rate: 0.7 }); break;
@@ -224,7 +244,13 @@ export class Fight {
         else if (ev.m || ev.who) fx.chip(ev.x, ev.y, ev.z, el, 6);
         break;
       }
-      case 'boom': fx.burst(ev.x, ev.y + 0.4, ev.z, ev.r, 'fire'); audio.play(ev.r > 5 ? 'boom' : 'bang', { volume: near(ev.x, ev.z), rate: ev.r > 5 ? 1 : 0.85 }); break;
+      case 'boom': {
+        const el = POWERS[ev.power]?.element || 'fire';
+        fx.burst(ev.x, ev.y + 0.4, ev.z, ev.r, el);
+        if (el === 'lightning') fx.arc([[ev.x, ev.y + 22, ev.z], [ev.x, ev.y, ev.z]], el); // (it comes down from the sky)
+        audio.play(ev.r > 5 ? 'boom' : 'bang', { volume: near(ev.x, ev.z), rate: ev.r > 5 ? 1 : 0.85 });
+        break;
+      }
       case 'zone': fx.mark(1, ev.x, ev.y, ev.z, ev.r, ev.t); break;
       case 'hit': {
         const v = views.get(ev.m);

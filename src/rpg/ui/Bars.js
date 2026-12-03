@@ -17,10 +17,21 @@ const ICON = {
   combust: '<path d="M12 1l2.3 6.6L20.5 4l-3.4 6.2 5.9 2.8-6.7 1 1.7 7-5.6-4.3-4.9 5 1-7.2-7-1.2 6-3.6-3.2-6 7 3z"/>',
 };
 
+// (…and one for each kind of power that has none of its own)
+const KIND = {
+  bolt: '<path d="M3 21L14 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16.5" cy="7.5" r="4.5"/>',
+  chain: '<path d="M4 3l6 7-4 1 7 6-3 1 8 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  nova: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="4 3"/>',
+  strike: '<path d="M13 2L6 13h5l-2 9 9-13h-5z"/>',
+  blink: '<path d="M3 12h7M12 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="12" r="2.4"/>',
+  ward: '<path d="M12 2l8 3v6c0 5.5-3.4 9.3-8 11-4.6-1.700-8-5.500-8-11V5z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.500 12l2.500 2.500 4.500-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  dome: '<path d="M3 19a9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M2 19h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="15.500" r="1.800"/>',
+  cone: '<path d="M4 21c0-9.5 7.5-17 17-17M4 21c0-6 5-11 11-11M4 21c0-3 2.5-5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+};
+
 export class Bars {
   constructor(root, { powers, cls }) {
     const h = (this.root = el('div', 'rpg-fight'));
-    h.style.setProperty('--class', `#${(cls.color >>> 0).toString(16).padStart(6, '0')}`);
     this.cross = el('div', 'rpg-cross', '<i></i>');
     this.target = el('div', 'rpg-target', '<b></b><small></small><div class="rpg-tbar"><i></i></div>');
     this.bannerEl = el('div', 'rpg-banner', '<b></b><span></span>');
@@ -28,15 +39,9 @@ export class Bars {
     const vitals = el('div', 'rpg-vitals');
     this.bar = {};
     for (const k of ['shield', 'integrity', 'energy']) { const b = el('div', `rpg-bar ${k}`, '<i></i><em></em>'); vitals.append(b); this.bar[k] = { fill: b.firstChild, text: b.lastChild, was: -1, max: -1 }; }
-    const row = el('div', 'rpg-powers');
-    this.slots = powers.map((p, i) => {
-      const s = el('div', `rpg-slot${p ? '' : ' empty'}`, `${p ? `<svg viewBox="0 0 24 24" fill="currentColor">${ICON[p.id] || ''}</svg>` : ''}<i class="cool"></i><kbd>${KEY[i]}</kbd>${p && p.cost ? `<small>${p.cost}</small>` : ''}`);
-      if (p) s.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.`;
-      row.append(s);
-      return { el: s, cool: s.querySelector('.cool'), power: p, was: -1, state: '' };
-    });
+    const row = (this.row = el('div', 'rpg-powers'));
     this.dashes = el('div', 'rpg-dashes', '<i></i><i></i><kbd>Shift</kbd>');
-    row.append(this.dashes);
+    this.setClass(powers, cls);
     this.xp = el('div', 'rpg-xp', '<i></i><b></b>');
     this.vignette = el('div', 'rpg-vignette');
     this.downEl = el('div', 'rpg-down', 'Shell destroyed<small>Restarting…</small>');
@@ -44,6 +49,19 @@ export class Bars {
     h.append(this.vignette, this.cross, this.target, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp, this.downEl);
     root.append(h);
     this._target = null; this._targetHp = -1; this._dashes = -1; this._level = 0; this._xp = -1; this._aimed = false;
+  }
+
+  /** The six powers worn (`powers`: each with its `id`, or null), and the class they are of: shown at the start, and again when one changes class. */
+  setClass(powers, cls) {
+    this.root.style.setProperty('--class', `#${(cls.color >>> 0).toString(16).padStart(6, '0')}`);
+    this.row.textContent = '';
+    this.slots = powers.map((p, i) => {
+      const s = el('div', `rpg-slot${p ? '' : ' empty'}`, `${p ? `<svg viewBox="0 0 24 24" fill="currentColor">${ICON[p.id] || KIND[p.kind] || ''}</svg>` : ''}<i class="cool"></i><kbd>${KEY[i]}</kbd>${p && p.cost ? `<small>${p.cost}</small>` : ''}`);
+      if (p) s.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.`;
+      this.row.append(s);
+      return { el: s, cool: s.querySelector('.cool'), power: p, was: -1, state: '' };
+    });
+    this.row.append(this.dashes);
   }
 
   /** Each frame: the hero as the rules have it, the time of the rules, the machine aimed at (or none). */

@@ -28,6 +28,8 @@ export const STATS = {
   recharge: 'Shield comes back #% faster',
   damage: '+#% damage',
   fire: '+#% fire damage',
+  lightning: '+#% lightning damage',
+  force: '+#% force damage',
   basic: '+#% damage with the basic power',
   crit: '+#% chance of a critical hit',
   critTimes: '+#% critical damage',
@@ -48,6 +50,8 @@ export const BASES = {
   array: { slot: 'memory', name: 'Capacitor Array', gives: { regen: [6, 0.15] } },
   cell: { slot: 'reactor', name: 'Fusion Cell', gives: { damage: [4, 0.1] } },
   ember: { slot: 'reactor', name: 'Ember Cell', gives: { fire: [7, 0.15] } },
+  storm: { slot: 'reactor', name: 'Storm Cell', gives: { lightning: [7, 0.15] } },
+  kinetic: { slot: 'reactor', name: 'Kinetic Cell', gives: { force: [7, 0.15] } },
   plate: { slot: 'chassis', name: 'Plated Shell', gives: { integrity: [16, 2.2] } },
   ward: { slot: 'chassis', name: 'Warded Shell', gives: { shield: [12, 1.6] } },
   emitter: { slot: 'arms', name: 'Emitter Arms', gives: { basic: [6, 0.15] } },
@@ -64,6 +68,8 @@ export const BASES = {
 export const AFFIXES = {
   // before the name
   searing: { pre: 'Searing', stat: 'fire', range: [5, 10], per: 0.05 },
+  crackling: { pre: 'Crackling', stat: 'lightning', range: [5, 10], per: 0.05 },
+  pounding: { pre: 'Pounding', stat: 'force', range: [5, 10], per: 0.05 },
   brutal: { pre: 'Brutal', stat: 'damage', range: [3, 7], per: 0.05, slots: ['reactor', 'arms', 'processor'] },
   keen: { pre: 'Keen', stat: 'crit', range: [2, 4], per: 0.03, slots: ['processor', 'arms'] },
   savage: { pre: 'Savage', stat: 'critTimes', range: [8, 16], per: 0.05, slots: ['processor', 'arms', 'reactor'] },

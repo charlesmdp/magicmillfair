@@ -11,7 +11,7 @@ the plan. This file is brought up to date at every delivery.
 | M1 `/rpg` exists, alone | **done** |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
-| M4 The slice complete (first playable) | next |
+| M4 The slice complete (first playable) | **under way** — done: the three classes. Left: two more families, ranks and modifiers, the first Guardian (boss), the build screen |
 | M5 The server's word | — |
 | M6 The owner's tools | — |
 | M7, M8 | — |
@@ -31,8 +31,11 @@ What is in the code:
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
 
-As it stands: on `/rpg` the robot is a **Pyromancer** (Ember on the left button, Fireball on the right, Flame Wave,
-Meteor and Combustion on `1 2 3`, `Shift` dashes — twice). West of the valley, in **The West Wilds**, camps of
+As it stands: on `/rpg` the robot is one of **three classes**, chosen in the town from the shell's panel (`I`):
+the **Pyromancer** (fire: Ember, Fireball, Flame Wave, Meteor, Combustion), the **Stormcaller** (lightning: Spark
+that leaps on, Chain Lightning, Static Surge, Thunderbolt, Flash Step — shocked machines lose the blow they were
+winding up) and the **Guardian** (force: Pulse, Shield Bash, Bulwark, Aegis Dome that stops shots, Quake that
+slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice. West of the valley, in **The West Wilds**, camps of
 **Skitters** (spiders: fast, they bite) and **Watchers** (drones: they keep their distance and shoot) wake when one
 comes near; packs are drawn from a seed, never twice the same; a cleared camp fills again when left alone. Shield
 over integrity, energy, experience and levels. Destroyed, the shell starts again at the edge of the territory.
@@ -151,8 +154,10 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
   taken at once, stamped with `late` (how long since the last step: the host sets it). The page eases what it draws
   between the last two steps (`link.alpha`). So the very same instance can sit in a room of the server.
-- **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike`, `detonate`). A new kind
-  is a branch in `Instance.cast` plus what it looks like in `Fight._heard`. A new family is an entry in
+- **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike`, `detonate`, `chain`,
+  `nova`, `blink`, `ward`, `dome`; with `burn`, `shock`, `slow`, `push`, `jump`, `gain` as options). A new kind is a
+  branch in `Instance._do` plus what it looks like in `Fight._heard` and an icon in `Bars.js` (`KIND`). A new class
+  is an entry in `CLASSES` (its five powers, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike`.
 - **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
@@ -173,7 +178,8 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - No server: a visitor fights alone, and its hero is kept in its own browser — a page can cheat itself (it can
   only claim components the tables know: `validItem`). M5 moves the instance and the character to the server.
   **Until then the switch `rpg` must stay off for visitors.**
-- One class, five powers; two families; no modifiers, only a few rare machines (M4).
+- Three classes of five powers each, all worn at once (no choice of build yet); two families; no modifiers,
+  only a few rare machines (the rest of M4).
 - Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
 - No phones: the fight has no touch controls yet (the page loads and one can walk).
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
@@ -184,11 +190,8 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 What the owner asked for as the first playable version: three classes, a few powers each, several families of
 machines, a territory, loot, a progress that is kept, a first boss. Loot and progress are there; what is left:
 
-1. **Two more classes** (`tables/powers.js`, `CLASSES`): **Stormcaller** (lightning: a `chain` kind that jumps
-   between machines, a `blink` that moves the hero — the page moves, the rules check —, a status *shocked* that
-   interrupts a wind-up) and **Guardian** (a `barrier` kind: a wall that stops shots for a while; a `taunt`; a
-   repair). Choosing a class: a panel in the town (for now: a key, or beside the bag); each class keeps its own
-   powers, the level is shared. New kinds: a branch in `Instance._do` and its look in `Fight._heard`.
+1. ~~Two more classes~~ — **done**: Stormcaller and Guardian, their kinds (`chain`, `nova`, `blink`, `ward`,
+   `dome`), `shock` and `slow`, the choice of class in the town (`Instance.setClass`: refused in a territory).
 2. **Two more families** (`tables/monsters.js`, `play/shapes.js`, `POSES`): a *golem* (slow, heavy, a ground slam
    with a ring that warns: use a `strike` of its own) and a *scorpion* (a charge in a straight line: wind-up, then
    a dash that hits what is in the way).

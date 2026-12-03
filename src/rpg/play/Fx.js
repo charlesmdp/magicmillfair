@@ -10,6 +10,8 @@ const ELEMENT = {
   fire: { core: [1.0, 0.72, 0.22], edge: [1.0, 0.27, 0.03] },
   burn: { core: [1.0, 0.5, 0.12], edge: [0.9, 0.2, 0.03] },
   corrupt: { core: [1.0, 0.4, 1.0], edge: [0.62, 0.08, 0.95] },
+  lightning: { core: [0.82, 0.94, 1.0], edge: [0.3, 0.6, 1.0] },
+  force: { core: [1.0, 0.9, 0.55], edge: [1.0, 0.7, 0.15] },
 };
 
 const RING_VERT = /* glsl */ `
@@ -104,6 +106,26 @@ export class Fx {
     if (r >= 1.5) this.mark(2, x, y - 0.3, z, r * 1.15, 0.35, c.edge);
     this.shake = Math.max(this.shake, Math.min(0.5, r * 0.05) * Math.max(0, 1 - Math.hypot(x - this.camera.position.x, z - this.camera.position.z) / 45));
   }
+  /** Lightning along a way: from point to point (`pts`: [[x, y, z], …]), jagged, gone in a blink. */
+  arc(pts, el = 'lightning') {
+    const c = ELEMENT[el] || ELEMENT.lightning;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(3, Math.round(d * 2.2));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, j = Math.sin(t * Math.PI) * 0.45; // (it strays most half way)
+        this.spark({ x: a[0] + (b[0] - a[0]) * t + rnd(-j, j), y: a[1] + (b[1] - a[1]) * t + rnd(-j, j), z: a[2] + (b[2] - a[2]) * t + rnd(-j, j), vx: 0, vy: 0, vz: 0, life: rnd(0.1, 0.2), r: c.core[0], g: c.core[1], b: c.core[2], glow: 2.4, size: rnd(0.14, 0.3) });
+      }
+      this.chip(b[0], b[1], b[2], el, 4);
+    }
+  }
+  /** A ring of sparks thrown out round a point: `r` m. */
+  ring(x, y, z, r, el = 'lightning') {
+    const c = ELEMENT[el] || ELEMENT.lightning, n = Math.round(18 + r * 5);
+    for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + rnd(-0.1, 0.1), v = r * rnd(2.2, 3.2); this.spark({ x, y: y + rnd(0, 0.5), z, vx: Math.cos(a) * v, vy: rnd(0, 1.5), vz: Math.sin(a) * v, life: rnd(0.25, 0.4), r: c.core[0], g: c.core[1], b: c.core[2], glow: 2, size: rnd(0.2, 0.45), drag: 2.6 }); }
+    this.mark(2, x, y - 0.3, z, r, 0.4, c.edge);
+  }
+  /** The colours of an element, for who draws something of its own. */
+  colors(el) { return ELEMENT[el] || ELEMENT.fire; }
   /** A small hit on something: a few sparks thrown off it. */
   chip(x, y, z, el = 'fire', n = 5) {
     const c = ELEMENT[el] || ELEMENT.fire;

@@ -14,6 +14,11 @@
 //     walking over one picks it up — unless the bag is full; put on, a component changes what the shell is worth;
 //     taken off, it goes back; what a page claims to own is looked at, and what the tables do not know is left out;
 //     each unique does what it says;
+//   · classes: each wears its own five powers and is made its own way; one changes class in the town, never in a
+//     territory, and keeps its level and what it wears; lightning leaps from machine to machine, each hit weaker,
+//     and shocks — a shocked machine loses the blow it was winding up and takes more; a surge strikes all round;
+//     a flash step puts the hero elsewhere, no further than the ground lets it; a ward weakens every blow; a dome
+//     stops what the machines throw; a quake slows;
 //   · sixty machines awake: what a step costs.
 // usage: node tools/rpg-sim-test.mjs
 import fs from 'node:fs';
@@ -357,6 +362,99 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   for (let i = 0; i < 300; i++) { ech.hero.ready.fill(0); ech.hero.busyUntil = 0; ech.hero.energy = ech.hero.energyMax; ech.i.cast(1, 0, { dx: 1, dy: 0.5, dz: 0 }); twice += run(ech.i, 4).filter((e) => e.e === 'cast' && e.echo).length; }
   check(`Echo Lattice: about one power in four is cast a second time (${twice} of 300)`, twice > 45 && twice < 110, twice);
   check('a shell with no unique has none of their effects', gearTotals({ chassis: good }).fx.size === 0 && wear({ chassis: good }).hero.fx.size === 0);
+}
+
+// ---- classes
+{
+  const x = -205, z = -60, y = ground.heightAt(x, z, 0);
+  const stand = (cls, seed = 51) => { const i = new Instance({ ground, seed }), hero = i.join(1, { cls, x, y, z }); return { i, hero }; };
+  const dummy = (i, px, pz, hp = 1e6) => { const m = i.spawn('spider', px, pz, {}); m.hp = m.hpMax = hp; m.target = 0; m.next = 1e9; return m; };
+  const fresh = (hero) => { hero.ready.fill(0); hero.busyUntil = 0; hero.energy = hero.energyMax; };
+  const pyro = stand('pyro').hero, storm = stand('storm').hero, guard = stand('guard').hero;
+  check('each class wears its own five powers', [pyro, storm, guard].every((h) => h.slots.filter(Boolean).length === 5 && h.slots.filter(Boolean).every((id) => POWERS[id].cls === h.cls)) && new Set([...pyro.slots, ...storm.slots, ...guard.slots].filter(Boolean)).size === 15);
+  check('…and is made its own way: the Guardian thicker and weaker of arm, the Stormcaller faster', guard.integrityMax > pyro.integrityMax * 1.25 && guard.shieldMax > pyro.shieldMax * 1.4 && guard.power < pyro.power && storm.mod.speed > pyro.mod.speed && storm.integrityMax < pyro.integrityMax, { guard: [guard.integrityMax, guard.shieldMax, guard.power], storm: [storm.integrityMax, storm.mod.speed] });
+  check('a class the tables do not know is the first one', stand('wizard').hero.cls === 'pyro');
+  // changing class: in the town only
+  const wild = make(61), hw = wild.join(1, { x: WEST.box[0] + 20, y: 0, z: 0, level: 4, gear: { chassis: { b: 'plate', l: 2, r: 0, a: [] } } });
+  check('in a territory one does not change class', wild.setClass(1, 'storm').ok === false && hw.cls === 'pyro');
+  wild.move(1, WEST.box[2] + 30, 0, 0);
+  const changed = wild.setClass(1, 'storm');
+  check('in the town one does: other powers, the same level, the same components', changed.ok && hw.cls === 'storm' && hw.slots[0] === 'spark' && hw.level === 4 && hw.gear.chassis && wild.drain().some((e) => e.e === 'class' && e.cls === 'storm') && wild.character(1).cls === 'storm' && !wild.setClass(1, 'nothing').ok);
+
+  // lightning that leaps
+  const s = stand('storm'), row = [0, 1, 2, 3, 4, 5].map((k) => dummy(s.i, x + 10 + k * 5, z));
+  const lone = dummy(s.i, x + 10, z + 30);
+  s.i.drain();
+  s.i.cast(1, 1, aimAt(s.hero, row[0]));
+  const arc = s.i.drain(), hits = arc.filter((e) => e.e === 'hit');
+  check('chain lightning strikes what is aimed at, then leaps to four more — each a little weaker — and no further', hits.length === 5 && hits.map((e) => e.m).join() === row.slice(0, 5).map((m) => m.id).join() && hits[4].n < hits[0].n && !hits.some((e) => e.m === lone.id || e.m === row[5].id), hits.map((e) => [e.m, e.n]));
+  check('…the page is told the way it went', arc.some((e) => e.e === 'arc' && e.pts.length === 6));
+  check('…and each is shocked', row.slice(0, 5).every((m) => m.shockUntil > s.i.now) && !(row[5].shockUntil > 0));
+  // shocked: the blow it was winding up is lost, and it takes more
+  const s2 = stand('storm'), biter = s2.i.spawn('spider', x + 1.3, z, {});
+  biter.hp = biter.hpMax = 1e6; biter.target = 1; biter.next = 0;
+  let wound = false;
+  for (let k = 0; k < 20 && !wound; k++) { wound = run(s2.i, 1).some((e) => e.e === 'wind'); }
+  fresh(s2.hero);
+  s2.i.cast(1, 2, { dx: 1, dy: 0, dz: 0 });
+  const surge = s2.i.drain(), later = run(s2.i, 8);
+  check('a surge strikes all round — and a machine that was winding up loses its blow', wound && surge.some((e) => e.e === 'hit' && e.m === biter.id) && surge.some((e) => e.e === 'stun' && e.m === biter.id) && !later.some((e) => e.e === 'hurt'), { wound, surge: surge.map((e) => e.e), later: later.map((e) => e.e) });
+  const calm = stand('storm'), a = dummy(calm.i, x + 10, z), b = dummy(calm.i, x + 10, z + 20);
+  a.shockUntil = 1e9;
+  let na = 0, nb = 0;
+  for (let k = 0; k < 150; k++) { calm.i._hurt(a, 100, 1); calm.i._hurt(b, 100, 1); }
+  for (const e of calm.i.drain()) { if (e.e === 'hit') { if (e.m === a.id) na += e.n; else nb += e.n; } }
+  check('a shocked machine takes more from every hit', Math.abs(na / nb - TUNING.shock.times) < 0.01, na / nb);
+  // spark passes some of itself on
+  const sp = stand('storm'), first = dummy(sp.i, x + 10, z), second = dummy(sp.i, x + 13, z + 1);
+  sp.i.drain();
+  sp.i.cast(1, 0, aimAt(sp.hero, first));
+  const leapt = run(sp.i, 4).filter((e) => e.e === 'hit');
+  check('a spark leaps on to a second machine, weaker', leapt.some((e) => e.m === first.id) && leapt.some((e) => e.m === second.id) && leapt.find((e) => e.m === second.id).n < leapt.find((e) => e.m === first.id).n * 0.95, leapt.map((e) => [e.m, e.n]));
+  // flash step
+  const fl = stand('storm'), by = dummy(fl.i, x + 1.5, z + 1);
+  fl.i.drain();
+  fl.i.cast(1, 4, { dx: -1, dy: 0, dz: 0 });
+  const step = fl.i.drain(), cast = step.find((e) => e.e === 'cast');
+  const went = Math.hypot(fl.hero.x - x, fl.hero.z - z);
+  check(`a flash step puts the hero elsewhere (${went.toFixed(1)} m), on ground a walker reaches — and what stood round it is struck`, went > 3 && went <= POWERS.flash.reach + 0.01 && ground.walkable(ground.cellAt(fl.hero.x, fl.hero.z)) && cast.to && Math.abs(cast.to[0] - fl.hero.x) < 1e-9 && step.some((e) => e.e === 'hit' && e.m === by.id), { went, to: cast.to });
+  const edge = new Instance({ ground, seed: 52 }), he = edge.join(1, { cls: 'storm', x: -197, y: ground.heightAt(-197, 60, 0), z: 60 }); // (the bank of the Great Pond: water to the east)
+  edge.cast(1, 4, { dx: 1, dy: 0, dz: 0 });
+  check('…no further than the ground lets it: never into the water', ground.walkable(ground.cellAt(he.x, he.z)) && Math.hypot(he.x + 197, he.z - 60) < POWERS.flash.reach, [he.x, he.z]);
+
+  // the Guardian
+  const g = stand('guard'), hitter = g.i.spawn('spider', x + 30, z, {});
+  g.hero.shield = 0;
+  g.i.cast(1, 2, { dx: 1, dy: 0, dz: 0 });
+  check('a bulwark gives the shield back at once', g.hero.shield === POWERS.bulwark.shield && g.i.drain().some((e) => e.e === 'cast' && e.power === 'bulwark' && e.t === POWERS.bulwark.time));
+  g.hero.shield = 0; g.hero.integrity = g.hero.integrityMax;
+  g.i._harm(g.hero, 100, hitter.id);
+  const behind = g.hero.integrityMax - g.hero.integrity;
+  run(g.i, 50);
+  g.hero.shield = 0; g.hero.integrity = g.hero.integrityMax;
+  g.i._harm(g.hero, 100, hitter.id);
+  check('…and weakens every blow while it lasts — then no more', behind === 60 && g.hero.integrityMax - g.hero.integrity === 100, [behind, g.hero.integrityMax - g.hero.integrity]);
+  // a dome stops what is thrown
+  const dm = stand('guard'), drone = dm.i.spawn('drone', x + 13, z, {});
+  drone.target = 1; drone.next = 0; drone.hp = drone.hpMax = 1e6;
+  dm.hero.integrity = dm.hero.integrityMax; fresh(dm.hero);
+  dm.i.cast(1, 3, { dx: 1, dy: 0, dz: 0 });
+  const dome = dm.i.drain().find((e) => e.e === 'cast' && e.dome);
+  let stopped = 0, through = 0;
+  for (let k = 0; k < 55; k++) { for (const e of run(dm.i, 1)) { if (e.e === 'hurt') through++; if (e.e === 'pop' && !e.who && e.power === undefined) stopped++; } }
+  check(`a dome stops what the machines throw (${stopped} shots) while it lasts`, !!dome && stopped >= 1 && through === 0 && dm.i.domes.length === 1, { stopped, through });
+  let after = 0;
+  for (let k = 0; k < 90; k++) for (const e of run(dm.i, 1)) if (e.e === 'hurt') after++;
+  check('…and no longer once it is gone', dm.i.domes.length === 0 && after >= 1, after);
+  // a quake slows
+  const q = stand('guard'), near = dummy(q.i, x + 4, z);
+  q.i.cast(1, 4, { dx: 1, dy: 0, dz: 0 });
+  near.pushX = near.pushZ = 0;
+  check('a quake strikes all round and slows', q.i.drain().some((e) => e.e === 'hit' && e.m === near.id) && near.slowUntil > q.i.now);
+  const race = stand('guard', 53), slowed = race.i.spawn('spider', x + 40, z, {}), quick = race.i.spawn('spider', x + 40, z + 6, {});
+  slowed.target = quick.target = 1; slowed.hp = quick.hp = 1e6; slowed.slowUntil = 1e9;
+  run(race.i, 20);
+  check('a slowed machine goes slower', (x + 40 - slowed.x) < (x + 40 - quick.x) * 0.75 && x + 40 - quick.x > 6, [x + 40 - slowed.x, x + 40 - quick.x]);
 }
 
 // ---- what a step costs
