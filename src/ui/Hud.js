@@ -294,7 +294,7 @@ export class Hud {
         <div class="row"><span>Performance figures</span><button class="switch" data-sw="stats" aria-pressed="false" aria-label="Performance figures"></button></div>
         <div class="row full-row" hidden><span>Full screen</span><button class="switch" data-fs aria-pressed="false" aria-label="Full screen"></button></div>
         <div class="weather-box" style="display: none">
-          <div class="row"><span>The weather where you are <small>(and the hour it is there)</small></span><button class="switch" data-set="weather" aria-pressed="false" aria-label="The weather where you are"></button></div>
+          <div class="row"><span>The weather where you are <small>(and the hour it is there)</small> <em class="pass-only" hidden>Game Pass</em></span><button class="switch" data-set="weather" aria-pressed="false" aria-label="The weather where you are"></button></div>
           <p class="weather-say"><b></b>Rain, snow, fog, wind, night, sunrise: the valley as the sky is over you. The server works out roughly where you are from your connection — as near as a town — and keeps nothing of it. Weather data from MET Norway.</p>
         </div>
         <h3>Sound</h3>
@@ -898,7 +898,11 @@ export class Hud {
 
   /** { sound, music }, each 0..1. */
   setVolume(volume) { this.hud.querySelectorAll('[data-vol]').forEach((r) => { r.value = String(Math.round((volume[r.dataset.vol] ?? 0) * 100)); }); }
-  setSettings(settings) { this.hud.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(!!settings[b.dataset.set]))); }
+  setSettings(settings) {
+    // (the weather where one is: its switch is off for who may not have it — a thing of the Game Pass: setWeather)
+    this.hud.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(!!settings[b.dataset.set] && !(b.dataset.set === 'weather' && this._weatherShut))));
+    this._settings = settings;
+  }
   /** The screen whitens (0: not at all, 1: wholly): the flash of the big red button. */
   setFlash(v) {
     v = v < 0.01 ? 0 : Math.min(1, v);
@@ -928,8 +932,22 @@ export class Hud {
     b.querySelector('.what').textContent = text;
     b.querySelector('.leave').setAttribute('href', leave);
   }
-  /** "The weather where you are", in the settings: offered or not (the owner's switch, or an administrator: main.js). */
-  setWeather(offered) { this.panel.querySelector('.weather-box').style.display = offered ? '' : 'none'; }
+  /**
+   * "The weather where you are", in the settings: offered or not (the owner's switch, or an administrator: main.js) —
+   * and `may` this visitor switch it on? It comes with the Game Pass: who does not hold it sees the setting, marked
+   * so, its switch off; pressing it shows the pass (main.js: 'setting').
+   */
+  setWeather(offered, may = offered) {
+    const box = this.panel.querySelector('.weather-box'), shut = offered && !may;
+    box.style.display = offered ? '' : 'none';
+    box.classList.toggle('locked', shut);
+    box.querySelector('.pass-only').hidden = !shut;
+    if (shut !== !!this._weatherShut) {
+      this._weatherShut = shut;
+      this.weatherSay(shut ? 'It comes with the Game Pass.' : '');
+      if (this._settings) this.setSettings(this._settings);
+    }
+  }
   /** …and, while it is on, what it found ("Light rain, 9 °C, a west wind."): said before the line that explains it. */
   weatherSay(now) { this.panel.querySelector('.weather-say b').textContent = now ? `${now} ` : ''; }
   /** May the visitor fly the camera about? (the button disappears otherwise) */

@@ -49,7 +49,7 @@ import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/lay
 import { VILLAGE_PERKS, SPONSORS, VILLAGE_LIFE_PRICES, money } from './world/layout/sponsors.js';
 import { FEATURES, SKY_STAGES, skyAsked, crowdAsked, CROWD_MAX } from './app/config.js';
 import { Updates } from './app/Updates.js';
-import { PASS_LINES, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
+import { PASS_LINES, WEATHER_PASS, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
 import { Soundscape } from './audio/Soundscape.js';
 import { oneTab } from './app/OneTab.js';
 import { Blast } from './world/effects/Blast.js';
@@ -1287,6 +1287,8 @@ async function boot() {
     feedThanks();
   };
   let shopKnown = false; // (has the server said what is theirs yet?)
+  // (the weather where one is — further down — comes with the Game Pass: asked again whenever what is theirs is known anew)
+  const weather = { released: false, loading: null, choice: () => {} };
   let ownedWas = null; // (what this browser had the last time the relay was told)
   let shopAt = 0; // (when the shop was last asked: a page whose line opens long after that asks again — see 'welcome')
   const refreshShop = async () => {
@@ -1319,6 +1321,7 @@ async function boot() {
     }
     hud.setShop(shop.open);
     hud.setFireworks(shop.owns('fireworks'));
+    weather.choice(); // (the Game Pass has come, or gone: the weather where one is with it)
     await sponsorsShown();
   };
   /** What the sponsors show, as the shop now says it: the panels, the wall of thanks, the boards, the cards of the shop. */
@@ -1918,17 +1921,18 @@ async function boot() {
   // ---------- the weather where one is (src/weather/): each visitor's own choice, in the settings — off until they
   // ask, remembered by this browser (`mmf.weather`). Nothing of it is fetched before the switch first goes on: its
   // code, its shaders, its sounds come then, and only then. The owner's switch `weather` says whether the setting
-  // is offered; the administrator is offered it either way, to try it before everybody (the server then answers
-  // their key alone: server/weather.js).
-  const weather = { released: false, loading: null };
-  const weatherChoice = () => {
-    const may = () => weather.released || who.admin;
-    hud.setWeather(may());
-    if (!(may() && settings.weather) && !weather.loading) return; // (never asked for: nothing is loaded)
+  // is offered; it is a thing of the Game Pass: offered to everybody then, switched on by who holds the pass (the
+  // others are shown the pass: see 'setting'). The administrator has it either way, to try it before everybody (the
+  // server answers their key: server/weather.js).
+  const weatherMay = () => who.admin || (weather.released && shopKnown && shop.hasPass);
+  const weatherChoice = (weather.choice = () => {
+    const may = weatherMay();
+    hud.setWeather(weather.released || who.admin, may);
+    if (!(may && settings.weather) && !weather.loading) return; // (never asked for: nothing is loaded)
     (weather.loading ||= import('./weather/index.js').then((m) => m.attach(app)))
-      .then((w) => w.set(may() && settings.weather, { key: weather.released ? '' : who.key }))
+      .then((w) => w.set(weatherMay() && settings.weather, { key: who.admin ? who.key : '', device: deviceId() }))
       .catch((err) => { weather.loading = null; console.error('[weather]', err); });
-  };
+  });
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
@@ -2308,7 +2312,7 @@ async function boot() {
         act: held ? null : `Get the pass · ${price(shop.prices.pass || PASS.price)} a month`,
         manage: held && shop.pass.managed ? (stopped ? 'Look after it, or keep it' : 'Look after it, or stop it') : null,
         blurb: held ? (gift ? `A gift of the fair: yours until ${day(shop.pass.until)}.` : stopped ? `Stopped: it is yours until ${shop.pass.ends > 0 ? day(shop.pass.ends) : 'the end of the month you paid for'}, and nothing more will be charged. Thank you for having held it.` : 'It is yours. Thank you — truly.') : 'One pass, by the month, and the fair opens a little wider.',
-        perks: passLines(), plea: PASS.plea?.line, why: PASS.why, inside: passTiles(), // (inside: what its banner says, in a few words each; plea: its last line, which is asked and not given)
+        perks: passLines(weather.released), plea: PASS.plea?.line, why: PASS.why, inside: passTiles(weather.released), // (inside: what its banner says, in a few words each; plea: its last line, which is asked and not given)
         fine: held ? (gift ? 'When the gift ends, nothing is charged: the pass simply stops.' : stopped ? 'Changed your mind? Until it ends you can keep it, on Stripe: "Look after it, or keep it". What you bought yourself stays yours, pass or no pass.' : 'Paid by the month on Stripe. Stop whenever you like: it lasts until the end of the month you paid for.') : 'Paid by the month on Stripe; stop whenever you like. What you bought before stays yours, pass or no pass.',
       });
     }
@@ -2552,11 +2556,12 @@ async function boot() {
     if (hud.pitching) return false;
     if (kind === 'pass') {
       if (!shown && !pitchWanted.pass()) return false;
-      const k = Math.max(0, Math.min(PASS_LINES.length - 1, Math.floor(Number(step) || 0))), L = PASS_LINES[k];
+      // (`step`: which of its six cards — or the words of another, for who asked for something the pass gives: WEATHER_PASS)
+      const k = Math.max(0, Math.min(PASS_LINES.length - 1, Math.floor(Number(step) || 0))), L = step && typeof step === 'object' ? step : PASS_LINES[k];
       if (!shown) store.set(PASS_SEEN, String(k + 1)); // (this one is passed — and so are those before it)
       audio.play('pick');
       const taken = await hud.pitch({
-        kind, eyebrow: L.eyebrow, title: L.title, lead: L.lead, perks: passTiles(),
+        kind, eyebrow: L.eyebrow, title: L.title, lead: L.lead, perks: passTiles(weather.released),
         tag: `${price(PASS.price)} a month · stop whenever you like`,
         fine: 'Paid on Stripe: the game never sees your card. Stop in two clicks — no hard feelings, the robot keeps its dignity.',
         yes: `Get the ${PASS.name} · ${price(PASS.price)} a month`, no: L.no, picture: passPicture(420, 300),
@@ -2905,6 +2910,14 @@ async function boot() {
       audio.unlock();
     })
     .on('setting', (key, on) => {
+      if (key === 'weather' && on && !weatherMay()) {
+        // (the weather where one is comes with the Game Pass: the switch stays off, the pass is shown — and whoever
+        // takes it there has their weather as soon as the pass is theirs)
+        hud.setSettings(settings);
+        hud.closeAll();
+        pitch('pass', true, WEATHER_PASS).then((taken) => { if (taken) { settings.weather = true; store.set('mmf.weather', '1'); } });
+        return;
+      }
       settings[key] = on;
       store.set(`mmf.${key}`, on ? '1' : '0');
       player.autoRun = settings.run;

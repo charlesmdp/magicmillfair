@@ -13,8 +13,10 @@
 //     fills the valley; the wind bends the trees more as it blows harder;
 //   · switched off, the afternoon comes back by itself, exactly as it was — the light and where it comes from, the
 //     haze, the sky, the wind, the ground, the water — and nothing of the weather is left in the scene or the frame;
-//   · released, a visitor is offered the switch — off, and still nothing is fetched until she asks; her browser
-//     remembers the choice at the next visit; the owner's switch off takes it back from her at once.
+//   · released, it is a thing of the Game Pass: every visitor is shown the setting, marked so for who does not hold
+//     the pass, its switch off; pressed without the pass, the pass is shown (a card of its own) and nothing is
+//     fetched — the server would not answer that browser; the pass given, the setting is hers: switched on, the
+//     server answers her browser; it remembers the choice at the next visit; the owner's switch off takes it back.
 // Screenshots: tools/preview/weather/*.png
 // usage: node tools/weather-test.mjs [--q=low]
 import { createRequire } from 'node:module';
@@ -64,7 +66,9 @@ const weatherFiles = fs.readdirSync(ASSETS).filter((f) => f.endsWith('.js') && h
 const weatherBytes = weatherFiles.reduce((n, f) => n + fs.statSync(path.join(ASSETS, f)).size, 0);
 
 const server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], {
-  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY, SCORES_FILE: STORE, ADDRESS_LIMITS: '0', FREE_ROOMS: '1', WEATHER_API: `http://127.0.0.1:${MET_PORT}`, WEATHER_PLACE: '10.04,20.06' },
+  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY, SCORES_FILE: STORE, ADDRESS_LIMITS: '0', FREE_ROOMS: '1', WEATHER_API: `http://127.0.0.1:${MET_PORT}`, WEATHER_PLACE: '10.04,20.06',
+    // (things are sold here — a payment key, which nothing in this test spends —: the weather is then a thing of the Game Pass)
+    STRIPE_SECRET_KEY: 'sk_test_weathertest', STRIPE_WEBHOOK_SECRET: 'whsec_weathertest', STRIPE_API: 'http://127.0.0.1:9' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -89,6 +93,7 @@ async function visitor(name, locale = 'en-GB') {
   v.weather = () => ({
     code: v.fetched.filter((f) => weatherFiles.some((w) => f.url.endsWith(`/assets/${w}`))).length,
     asked: v.fetched.filter((f) => /\/api\/weather(\?|$)/.test(f.url)).length,
+    named: v.fetched.filter((f) => /\/api\/weather\?device=[A-Za-z0-9_-]{16,}$/.test(f.url)).length, // (…saying which browser asks)
     keyed: v.fetched.filter((f) => /\/api\/weather(\?|$)/.test(f.url) && f.key).length,
     files: [...new Set(v.fetched.map((f) => f.url).filter((u) => /\/assets\/[^/]+\.js$/.test(u)).map((u) => u.split('/').pop()))],
   });
@@ -99,7 +104,7 @@ async function visitor(name, locale = 'en-GB') {
     await page.waitForFunction(() => window.__mmf?.ready && window.__mmf.presence?.mode === 'online' && window.__mmf.presence.id > 0, null, { timeout: 60000 });
   };
   /** The settings: is the weather offered, is its switch on, what the line under it says. */
-  v.offer = () => page.evaluate(() => { const box = document.querySelector('.weather-box'), sw = box?.querySelector('[data-set="weather"]'); return { there: !!box, shown: !!box && getComputedStyle(box).display !== 'none', on: sw?.getAttribute('aria-pressed') === 'true', says: box?.querySelector('.weather-say b')?.textContent || '', note: document.querySelector('.note.show')?.textContent || '' }; });
+  v.offer = () => page.evaluate(() => { const box = document.querySelector('.weather-box'), sw = box?.querySelector('[data-set="weather"]'); return { there: !!box, shown: !!box && getComputedStyle(box).display !== 'none', locked: !!box && box.classList.contains('locked') && !box.querySelector('.pass-only').hidden, on: sw?.getAttribute('aria-pressed') === 'true', says: box?.querySelector('.weather-say b')?.textContent || '', note: document.querySelector('.note.show')?.textContent || '' }; });
   /** Opens the settings and presses the switch, as a visitor does. */
   v.press = async () => {
     if (!(await page.evaluate(() => { const p = document.querySelector('.panel'); return !!p && p.classList.contains('on'); }))) await page.click('button[data-act="settings"]');
@@ -123,6 +128,8 @@ async function visitor(name, locale = 'en-GB') {
   v.force = async (what) => { await page.evaluate((w) => { window.__mmf.weather.force(w && { ...w, now: true }); }, what); await sleep(700); return { look: await v.look(), state: await v.state() }; };
   /** What of the weather can be heard: is the sound of the page running, are the weather's own sounds made, how loud it was last told to rain. */
   v.ears = () => page.evaluate(() => { const a = window.__mmf.audio, w = window.__mmf.weather; return { running: !!(a && a.master && a.ctx && a.ctx.state === 'running'), made: !!w?.sound.n, rain: w ? w.sound.said.rain : -1 }; });
+  /** The card that offers the Game Pass, when it is shown: what it says. */
+  v.card = () => page.evaluate(() => { const b = document.querySelector('.pitch.on'); return b ? { kind: b.dataset.kind, armed: !b.classList.contains('arming'), eyebrow: b.querySelector('.eyebrow').textContent, title: b.querySelector('h2').textContent, lead: b.querySelector('.lead').textContent, tiles: [...b.querySelectorAll('.perks li')].map((li) => li.textContent), yes: b.querySelector('.yes').textContent, no: b.querySelector('.no').textContent } : null; });
   v.shot = (file) => page.screenshot({ path: path.join(OUT, file) });
   return v;
 }
@@ -151,7 +158,7 @@ try {
   check('the administrator is offered it before it is released — off, and nothing fetched yet', offerB.shown && !offerB.on && b0.code === 0 && b0.asked === 0, JSON.stringify([offerB, b0.code, b0.asked]));
 
   // (first, a server that cannot say: the answer is put in its place for this page)
-  await bob.page.route('**/api/weather', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'MET Norway could not be reached. Try again in a moment.', detail: 'MET answered 403' }) }));
+  await bob.page.route(/\/api\/weather(\?|$)/, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'MET Norway could not be reached. Try again in a moment.', detail: 'MET answered 403' }) }));
   await bob.press();
   const none = await until(async () => { const o = await bob.offer(); return /not to be had/.test(o.says) ? o : null; }, 60000);
   await sleep(1500);
@@ -159,7 +166,7 @@ try {
   check('no weather to be had: said in plain words — with what the server says went wrong, for the administrator — and the fair keeps its own afternoon',
     !!none && /^The weather where you are is not to be had just now \(MET Norway cannot be asked just now — MET answered 403\): the fair keeps its own afternoon\. It will be asked again\.\s*$/.test(none.says) && none.on && !!stNone && stNone.on && !stNone.place
     && JSON.stringify({ ...lookNone, zones: 0, inScene: 0 }) === JSON.stringify({ ...fairB, zones: 0, inScene: 0 }) && met.asked.length === 0, JSON.stringify([none, stNone && { on: stNone.on, place: stNone.place }, met.asked.length]));
-  await bob.page.unroute('**/api/weather');
+  await bob.page.unroute(/\/api\/weather(\?|$)/);
   await bob.press(); // (off again)
   const gone0 = await until(async () => { const s = await bob.state(); return s && !s.live ? s : null; }, 120000);
   const asked0 = bob.weather().asked;
@@ -239,21 +246,40 @@ try {
   const earsOff = await bob.ears();
   check('…and nothing of the weather is left in the scene, in what runs each frame, nor in what is heard', back.inScene === 0 && back.zones === fairB.zones && !earsOff.made, JSON.stringify([back.inScene, back.zones, fairB.zones, earsOff]));
 
-  // ---------------------------------------------------------------- released: each visitor's own choice
+  // ---------------------------------------------------------------- released: each visitor's own choice — with the Game Pass
   const set = await api('/api/release', { set: { weather: true } });
   const offered = await until(async () => { const o = await ada.offer(); return o.shown ? o : null; }, 30000);
   await sleep(1500);
   const a1 = ada.weather();
-  check('released, a visitor is offered the switch — off: nothing is fetched until she asks', set?.release?.weather === true && !!offered && !offered.on && a1.code === 0 && a1.asked === 0 && (await ada.state()) === null, JSON.stringify([set?.release?.weather, offered, a1.code, a1.asked]));
+  check('released, every visitor is shown the setting — a thing of the Game Pass: marked so for who does not hold it, its switch off; nothing is fetched',
+    set?.release?.weather === true && !!offered && !offered.on && offered.locked && /^It comes with the Game Pass\.\s*$/.test(offered.says) && a1.code === 0 && a1.asked === 0 && (await ada.state()) === null, JSON.stringify([set?.release?.weather, offered, a1.code, a1.asked]));
+  // (she presses it all the same: she is shown the pass, and nothing else happens)
+  await ada.press();
+  const card = await until(async () => { const c = await ada.card(); return c && c.armed ? c : null; }, 20000);
+  await ada.shot('10-the-pass-is-shown-to-who-asks-without-it.png');
+  await ada.page.click('.pitch.on .no');
+  await sleep(800);
+  const adaDevice = await ada.page.evaluate(() => localStorage.getItem('mmf.device'));
+  const a1b = ada.weather(), offer1b = await ada.offer(), refusedHer = await fetch(`${BASE}/api/weather?device=${adaDevice}`).then(async (r) => [r.status, (await r.json().catch(() => null))?.pass]);
+  check('she presses it without the pass: she is shown the pass — a card of its own, the weather among what it gives, no longer "coming" —; the switch stays off, nothing is fetched, and the server would not answer her browser',
+    !!card && card.kind === 'pass' && card.eyebrow === 'The weather where you are' && /Your own sky over the valley/.test(card.title) && card.tiles.some((x) => /your own weather/i.test(x) && /rain, snow, night/i.test(x)) && !card.tiles.some((x) => /coming soon/i.test(x))
+    && /Game Pass/.test(card.yes) && !offer1b.on && offer1b.locked && a1b.code === 0 && a1b.asked === 0 && (await ada.state()) === null && refusedHer[0] === 403 && refusedHer[1] === true && met.asked.length === 1,
+    JSON.stringify([card, offer1b, a1b.code, a1b.asked, refusedHer, met.asked.length]));
+  // (the pass is given to her — the administrator's present —: the setting is hers)
+  const gift = await api('/api/gift', { device: adaDevice, pass: 30 });
+  // (…and her game is told, as when the administrator gives it from "Who is here": it asks the shop again)
+  await bob.page.evaluate(() => { const m = window.__mmf, her = [...m.presence.peers.values()].find((q) => q.name === 'Ada'); if (her) m.presence.gifted(her.id); });
+  const hers0 = await until(async () => { const o = await ada.offer(); return o.shown && !o.locked ? o : null; }, 40000);
+  await sleep(600);
   await ada.press();
   const hers = await until(async () => { const s = await ada.state(); return s && s.place && s.sense.wet > 0 ? s : null; }, 60000);
-  await ada.page.evaluate(() => window.__mmf.weather.settle());
+  await ada.page.evaluate(() => window.__mmf.weather?.settle());
   await sleep(1200);
   const a2 = ada.weather(), wetA = await ada.look(), kept = await ada.page.evaluate(() => localStorage.getItem('mmf.weather'));
   const saysA = (await ada.offer()).says;
-  check('she switches it on: the code comes, the server answers her without a key — from what it kept: MET is not asked again — and it rains for her (in Fahrenheit: her browser is from where they count so)',
-    !!hers && a2.code >= 1 && a2.asked === 1 && a2.keyed === 0 && met.asked.length === 1 && lum(wetA.uSunColor) < 0.25 * lum(fair.uSunColor) && hers.place.lat === 10 && kept === '1' && /^Heavy rain, 49 °F, a west wind\.\s*$/.test(saysA),
-    JSON.stringify([!!hers, a2.code, a2.asked, a2.keyed, met.asked.length, kept, saysA]));
+  check('the pass is hers: the setting is no longer marked; she switches it on: the code comes, the server answers her browser without a key — from what it kept: MET is not asked again — and it rains for her (in Fahrenheit: her browser is from where they count so)',
+    gift?.ok === true && !!hers0 && !hers0.on && !!hers && a2.code >= 1 && a2.asked === 1 && a2.named === 1 && a2.keyed === 0 && met.asked.length === 1 && lum(wetA.uSunColor) < 0.25 * lum(fair.uSunColor) && hers.place.lat === 10 && kept === '1' && /^Heavy rain, 49 °F, a west wind\.\s*$/.test(saysA),
+    JSON.stringify([gift, !!hers0, !!hers, a2.code, a2.asked, a2.named, a2.keyed, met.asked.length, kept, saysA]));
   // (her next visit: the browser remembers)
   ada.fetched.length = 0;
   await ada.enter();
@@ -261,10 +287,10 @@ try {
   const offerAgain = await ada.offer();
   check('at her next visit the browser remembers: it is on by itself, and it rains', !!again && offerAgain.shown && offerAgain.on, JSON.stringify([!!again, offerAgain]));
   // (the owner takes it back)
-  const fair2 = await (async () => { await ada.page.evaluate(() => window.__mmf.weather.settle()); return ada.look(); })();
+  const fair2 = await (async () => { await ada.page.evaluate(() => window.__mmf.weather?.settle()); return ada.look(); })();
   const unset = await api('/api/release', { set: { weather: false } });
   const taken = await until(async () => { const o = await ada.offer(), s = await ada.state(); return !o.shown && s && !s.on ? s : null; }, 30000);
-  await ada.page.evaluate(() => window.__mmf.weather.settle());
+  await ada.page.evaluate(() => window.__mmf.weather?.settle());
   await sleep(1200);
   const after = await ada.look(), refused = await fetch(`${BASE}/api/weather`).then((r) => r.status);
   check('the owner\'s switch off takes it back at once: the setting is gone, the afternoon is back, and the server answers visitors no more',

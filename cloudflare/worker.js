@@ -605,20 +605,14 @@ export default {
       if (url.pathname === '/api/weather' && reading) {
         // the weather where the visitor is (server/weather.js). Where: what Cloudflare knows of the request — as near
         // as a town —, unless the page names a place; rounded to a tenth of a degree here, and handed to the notebook
-        // with this one request, never with another. What the notebook answered for a place is in Cloudflare's cache
-        // for as long as MET Norway said it holds: the notebook is not even asked then. (An administrator who tries
-        // the weather before it is released is always answered by the notebook, and nothing of that is kept here.)
+        // with this one request, never with another. The notebook says who is answered (who holds the Game Pass),
+        // and keeps what MET Norway said of a place for as long as it holds.
         const named = url.searchParams.has('lat') || url.searchParams.has('lon');
         const place = named ? placeOf(url.searchParams.get('lat'), url.searchParams.get('lon')) : placeOf(request.cf?.latitude, request.cf?.longitude);
         if (place) { to.searchParams.set('lat', String(place.lat)); to.searchParams.set('lon', String(place.lon)); }
-        const cache = place && request.method === 'GET' && !request.headers.has('Authorization') && typeof caches !== 'undefined' ? caches.default : null;
-        const key = cache && new Request(`${url.origin}/api/weather?lat=${place.lat}&lon=${place.lon}`), kept = key && (await cache.match(key));
-        if (kept) return kept;
         const asked = withGeo(request, to);
         asked.headers.set(BUILD, await buildId(env, url.origin));
-        const res = await notebook.fetch(asked);
-        if (key && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
-        return res;
+        return notebook.fetch(asked);
       }
       if (url.pathname !== '/api/npc') {
         // everything the game keeps is in the notebook (which is told, each time, which version is online)

@@ -12,6 +12,14 @@ const MIN = 60_000, HOUR = 60 * MIN;
 /** When each card of the Game Pass is due: so long after the first visit (ms). */
 export const PASS_TIMES = [15 * MIN, HOUR, 2 * HOUR, 24 * HOUR, 48 * HOUR, 72 * HOUR];
 
+/** …and the card of whoever asks for "The weather where you are" in the settings without holding the pass (the same four lines). */
+export const WEATHER_PASS = {
+  eyebrow: 'The weather where you are',
+  title: 'Your own sky over the valley.',
+  lead: 'Rain here when it rains on you, snow when it snows, the night when yours falls — the stars, the sunrise. It comes with the Game Pass, with everything else it gives:',
+  no: 'I like the afternoon',
+};
+
 /** What each says: a line over the title, the title, a sentence under it, and the button that leaves it. */
 export const PASS_LINES = [
   {

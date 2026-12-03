@@ -61,7 +61,7 @@ export const FAQ = () => {
         'Each game has four lists: today, this week, this month and all time. Without an account your score goes on the list of the day, under the name you chose; with an account it counts for all four. A score much better than what our own robots manage waits until a person has looked at it.',
       ] },
       { q: 'Does it ever rain in the valley? Is there a night?', a: [
-        'The fair keeps its own sunny afternoon — unless you ask otherwise. Where the settings (the cog) offer "The weather where you are", switching it on shows the valley under the sky of your own place, at the hour it is there: rain, snow, fog, wind, a thunderstorm, the night and its stars, sunrise, sunset. It is yours alone — everybody else keeps seeing their own sky — and what it takes is only fetched once you ask for it: nobody else\'s game is any heavier for it. Switch it off and the afternoon is back.',
+        'The fair keeps its own sunny afternoon — unless you ask otherwise. Where the settings (the cog) offer "The weather where you are" — it comes with the Game Pass —, switching it on shows the valley under the sky of your own place, at the hour it is there: rain, snow, fog, wind, a thunderstorm, the night and its stars, sunrise, sunset. It is yours alone — everybody else keeps seeing their own sky — and what it takes is only fetched once you ask for it: nobody else\'s game is any heavier for it. Switch it off and the afternoon is back.',
         'The game\'s server works out roughly where you are from your connection — as near as a town —, asks the forecast of MET Norway for that place and keeps nothing of it.',
       ] },
       { q: 'The game is slow on my machine', a: [
@@ -88,7 +88,7 @@ export const FAQ = () => {
         `Things for show, paid once and yours for good: ${count('hats')} hats (${range('hats')} each), ${count('paint')} paint jobs for your robot (${range('paint')}), the Jetpack (${priceOf('jetpack')}) and the Jetpack Lite (${priceOf('jetlite')}), a box of fireworks that is never empty (${priceOf('fireworks')}). Press O, or the bag at the top right.`,
       ] },
       { q: `What is the ${PASS.name}?`, a: [
-        `${usd(PASS.price)} a month — the one thing paid by the month —, stopped whenever you like. While you hold it you have every hat, every rare paint job (${rare} of them), the Jetpack, four sizes for your robot and sixteen more colours, black included.`,
+        `${usd(PASS.price)} a month — the one thing paid by the month —, stopped whenever you like. While you hold it you have every hat, every rare paint job (${rare} of them), the Jetpack, four sizes for your robot and sixteen more colours, black included — and, where the settings offer it, the weather of where you live over the valley.`,
         PASS.why,
       ] },
       { q: 'How do I pay? Is it safe?', a: [

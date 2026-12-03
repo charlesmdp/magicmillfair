@@ -3,15 +3,16 @@
 // needs no key — by the server, never by the page: MET wants to know who asks (a User-Agent that names the
 // application and where to reach it, which a browser cannot set) and wants its answers kept for as long as they say.
 //
-//   GET /api/weather              → the weather of where the request comes from
-//   GET /api/weather?lat=10&lon=20   → …of that place
+//   GET /api/weather?device=<the browser's identifier>   → the weather of where the request comes from
+//   GET /api/weather?device=…&lat=10&lon=20              → …of that place
 //       200 { lat, lon, until, hours: [{ t, symbol, temp, wind, from, cloud, rain }…] }
 //           lat, lon: the place the answer is for, rounded (the page works the course of the sun out from it);
 //           until: when to ask again (ms); hours: now and the hours that follow — t (seconds), MET's symbol_code
 //           ('lightrain', 'clearsky_night'…), °C, m/s, where the wind comes from (degrees), the share of the sky
 //           under cloud (%), mm in the hour; `fog` (%) and `gust` (m/s) when MET gives them. `stale: true`: MET
 //           could not be asked, this is what it said earlier.
-//       400 not a place · 404 the place is not known (`nowhere: true`) — or the weather is not released ·
+//       400 not a place · 403 the browser does not hold the Game Pass (`pass: true`) ·
+//       404 the place is not known (`nowhere: true`) — or the weather is not released ·
 //       429 asked too often · 503 MET cannot be asked just now (out of reach, in trouble, or the day's ceiling) —
 //           an administrator is also told what went wrong (`detail`: "MET answered 403"), to put it right
 //
@@ -24,8 +25,13 @@
 // asks at all, how many places it makes the server ask MET about, and how often everybody together does in a day.
 // One question goes to MET for all who ask about a place together; a place MET just failed on is left alone for a
 // minute. While the owner's switch `weather` is off, only the administrators are answered.
+//
+// It is a thing of the Game Pass: once released, who holds the pass is answered — the browser says which it is
+// (`device`), and what is kept for it or for its account says whether the pass is theirs (accounts.js) —, and the
+// administrators. Where nothing is sold (no payment key), everything is free, this too.
 import { LIMITS } from './api.js';
 import { readRelease } from './release.js';
+import { holderOf, passLive } from './accounts.js';
 
 export const WEATHER = {
   api: 'https://api.met.no', // (WEATHER_API says otherwise: the tests' stand-in for MET)
@@ -43,6 +49,7 @@ export const WEATHER = {
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
 const NUMBER = /^-?\d{1,3}(\.\d{1,12})?$/;
+const DEVICE = /^[A-Za-z0-9_-]{16,64}$/;
 const tenth = (v) => { const r = Math.round(v * 10) / 10; return r === 0 ? 0 : r; }; // (never "-0")
 
 /** A latitude and a longitude (numbers, or what an address or a header carries) → the place they round to ({ lat, lon }, a tenth of a degree), or null. */
@@ -116,13 +123,19 @@ export async function weatherRoute(req, ctx, limited) {
   // (not released: as if it did not exist — but for the administrators, who try it first)
   if (!req.admin && (await readRelease(ctx)).release.weather !== true) return out(404, { error: 'Not found.' });
   if (limited('weather')) return out(429, { error: 'Too many requests.' }, { 'Retry-After': '60' });
-  const q = req.query, named = q.has('lat') || q.has('lon');
+  const q = req.query, named = q.has('lat') || q.has('lon'), now = ctx.now();
+  // (a thing of the Game Pass, where things are sold: asked of what is kept for this browser, or for its account)
+  if (!req.admin && ctx.stripe?.mode) {
+    const device = q.get('device') || '', holder = DEVICE.test(device) ? await holderOf(ctx.store, device) : null;
+    if (!passLive(holder?.pass, now)) return out(403, { error: 'The weather where you are comes with the Game Pass.', pass: true });
+  }
   const place = named ? placeOf(q.get('lat'), q.get('lon')) : placeOf(req.place?.lat, req.place?.lon) || ctx.weather?.place || null;
   if (!place) return named ? out(400, { error: 'Not a place.' }) : out(404, { error: 'This server cannot tell where its visitors are.', nowhere: true });
 
-  const now = ctx.now(), book = (ctx.weatherBook ||= { places: new Map(), asking: new Map() }), key = `${place.lat},${place.lon}`;
+  const book = (ctx.weatherBook ||= { places: new Map(), asking: new Map() }), key = `${place.lat},${place.lon}`;
   const kept = book.places.get(key);
-  const answer = (e) => out(200, { ...e.data, until: e.until }, { 'Cache-Control': `public, max-age=${Math.max(1, Math.floor((e.until - now) / 1000))}` });
+  // (kept by the browser that asked for as long as it holds — by nobody in between: it is answered to who holds the pass)
+  const answer = (e) => out(200, { ...e.data, until: e.until }, { 'Cache-Control': `private, max-age=${Math.max(1, Math.floor((e.until - now) / 1000))}` });
   if (kept?.data && now < kept.until) return answer(kept);
   // MET cannot be asked, or must not be: what it said earlier, if that is not too old — or a plain "not just now"
   // (with what went wrong, for an administrator: never where)

@@ -3991,7 +3991,10 @@ async function testWeather(start, dist) {
   fs.rmSync(file, { force: true });
   const server = await start({ DIST_DIR: dist, WEATHER_API: `http://127.0.0.1:${standPort}`, WEATHER_PLACE: '10,20', SCORES_FILE: file });
   const { port } = server, key = { authorization: `Bearer ${ADMIN_KEY}` };
-  const ask = (query = '', from = '127.0.0.71', headers = {}) => request(port, `/api/weather${query}`, { from, headers });
+  // (the weather comes with the Game Pass, and things are sold on the test servers: the visitors of this section ask
+  // with the identifier of a browser the pass was given to — but the administrator, and those who are said to have none)
+  const HOLDER = 'holder-of-the-pass-01', BARE = 'browser-with-no-pass';
+  const ask = (query = '', from = '127.0.0.71', headers = {}, device = HOLDER) => request(port, `/api/weather${query}${headers.authorization || !device ? '' : `${query ? '&' : '?'}device=${device}`}`, { from, headers });
   const askedFor = (lat, lon) => met.asked.filter((a) => a.lat === String(lat) && a.lon === String(lon)).length;
   try {
     // ---- not released: as if it did not exist — but for the administrator, who tries it first
@@ -3999,7 +4002,15 @@ async function testWeather(start, dist) {
     check('weather: while the owner\'s switch is off (as delivered) a visitor is answered 404 and MET is not asked; the administrator is answered',
       status?.release?.weather === false && shut.status === 404 && json(shut)?.nowhere === undefined && mine.status === 200 && json(mine)?.lat === 30 && json(mine).lon === 40 && askedFor(30, 40) === 1, [status?.release?.weather, shut.status, mine.status, json(mine)?.lat, met.asked.length]);
     const set = await request(port, '/api/release', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: JSON.stringify({ set: { weather: true } }) });
-    const kept0 = CF ? '' : (await sleep(300), fs.readFileSync(file, 'utf8')); // (what the Node server has written down so far)
+    // ---- released: a thing of the Game Pass — who holds it is answered, nobody else (and MET is not asked for them)
+    const before0 = met.asked.length;
+    const none = [await ask('?lat=31&lon=41', '127.0.0.70', {}, ''), await ask('?lat=31&lon=41', '127.0.0.70', {}, BARE), await ask('?lat=31&lon=41', '127.0.0.70', {}, 'short'), await ask('', '127.0.0.70', {}, BARE)];
+    const gift = await request(port, '/api/gift', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: JSON.stringify({ device: HOLDER, pass: 30 }) });
+    const held = await ask('?lat=31&lon=41', '127.0.0.70'), keyed = await ask('?lat=31&lon=41', '127.0.0.70', key), still0 = await ask('?lat=31&lon=41', '127.0.0.70', {}, BARE);
+    check('weather: it comes with the Game Pass — a browser that does not hold it is refused (403, said so) and MET is not asked; one the pass was given to is answered, and the administrator',
+      none.every((r) => r.status === 403 && json(r)?.pass === true && /Game Pass/.test(json(r).error)) && met.asked.length - before0 === 1 && gift.status === 200 && held.status === 200 && json(held).lat === 31 && keyed.status === 200 && still0.status === 403,
+      [none.map((r) => r.status), gift.status, held.status, keyed.status, still0.status, met.asked.length - before0]);
+    const kept0 = CF ? '' : (await sleep(300), fs.readFileSync(file, 'utf8')); // (what the Node server has written down so far: what is released, the pass that was given)
 
     // ---- the answer: reduced to the little the page needs, for a place rounded to a tenth of a degree
     const t0 = Math.floor(Date.now() / 3600_000) * 3600, before = Date.now();
@@ -4012,18 +4023,16 @@ async function testWeather(start, dist) {
     check('weather: MET is asked by the server — the compact forecast, the rounded place, a User-Agent that names the game and its site',
       sent?.path === '/weatherapi/locationforecast/2.0/compact' && sent.lat === '10' && sent.lon === '20.1' && sent.agent === `AtomicOasis/1.0 http://127.0.0.1:${port}` && sent.since === ''
       && agentOf('https://fair.example') === 'AtomicOasis/1.0 https://fair.example' && agentOf('https://fair.example/\r\nX: y') === 'AtomicOasis/1.0', sent);
-    check('weather: the answer says until when it holds (as MET said: half an hour here) and may be kept by whoever carries it',
-      b.until > before + 29 * 60_000 && b.until < Date.now() + 31 * 60_000 && /^public, max-age=1[78]\d\d$/.test(first.headers['cache-control'] || ''), [b.until - before, first.headers['cache-control']]);
+    check('weather: the answer says until when it holds (as MET said: half an hour here) and may be kept by the browser that asked — by nobody in between',
+      b.until > before + 29 * 60_000 && b.until < Date.now() + 31 * 60_000 && /^private, max-age=1[78]\d\d$/.test(first.headers['cache-control'] || ''), [b.until - before, first.headers['cache-control']]);
     // ---- kept: a second visitor of the same place — another address, a few streets away — costs MET nothing
     const second = await ask('?lat=10.02&lon=20.14', '127.0.0.72');
     check('weather: two visitors of the same place: MET was asked once', second.status === 200 && json(second).lat === 10 && json(second).lon === 20.1 && json(second).hours[0].t === t0 && askedFor(10, 20.1) === 1, [second.status, askedFor(10, 20.1)]);
     if (CF) {
-      // (on Cloudflare the answer for a place is put in its cache: the notebook is then not even asked)
-      let hit = null;
-      for (let i = 0; i < 30 && !hit; i++) { const r = await ask('?lat=10.04&lon=20.06', '127.0.0.79'); if (r.status === 200 && /HIT/i.test(r.headers['cf-cache-status'] || '')) hit = r; else await sleep(100); }
-      const keyed = await ask('?lat=10.04&lon=20.06', '127.0.0.79', key);
-      check('weather: on Cloudflare the answer for a place comes from its cache once it has been given (the notebook is not asked); an administrator\'s request never does',
-        !!hit && json(hit).lat === 10 && json(hit).hours[0].t === t0 && keyed.status === 200 && !/HIT/i.test(keyed.headers['cf-cache-status'] || '') && askedFor(10, 20.1) === 1, [!!hit, keyed.status, keyed.headers['cf-cache-status'], askedFor(10, 20.1)]);
+      // (on Cloudflare nothing of it is put in the cache of the edge: the notebook says who is answered, each time)
+      const again = [await ask('?lat=10.04&lon=20.06', '127.0.0.79'), await ask('?lat=10.04&lon=20.06', '127.0.0.79'), await ask('?lat=10.04&lon=20.06', '127.0.0.79', {}, BARE)];
+      check('weather: on Cloudflare the answer for a place is never served from the cache of the edge — the notebook answers who holds the pass, from what it keeps, and refuses the others',
+        again[0].status === 200 && again[1].status === 200 && !again.some((r) => /HIT/i.test(r.headers['cf-cache-status'] || '')) && again[2].status === 403 && askedFor(10, 20.1) === 1, [again.map((r) => [r.status, r.headers['cf-cache-status']]), askedFor(10, 20.1)]);
     }
     // (an answer MET lets go of at once is kept ten minutes all the same)
     met.life = 5;
@@ -4091,7 +4100,7 @@ async function testWeatherLogic() {
     const w = { now: T0, asked: [], life: 20 * 60_000, status: 200, fail: false, hold: null, extra: {} };
     w.ctx = {
       now: () => w.now, limiter: new Limiter(), weather: { api: 'http://met.test', place: null },
-      store: { get: async (k) => (k === 'release' ? { set: { weather: w.released !== false } } : undefined), put: async () => { w.wrote = true; }, delete: async () => { w.wrote = true; } },
+      store: { get: async (k) => (k === 'release' ? { set: { weather: w.released !== false } } : w.kept?.[k]), put: async () => { w.wrote = true; }, delete: async () => { w.wrote = true; } },
       fetch: async (url, init) => {
         w.asked.push({ url, since: init.headers['If-Modified-Since'] || '', agent: init.headers['User-Agent'] });
         if (w.hold) await w.hold;
@@ -4162,6 +4171,24 @@ async function testWeatherLogic() {
     p.ctx.weather.place = { lat: 3, lon: 4 }; const p3 = await p.ask(''), p4 = await p.ask('', '10.0.0.1', { place: { lat: '', lon: '' } });
     check('weather: the place is the one the page names, else the one the host knows for the request, else the one the server was told — else the answer says that nobody knows (404)',
       p0.status === 404 && p0.body.nowhere === true && p1.status === 200 && p1.body.lat === 10 && p1.body.lon === 20.1 && p2.body.lat === 7 && p3.body.lat === 3 && p4.body.lat === 3, [p0.status, p0.body, p1.body?.lat, p2.body?.lat, p3.body?.lat]);
+
+    // the Game Pass, where things are sold: asked of what is kept for the browser — or for its account
+    const h = world({ stripe: { mode: 'test' } }), D = (n) => `device-of-the-test-${n}`;
+    h.kept = {
+      [`own:${D(1)}`]: { items: [], pass: { since: T0 - 1000, customer: 'cus_1' } }, // (paid by the month)
+      [`own:${D(2)}`]: { items: [], pass: { gift: true, since: T0, until: T0 + 3600_000 } }, // (given, for an hour)
+      [`own:${D(3)}`]: { items: ['hat:crown'] }, // (a hat, no pass)
+      [`dev:${D(4)}`]: { acct: 'robin' }, 'acct:robin': { name: 'Robin', devices: [D(4)], pass: { since: T0 } }, // (the pass of the account this browser is signed in to)
+    };
+    const hs = [];
+    for (const q of [`device=${D(1)}`, `device=${D(2)}`, `device=${D(3)}`, `device=${D(4)}`, `device=${D(5)}`, '', 'device=x', `device=${D(1)}&device=`]) hs.push(await h.ask(`lat=10&lon=20${q ? `&${q}` : ''}`));
+    const hAdmin = await h.ask('lat=10&lon=20', '10.0.0.1', { admin: true });
+    h.now += 2 * 3600_000; const hLate = await h.ask(`lat=10&lon=20&device=${D(2)}`), hPaid = await h.ask(`lat=10&lon=20&device=${D(1)}`);
+    check('weather: where things are sold it is answered to who holds the Game Pass — paid by the month, given (until its day), or the pass of their account —, and to the administrator: nobody else, and nothing is written',
+      hs.map((r) => r.status).join() === '200,200,403,200,403,403,403,200' && hs[2].body.pass === true && hAdmin.status === 200 && hLate.status === 403 && hPaid.status === 200 && !h.wrote,
+      [hs.map((r) => r.status), hAdmin.status, hLate.status, hPaid.status, !!h.wrote]);
+    const free = world({ stripe: { mode: null } }), f0 = await free.ask('lat=10&lon=20');
+    check('weather: where nothing is sold (no payment key) everything is free — this too', f0.status === 200, f0.status);
 
     // the owner's switch
     const g = world(); g.released = false;

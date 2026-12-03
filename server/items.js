@@ -87,10 +87,15 @@ export const PASS = {
   why: 'It keeps the servers on and pays one entrepreneur: Atomic Oasis is not made by a multinational, but by a guy on a couch. Thank you for real.',
   // (the same five, in a few words each — [what, a word more]: the card that offers it, its banner in the shop)
   summary: [['Every hat', 'and every hat to come'], ['Every rare paint', 'nine, and those to come'], ['The Jetpack', 'the real one'], ['4 sizes, 16 colours', 'black included'], ['Your own weather', 'coming soon']],
+  // (the fifth, once it is no longer to come: where the owner's switch `weather` is on, the pass gives "The weather
+  // where you are" of the settings — src/weather/, server/weather.js)
+  weather: { perk: 'The weather of where you live, over the valley — its rain, its snow, its night', tile: ['Your own weather', 'rain, snow, night'] },
 };
+/** What the pass gives, in the words of the shop. `weather`: the owner's switch `weather` is on — the fifth is there, no longer to come. */
+export const passPerks = (weather = false) => (weather ? [...PASS.perks.slice(0, 4), PASS.weather.perk] : PASS.perks);
 /** What the card of the pass argues, in order: what it gives, then the plea. `passTiles`: the same in a few words each — [what, a word more, its kind]. */
-export const passLines = () => (PASS.plea ? [...PASS.perks, PASS.plea.line] : PASS.perks);
-export const passTiles = () => (PASS.plea ? [...PASS.summary, [...PASS.plea.tile, 'plea']] : PASS.summary);
+export const passLines = (weather = false) => (PASS.plea ? [...passPerks(weather), PASS.plea.line] : passPerks(weather));
+export const passTiles = (weather = false) => { const five = weather ? [...PASS.summary.slice(0, 4), PASS.weather.tile] : PASS.summary; return PASS.plea ? [...five, [...PASS.plea.tile, 'plea']] : five; };
 /**
  * What a holder of the pass has without owning it: every hat, the two jetpacks (the real one, and the light one with
  * it), and the paint jobs of the "rare" shelf — `rarity: 'rare'` above: one added there later comes with the pass too.

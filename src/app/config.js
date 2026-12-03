@@ -57,7 +57,8 @@ export const RELEASE = {
   // The weather where one is: a setting each visitor may switch on for themselves — the valley under the weather and
   // the hour of their own place (MET Norway's forecast, asked by the server: server/weather.js; the light, the rain,
   // the snow, the night: src/weather/, fetched only by who switches it on). This switch says whether the setting is
-  // offered at all; the administrator is offered it either way, to try it first.
+  // offered at all — a thing of the Game Pass: who holds the pass switches it on, the others are shown the pass —;
+  // the administrator is offered it either way, to try it first.
   weather: false,
 };
 export const SKY_STAGES = ['hidden', 'soon', 'open'];

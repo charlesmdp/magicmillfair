@@ -53,7 +53,7 @@ export function attach(app) {
     live: false, // the look of the valley is this module's (it is hooked into the frame)
     place: null, hours: null, until: 0, // what the server answered: where, the hours, when to ask again
     forced: null, // what a tool asked for instead (force())
-    said: '', word: '', failed: 0, timer: 0, key: '',
+    said: '', word: '', failed: 0, timer: 0, key: '', device: '',
   };
   let fair = null; // the fair's own afternoon, kept to be put back
   const cur = new Float32Array(V.size), goal = { v: new Float32Array(V.size), dir: [0, 1, 0], key: '', night: 0 };
@@ -282,7 +282,8 @@ export function attach(app) {
     st.due = false;
     let body = null, status = 0;
     try {
-      const res = await fetch(`${BASE}api/weather`, st.key ? { headers: { Authorization: `Bearer ${encodeURIComponent(st.key)}` } } : undefined);
+      // (which browser asks: the server answers who holds the Game Pass — or an administrator, by their key)
+      const res = await fetch(`${BASE}api/weather${st.device ? `?device=${encodeURIComponent(st.device)}` : ''}`, st.key ? { headers: { Authorization: `Bearer ${encodeURIComponent(st.key)}` } } : undefined);
       status = res.status;
       body = /json/.test(res.headers.get('content-type') || '') ? await res.json() : null;
     } catch { /* out of reach */ }
@@ -296,7 +297,7 @@ export function attach(app) {
       return;
     }
     // no weather to be had: said once, in plain words; what was had before is kept while it lasts; asked again later
-    const why = body?.nowhere ? 'this server cannot tell where you are' : status === 429 ? 'it was asked too often' : status === 503 ? 'MET Norway cannot be asked just now' : 'the server could not be asked';
+    const why = body?.nowhere ? 'this server cannot tell where you are' : status === 403 && body?.pass ? 'it comes with the Game Pass' : status === 429 ? 'it was asked too often' : status === 503 ? 'MET Norway cannot be asked just now' : 'the server could not be asked';
     // (an administrator is also told what the server says went wrong: "MET answered 403")
     const more = st.key && typeof body?.detail === 'string' ? ` — ${body.detail.slice(0, 120)}` : '';
     const text = st.hours ? '' : `The weather where you are is not to be had just now (${why}${more}): the fair keeps its own afternoon.`;
@@ -306,9 +307,12 @@ export function attach(app) {
   const seen = () => { if (!document.hidden && st.on && st.due) ask(); };
 
   const api = {
-    /** Switch it on or off. `key`: an administrator's key, sent while the weather is not released yet (the server answers nobody else then). */
-    set(on, { key = '' } = {}) {
-      on = !!on; st.key = key;
+    /**
+     * Switch it on or off. `device`: which browser this is (the server answers who holds the Game Pass); `key`: an
+     * administrator's key (the server answers it whatever is released, pass or no pass).
+     */
+    set(on, { key = '', device = '' } = {}) {
+      on = !!on; st.key = key; st.device = device;
       if (on === st.on) return api;
       st.on = on;
       if (on) {

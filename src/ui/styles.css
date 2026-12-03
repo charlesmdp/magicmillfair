@@ -746,6 +746,10 @@ body.playing canvas { cursor: none; }
 .switch[aria-pressed='true'] { background: #59c173; }
 .switch[aria-pressed='true']::after { transform: translateX(18px); }
 .panel p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); }
+/* (the weather where one is: what it found, said before the line that explains it — and, for who does not hold the Game Pass, that it comes with it) */
+.weather-say b { color: var(--ink); font-weight: 600; }
+.weather-box .pass-only { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: rgba(242, 193, 78, 0.18); border: 1px solid rgba(242, 193, 78, 0.6); color: #f2c14e; white-space: nowrap; }
+.weather-box .pass-only[hidden] { display: none; }
 .panel input[type='text'] { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; outline: none; -webkit-user-select: text; user-select: text; }
 
 .emotes { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); display: none; gap: 8px; padding: 10px 12px 12px; max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); overflow-y: auto; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }

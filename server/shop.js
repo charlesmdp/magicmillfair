@@ -76,7 +76,7 @@ import { readRelease } from './release.js';
 import { BOARDS as SCORE_BOARDS } from './scores.js';
 import { accountOf, addItem, holderOf, itemsOf, passLive, sameOwner } from './accounts.js';
 import { quietOnes } from './bans.js';
-import { PASS, TRIAL, itemOf } from './items.js';
+import { PASS, TRIAL, itemOf, passPerks } from './items.js';
 import { userRoomsOn, roomOfAccount, openRoom, sleepRoom } from './urooms.js';
 import { cleanEmail, mailLater, passMail, passStopMail, sponsorMail, ownerSaleMail, sponsorNoticeMail, ownerRefundMail } from './mail.js';
 import { maskWords } from './decency.js';
@@ -296,7 +296,8 @@ async function thankForPass(ctx, o, site) {
   if (!ctx.mail) return;
   const acct = await accountOf(ctx.store, o.metadata?.device);
   const to = acct?.email || cleanEmail(o.customer_details?.email || o.customer_email || '');
-  if (to) mailLater(ctx, { to, ...passMail(site || '', acct?.name || '', { perks: PASS.perks, cents: PASS.price }) });
+  // (what it gives: with the weather where one is, once the owner has switched that on — "coming" until then)
+  if (to) mailLater(ctx, { to, ...passMail(site || '', acct?.name || '', { perks: passPerks((await readRelease(ctx)).release.weather === true), cents: PASS.price }) });
 }
 
 /**

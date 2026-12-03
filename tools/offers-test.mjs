@@ -5,8 +5,8 @@
 // offer of the Jetpack to who flies the Lite. (The cards in the running game: tools/shop-test.mjs, tools/walk-test.mjs.)
 // usage: node tools/offers-test.mjs
 import { check, done } from './lib/check.mjs';
-import { PASS_TIMES, PASS_LINES, passDue, ACCOUNT_TIMES, ACCOUNT_LINES, ACCOUNT_PERKS, accountDue, sponsorCard, SPONSORED_LINK, JETPACK_OFFER, JETPACK_CLIMB } from '../src/app/pitches.js';
-import { PASS, passLines, passTiles, itemOf } from '../server/items.js';
+import { PASS_TIMES, PASS_LINES, WEATHER_PASS, passDue, ACCOUNT_TIMES, ACCOUNT_LINES, ACCOUNT_PERKS, accountDue, sponsorCard, SPONSORED_LINK, JETPACK_OFFER, JETPACK_CLIMB } from '../src/app/pitches.js';
+import { PASS, passLines, passTiles, passPerks, itemOf } from '../server/items.js';
 
 const MIN = 60_000, HOUR = 60 * MIN, T0 = Date.UTC(2026, 10, 25, 9, 0);
 
@@ -41,6 +41,11 @@ check('its last argument is asked, not given — "Help me win the hackathon!" �
   passLines().length === 6 && passLines()[5] === 'Help me win the hackathon!' && passLines().slice(0, 5).join() === PASS.perks.join() && !PASS.perks.some((p) => /hackathon/i.test(p))
   && passTiles().length === 6 && passTiles()[5].join(' ') === 'Help me win the hackathon! plea' && passTiles().slice(0, 5).every((t) => t.length === 2) && passTiles()[5][0].length <= 20 && passTiles()[5][1].length <= 26,
   JSON.stringify(passTiles()[5]));
+check('the pass: its fifth line is "coming" until the owner switches the weather on — then it is given: in the shop, on the cards, in the mail (the other lines, and their number, do not change)',
+  /^Coming: /.test(passLines()[4]) && passTiles()[4][1] === 'coming soon' && !/coming/i.test(passLines(true)[4]) && /weather/.test(passLines(true)[4]) && passLines(true).length === passLines().length && passLines(true).slice(0, 4).join() === passLines().slice(0, 4).join()
+  && passLines(true)[5] === passLines()[5] && passPerks(true).length === 5 && passPerks().join() === PASS.perks.join() && passTiles(true).length === 6 && passTiles(true)[4].join() === 'Your own weather,rain, snow, night' && passTiles(true)[4][0].length <= 20 && passTiles(true)[4][1].length <= 26
+  && WEATHER_PASS.title.length <= 60 && WEATHER_PASS.lead.length <= 200 && WEATHER_PASS.no.length <= 24 && WEATHER_PASS.eyebrow.length <= 40 && /Game Pass/.test(WEATHER_PASS.lead),
+  JSON.stringify([passLines(true)[4], passTiles(true)[4], WEATHER_PASS.lead.length]));
 
 // ---- the cards of an account: six too, each between two of the Game Pass
 // (the first comes five minutes in — "au bout de 5mn de jeu", asked the owner: it is the question itself, "How should we call you?")
