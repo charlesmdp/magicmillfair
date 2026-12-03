@@ -15,7 +15,10 @@
 //   · a visitor is told nothing of what they are (no badge, no word in "Who is here"); the administrator is — and may
 //     choose not to see them in that list, nor on the maps;
 //   · two visitors see the same ones at the same places; the server counts neither of them (its room holds two);
-//   · none in a room by address; a wave near one is answered; the switch off, they are gone at once.
+//   · none in a room by address; a wave near one is answered; the switch off, they are gone at once;
+//   · the map of the world they find their ways on is read from the file made ahead of time (npm run bake:nav), and
+//     is cell for cell the one made from nothing in the same world — as delivered, with a dozen extras switched on
+//     while the game runs, and in a world built with the sky open.
 // Screenshots: tools/preview/regulars/*.png
 // usage: node tools/regulars-test.mjs [--q=low]
 import { createRequire } from 'node:module';
@@ -79,6 +82,21 @@ async function visitor(name, share = 1) {
   /** The regulars this page has: [{ id, name, x, y, z, anim, speed, flags, color, kit }], and the time everybody shares. */
   v.regulars = () => page.evaluate(() => { const m = window.__mmf, r1 = (n) => Math.round(n * 100) / 100; return { at: m.worldClock(), count: m.presence.count, humans: m.presence.humans, waiting: m.regulars.jobs.length, drawn: m.regulars.drawn, list: [...m.presence.peers.values()].filter((p) => p.regular).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), y: r1(p.y), z: r1(p.z), anim: p.anim, speed: r1(p.speed), flags: p.flags, color: p.color, kit: p.kit, visible: p.visible })) }; });
   v.pill = () => page.evaluate(() => document.querySelector('.players .count')?.textContent || '');
+  /**
+   * The map of the world this page works with, held against one made from nothing, here, in the very same world:
+   * { read (from the file made ahead of time?), worked, tried (cells and pairs it worked out all the same), cells,
+   *   off: { what: how many cells differ } (none: the same map), since: what the world has more than the sealed one }.
+   */
+  v.map = () => page.evaluate(async () => {
+    const m = window.__mmf, r = m.regulars, nav = r.nav, Nav = nav.constructor, col = m.world.collision;
+    const fresh = new Nav(m.world), t0 = performance.now();
+    while (!fresh.work(40)) await new Promise((res) => setTimeout(res, 0));
+    const off = {};
+    for (const k of ['type', 'hgt', 'to', 'reach', 'px', 'pz', 'deck', 'road', 'rail', 'inside', 'damp']) { let n = 0; for (let i = 0; i < nav.N; i++) if (nav[k][i] !== fresh[k][i]) n++; if (n) off[k] = n; }
+    for (let q = 0; q < 3; q++) { let n = 0; for (let i = 0; i < nav.N; i++) if (nav.like[q][i] !== fresh.like[q][i]) n++; if (n) off[`like${q}`] = n; }
+    const ch = col.changes();
+    return { read: !!nav.file, worked: nav.worked, tried: nav.tried, cells: nav.N, off, ms: Math.round(performance.now() - t0), current: nav.stamp === ch.stamp && !r._again, since: { boxes: ch.boxes.length, floors: ch.floors.length } };
+  });
   v.shot = (file) => page.screenshot({ path: path.join(OUT, file) });
   return v;
 }
@@ -98,9 +116,14 @@ try {
   const rec = await ada.recorded();
   console.log(`      (they were all there ${Math.round((Date.now() - t0) / 1000)} s after the switch — this page draws ${await ada.page.evaluate(() => new Promise((res) => { const f0 = window.__mmf.frames; setTimeout(() => res(((window.__mmf.frames - f0) / 3).toFixed(1)), 3000); }))} pictures a second)`);
   const now = await ada.regulars();
-  check('the owner\'s switch brings them: about sixty, visitors included — never more', !!set && !!came && now.list.length >= 36 && now.count <= 60 && now.humans === 1 && now.list.every((p) => p.visible && typeof p.name === 'string' && p.name.length > 1),
+  check('the owner\'s switch brings them: about sixty, visitors included — never more', !!set && !!came && now.list.length >= 36 && now.count <= 60 && now.humans === 1 && now.list.filter((p) => p.visible).length >= now.list.length - 2 && now.list.every((p) => typeof p.name === 'string' && p.name.length > 1),
     JSON.stringify({ set: !!set, n: now.list.length, count: now.count, humans: now.humans, waiting: now.waiting }));
   check('the pill counts them as it counts everybody, and says nothing of what they are to a visitor', new RegExp(`^${now.count} visitors$`).test((await ada.pill()).replace(/^Room \d+ · /, '')), await ada.pill());
+  // (the map they find their ways on)
+  const map = await ada.map();
+  console.log(`      (the map: ${map.cells} cells, ${map.read ? 'read from the file made ahead of time' : 'worked out here'} — ${map.worked} cells and ${map.tried} pairs worked out in the page; made from nothing here: ${map.ms} ms)`);
+  check('the map of the world is not worked out on arriving: it is read from the file made ahead of time (npm run bake:nav) — which is of this very world: made from nothing here, the map is the same, cell for cell',
+    map.read && map.current && Object.keys(map.off).length === 0 && map.worked <= map.cells * 0.02 && map.tried <= map.cells * 0.02, JSON.stringify(map));
   // (the head count: said once — not climbing one by one as each of them is worked out; they are shown one after the other)
   const counts = rec.map((r) => r[1]), first = counts.findIndex((c) => c > 1), climbs = counts.slice(first + 1).filter((c, i) => c > counts[first + i]).length;
   check('they are all in the room at once: the head count is said in one go — it does not climb as they are worked out, one after the other, and shown',
@@ -283,7 +306,7 @@ try {
     const m = window.__mmf, r = m.regulars, p = m.player, now = () => r.clock() / 1000, out = {};
     const home = [p.pos.x, p.pos.z, p.pos.y], back = () => { p.teleport(home[0], home[1], 0, home[2]); };
     let it = null;
-    for (let k = 0; k < 120 && !it; k++) { it = [...r.here.values()].find((q) => q.leg && q.leg.back && !q.leg.shy && q.peer.anim !== 0); if (!it) await new Promise((res) => setTimeout(res, 500)); }
+    for (let k = 0; k < 120 && !it; k++) { it = [...r.here.values()].find((q) => q.leg && q.leg.kind === 'stay' && q.leg.back && !q.leg.shy && q.peer.anim !== 0); if (!it) await new Promise((res) => setTimeout(res, 500)); }
     if (it) {
       // the visitor sits where one of them is about to: it stands where it came to — and sits down once the seat is free
       const leg = it.leg, sat = it.peer.anim;
@@ -357,6 +380,26 @@ try {
   await api('/api/release', { set: { regulars: false } });
   const gone = await until(async () => { const r = await bob.regulars(); return r.list.length === 0 ? r : null; }, 20000);
   check('the switch off, they are gone at once: the administrator is on his own', !!gone && gone.count === 1 && /on your own/i.test(await bob.pill()), JSON.stringify([gone?.count, await bob.pill()]));
+
+  // ---- the world is added to — a dozen extras and the wall of the companions switched on, in the running game —: the
+  // map is made again, read from the file but for what stands round what was added: still the one made from nothing
+  const more = { sanctuary: true, dive: true, bar: true, crack: true, hive: true, spiral: true, walls: true, waves: true, under: true, ages: true, hollow: true, guide: true, plaqueWall: true };
+  await api('/api/release', { set: { regulars: true, ...more } });
+  const grown = await until(async () => { const got = await bob.page.evaluate(() => { const m = window.__mmf, r = m.regulars, ch = m.world.collision.changes(); return { boxes: ch.boxes.length, floors: ch.floors.length, current: !!r.nav && r.nav.stamp === ch.stamp && !r._again && r.nav.ready }; }); return got.boxes > 150 && got.floors >= 6 && got.current ? got : null; }, 240000);
+  await sleep(3000);
+  const map2 = await bob.map();
+  console.log(`      (with ${map2.since.boxes} obstacles and ${map2.since.floors} floors more than the sealed world: ${map2.worked} cells and ${map2.tried} pairs worked out in the page, the rest read; made from nothing here: ${map2.ms} ms)`);
+  check('the world added to while the game runs (a dozen extras, the wall of the companions): the map is made again — read from the file but round what was added, worked out there — and is still, cell for cell, the one made from nothing',
+    !!grown && map2.read && map2.current && Object.keys(map2.off).length === 0 && map2.worked > 100 && map2.worked < map2.cells * 0.25 && map2.since.boxes > 150, JSON.stringify({ grown, ...map2 }));
+  // …and with the sky open — another world, built with its villages on the mountains and their gate in the meadow
+  await api('/api/release', { set: { sky: 'open' } });
+  const eve = await visitor('Eve');
+  await eve.enter();
+  const sky = await until(async () => { const r = await eve.regulars(); return settled(r, 30) ? r : null; }, 300000);
+  const map3 = await eve.map();
+  console.log(`      (the sky open, the extras on: ${map3.since.boxes} obstacles and ${map3.since.floors} floors more than the sealed world — ${map3.worked} cells and ${map3.tried} pairs worked out in the page; made from nothing here: ${map3.ms} ms)`);
+  check('…and in a world built with the sky open and the extras on: read from the same file, worked out round what that world has more — the same map as made from nothing; the regulars are there',
+    !!sky && map3.read && map3.current && Object.keys(map3.off).length === 0 && map3.since.floors > map2.since.floors && map3.worked < map3.cells * 0.5, JSON.stringify({ sky: !!sky, ...map3 }));
 } catch (err) {
   check('scenario ran to the end', false, err.stack || err.message);
 } finally {

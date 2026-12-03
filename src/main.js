@@ -253,6 +253,7 @@ async function boot() {
   // The regulars (net/Regulars.js): robots the fair runs itself in the common rooms, so that nobody arrives in an
   // empty valley — the owner's switch `regulars`. The administrator is shown which they are; nobody else is.
   let regulars = null, regularsOn = false;
+  let building = 0; // (how many things the owner's switches add to the world are being fetched and built just now: the regulars' map waits for them)
   const seesRegulars = () => who.admin;
   // (…and may choose not to see them in "Who is here", or on the maps — to look at the visitors alone: kept by this browser)
   const botsShown = { list: store.get('mmf.bots.list') !== '0', map: store.get('mmf.bots.map') !== '0' };
@@ -367,7 +368,7 @@ async function boot() {
       if (gates.want?.later) { const { v, password } = gates.want; gates.want = null; enterVillage(v, password); }
     });
     avatars = new RemoteAvatars({ scene, factory, presence, hud, rank, world, marks: seesRegulars });
-    regulars = new Regulars({ world, presence, clock: sharedNow });
+    regulars = new Regulars({ world, presence, clock: sharedNow, settled: () => building === 0 });
     regulars.set(regularsOn);
     presence.on('score', ({ peer, board }) => liveScore(peer, board));
     presence.on('chat', ({ id, peer, text, near, important }) => {
@@ -1947,12 +1948,12 @@ async function boot() {
   const labBusy = () => Object.values(LAB_GAMES).some((run) => !!app[run]?.());
   const applyRelease = (release, before) => {
     const on = Object.fromEntries(EXTRA.map((k) => [k, release[k] === true]));
-    if (EXTRA.some((k) => on[k])) import('./extras/index.js').then(({ loadExtras }) => loadExtras(app, on)).then(() => extrasBuilt()).catch((err) => console.error('[extras]', err));
+    if (EXTRA.some((k) => on[k])) { building++; import('./extras/index.js').then(({ loadExtras }) => loadExtras(app, on)).then(() => extrasBuilt()).catch((err) => console.error('[extras]', err)).finally(() => { building--; }); }
     hud.setStars(release.stars !== false); // (the stars of the map: the owner's switch)
     regularsOn = release.regulars === true; // (the regulars: they come, or are gone, at once)
     regulars?.set(regularsOn);
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
-    plaqueWall(release.plaqueWall === true); // (the wall of the companions: built the first time, then shown or taken away at once)
+    building++; plaqueWall(release.plaqueWall === true).finally(() => { building--; }); // (the wall of the companions: built the first time, then shown or taken away at once)
     weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
     // (the rooms that players make: their card in the shop and their corner of "Who is here" come and go with the switch)
     if (!before || before.userRooms !== release.userRooms) queueMicrotask(() => refreshMine(release.userRooms === true));

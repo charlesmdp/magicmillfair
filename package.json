@@ -16,6 +16,7 @@
     "bake:world": "node tools/bake-world.mjs",
     "bake:statue": "node tools/bake-statue.mjs",
     "bake:textures": "node tools/bake-textures.mjs",
+    "bake:nav": "node tools/bake-nav.mjs",
     "test": "node tools/net-test.mjs",
     "test:cf": "node tools/net-test.mjs --cloudflare",
     "test:smoke": "node tools/smoke.mjs",

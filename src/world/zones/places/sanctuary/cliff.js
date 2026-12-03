@@ -192,6 +192,7 @@ export function hallArea(world) {
   return {
     cave: true,
     name: P.name,
+    box, // (where it is, on the ground: [x0, z0, x1, z1] — Collision.changes)
     contains(x, z) { if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) return false; const [lx, lz] = local(x, z); return within(lx, lz); },
     floorAt(x, z) { return floorAt(x, z, ground) ?? ground(x, z); },
     ceilingAt(x, z) { const [lx, lz] = local(x, z), c = ceilingAt(lx, lz); return P.floor + (c ?? 60); },

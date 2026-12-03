@@ -333,6 +333,7 @@ export function buildPlaqueWall(zone) {
     collision.addPlatform({
       clearance: p.kind === 'flight' && p.g === 0 ? 4 : 1.0, // (the lowest flight stands on the floor: one cannot walk into its side)
       heightAt: (x, z) => (on && (x - E.x) ** 2 + (z - E.z) ** 2 < near2 ? heightOn(p, x, z) : null),
+      bounds: [E.x - E.rx * 1.6, E.z - E.rx * 1.6, E.x + E.rx * 1.6, E.z + E.rx * 1.6], // (where it is, shown or not: Collision.changes)
     });
   }
   const posts = wallSegments().map(([x, z, hw, hl, yaw, y0, y1]) => ({ handle: collision.addBox(x, z, hw, hl, yaw, 1e9, y1), y0 }));

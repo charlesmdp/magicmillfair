@@ -35,7 +35,7 @@ import { Vector3 } from 'three';
 import { ANIM, packLook, emoteIndex } from '../player/Character.js';
 import { packKit, PAINTS, FREE_COLORS } from '../../server/items.js';
 import { commonIndex } from '../../server/rooms.js';
-import { PROMENADE, SPAWN, pierToWorld, NORTH, STAIRWAY, FALLS, GLADE, VILLAGE, COVE, CAMP, ISLAND, ACID, POND_DECK, TRADING, CLIMB, WING, NOTICES, THANKS_WALL } from '../world/layout/layout.js';
+import { PROMENADE, SPAWN, pierToWorld, NORTH, STAIRWAY, FALLS, GLADE, VILLAGE, COVE, CAMP, ISLAND, ACID, POND_DECK, TRADING, CLIMB, WING, NOTICES, THANKS_WALL, WORLD_DIR } from '../world/layout/layout.js';
 
 export const TARGET = 60; // how many are in a common room in all at the most, visitors included: fewer regulars as visitors come
 const EBB = 12; // …and how many fewer when the valley is at its quietest: the room goes between the two as the hours go
@@ -113,6 +113,72 @@ function makeCast() {
 
 // ---- where one can go: a map of the whole world, made once ----------------------------------------------------------
 const LAND = 1, SWIMS = 2, WADES = 3;
+
+// Making that map is most of a second of work — where one can stand in each of its 70,000 cells, then, the dear part,
+// whether one gets from each to its neighbours, tried by walking it. So it is made ahead of time, once for everybody,
+// with the game (tools/bake-nav.mjs → public/assets/<world>/nav.bin) and read by the page; what the page still does
+// is cheap: the paths laid over it, what is come to from the arrival, each robot's likings.
+//
+// The file is of the world as it is delivered — what Collision.seal marks: the valley, its places, its games, the
+// pier. What the owner's switches add to it afterwards (the sky villages and their gate, an extra and what it
+// builds, the wall of the companions) or change (boards taken away) is told by Collision.changes: round each of
+// those — `MARGIN` metres — the cells are made on the spot, as without a file. So the map a page ends up with is,
+// cell for cell, the one it would have made from nothing — whatever is switched on — (tools/regulars-test.mjs holds
+// it to that), and a file left behind by a change of the world is not used at all: its mark is no longer the world's.
+const NAV_MAGIC = 0x3156414e, NAV_VERSION = 1, NAV_HEAD = 40; // ('NAV1'; the version: another one whenever what Nav works out changes)
+const MARGIN = 4; // m round what has changed since the seal: within it nothing of the file is believed
+/** A height as the file keeps it: to the centimetre. (The map made on the spot rounds the same way: both are one map.) */
+const cm = (v) => Math.round(v * 100) / 100;
+/** Where the file of this world's map is. */
+export const navUrl = () => `${import.meta.env.BASE_URL}assets/${WORLD_DIR}/nav.bin`;
+
+/**
+ * The bytes of the file for a map made from nothing (`nav`: ready, made without a file): a head — what it is, of
+ * which grid, of which world (`mark`: Collision.seal) — and a body, which the tool deflates: for each cell what
+ * stands there before the paths are laid (kind, on a deck, inside the world), whether one gets to four of its
+ * neighbours, its height in centimetres — and whether all that is to be believed (`known`: not where the tool's own
+ * world had something more than the sealed one).
+ */
+export function packNav(nav, mark) {
+  const N = nav.N, body = new Uint8Array(N * 3 + Math.ceil(N / 8)), view = new DataView(body.buffer), dirty = nav._mark(nav.col.changes() || { boxes: [], floors: [] }, true);
+  for (let i = 0; i < N; i++) {
+    body[i] = nav.base.type[i] | (nav.base.deck[i] << 2) | (nav.base.inside[i] << 3) | (nav.pure[i] << 4);
+    view.setInt16(N + i * 2, Math.max(-32768, Math.min(32767, Math.round(nav.base.hgt[i] * 100))), true);
+    if (dirty[i]) body[N * 3 + (i >> 3)] |= 1 << (i & 7); // (not to be believed: the tool's own world had something more there)
+  }
+  const head = new DataView(new ArrayBuffer(NAV_HEAD));
+  head.setUint32(0, NAV_MAGIC, true); head.setUint32(4, NAV_VERSION, true); head.setUint32(8, nav.W, true); head.setUint32(12, nav.H, true);
+  head.setFloat32(16, nav.x0, true); head.setFloat32(20, nav.z0, true); head.setFloat32(24, CELL, true); head.setUint32(28, mark >>> 0, true); head.setUint32(32, body.length, true);
+  return { head: new Uint8Array(head.buffer), body };
+}
+
+/**
+ * What the file says, for a grid `shape` ({ W, H, x0, z0 }) of the world marked `mark` — { type, hgt, deck, inside,
+ * pure, known } — or null: no file, a file of another world or another grid, a browser that cannot open it. Never throws.
+ */
+export async function loadNav(url, shape, mark) {
+  try {
+    if (typeof DecompressionStream !== 'function') return null;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer()), head = new DataView(bytes.buffer, bytes.byteOffset, NAV_HEAD);
+    if (bytes.length <= NAV_HEAD || head.getUint32(0, true) !== NAV_MAGIC || head.getUint32(4, true) !== NAV_VERSION) return null;
+    const W = head.getUint32(8, true), H = head.getUint32(12, true), N = W * H, size = head.getUint32(32, true);
+    if (W !== shape.W || H !== shape.H || head.getFloat32(16, true) !== Math.fround(shape.x0) || head.getFloat32(20, true) !== Math.fround(shape.z0) || head.getFloat32(24, true) !== CELL) return null;
+    if (head.getUint32(28, true) !== (mark >>> 0) || size !== N * 3 + Math.ceil(N / 8)) return null;
+    const body = new Uint8Array(await new Response(new Blob([bytes.subarray(NAV_HEAD)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    if (body.length !== size) return null;
+    const view = new DataView(body.buffer, body.byteOffset, body.length);
+    const out = { type: new Uint8Array(N), hgt: new Float32Array(N), deck: new Uint8Array(N), inside: new Uint8Array(N), pure: new Uint8Array(N), known: new Uint8Array(N) };
+    for (let i = 0; i < N; i++) {
+      const f = body[i];
+      out.type[i] = f & 3; out.deck[i] = (f >> 2) & 1; out.inside[i] = (f >> 3) & 1; out.pure[i] = f >> 4;
+      out.hgt[i] = view.getInt16(N + i * 2, true) / 100;
+      out.known[i] = (body[N * 3 + (i >> 3)] >> (i & 7)) & 1 ? 0 : 1;
+    }
+    return out;
+  } catch { return null; }
+}
 const PAIRS = [[0, 1], [2, 3], [4, 7], [6, 5]]; // (four of the eight neighbours of a cell, as Nav.next counts them — and what the cell is to each of them)
 // (near where visitors are — where they arrive, the valley path, the plaza, the boardwalk, the pier — things are
 // chosen far more often than up in the hills, which still have their walker now and then)
@@ -120,18 +186,10 @@ const HEART = [[SPAWN.x, SPAWN.z], [-62, -10], [PROMENADE.plaza.x, PROMENADE.pla
 const nearHeart = (x, z) => { let w = 0.04; for (const [hx, hz] of HEART) w = Math.max(w, Math.exp(-(((x - hx) ** 2 + (z - hz) ** 2) / (75 * 75)))); return w; };
 
 class Nav {
-  constructor(world) {
+  /** `file`: what the map made ahead of time says (loadNav), or null: everything is then worked out here. */
+  constructor(world, file = null) {
     this.world = world; this.col = world.collision; this.data = world.data;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    // (the valley, and what is reached from it beyond its edge: the stairway and the temple, the falls and the high
-    // clearing, the golden cove and its ledge, the secret cove)
-    const far = [...VILLAGE.outline, ...STAIRWAY.points, ...FALLS.stairs.flatMap((s) => s.points), [GLADE.x - GLADE.rx, GLADE.z - GLADE.rz], [GLADE.x + GLADE.rx, GLADE.z + GLADE.rz],
-      [NORTH.cove.x, NORTH.cove.z], [NORTH.ledge.x + NORTH.ledge.rx, NORTH.ledge.z - NORTH.ledge.rz], [NORTH.ledge.x - NORTH.ledge.rx, NORTH.ledge.z + NORTH.ledge.rz], ...NORTH.stairs.flatMap((s) => s.points), [COVE.x, COVE.z]];
-    for (const p of [...(this.data.meta.bounds || []), ...far]) { if (!Array.isArray(p)) continue; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    if (!(x1 > x0)) { x0 = z0 = -300; x1 = z1 = 300; }
-    x0 -= 10; z0 -= 10; x1 += 10; z1 += 10;
-    this.x0 = x0 - CELL; this.z0 = z0 - CELL;
-    this.W = Math.ceil((x1 - x0) / CELL) + 3; this.H = Math.ceil((z1 - z0) / CELL) + 3;
+    Object.assign(this, Nav.shape(world));
     const N = (this.N = this.W * this.H), W = this.W;
     this.type = new Uint8Array(N); // 0: nobody goes there; LAND, SWIMS, WADES
     this.hgt = new Float32Array(N); // where the feet are there (a swimmer's: under the water)
@@ -156,13 +214,81 @@ class Nav {
     this.heap = new Int32Array(N + 8); this.key = new Float32Array(N + 8);
     this.ways = [0, 0, 0]; // (for who looks into it: how many ways were gone along as first laid, cell by cell instead, not at all)
     this._i = 0; this.phase = 0; this.ready = false;
+    // What is kept for the file (packNav): what stands in each cell before the paths are laid, and whether one gets
+    // from it to four of its neighbours (a bit each, as PAIRS counts them) before the ways tie any.
+    this.base = null; this.pure = new Uint8Array(N);
+    // With a file: the cells where it is not believed — round what has changed in the world since it was sealed
+    // (Collision.changes: `stamp` says which state of it this map is of), and where the file itself does not know.
+    const changes = this.col.changes?.() || null;
+    this.stamp = changes ? changes.stamp : '';
+    this.file = file && changes ? file : null;
+    this.dirty = null; this._floors = [];
+    if (this.file) { this.dirty = this._mark(changes, false); for (let i = 0; i < N; i++) if (!this.file.known[i]) this.dirty[i] = 1; this.phase = -1; }
+    this.worked = 0; // (how many cells, and how many pairs of them, were worked out here rather than read: for who looks into it)
+    this.tried = 0;
+  }
+
+  /**
+   * The cells within MARGIN metres of what has changed in the world since it was sealed (1 each). A floor that says
+   * where it is (`bounds`) is as an obstacle; a floor or an area that does not is asked at the middle and at the
+   * corners of every cell — at once (`now`: the tool), or one at a time as the map is made (work: `_floors`).
+   */
+  _mark(changes, now) {
+    const dirty = new Uint8Array(this.N);
+    for (const b of changes.boxes) this._round(dirty, b[0], b[1], b[2], b[3]);
+    const asked = [];
+    for (const p of changes.floors) { if (p.bounds) this._round(dirty, p.bounds[0], p.bounds[1], p.bounds[2], p.bounds[3]); else asked.push((x, z) => p.heightAt(x, z) != null); }
+    for (const a of changes.areas || []) asked.push((x, z) => !!a.contains(x, z));
+    for (const is of asked) { if (now) this._under(dirty, is); else this._floors.push({ is, row: 0 }); }
+    return dirty;
+  }
+  _round(dirty, x0, z0, x1, z1) {
+    const W = this.W, H = this.H;
+    const a = Math.max(0, Math.floor((x0 - MARGIN - this.x0) / CELL)), b = Math.min(W - 1, Math.floor((x1 + MARGIN - this.x0) / CELL));
+    const c = Math.max(0, Math.floor((z0 - MARGIN - this.z0) / CELL)), d = Math.min(H - 1, Math.floor((z1 + MARGIN - this.z0) / CELL));
+    for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) dirty[z * W + x] = 1;
+  }
+  /**
+   * …round the cells a floor or an area is over (`is(x, z)`: asked at their middles and at their corners: nothing as
+   * wide as a cell goes unseen). `from`, `until`: the rows looked at this time (all of them unless said).
+   */
+  _under(dirty, is, from = 0, until = this.H) {
+    const W = this.W, x0 = this.x0, z0 = this.z0, h = CELL / 2;
+    for (let cz = from; cz < until; cz++) {
+      for (let cx = 0; cx < W; cx++) {
+        const x = x0 + cx * CELL, z = z0 + cz * CELL;
+        if (is(x + h, z + h) || is(x, z)) this._round(dirty, x, z, x + CELL, z + CELL);
+      }
+    }
+  }
+
+  /** The grid of the map of a world: { x0, z0 (its corner), W, H (how many cells each way) }. */
+  static shape(world) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    // (the valley, and what is reached from it beyond its edge: the stairway and the temple, the falls and the high
+    // clearing, the golden cove and its ledge, the secret cove)
+    const far = [...VILLAGE.outline, ...STAIRWAY.points, ...FALLS.stairs.flatMap((s) => s.points), [GLADE.x - GLADE.rx, GLADE.z - GLADE.rz], [GLADE.x + GLADE.rx, GLADE.z + GLADE.rz],
+      [NORTH.cove.x, NORTH.cove.z], [NORTH.ledge.x + NORTH.ledge.rx, NORTH.ledge.z - NORTH.ledge.rz], [NORTH.ledge.x - NORTH.ledge.rx, NORTH.ledge.z + NORTH.ledge.rz], ...NORTH.stairs.flatMap((s) => s.points), [COVE.x, COVE.z]];
+    for (const p of [...(world.data.meta.bounds || []), ...far]) { if (!Array.isArray(p)) continue; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    if (!(x1 > x0)) { x0 = z0 = -300; x1 = z1 = 300; }
+    x0 -= 10; z0 -= 10; x1 += 10; z1 += 10;
+    return { x0: x0 - CELL, z0: z0 - CELL, W: Math.ceil((x1 - x0) / CELL) + 3, H: Math.ceil((z1 - z0) / CELL) + 3 };
   }
 
   cell(x, z) { const cx = Math.floor((x - this.x0) / CELL), cz = Math.floor((z - this.z0) / CELL); return cx < 0 || cz < 0 || cx >= this.W || cz >= this.H ? -1 : cz * this.W + cx; }
 
   /** Made a few milliseconds at a time: true once it is ready. */
   work(ms) {
-    const t0 = performance.now(), { col, data, W, N } = this, p = { x: 0, z: 0 };
+    const t0 = performance.now(), { col, data, W, N } = this, p = { x: 0, z: 0 }, file = this.file, dirty = this.dirty;
+    if (this.phase === -1) {
+      // (with a file: the floors and the areas added since the seal that do not say where they are — a few rows at a time)
+      while (this._floors.length) {
+        const f = this._floors[this._floors.length - 1];
+        for (; f.row < this.H; f.row += 8) { if (performance.now() - t0 > ms) return false; this._under(dirty, f.is, f.row, Math.min(this.H, f.row + 8)); }
+        this._floors.pop();
+      }
+      this.phase = 0;
+    }
     if (this.phase === 0) {
       for (; this._i < N; this._i++) {
         if ((this._i & 63) === 0 && performance.now() - t0 > ms) return false;
@@ -170,18 +296,23 @@ class Nav {
         this.px[i] = x; this.pz[i] = z;
         const terrain = data.heightAt(x, z), water = data.waterAt(x, z), depth = water > -500 ? water - terrain : -1;
         if (water > -500 && depth > -1.5) this.damp[i] = 1; // (asked of every cell: who swims along the edge of the world is in one that is not `inside`)
+        // (read from the file made ahead of time — where nothing has changed since)
+        if (file && !dirty[i]) { this.type[i] = file.type[i]; this.hgt[i] = file.hgt[i]; this.deck[i] = file.deck[i]; this.inside[i] = file.inside[i]; continue; }
+        this.worked++;
         if (!col.walkable(x, z)) continue;
         this.inside[i] = 1;
         if (col.inCave(x, z)) continue;
         // (not the pond of acid, nor the island where the boulder rolls)
         if ((x - ACID.x) ** 2 + (z - ACID.z) ** 2 < (ACID.r + 5) ** 2 || (x - ISLAND.x) ** 2 + (z - ISLAND.z) ** 2 < (ISLAND.r0 + 12) ** 2) continue;
         const g = col.spawnHeight(x, z);
-        if (depth > 1.2 && g < water - 0.5) { this.type[i] = SWIMS; this.hgt[i] = water - 1.05; continue; }
+        if (depth > 1.2 && g < water - 0.5) { this.type[i] = SWIMS; this.hgt[i] = cm(water - 1.05); continue; }
         p.x = x; p.z = z; col.resolve(p, 0.5, g);
         if (Math.hypot(p.x - x, p.z - z) > 0.6) continue; // (something stands there)
-        this.type[i] = depth > 0.35 && g < water ? WADES : LAND; this.hgt[i] = g;
+        this.type[i] = depth > 0.35 && g < water ? WADES : LAND; this.hgt[i] = cm(g);
         if (Math.abs(g - terrain) > 0.25) this.deck[i] = 1;
       }
+      // (what stands in each cell before the paths are laid: what the file keeps)
+      if (!file) this.base = { type: this.type.slice(), hgt: this.hgt.slice(), deck: this.deck.slice(), inside: this.inside.slice() };
       // (…and of the cells beside one that has water: the rim of a pool, the bank of a stream cross them)
       const wet = this.damp.slice();
       for (let i = 0; i < N; i++) if (wet[i]) for (let k = 0; k < 8; k++) { const b = this.next(i, k); if (b >= 0) this.damp[b] = 1; }
@@ -233,7 +364,15 @@ class Nav {
         if ((this._i & 31) === 0 && performance.now() - t0 > ms) return false;
         const i = this._i;
         if (!this.type[i]) continue;
-        for (const [k, back] of PAIRS) { const b = this.next(i, k); if (b >= 0 && this.type[b] && this.open(i, b)) { this.to[i] |= 1 << k; this.to[b] |= 1 << back; } }
+        for (let q = 0; q < 4; q++) {
+          const k = PAIRS[q][0], b = this.next(i, k);
+          if (b < 0 || !this.type[b]) continue;
+          // (read from the file — where nothing has changed round either of the two —, or tried by walking it)
+          let goes;
+          if (file && !dirty[i] && !dirty[b]) goes = (file.pure[i] >> q) & 1;
+          else { this.tried++; goes = this.open(i, b); }
+          if (goes) { this.pure[i] |= 1 << q; this.to[i] |= 1 << k; this.to[b] |= 1 << PAIRS[q][1]; }
+        }
       }
       for (let k = 0; k < this.links.length; k += 2) {
         const a = this.links[k], b = this.links[k + 1];
@@ -1007,10 +1146,13 @@ export class Regulars {
    * @param {{ world: object, presence: import('./Presence.js').Presence, clock: () => number }} o
    * `clock`: the time everybody shares (ms). Nothing happens until set(true).
    */
-  constructor({ world, presence, clock = () => Date.now() }) {
+  constructor({ world, presence, clock = () => Date.now(), settled = () => true }) {
     this.world = world;
     this.presence = presence;
     this.clock = clock;
+    this.settled = settled; // () => is the world all there for now? (false while an extra is being fetched and built: the map waits for it)
+    this._file = undefined; // what the map made ahead of time says (loadNav): undefined until asked for, null when there is none to use
+    this._again = null; // the map being made again, when the world has changed since the one in use
     this.on = false;
     this.cast = makeCast();
     this.nav = null; this.places = null;
@@ -1069,14 +1211,49 @@ export class Regulars {
   /** A few milliseconds of what there is to work out: the map of the world first, then the chapters asked for. */
   _work(ms) {
     const t0 = performance.now();
-    if (!this.nav) this.nav = new Nav(this.world);
-    if (!this.nav.ready) { if (!this.nav.work(ms)) return; this.places = findPlaces(this.world, this.nav); return; }
+    if (!this._map(ms)) return;
     while (this.jobs.length && performance.now() - t0 < ms) {
       const [key, job] = this.jobs[0];
       let step;
       try { step = job.next(); } catch (err) { console.error('[regulars]', err); step = { done: true, value: null }; }
       if (step.done) { this.chapters.set(key, step.value || null); this.jobs.shift(); this.made++; if (!step.value || step.value.lost) { this.lost++; if (this.lostWays.length < 40) this.lostWays.push(step.value?.lost || key); } }
     }
+  }
+
+  /**
+   * The map of the world, a little at a time: read from the file made ahead of time where there is one of this world
+   * (asked for once: five seconds are waited for it at the most), worked out otherwise — and made again when the
+   * world has changed since (an extra built, the wall of the companions shown or taken away: Collision.changes), the
+   * one in use serving meanwhile. Nothing is begun while the world is still being added to (`settled`). True when
+   * there is a map to work with and nothing else to do about it.
+   */
+  _map(ms) {
+    const col = this.world.collision, now = performance.now();
+    if (!this.nav) {
+      // (the file is asked for at once; it comes while the world settles)
+      if (this._file === undefined) {
+        this._file = null; this._got = !col.sealed;
+        if (col.sealed) loadNav(navUrl(), Nav.shape(this.world), col.sealed.mark).then((file) => { this._file = file; this._got = true; }, () => { this._got = true; });
+      }
+      // (the world is still being added to — an extra is on its way —: waited for, twenty seconds at the most; then
+      // the file, eight more at the most)
+      if (!this.settled() && now - (this._since ||= now) < 20000) return false;
+      if (!this._got && now - (this._asked ||= now) < 8000) return false;
+      this.nav = new Nav(this.world, this._file);
+    }
+    if (!this.nav.ready) { if (this.nav.work(ms)) this.places = findPlaces(this.world, this.nav); return false; }
+    if (this._again) {
+      if (this._again.work(ms)) { this.nav = this._again; this._again = null; this.places = findPlaces(this.world, this.nav); }
+      return false;
+    }
+    // (has the world changed? Looked at once a second; the change must have stopped — the same twice — before a map is made of it)
+    if (now - (this._looked || 0) > 1000 && col.changes) {
+      this._looked = now;
+      const stamp = col.changes()?.stamp ?? '';
+      if (stamp !== this.nav.stamp && stamp === this._stamp && this.settled()) this._again = new Nav(this.world, this._file);
+      this._stamp = stamp;
+    }
+    return true;
   }
 
   /**
@@ -1153,7 +1330,7 @@ export class Regulars {
       item.leg = leg; item.last = tl;
       if (leg.kind === 'wheel') this._board(item, leg, tl);
       // (a seat a visitor is on is the visitor's: the regular stands by)
-      else if (leg.back) leg.shy = this._visitorAt(leg.x, leg.y, leg.z, 0.9);
+      else if (leg.kind === 'stay' && leg.back) leg.shy = this._visitorAt(leg.x, leg.y, leg.z, 0.9);
     }
     o.flags = undefined;
     poseOf(this.world, leg, tl, o);

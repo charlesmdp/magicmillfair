@@ -345,9 +345,9 @@ export class Sanctuary {
     // ---- where one walks, and what stops one
     const col = world.collision;
     const heightAt = (x, z) => floorAt(x, z, (gx, gz) => world.data.heightAt(gx, gz));
-    col.addPlatform({ heightAt, clearance: 1.2 });
     // (under the rock one walks on its floor, as in a cave: not on the slope above it)
     this.area = hallArea(world);
+    col.addPlatform({ heightAt, clearance: 1.2, bounds: this.area.box }); // (its floor: within the footprint of the hall and of its apron)
     col.addArea(this.area);
     const put = ([lx, lz, hw, hl, yaw], y0, y1) => { const [x, z] = toWorld(lx, lz); col.addBox(x, z, hw, hl, yaw + P.yaw, y0, y1); };
     for (const b of walls()) put(b, P.floor + COURT - 2, P.floor + (b[5] ?? 14));

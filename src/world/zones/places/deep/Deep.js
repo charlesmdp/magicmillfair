@@ -364,8 +364,9 @@ export class Deep {
     const { world } = this, col = world.collision, [cx, cz] = [DEEP.at.x, DEEP.at.z], R2 = DEEP.r * DEEP.r, p = [0, 0];
     for (const [u, w] of walls()) { const [x, z] = toWorld(u, w); col.addCircle(x, z, WALL, -3, (top(u, w) ?? 1.3) - 0.3); }
     const local = (x, z) => { const dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > R2) return null; const q = toLocal(x, z); p[0] = q[0]; p[1] = q[1]; return p; };
-    col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); return q ? top(q[0], q[1]) : null; } });
-    col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); if (!q || !inChamber(q[0], q[1], 0.2)) return null; const h = strand(q[0], q[1]); return h > -0.95 ? h : null; } });
+    const bounds = [cx - DEEP.r, cz - DEEP.r, cx + DEEP.r, cz + DEEP.r]; // (where they are: Collision.changes)
+    col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); return q ? top(q[0], q[1]) : null; }, bounds });
+    col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); if (!q || !inChamber(q[0], q[1], 0.2)) return null; const h = strand(q[0], q[1]); return h > -0.95 ? h : null; }, bounds });
     world.noFly.push({ x: cx, z: cz, r: 12.5 });
     // (the game renders its mirrored view of the world when it has water in sight — it knows its ponds, its streams
     // and the open sea east of the coast: the pool of the chamber is told to it as one more, never drawn)

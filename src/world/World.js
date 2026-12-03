@@ -159,44 +159,67 @@ export class World {
     this.water.every = d < 0.8 ? Math.max(2, t.reflectionEvery) : t.reflectionEvery;
   }
 
-  /** Gather obstacles and walkable platforms from every system. */
+  /**
+   * Gather obstacles and walkable platforms from every system: first the world as it is delivered — the forest, the
+   * rocks, the mill, the places, the games, the pier —, which is then sealed (Collision.seal: what was worked out
+   * ahead of time from it knows by its mark whether it still holds); then what depends on the owner's switches: the
+   * sky here, the extras later, as they are built.
+   */
   buildCollision() {
     const col = (this.collision = new Collision(this.data));
     col.setBounds(this.data.meta.bounds);
     for (const [x, z, r] of this.forest.colliders()) col.addCircle(x, z, r);
     for (const [x, z, r] of this.rocks.colliders) col.addCircle(x, z, r);
-    for (const zone of [this.mill, this.places, this.games, this.sky]) for (const c of zone.colliders) {
-      if (c.type === 'box') col.addBox(c.x, c.z, c.hw, c.hl, c.yaw, c.y0, c.y1);
-      else c.handle = col.addCircle(c.x, c.z, c.r, c.y0, c.y1); // (kept: a thing taken away while the game runs lets go of it)
-    }
-    for (const a of [...this.places.areas, ...this.sky.areas]) col.addArea(a);
-    for (const outline of SEA_REACH) col.addArea(new Polygon(outline, { name: 'sea' }));
-    for (const p of [...(this.mill.platforms || []), ...this.places.platforms, ...this.games.platforms, ...this.sky.platforms]) {
-      if (p.type === 'custom') {
-        col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: p.heightAt });
-      } else if (p.type === 'disc') {
-        col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: (x, z) => ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.r * p.r ? p.y : null) });
-      } else if (p.type === 'deck') {
-        const ax = p.a.x, az = p.a.z, dx = p.b.x - ax, dz = p.b.z - az, len = Math.hypot(dx, dz);
-        col.addPlatform({
-          clearance: p.clearance ?? 1.1,
-          heightAt: (x, z) => {
-            const t = ((x - ax) * dx + (z - az) * dz) / (len * len);
-            if (t < -0.02 || t > 1.02) return null;
-            const v = ((x - ax) * dz - (z - az) * dx) / len;
-            if (Math.abs(v) > p.width / 2) return null;
-            const tc = Math.min(1, Math.max(0, t));
-            return p.a.y + (p.b.y - p.a.y) * tc + Math.sin(Math.PI * tc) * p.camber;
-          },
-        });
-      } else if (p.type === 'slab') {
-        const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-        col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: (x, z) => {
-          const lx = (x - p.x) * c - (z - p.z) * s, lz = (x - p.x) * s + (z - p.z) * c;
-          return Math.abs(lx) <= p.hw && Math.abs(lz) <= p.hl ? p.y : null;
-        } });
+    const obstacles = (zone) => {
+      for (const c of zone.colliders) {
+        if (c.type === 'box') col.addBox(c.x, c.z, c.hw, c.hl, c.yaw, c.y0, c.y1);
+        else c.handle = col.addCircle(c.x, c.z, c.r, c.y0, c.y1); // (kept: a thing taken away while the game runs lets go of it)
       }
-    }
+    };
+    // (`bounds`: where a floor is, on the ground — [x0, z0, x1, z1] —, for who needs to know what it may have changed)
+    const floors = (list) => {
+      for (const p of list) {
+        if (p.type === 'custom') {
+          col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: p.heightAt, bounds: p.bounds });
+        } else if (p.type === 'disc') {
+          col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: (x, z) => ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.r * p.r ? p.y : null), bounds: [p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r] });
+        } else if (p.type === 'deck') {
+          const ax = p.a.x, az = p.a.z, dx = p.b.x - ax, dz = p.b.z - az, len = Math.hypot(dx, dz), m = p.width / 2 + 0.02 * len;
+          col.addPlatform({
+            clearance: p.clearance ?? 1.1,
+            heightAt: (x, z) => {
+              const t = ((x - ax) * dx + (z - az) * dz) / (len * len);
+              if (t < -0.02 || t > 1.02) return null;
+              const v = ((x - ax) * dz - (z - az) * dx) / len;
+              if (Math.abs(v) > p.width / 2) return null;
+              const tc = Math.min(1, Math.max(0, t));
+              return p.a.y + (p.b.y - p.a.y) * tc + Math.sin(Math.PI * tc) * p.camber;
+            },
+            bounds: [Math.min(ax, p.b.x) - m, Math.min(az, p.b.z) - m, Math.max(ax, p.b.x) + m, Math.max(az, p.b.z) + m],
+          });
+        } else if (p.type === 'slab') {
+          const c = Math.cos(p.yaw), s = Math.sin(p.yaw), ex = Math.abs(p.hw * c) + Math.abs(p.hl * s), ez = Math.abs(p.hw * s) + Math.abs(p.hl * c);
+          col.addPlatform({ clearance: p.clearance ?? 1.0, thick: p.thick, heightAt: (x, z) => {
+            const lx = (x - p.x) * c - (z - p.z) * s, lz = (x - p.x) * s + (z - p.z) * c;
+            return Math.abs(lx) <= p.hw && Math.abs(lz) <= p.hl ? p.y : null;
+          }, bounds: [p.x - ex, p.z - ez, p.x + ex, p.z + ez] });
+        }
+      }
+    };
+    for (const zone of [this.mill, this.places, this.games]) obstacles(zone);
+    for (const a of this.places.areas) col.addArea(a);
+    for (const outline of SEA_REACH) col.addArea(new Polygon(outline, { name: 'sea' }));
+    floors([...(this.mill.platforms || []), ...this.places.platforms, ...this.games.platforms]);
+    this._pierCollision(col);
+    col.seal();
+    // (the villages perched on the mountains and their gate, as the owner has them: none, the gate alone, all of it)
+    obstacles(this.sky);
+    for (const a of this.sky.areas) col.addArea(a);
+    floors(this.sky.platforms);
+    return col;
+  }
+
+  _pierCollision(col) {
     // the pier deck, the boarding platform under the wheel, railings and things standing on the deck
     const pier = this.pier, ph = PIER.heading, pc = Math.cos(ph), ps = Math.sin(ph);
     const toWorld = (u, v) => [PIER.rootX + u * pc - v * ps, PIER.rootZ + u * ps + v * pc];
@@ -224,7 +247,6 @@ export class World {
     };
     rail(2.5, -W, h0, -W); rail(2.5, W, h0, W); rail(h0, -HW, h0, -W); rail(h0, W, h0, HW);
     rail(h0, -HW, L, -HW); rail(h0, HW, L, HW); rail(L, -HW, L, HW);
-    return col;
   }
 
   /** (Re)render the static shadow map. Call after static geometry changes. */

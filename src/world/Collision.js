@@ -42,6 +42,54 @@ export class Collision {
   /** The playable area: a closed polygon [[x, z], …]. Nothing confined can leave it (and the areas added to it). */
   setBounds(points) { this.bounds = points; }
 
+  /**
+   * The world as it is delivered is all there — World.buildCollision says so before it adds what depends on the
+   * owner's switches (the sky; the extras follow, as their switches go on): from here on, what is added — obstacles,
+   * floors, areas — and what is taken away or put back (the band of an obstacle kept by its handle) can be told
+   * from what there was: changes(). Returns its `mark`: a number that says what that world is made of — its
+   * obstacles and its areas to the millimetre, how many floors —, the same in every browser, another as soon as
+   * the world is. (Whoever worked something out ahead of time from this world — the map of the regulars,
+   * tools/bake-nav.mjs — knows by it whether it still holds.)
+   */
+  seal() {
+    let h = 0x811c9dc5;
+    const mix = (v) => { h ^= Math.round((v > 1e6 ? 1e6 : v < -1e6 ? -1e6 : v) * 1000) | 0; h = Math.imul(h, 0x01000193); h ^= h >>> 13; };
+    for (const c of this.circles) for (let k = 0; k < 5; k++) mix(c[k]);
+    for (const b of this.boxes) for (let k = 0; k < 8; k++) mix(b[k]);
+    for (const a of this.areas) { for (const v of a.box || []) mix(v); mix(a.cave ? 1 : 0); }
+    for (const p of this.bounds || []) { mix(p[0]); mix(p[1]); }
+    mix(this.platforms.length);
+    this.sealed = { circles: this.circles.length, boxes: this.boxes.length, platforms: this.platforms.length, areas: this.areas.length, bands: [this.circles.map((c) => c[3]), this.boxes.map((b) => b[6])], mark: h >>> 0 };
+    return this.sealed.mark;
+  }
+
+  /**
+   * What has changed since the seal: `boxes` — [x0, z0, x1, z1] on the ground, one for each obstacle or area added,
+   * and for each obstacle whose band was changed —, `floors` — the platforms added (`bounds`, on one, says where it
+   * is when whoever added it knew) —, `areas` — the areas added that do not say where they are (no `box`: they are
+   * to be asked, `contains`) —, and `stamp`: a word that is another one as soon as anything of this changes. Null
+   * before the seal.
+   */
+  changes() {
+    const s = this.sealed;
+    if (!s) return null;
+    const boxes = [], cs = this.circles, bs = this.boxes;
+    let bands = 0;
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i], moved = i < s.circles && c[3] !== s.bands[0][i];
+      if (moved) bands = (bands * 31 + i + 1) | 0;
+      if (i >= s.circles || moved) boxes.push([c[0] - c[2], c[1] - c[2], c[0] + c[2], c[1] + c[2]]);
+    }
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i], moved = i < s.boxes && b[6] !== s.bands[1][i];
+      if (moved) bands = (bands * 31 - i - 1) | 0;
+      if (i >= s.boxes || moved) { const ex = Math.abs(b[2] * b[4]) + Math.abs(b[3] * b[5]), ez = Math.abs(b[2] * b[5]) + Math.abs(b[3] * b[4]); boxes.push([b[0] - ex, b[1] - ez, b[0] + ex, b[1] + ez]); }
+    }
+    const areas = [];
+    for (let i = s.areas; i < this.areas.length; i++) { const a = this.areas[i]; if (a.box) boxes.push([...a.box]); else areas.push(a); }
+    return { boxes, floors: this.platforms.slice(s.platforms), areas, stamp: `${cs.length}.${bs.length}.${this.areas.length}.${this.platforms.length}.${bands}` };
+  }
+
   /** A walkable place reached from the playable area: a Corridor or a Polygon (see Areas.js). */
   addArea(area) {
     this.areas.push(area);
