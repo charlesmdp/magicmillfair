@@ -61,7 +61,7 @@ are shared, they are the heavy part.)
 rpg.html                    the page
 vite.rpg.config.js          its build
 src/rpg/                    the game in the page (entry: src/rpg/main.js)
-  data/                     tables shared with the server: classes, powers, monsters, items, territories, balance
+  tables/                   the numbers, shared with the server: classes, powers, monsters, items, territories, balance
   core/                     combat, statuses, stats, loot rolls — pure functions, no three.js (the server runs them too)
   world/                    territories, spawns, monsters' bodies (instanced), projectiles, effects
   ui/                       HUD: bars, skill bar, inventory, build, inspection, party
@@ -159,7 +159,7 @@ Cryomancer follows at once — it shares the Pyromancer's machinery. A seventh, 
 Mesmer — a **Glitchweaver** that interrupts, copies and denies energy — is worth considering once interrupts
 matter (bosses with cast bars).
 
-**Interactions between powers** are a table (`data/combos.js`), not special cases: a status on a target plus a hit
+**Interactions between powers** are a table (`tables/combos.js`), not special cases: a status on a target plus a hit
 of another kind gives an effect. The first ones: *Frozen + fire* → **Thermal Shock** (burst, both removed);
 *Chilled + lightning* → **Superconduct** (the chain jumps twice as far, short stun); *Burning + gravity pull* →
 **Firestorm** (the burn spreads to everything pulled); *Lifted + lightning* → **Skystrike** (bonus, slam);
@@ -253,7 +253,7 @@ facing, health, state — only when they change). Events: casts, hits, statuses,
 six equipped components, a bag, the builds. The instance writes to it in batches (a pickup is not a write) and on
 leaving. A character is a few kilobytes.
 
-**Tuning.** Every table has its defaults in `src/rpg/data/`; the owner's changes are one JSON document on the
+**Tuning.** Every table has its defaults in `src/rpg/tables/`; the owner's changes are one JSON document on the
 server (`rpg:tuning`) laid over them, validated, versioned; pages and instances read the same.
 
 ## 9. The owner's tools (`/admin`, a tab *RPG*)

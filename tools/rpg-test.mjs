@@ -9,6 +9,11 @@
 //     neither the game nor the world;
 //   · the administrator gets in before it is released: the island loads, the robot stands on it in the visitor's
 //     own colour, runs when told to, the picture is drawn; nothing of the visitor's things at the fair is written;
+//   · the fight (step M2 — the rules themselves have a test of their own, without a browser: rpg-sim-test.mjs):
+//     nothing hunts in the town; west of the valley a camp wakes when one comes near, its machines drawn in a
+//     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
+//     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
+//     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
 //   · the owner's switch: on, any visitor gets in; off again, nobody but the administrator;
 //   · on Cloudflare (the local Workers runtime, the settings of wrangler.jsonc): the same addresses.
 // Screenshots: tools/preview/rpg/*.png
@@ -186,6 +191,76 @@ try {
       await frames(40);
       check('P shows the figures (frames a second, draw calls)', /fps[\s\S]*Draw calls \d+/.test(await v.page.textContent('.rpg-stats')), await v.page.textContent('.rpg-stats'));
       await v.page.screenshot({ path: path.join(OUT, '4-ran.png') });
+      // ---- the fight
+      const state = () => v.page.evaluate(() => {
+        const a = window.__rpg, f = a.fight;
+        if (!f) return null;
+        const h = f.link.hero, ms = [...f.link.monsters.values()];
+        return { camps: f.link.camps.length, monsters: ms.length, alive: ms.filter((m) => !m.dead).length, hurt: ms.filter((m) => m.hp < m.hpMax).length, drawn: f.monsters.drawn,
+          hero: { integrity: h.integrity, shield: h.shield, energy: h.energy, xp: h.xp, level: h.level, dashes: h.dashes, dead: h.dead }, aim: f.aim.target ? f.aim.target.id : 0, inside: f.inside,
+          slots: document.querySelectorAll('.rpg-slot:not(.empty) svg').length, cooling: [...document.querySelectorAll('.rpg-slot')].map((s) => s.classList.contains('cooling')), bars: document.querySelectorAll('.rpg-bar').length,
+          meshes: a.engine.scene.children.filter((o) => /^rpg-/.test(o.name) && o.visible).length, numbers: [...document.querySelectorAll('.rpg-numbers b')].filter((e) => e.style.display !== 'none').length,
+          down: document.querySelector('.rpg-down').classList.contains('on'), at: [a.player.pos.x, a.player.pos.z], calls: a.engine.perf.calls, script: a.engine.perf.cpuMs };
+      });
+      /** Turns the camera so that the middle of the picture is on the nearest machine. → its id (0: none) */
+      const look = () => v.page.evaluate(() => {
+        const a = window.__rpg, f = a.fight, p = a.player.pos;
+        let best = null, near = 1e9;
+        for (const m of f.link.monsters.values()) { const d = Math.hypot(m.rx - p.x, m.rz - p.z); if (!m.dead && d < near) { near = d; best = m; } }
+        if (!best) return 0;
+        const o = f.focus(), dx = best.rx - o.x, dz = best.rz - o.z;
+        a.rig.yaw = Math.atan2(-dx, -dz);
+        a.rig.pitch = Math.max(-1.2, Math.min(0.45, Math.atan((best.ry + (best.fly ? 0 : 0.3) - (o.y + 1.55)) / Math.max(1, Math.hypot(dx, dz)))));
+        return best.id;
+      });
+      const f0 = await state();
+      check('the fight is there: five powers worn, the three bars, a territory with its camps', !!f0 && f0.slots === 5 && f0.bars === 3 && f0.camps >= 8, f0);
+      check('nothing hunts in the town', !!f0 && f0.monsters === 0 && !f0.inside, f0);
+      if (f0) {
+        // to the camp nearest the way in, a sturdy shell for the time of the checks
+        await v.page.evaluate(() => {
+          const a = window.__rpg, f = a.fight, e = f.land.entry, c = [...f.link.camps].sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0], h = f.link.hero;
+          h.integrityMax = h.integrity = 1e6;
+          a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); // (in the territory: nothing wakes for who stands in the town)
+          a.rig.snap(a.player.pos, Math.PI / 2);
+        });
+        const woke = await until(async () => { const s = await state(); return s.alive >= 2 && s.drawn >= 2 ? s : null; }, 30000);
+        check(`west of the valley a camp wakes when one comes near (${woke?.alive} machines)`, !!woke, woke);
+        check(`…drawn in a handful of draw calls whatever their number (${woke?.meshes} meshes of the RPG in the picture)`, !!woke && woke.meshes >= 2 && woke.meshes <= 8, woke?.meshes);
+        await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });
+        // the real mouse: the camera on a machine, the left button held
+        await v.page.mouse.move(480, 300);
+        let aimed = 0, seen = 0;
+        await v.page.mouse.down();
+        const hit = await until(async () => { aimed = (await look()) || aimed; await frames(2); const s = await state(); seen = Math.max(seen, s.numbers); return s.hurt > 0 || s.hero.xp > 0 ? s : null; }, 40000);
+        check('aimed at with the camera, the left button held: a machine is hit and loses health', !!hit && aimed > 0, hit);
+        check('…and a number flies off it', seen > 0, seen);
+        await v.page.screenshot({ path: path.join(OUT, '6-fight.png') });
+        const fell = await until(async () => { await look(); await frames(2); const s = await state(); return s.hero.xp > 0 || s.hero.level > 1 ? s : null; }, 90000);
+        await v.page.mouse.up();
+        check('brought to zero, a machine falls and gives its experience', !!fell, await state());
+        // a power that costs: the meteor (key 2)
+        await v.page.evaluate(() => { const h = window.__rpg.fight.link.hero; h.energy = h.energyMax; h.ready.fill(0); h.busyUntil = 0; });
+        await frames(2);
+        const e0 = (await state()).hero.energy;
+        await v.page.keyboard.press('Digit2');
+        await frames(3);
+        const cast = await state();
+        check('a power costs its energy and cools (the key 2: the meteor)', cast.hero.energy < e0 - 25 && cast.cooling[3] === true, { e0, now: cast.hero.energy, cooling: cast.cooling });
+        // a dash
+        const d0 = await state();
+        await v.page.keyboard.press('ShiftLeft');
+        await frames(5);
+        const d1 = await state();
+        check(`Shift dashes (${Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]).toFixed(1)} m in a moment), and a dash is spent`, Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]) > 2.5 && d1.hero.dashes === d0.hero.dashes - 1, { d0: d0.at, d1: d1.at, dashes: [d0.hero.dashes, d1.hero.dashes] });
+        console.log(`      (with ${d1.alive} machines round the robot: ${d1.calls} draw calls, ${d1.script.toFixed(1)} ms of script a frame)`);
+        // destroyed: back at the edge of the territory, whole
+        await v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero; h.integrityMax = 100; h.integrity = 1; h.shield = 0; f.link.inst._harm(h, 99999, 0); });
+        const down = await until(async () => ((await state()).down ? true : null), 10000);
+        const up = await until(async () => { const s = await state(); return !s.hero.dead && !s.down ? s : null; }, 30000);
+        const entry = await v.page.evaluate(() => window.__rpg.fight.land.entry);
+        check('destroyed, the shell says so — and starts again at the edge of the territory, whole', !!down && !!up && up.hero.integrity === 100 && Math.hypot(up.at[0] - entry.x, up.at[1] - entry.z) < 12, up);
+      }
       const kept = await v.keys();
       check('nothing of the visitor\'s things at the fair was written (their name, their colour, their key)', kept['mmf.admin'] === ADMIN_KEY && kept['mmf.color'] === '5' && kept['mmf.name'] === 'Owner' && Object.keys(kept).filter((k) => k.startsWith('mmf.')).length === 3, Object.keys(kept));
     }

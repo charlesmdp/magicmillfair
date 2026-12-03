@@ -9,12 +9,12 @@ export class Shell {
     h.append(
       el('div', 'rpg-pill rpg-title', `Atomic <b>Oasis</b><span>RPG${admin ? ' · PREVIEW' : ''}</span>`),
       el('div', 'rpg-pill rpg-back', '<a href="./">Back to the fair</a>'),
-      (this.hint = el('div', 'rpg-pill rpg-hint', 'Click to look around · WASD to move · Space to jump · P for the figures')),
+      (this.hint = el('div', 'rpg-pill rpg-hint', 'Click to aim · WASD to run · Space to jump · <b>Shift</b> to dash<br />Left and right click, <b>1 2 3</b>: your powers · The machines are to the west')),
       (this.stats = el('pre', 'rpg-stats')),
       (this.tags = el('div', 'rpg-tags')),
     );
     root.append(h);
-    setTimeout(() => this.hint.classList.add('gone'), 9000);
+    setTimeout(() => this.hint.classList.add('gone'), 14000);
   }
 
   toggleStats() { this.stats.classList.toggle('on'); }

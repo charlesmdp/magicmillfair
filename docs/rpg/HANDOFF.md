@@ -9,8 +9,8 @@ the plan. This file is brought up to date at every delivery.
 |---|---|
 | M0 Documents | **done** |
 | M1 `/rpg` exists, alone | **done** |
-| M2 The fight, in the page | next |
-| M3 The server's word | — |
+| M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
+| M3 The server's word | next |
 | M4 Loot and the character | — |
 | M5 The slice complete (first playable) | — |
 | M6 The owner's tools | — |
@@ -22,12 +22,21 @@ What is in the code:
 |---|---|
 | `rpg.html` | the page `/rpg`: a canvas, the loading card, one script (the door) |
 | `src/rpg/gate.js` | the door: asks `api/status`, lets in if the switch `rpg` is on, or an administrator (the key the fair keeps in this browser, `mmf.admin`), or on a development page; only then fetches the game |
-| `src/rpg/main.js` | the game: `start({ canvas, ui, admin, progress })` composes the fair's engine, world, robot, walker and camera (never the fair's entry); the frame; `window.__rpg` in development and test builds |
-| `src/rpg/ui/Shell.js`, `rpg.css` | the RPG's own HUD and styles (title, keys, way back, the figures on `P`) |
+| `src/rpg/main.js` | the game: `start({ canvas, ui, admin, progress })` composes the fair's engine, world, robot, walker and camera (never the fair's entry), loads the ground, starts the fight; the frame; `window.__rpg` in development and test builds |
+| `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `territories.js` |
+| `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `instance.js` (heroes, machines, shots, strikes, burning ground; `join / move / cast / dash / revive`, `step()`, `drain()` → events) |
+| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers) |
+| `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `rpg.css` |
 | `vite.rpg.config.js` | the RPG's own build: adds `rpg.html` and `assets/rpg-*` to `dist/`, touches nothing else |
-| `tools/rpg-test.mjs` | the test: see below |
+| `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
+| `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
 
-As it stands the robot runs about the island on `/rpg`; nothing fights yet.
+As it stands: on `/rpg` the robot is a **Pyromancer** (Ember on the left button, Fireball on the right, Flame Wave,
+Meteor and Combustion on `1 2 3`, `Shift` dashes — twice). West of the valley, in **The West Wilds**, camps of
+**Skitters** (spiders: fast, they bite) and **Watchers** (drones: they keep their distance and shoot) wake when one
+comes near; packs are drawn from a seed, never twice the same; a cleared camp fills again when left alone. Shield
+over integrity, energy, experience and levels (kept for the visit only: nothing is saved yet). Destroyed, the shell
+starts again at the edge of the territory. Everything is decided by the rules in `core/`; the page only shows.
 
 ## Rules of this work (the owner's, not to be bent)
 
@@ -41,6 +50,9 @@ As it stands the robot runs about the island on `/rpg`; nothing fights yet.
 - **The fun first**: fighting, looting and improving the robot must feel great before content is multiplied. No
   riddles, no fetch quests.
 - **Performance is a priority**, and the server has the last word on combat, loot, experience and inventories.
+- **Before pushing, test the commit, not the folder**: clone it somewhere new and run the tests there (`.gitignore`
+  ignores every folder called `data/`, `dist/`, `tools/preview/`… — a file that git does not see passes every test
+  on the machine that has it and breaks the build online).
 - Everything in the repository is in English (the game, the comments, the documents, the commits), in the plain
   style of the rest of the code. New features sit behind an owner's switch, off as delivered (`rpg`).
 - No new Durable Object class: the rooms of the RPG are the existing `Room`, behaving differently by their name.
@@ -65,11 +77,18 @@ The tests of the fair that must keep passing whatever the RPG does: `tools/smoke
 `tools/walk-test.mjs`, `npm test`, `npm run test:cf`. Those that drive a browser take minutes on a machine without a
 graphics card.
 
-`tools/rpg-test.mjs` (about six minutes) holds the RPG to its promise: the RPG's build adds its own files and
+`tools/rpg-sim-test.mjs` plays the rules on the real ground of the island, without a browser: the ground and its
+ways; camps from a seed; a pack that wakes, comes and hurts; every kind of power; refusals (cooldown, energy, the
+time of a gesture, no aim); falling, experience, levels; **the same seed and the same doings give the same fight,
+event for event**; what a step costs (sixty machines awake: about a quarter of a millisecond).
+
+`tools/rpg-test.mjs` (about eight minutes) holds the RPG to its promise: the RPG's build adds its own files and
 writes none of the fair's (every file compared, byte for byte); no file of the fair holds or names anything of the
 RPG; the fair's page fetches nothing of it; `/rpg` is served by the Node server and by Cloudflare's local runtime;
-the switch gates it; the administrator's robot stands, runs and is drawn. **Add to it at every step** — a new
-system gets its checks there (or in a test of its own beside it).
+the switch gates it; the administrator's robot stands, runs and is drawn; then the fight, with the real mouse and
+keys (a camp wakes, a machine is hit, falls, gives experience; a power costs and cools; a dash; destroyed and up
+again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the second.
+`npm run test:rpg` runs both.
 
 ## Seams (shared files the RPG touches)
 
@@ -114,18 +133,54 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - The server keeps everything in one store behind `route(req, ctx)` (`server/routes.js`); its limits are in
   `server/api.js` (`LIMITS`).
 
-## Next: M2 — the fight, in the page
+## How the fight is put together (read this before touching it)
 
-The aim: five minutes against a pack must already be fun. No server yet — but written so that the server takes it
-over in M3 without a rewrite:
+- **The rules decide, the page shows.** `Instance` (core) is told what a hero does and says what happened as plain
+  events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'zone'`, `'wind'`, `'hurt'`,
+  `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`). The page never
+  changes a number of the game: it calls `link.cast(slot, aim)` and `link.dash()`, and draws what `link.update()`
+  returns. The only thing the page owns is where its robot is (`move`) — as the architecture says.
+- **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
+  taken at once, stamped with `late` (how long since the last step: the host sets it). The page eases what it draws
+  between the last two steps (`link.alpha`). So the very same instance can sit in a room of the server.
+- **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike`, `detonate`). A new kind
+  is a branch in `Instance.cast` plus what it looks like in `Fight._heard`. A new family is an entry in
+  `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
+  is a branch in `Instance._think` / `_strike`.
+- **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
+  else along a way (A*, a few a step). Line of sight is the relief only — trees and walls do not stop a shot yet.
+  The page puts each machine's feet on the real ground when it draws it.
+- **Things used from the fair as they are** (no change to them): `world.sparks._spawn` (all the bright points),
+  `Character._reach` (the arm stretched out when casting), `PlayerController.die / onRespawn / boost / canFly`,
+  `Input.move / run` (written by the fight just before the walker reads them), `CameraRig.update` (given a point a
+  little to the right of the robot), the sounds of `audio/Effects.js` by name.
 
-1. `src/rpg/data/`: the tables (classes, powers, monsters, tuning) — plain data, no code.
-2. `src/rpg/core/`: the rules, in pure JavaScript (no three.js, no DOM: the same files will run in the server's
-   rooms): seeded random numbers, the ground the monsters walk on (read from `nav.bin`), the instance (players,
-   monsters, shots, areas; `step(dt)`; inputs in, events out).
-3. `src/rpg/play/`: the page's side: the link to an instance (in the page for now, the server's later — the same
-   interface), the hero (aim, casts, dash, shield / integrity / energy), the monsters drawn instanced, the effects
-   (pooled), the HUD (bars, the six powers).
-4. One class first (Pyromancer), two families (drone, spider), one stretch of the West Wilds.
-5. `tools/rpg-sim-test.mjs`: the rules without a browser (a scripted fight gives the same result twice; a power on
-   cooldown is refused; a monster dies at zero); `rpg-test` gains: monsters appear, a cast hits, the bars move.
+## Known limits of this first cut (none is hidden work: each is a later step)
+
+- Nothing is saved: level and experience last the visit (M4). No loot yet (M4).
+- No server: a visitor fights alone, and a page could cheat itself (M3 moves the instance into the room).
+- One class, five powers; two families; no modifiers, only a few rare machines (M5).
+- No phones: the fight has no touch controls yet (the page loads and one can walk).
+- Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M3.
+- The town is "everything east of the territory's box": there is no gate yet (M3: expeditions start at a gate).
+
+## Next: M3 — the server's word
+
+The same `Instance`, in a room of the server; two pages see the same fight; a forged cast is refused.
+
+1. Seams 3–5 of ARCHITECTURE §3: `server/protocol.js` — a room may carry a module (`mod.receive(player, message)`,
+   `mod.flush(now)`), and nothing changes for rooms without one; both hosts (`server/index.js`,
+   `cloudflare/worker.js`) attach `server/rpg/room.js` to rooms named `rpg-x-…`; the door lets those rooms be made
+   only while the switch `rpg` is on (or for an administrator). Tests: `npm test` and `npm run test:cf` unchanged
+   for the fair's rooms, plus new sections for an RPG room.
+2. `server/rpg/room.js`: holds an `Instance`; reads `nav.bin` once (Node: the file; Cloudflare: `env.ASSETS`);
+   joins a hero when a player says hello; takes `{t:'v', k:'rpg', d:{…}}` things from the page (`cast`, `dash`,
+   `revive`) — the place of a hero is the state the relay already carries —; steps on the relay's tick; sends
+   each player the events and the machines near it (small integers; only what changed).
+3. `src/rpg/play/Link.js`: a `RemoteLink` with the same face as `LocalLink` (`hero`, `monsters`, `update`, `cast`,
+   `dash`, `revive`, `alpha`, `now`), over `net/Presence.js` given the room explicitly; the page shows its own
+   casts at once and takes the server's word for what they did. `LocalLink` stays (offline, tests).
+4. Other players: `net/RemoteAvatars.js` with `Shell.tag / say`; their casts drawn from the events.
+5. Speed and reach of a hero checked by the room (a hero that moves faster than a dash allows is put back).
+6. Tests: `tools/rpg-net-test.mjs` (two scripted clients in one RPG room: same events; a cast on cooldown, without
+   energy, or from a player who is not there, is refused), on Node and on the local Workers runtime.

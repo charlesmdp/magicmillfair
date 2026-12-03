@@ -6,7 +6,9 @@
 // this folder; its browser storage keys begin with `rpg.` (the robot's colour and name are read from the fair's,
 // so that a visitor's robot is the same on both pages — read, never written).
 //
-// As it stands (step M1): the robot walks about the island. The fight comes next (docs/rpg/HANDOFF.md).
+// As it stands (step M2): the robot runs about the island, and west of the valley corrupted machines wait — the
+// fight is in ./play (what is seen and done) over ./core (the rules) and ./tables (the numbers). No server yet:
+// the rules run in this page (./play/Link.js); see docs/rpg/HANDOFF.md for what comes next.
 import { Engine } from '../core/Engine.js';
 import { Input } from '../core/Input.js';
 import { TIERS } from '../core/Quality.js';
@@ -16,8 +18,10 @@ import { PlayerController } from '../player/PlayerController.js';
 import { CameraRig } from '../player/CameraRig.js';
 import { Sparks } from '../world/effects/Sparks.js';
 import { Soundscape } from '../audio/Soundscape.js';
-import { SPAWN } from '../world/layout/layout.js';
+import { SPAWN, WORLD_DIR } from '../world/layout/layout.js';
 import { Shell } from './ui/Shell.js';
+import { readGround } from './core/ground.js';
+import { Fight } from './play/Fight.js';
 
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -39,6 +43,8 @@ export async function start({ canvas, ui, admin = false, progress = () => {} }) 
 
   const label = (p) => (p < 0.5 ? 'Raising the mountains…' : p < 0.7 ? 'Filling the ponds and the sea…' : p < 0.9 ? 'Planting the forest…' : 'Waking the machines…');
   const factoryLoading = new CharacterFactory({ blobShadow: !engine.tier.shadowDynamic }).load();
+  // the ground as the rules know it: the map of where one can go, made with the world (core/ground.js)
+  const groundLoading = fetch(`${import.meta.env.BASE_URL}assets/${WORLD_DIR}/nav.bin`).then(async (res) => (res.ok ? readGround(new Uint8Array(await res.arrayBuffer())) : null)).catch(() => null);
   await world.load((p) => progress(p * 0.94, label(p)));
   const factory = await factoryLoading;
   progress(0.97, 'Charging the shell…');
@@ -69,6 +75,11 @@ export async function start({ canvas, ui, admin = false, progress = () => {} }) 
 
   const shell = new Shell(ui, { admin });
   app.shell = shell;
+  // the fight (none without the map of the ground: one then only walks about)
+  const ground = await groundLoading;
+  const fight = ground ? new Fight({ engine, world, input, player, rig, me, audio, ui, canvas, ground, shell }) : null;
+  app.fight = fight;
+  if (!fight) console.warn('[rpg] no map of the ground (nav.bin): no fight');
   input.on('perf', () => shell.toggleStats());
   // (one click takes the pointer: the camera aims)
   canvas.addEventListener('click', () => { if (!input.isTouch && !input.locked) input.requestLock(); });
@@ -79,8 +90,10 @@ export async function start({ canvas, ui, admin = false, progress = () => {} }) 
   let slow = 0;
   engine.start((dt) => {
     input.update();
+    fight?.before(dt);
     player.update(dt, rig.heading, true);
-    rig.update(dt, player.pos, player);
+    rig.update(dt, fight ? fight.focus() : player.pos, player);
+    fight?.update(dt);
     const p = player.pos;
     me.setAmbient(player.cave ? player.cave.light(p.x, p.z) : 1); // dim in the caves
     // (a phone held upright sees wider)
