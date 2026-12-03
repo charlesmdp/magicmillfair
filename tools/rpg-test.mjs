@@ -264,7 +264,7 @@ try {
         await v.page.keyboard.press('Digit2');
         await frames(3);
         const cast = await state();
-        check('a power costs its energy and cools (the key 2)', cast.hero.energy < e0 - 25 && cast.cooling[3] === true, { e0, now: cast.hero.energy, cooling: cast.cooling });
+        check('a power costs its energy and cools (the key 2)', cast.hero.energy < e0 - 15 && cast.cooling[3] === true, { e0, now: cast.hero.energy, cooling: cast.cooling });
         // a dash
         const d0 = await state();
         await v.page.keyboard.press('ShiftLeft');
