@@ -2210,8 +2210,8 @@ and nothing else; one in four bears the name the game gives who chooses none (*V
   something is built or the ground is not plain; the paths cost less than the grass, the water much more, and every
   robot has its own likings for one stretch of ground or another: two of them do not go the same way between the
   same two places), wanders a little to either side of it, and is moved a foot at a time with the game's collisions
-  as a visitor's robot is (`layWay`, `tread`: round the trees, never through a wall, off a height nor out of the
-  world one may be in, up a kerb with a hop, a stair followed step by step; a stretch that cannot be walked as it
+  as a visitor's robot is (`layWay`, `tread`: round the trees, never through a wall, off a height, up or down a
+  waterfall nor out of the world one may be in, up a kerb with a hop, a stair followed step by step; a stretch that cannot be walked as it
   was first laid is gone along cell by cell instead). Those who run jump now and then, as visitors do; all stop on
   their way to look about; who stands turns its head. And no round is ever done twice: a visit is cut in chapters of
   five minutes, each drawn anew — a few things to do between the place where the last one ended and the place where

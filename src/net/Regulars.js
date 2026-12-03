@@ -458,6 +458,7 @@ class Nav {
     if (!ta || !tb) return false;
     const ax = this.px[a], az = this.pz[a], bx = this.px[b], bz = this.pz[b], ha = this.hgt[a], hb = this.hgt[b], P = this._P;
     if (ta !== SWIMS && tb !== SWIMS && Math.abs(hb - ha) > 0.9 * Math.hypot(bx - ax, bz - az) + 0.3) return false; // (too steep)
+    if (ta === SWIMS && tb === SWIMS && Math.abs(hb - ha) > 0.6) return false; // (two waters at two heights: a fall between them)
     // (does anything stand on the line between the two — a tree, a rock, a post, a wall?)
     let clear = true;
     for (let k = 1; k <= 3 && clear; k++) { const f = k / 4, x = ax + (bx - ax) * f, z = az + (bz - az) * f; P.x = x; P.z = z; this.col.resolve(P, 0.4, ha + (hb - ha) * f); if (Math.abs(P.x - x) + Math.abs(P.z - z) > 0.04) clear = false; }
@@ -621,10 +622,14 @@ function tread(col, data, nav, s, tx, tz, wet, P) {
   s.kerb = false;
   if (swims) {
     if (!s.swam && !wet && s.y > water - 0.35) return 3;
-    s.y = water - 1.05; s.mode = ANIM.swim;
+    // (the water of a fall: its surface is metres over who stands at its foot, and it drops under who swims at its
+    // top — nobody swims up it, nor down)
+    const level = water - 1.05;
+    if (s.swam ? Math.abs(level - s.y) > 0.6 : level - s.y > 1.0) return 2;
+    s.y = level; s.mode = ANIM.swim;
   } else {
     const rise = g - s.y;
-    if (s.swam ? rise > 1.5 : rise > 0.95 || rise < -2.4) return 2; // (out of the water where it shelves, never up a quay)
+    if (s.swam ? rise > 1.5 || rise < -2.4 : rise > 0.95 || rise < -2.4) return 2; // (out of the water where it shelves, never up a quay — nor over the lip of a fall)
     s.kerb = rise > 0.5 && !s.swam;
     s.y = g; s.mode = depth > 0.35 && g < water ? 250 : 0;
   }

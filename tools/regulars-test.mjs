@@ -310,7 +310,7 @@ try {
     if (it) {
       // the visitor sits where one of them is about to: it stands where it came to — and sits down once the seat is free
       const leg = it.leg, sat = it.peer.anim;
-      p.teleport(leg.x, leg.z, 0, leg.y); p.pos.y = leg.y;
+      p.teleport(leg.x, leg.z, 0, leg.y); p.pos.set(leg.x, leg.y, leg.z); // (on the seat itself, as who sits is — not pushed off it by what the seat is made of)
       it.leg = null; r._place(it, now());
       out.shy = !!leg.shy; out.stands = it.peer.anim === 0 && Math.hypot(it.peer.x - leg.back.x, it.peer.z - leg.back.z) < 0.05;
       back();
