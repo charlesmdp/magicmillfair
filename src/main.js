@@ -446,9 +446,12 @@ async function boot() {
     let shownMode = presence.mode;
     presence.on('status', ({ mode, count }) => { shownMode = mode; hud.setPresence(mode, count, roomInfo()); });
     // (in a crowd, comings and goings are not announced)
-    // (…nor are those of the regulars, who come thirty at a time when a room is entered)
-    presence.on('join', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} joined`); if (hud.rosterOpen) showRoster(); });
-    presence.on('leave', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} left`); if (hud.rosterOpen) showRoster(); });
+    // (…nor are those of the regulars, who are all in the room at once when it is entered: the list of who is here,
+    // if it is open, is written again once for all of them)
+    let listDue = false;
+    const listSoon = () => { if (listDue || !hud.rosterOpen) return; listDue = true; queueMicrotask(() => { listDue = false; if (hud.rosterOpen) showRoster(); }); };
+    presence.on('join', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} joined`); listSoon(); });
+    presence.on('leave', (peer) => { if (presence.mode === shownMode && presence.count <= 30 && !peer.regular) hud.note(`${peer.name} left`); listSoon(); });
     presence.connect();
     Object.assign(app, { presence, avatars, regulars });
     app.worldClock = sharedNow; // (the clock everybody shares, for the tools that look at two visitors at once)

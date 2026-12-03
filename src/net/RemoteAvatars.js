@@ -1,4 +1,7 @@
-// Draws the other visitors: one avatar and one name tag per peer of the presence layer.
+// Draws the other visitors: one avatar and one name tag per peer of the presence layer. A peer's avatar is made the
+// first time it comes near enough to be drawn — one a frame at the most: a room entered with forty visitors round the
+// door, or sixty of the fair's own robots told of at once (net/Regulars.js), does not stop the picture; a visitor
+// who stays at the other end of the valley never costs an avatar.
 import * as THREE from 'three';
 import { ANIM, EMOTE_LIST } from '../player/Character.js';
 import { PAINTS, TRAILS, unpackKit } from '../../server/items.js';
@@ -29,14 +32,15 @@ export class RemoteAvatars {
     presence.on('identity', (peer) => {
       const it = this.items.get(peer.id);
       if (!it) return;
-      it.character.setColor(peer.color);
+      it.character?.setColor(peer.color);
       this._kit(it);
       it.tag.remove();
       it.tag = this._tag(peer);
+      it.shown = true; // (a new tag is in the page: update() hides it again unless it is to be seen)
     });
     presence.on('emote', ({ id, emote }) => {
       const it = this.items.get(id);
-      if (!it) return;
+      if (!it || !it.character) return; // (not drawn: nothing to be seen of it)
       const e = EMOTE_LIST[emote];
       if (!e) return; // (an emote of a newer version of the game)
       if (!e.rank) it.character.emote(emote);
@@ -57,25 +61,31 @@ export class RemoteAvatars {
 
   _add(peer) {
     if (this.items.has(peer.id)) return;
-    const character = this.factory.create(peer.color);
+    // (`character`: null until it is first near enough to be drawn — see update)
+    const it = { peer, character: null, tag: this._tag(peer), shown: true, trail: 0 };
+    this.items.set(peer.id, it);
+    this._kit(it);
+  }
+
+  /** The avatar of a peer, made when it is first to be drawn. */
+  _make(it) {
+    const character = (it.character = this.factory.create(it.peer.color));
     character.root.visible = false;
     this.scene.add(character.root);
-    const it = { peer, character, tag: this._tag(peer), shown: false, trail: 0 };
-    this.items.set(peer.id, it);
     this._kit(it);
   }
 
   // What a visitor shows besides its hat: its paint, its trail (the "kit" of server/items.js).
   _kit(it) {
     const kit = unpackKit(it.peer.kit || 0);
-    it.character.setPaint(kit.paint < PAINTS.length ? kit.paint : 0);
+    it.character?.setPaint(kit.paint < PAINTS.length ? kit.paint : 0);
     it.trail = kit.trail < TRAILS.length ? kit.trail : 0;
   }
 
   _remove(id) {
     const it = this.items.get(id);
     if (!it) return;
-    it.character.dispose();
+    it.character?.dispose();
     it.tag.remove();
     this.items.delete(id);
   }
@@ -104,13 +114,19 @@ export class RemoteAvatars {
       for (const it of this.items.values()) if (it.peer.visible) d.push(Math.hypot(it.peer.x - cam.x, it.peer.y - cam.y, it.peer.z - cam.z));
       if (d.length > CROWD) { d.sort((a, b) => a - b); full = Math.min(NEAR, d[CROWD - 1]); }
     }
+    let made = 0;
     for (const it of this.items.values()) {
-      const { peer, character, tag } = it;
-      const root = character.root;
+      const { peer, tag } = it;
       // (`hidden`: a game says so — that visitor is in the same game as oneself but in another run of it, on other
       // columns: src/extras/mates.js. Neither the robot nor its name is drawn meanwhile)
       const dist = peer.visible && !peer.hidden ? Math.hypot(peer.x - cam.x, peer.y - cam.y, peer.z - cam.z) : Infinity;
       const near = dist < FAR;
+      if (!it.character) {
+        // its avatar is made when it first comes near enough to be drawn: one a frame, the others the frames after
+        if (near && !made++) this._make(it);
+        else { if (it.shown) { it.shown = false; tag.style.display = 'none'; } continue; }
+      }
+      const character = it.character, root = character.root;
       // out of sight (with a margin: its shadow may still be in view): known, placed, but not drawn nor animated
       const seen = near && (dist < 6 || _frustum.intersectsSphere(_sphere.set(_v.set(peer.x, peer.y + 1, peer.z), 3.2)));
       root.visible = seen;

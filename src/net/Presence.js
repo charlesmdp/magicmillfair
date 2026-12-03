@@ -176,6 +176,12 @@ export class Presence {
     this._changed();
     return true;
   }
+  /** Several of them come or go in one go (what `fn` does): the head count is told once, when they all have. */
+  together(fn) {
+    if (this._held) return fn();
+    this._held = true;
+    try { fn(); } finally { this._held = false; this._changed(); }
+  }
   /** One of them makes a gesture (told as a visitor's is: 'emote'). */
   gesture(id, emote) { if (this.peers.get(id)?.regular) this._emit('emote', { id, emote }); }
   /** What is shown of a peer has changed for this page (the administrator's view of one of them): 'identity' again. */
@@ -758,6 +764,7 @@ export class Presence {
   }
 
   _changed() {
+    if (this._held) return; // (several changes in one go: told once — see together)
     const status = `${this.mode} ${this.count}`;
     if (status === this._status) return;
     this._status = status;

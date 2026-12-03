@@ -105,6 +105,7 @@ function makeCast() {
       sway: 0.4 + r() * 1.0, // how far it wanders to either side of its way (m)
       road: 0.5 + r() * 0.55, // what a metre of path costs it, when a metre of grass costs 1: some keep to the paths, some cut across
       period: (46 + r() * 38) * 60, phase: r() * 7200, duty: 0.56 + r() * 0.24,
+      rank: hash(0x7151, i) / 4294967296, // 0…1, its own for good: a device that draws only a share of them draws those under that share
     });
   }
   return cast;
@@ -987,6 +988,20 @@ function poseOf(world, leg, t, o) {
   }
 }
 
+/**
+ * The share of them a device draws: all of them where the game is drawn in full, three in four on the Balanced
+ * quality, half on Light, two in five on a telephone — and a third at the most once the page has shed all the detail
+ * it could and still struggles (`weak`). The others are in the room all the same — counted, listed — but neither
+ * worked out nor drawn there: each robot has a rank of its own (`who.rank`), so what a telephone draws is among what
+ * a computer draws, at the same places.
+ */
+export function shareFor(engine, weak = false) {
+  const tier = engine?.tier;
+  if (!tier) return 1;
+  const share = tier.phone ? 0.4 : tier.quality === 0 ? 0.5 : tier.quality === 1 ? 0.75 : 1;
+  return weak ? Math.min(share, 0.34) : share;
+}
+
 export class Regulars {
   /**
    * @param {{ world: object, presence: import('./Presence.js').Presence, clock: () => number }} o
@@ -1004,7 +1019,9 @@ export class Regulars {
     this.jobs = []; // the chapters being worked out: [key, generator]
     this.made = this.lost = 0; // how many were worked out — and how many of them found no way to where they should end
     this.lostWays = []; // (…from where to where, for who looks into it)
-    this.here = new Map(); // id → { who, peer, visit, last, leg, bouquet }
+    this.here = new Map(); // id → { who, peer, visit, last, leg, bouquet, drawn, at }
+    this.most = null; // the share of them this page draws (0…1), when a tool says so; null: as the device can (shareFor)
+    this._weak = false; this._low = 0; // (the page has struggled, with nothing left to shed, for long enough: fewer are drawn from then on)
     this._pose = { x: 0, y: 0, z: 0, yaw: 0, anim: 0, speed: 0, flags: undefined };
     this._next = 0;
   }
@@ -1015,13 +1032,17 @@ export class Regulars {
     if (!this.on) this._dismiss();
   }
 
-  /** How many of them are in the room now. */
+  /** How many of them are in the room now — drawn by this page or not. */
   get count() { return this.here.size; }
+  /** …and how many of those this page draws (all of them, on a device that can: see shareFor). */
+  get drawn() { let n = 0; for (const it of this.here.values()) if (it.drawn) n++; return n; }
+  /** The share of them this page draws (0…1). */
+  get share() { return this.most ?? shareFor(this.world.engine, this._weak); }
   /** What the world offers them (how many of each), once it has been looked at. */
   get offers() { const p = this.places; return p ? { rest: p.rest.length, view: p.view.cells.length, swim: p.swim.cells.length, booth: p.booth.length, wheel: p.wheel.length, quad: p.quad.length, wing: p.wing.length, climb: p.climb.length, dive: p.dive.length, visit: p.visit.map((v) => v.name) } : null; }
 
   _dismiss() {
-    for (const id of [...this.here.keys()]) this.presence.disown(id);
+    this.presence.together(() => { for (const id of [...this.here.keys()]) this.presence.disown(id); });
     this.here.clear();
   }
 
@@ -1058,7 +1079,11 @@ export class Regulars {
     }
   }
 
-  /** Every frame: who of them is there is brought, who is not is let go — and a little of what is to be worked out is. */
+  /**
+   * Every frame: who of them is there is brought, who is not is let go — and a little of what is to be worked out is.
+   * Who is there is known from the clock alone: they are all in the room at once — counted, listed — as soon as it is
+   * entered, or the tab looked at again; each is drawn once its way is worked out (the nearest first), a moment later.
+   */
   update() {
     const p = this.presence;
     // only where everybody may come: a common room, on line — not a room a player made, one by address, a private village
@@ -1068,40 +1093,58 @@ export class Regulars {
     const now = performance.now(), frame = Math.min(250, now - (this._frame || now));
     this._frame = now;
     this._work(Math.max(2, Math.min(40, frame * (this.jobs.length > 4 || !this.places ? 0.22 : 0.08))));
-    if (!this.places) return;
+    // (a page that has shed all the detail it could — Engine._adapt — and has stayed there for twenty seconds draws
+    // fewer of them from then on: those it no longer draws go at the end of what they were doing)
+    const e = this.world.engine;
+    if (!this._weak && e && e.adaptive && e.tier && e.scale <= e.tier.minScale + 0.01 && e.detail <= 0.5) { if ((this._low += frame) > 20000) this._weak = true; } else this._low = 0;
     const t = this.clock() / 1000;
-    if (t < this._next) return;
+    if (t < this._next && t > this._next - 1) return;
     this._next = t + 0.25;
     // (the room was left, or the relay lost: the presence layer has let everybody go — so have we)
     for (const [id, it] of this.here) if (p.peers.get(id) !== it.peer) this.here.delete(id);
     // how many of them the room has room for: sixty in all at the most, a few fewer at times (a slow tide, the same
     // for everybody: a room that held exactly sixty at every hour of the day and of the night would not ring true)
     const room = Math.round(TARGET - EBB * (0.5 + 0.5 * Math.sin(t / 1900) * Math.cos(t / 7300))) - p.humans;
+    const share = this.share;
     let kept = 0;
-    for (const who of this.cast) {
-      const v = this._visit(who, t), it = this.here.get(who.id);
-      const stays = !!v && kept < room;
-      if (it && (!stays || it.visit !== v.visit)) { p.disown(who.id); this.here.delete(who.id); }
-      if (!stays) continue;
-      kept++;
-      const c = Math.floor(v.since / CHAPTER), chapter = this._chapter(who, v.visit, c);
-      // (the next one is asked for a little before it is needed)
-      if (v.since - c * CHAPTER > CHAPTER - 45) this._chapter(who, v.visit, c + 1);
-      if (this.here.has(who.id) || !chapter) continue;
-      const peer = { id: who.id, name: who.name, color: who.color, kit: who.kit, admin: false, regular: true, x: 0, y: 0, z: 0, yaw: 0, anim: 0, flags: chapter.flags, speed: 0, visible: true, far: false };
-      const item = { who, peer, visit: v.visit, last: -1, leg: null, bouquet: 0 };
-      this.here.set(who.id, item);
-      this._place(item, t);
-      p.adopt(peer, () => this._place(item, this.clock() / 1000));
-    }
+    // (they come and go together: the head count is told once)
+    p.together(() => {
+      for (const who of this.cast) {
+        const v = this._visit(who, t);
+        let it = this.here.get(who.id);
+        const stays = !!v && kept < room;
+        if (it && (!stays || it.visit !== v.visit)) { p.disown(who.id); this.here.delete(who.id); it = null; }
+        if (!stays) continue;
+        kept++;
+        if (!it) {
+          // in the room at once — as a visitor whose whereabouts the page has not been told yet: neither drawn nor on the maps
+          const peer = { id: who.id, name: who.name, color: who.color, kit: who.kit, admin: false, regular: true, x: 0, y: 0, z: 0, yaw: 0, anim: 0, flags: 0, speed: 0, visible: false, far: false };
+          const item = (it = { who, peer, visit: v.visit, last: -1, leg: null, bouquet: 0, drawn: false, at: -1e9 });
+          this.here.set(who.id, item);
+          p.adopt(peer, () => this._place(item, this.clock() / 1000));
+        }
+        it.drawn = share >= 1 || who.rank < share;
+        if (!it.drawn || !this.places) continue;
+        // (its chapter is asked for — and the next one a little before it is needed)
+        const c = Math.floor(v.since / CHAPTER);
+        this._chapter(who, v.visit, c);
+        if (v.since - c * CHAPTER > CHAPTER - 45) this._chapter(who, v.visit, c + 1);
+      }
+    });
   }
 
   /** Puts a regular where it is on its way at the time `t` (s) — and has it make the gestures it passed since the last frame. */
   _place(item, t) {
     const { who, peer } = item, v = this._visit(who, t);
-    if (!v) return;
-    const c = Math.floor(v.since / CHAPTER), chapter = this._chapter(who, v.visit, c);
-    if (!chapter) return; // (not worked out yet, or not to be: it stays where it is)
+    const c = v ? Math.floor(v.since / CHAPTER) : 0, chapter = v && item.drawn && this.places ? this._chapter(who, v.visit, c) : null;
+    if (!chapter) {
+      // Not worked out yet: it stays where it is for a moment — the next chapter is a little late — but does not
+      // stand there frozen: after that, as for one this page does not draw or whose way cannot be found, it is in
+      // the room without being shown (when the tab is looked at again after a while, they come back one after the
+      // other, where they are by then, instead of being thrown there).
+      if (peer.visible && (chapter === null || t - item.at > 2.5 || t < item.at)) { peer.visible = false; item.leg = null; }
+      return;
+    }
     const u = v.since - c * CHAPTER, legs = chapter.legs;
     let leg = legs[legs.length - 1];
     for (const l of legs) if (u < l.t0 + l.T) { leg = l; break; }
@@ -1117,7 +1160,8 @@ export class Regulars {
     peer.x = o.x; peer.y = o.y; peer.z = o.z; peer.yaw = o.yaw; peer.anim = o.anim; peer.speed = o.speed;
     peer.flags = (o.flags ?? leg.flags ?? chapter.flags) | (item.bouquet > t ? 32 : 0); // (32: a bouquet in hand — see given())
     if (leg.emotes) for (const [at, emote] of leg.emotes) if (at > item.last && at <= tl && emote >= 0) this.presence.gesture(peer.id, emote);
-    item.last = tl;
+    item.last = tl; item.at = t;
+    peer.visible = true;
   }
 
   /**
@@ -1164,7 +1208,7 @@ export class Regulars {
   /** Somebody waves near them: those within a few steps who stand or sit wave back, a moment later. */
   greeted(x, y, z) {
     for (const { peer } of this.here.values()) {
-      if ((peer.x - x) ** 2 + (peer.z - z) ** 2 > 49 || Math.abs(peer.y - y) > 3 || peer.anim === ANIM.swim || peer.speed > 0.5) continue;
+      if (!peer.visible || (peer.x - x) ** 2 + (peer.z - z) ** 2 > 49 || Math.abs(peer.y - y) > 3 || peer.anim === ANIM.swim || peer.speed > 0.5) continue;
       setTimeout(() => { if (this.here.has(peer.id)) this.presence.gesture(peer.id, emoteIndex('wave')); }, 500 + (peer.id % 7) * 130);
     }
   }

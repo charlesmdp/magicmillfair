@@ -1,6 +1,9 @@
 // Dev tool: the regulars — the robots the fair runs itself (src/net/Regulars.js) — in the real game. Builds the site,
 // starts the Node server, and looks, with a visitor and then the administrator beside her:
 //   · as delivered there are none; the owner's switch brings about sixty, and they stay sixty in all at the most;
+//   · they are all in the room at once — the head count is said in one go, it does not climb as each of them is worked
+//     out and shown — also when the tab is looked at again after a while; a device that draws the game light draws
+//     fewer of them: the same head count, the same ones at the same places;
 //   · each is somewhere one can be — on the ground, a deck or a seat, in the water where it is deep, in a car of the
 //     wheel, on a quad on its track, over the stage of the theatre, on or between the stones of the climb, on the stair
 //     of the tower or between its board and the pool — and nobody is thrown from one place to another; most of them
@@ -38,6 +41,8 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ` — ${detail}` : ''}`); };
 const until = async (fn, ms = 30000) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) return null; await new Promise((r) => setTimeout(r, 250)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Are they all there — in the room, their ways worked out, shown (but for one at the most whose way could not be found)? */
+const settled = (r, least = 35) => r.list.length >= least && !r.waiting && r.list.filter((p) => p.visible).length >= r.drawn - 1 && r.drawn >= 1;
 
 await build({ root: ROOT, logLevel: 'error', define: { __TEST__: 'true' } }); // (__TEST__: the game leaves window.__mmf on the page)
 const server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], {
@@ -52,7 +57,8 @@ const api = async (target, body) => { const res = await fetch(`${BASE}${target}`
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
 const logs = [];
-async function visitor(name) {
+/** A visitor in a browser of their own. `share`: how many of the regulars their page draws (1: all of them, for the test to look at each; null: as the device can — here the Light quality). */
+async function visitor(name, share = 1) {
   const context = await browser.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1 });
   await stubOutside(context);
   await context.addInitScript(() => { try { for (const k of ['mmf.run', 'mmf.follow']) if (localStorage.getItem(k) === null) localStorage.setItem(k, '0'); } catch { /* no storage */ } });
@@ -65,9 +71,13 @@ async function visitor(name) {
     await page.waitForFunction(() => document.querySelector('.card.ready') || (window.__mmf && window.__mmf.ready && document.querySelector('.splash.done')), null, { timeout: 240000 });
     if (await page.evaluate(() => !document.querySelector('.splash.done'))) { await page.fill('#mmf-name', name); await page.click('.go'); }
     await page.waitForFunction(() => window.__mmf?.ready && window.__mmf.presence?.mode === 'online' && window.__mmf.presence.id > 0, null, { timeout: 60000 });
+    if (share !== null) await page.evaluate((s) => { window.__mmf.regulars.most = s; }, share);
   };
+  /** Notes, frame after frame, how many the room is said to hold and how many of the regulars are shown: [[ms, count, shown]…], a line when either changes. */
+  v.record = () => page.evaluate(() => { const m = window.__mmf, rec = (window.__rec = []); let on = (window.__recOn = {}); const t0 = performance.now(); const tick = () => { if (window.__recOn !== on) return; let shown = 0; for (const p of m.presence.peers.values()) if (p.regular && p.visible) shown++; const last = rec[rec.length - 1]; if (!last || last[1] !== m.presence.count || last[2] !== shown) rec.push([Math.round(performance.now() - t0), m.presence.count, shown]); requestAnimationFrame(tick); }; tick(); });
+  v.recorded = () => page.evaluate(() => { window.__recOn = null; return window.__rec || []; });
   /** The regulars this page has: [{ id, name, x, y, z, anim, speed, flags, color, kit }], and the time everybody shares. */
-  v.regulars = () => page.evaluate(() => { const m = window.__mmf, r1 = (n) => Math.round(n * 100) / 100; return { at: m.worldClock(), count: m.presence.count, humans: m.presence.humans, waiting: m.regulars.jobs.length, list: [...m.presence.peers.values()].filter((p) => p.regular).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), y: r1(p.y), z: r1(p.z), anim: p.anim, speed: r1(p.speed), flags: p.flags, color: p.color, kit: p.kit, visible: p.visible })) }; });
+  v.regulars = () => page.evaluate(() => { const m = window.__mmf, r1 = (n) => Math.round(n * 100) / 100; return { at: m.worldClock(), count: m.presence.count, humans: m.presence.humans, waiting: m.regulars.jobs.length, drawn: m.regulars.drawn, list: [...m.presence.peers.values()].filter((p) => p.regular).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), y: r1(p.y), z: r1(p.z), anim: p.anim, speed: r1(p.speed), flags: p.flags, color: p.color, kit: p.kit, visible: p.visible })) }; });
   v.pill = () => page.evaluate(() => document.querySelector('.players .count')?.textContent || '');
   v.shot = (file) => page.screenshot({ path: path.join(OUT, file) });
   return v;
@@ -81,14 +91,21 @@ try {
   check('as the fair is delivered there are none: a visitor alone is on her own', before.list.length === 0 && before.count === 1 && /on your own/i.test(await ada.pill()), JSON.stringify([before.list.length, before.count, await ada.pill()]));
 
   // ---- the owner's switch: they come, about sixty, and the room holds sixty in all at the most
+  await ada.record();
   const t0 = Date.now(), set = await api('/api/release', { set: { regulars: true } });
   // (the map of the world is made first, then a chapter for each: a few seconds on a real graphics card, longer here)
-  const came = await until(async () => { const r = await ada.regulars(); return r.list.length >= 36 && !r.waiting ? r : null; }, 240000);
+  const came = await until(async () => { const r = await ada.regulars(); return settled(r, 36) ? r : null; }, 240000);
+  const rec = await ada.recorded();
   console.log(`      (they were all there ${Math.round((Date.now() - t0) / 1000)} s after the switch — this page draws ${await ada.page.evaluate(() => new Promise((res) => { const f0 = window.__mmf.frames; setTimeout(() => res(((window.__mmf.frames - f0) / 3).toFixed(1)), 3000); }))} pictures a second)`);
   const now = await ada.regulars();
   check('the owner\'s switch brings them: about sixty, visitors included — never more', !!set && !!came && now.list.length >= 36 && now.count <= 60 && now.humans === 1 && now.list.every((p) => p.visible && typeof p.name === 'string' && p.name.length > 1),
     JSON.stringify({ set: !!set, n: now.list.length, count: now.count, humans: now.humans, waiting: now.waiting }));
   check('the pill counts them as it counts everybody, and says nothing of what they are to a visitor', new RegExp(`^${now.count} visitors$`).test((await ada.pill()).replace(/^Room \d+ · /, '')), await ada.pill());
+  // (the head count: said once — not climbing one by one as each of them is worked out; they are shown one after the other)
+  const counts = rec.map((r) => r[1]), first = counts.findIndex((c) => c > 1), climbs = counts.slice(first + 1).filter((c, i) => c > counts[first + i]).length;
+  check('they are all in the room at once: the head count is said in one go — it does not climb as they are worked out, one after the other, and shown',
+    first >= 0 && Math.abs(counts[first] - now.count) <= 2 && climbs <= 2 && rec[first][2] <= 3 && rec.some((r) => r[2] > 0 && r[2] < now.list.length - 5),
+    JSON.stringify({ counts: [...new Set(counts)], at: rec[first], shown: rec.filter((_, i) => i % Math.ceil(rec.length / 8) === 0).map((r) => [r[0], r[2]]) }));
 
   // ---- where each is, frame after frame for a while: somewhere one can be, and never thrown from one place to another
   const watched = await ada.page.evaluate(() => new Promise((resolve) => {
@@ -103,7 +120,7 @@ try {
       frames++;
       const now = performance.now();
       for (const p of m.presence.peers.values()) {
-        if (!p.regular) continue;
+        if (!p.regular || !p.visible) continue;
         const was = seen.get(p.id), quad = !!(p.flags & 64);
         let ok = [p.x, p.y, p.z, p.yaw].every(Number.isFinite), what = '';
         if (ok) {
@@ -136,11 +153,11 @@ try {
         seen.set(p.id, { t: now, x: p.x, z: p.z, flags: p.flags, jump: was ? was.jump : 0, where: was ? was.where : '', moved: was ? was.moved : 0, name: p.name });
       }
       // (two of them sitting or lying at the very same spot: a bench, a towel — or a seat of the wheel)
-      if (frames % 15 === 0) { const rest = [...m.presence.peers.values()].filter((p) => p.regular && (p.anim === 5 || p.anim === 6 || p.anim === 7) && !(p.flags & 64)); for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) if (Math.hypot(rest[a].x - rest[b].x, rest[a].y - rest[b].y, rest[a].z - rest[b].z) < 0.3 && stacked.length < 8 && !stacked.includes(`${rest[a].name} and ${rest[b].name}`)) stacked.push(`${rest[a].name} and ${rest[b].name}`); }
+      if (frames % 15 === 0) { const rest = [...m.presence.peers.values()].filter((p) => p.regular && p.visible && (p.anim === 5 || p.anim === 6 || p.anim === 7) && !(p.flags & 64)); for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) if (Math.hypot(rest[a].x - rest[b].x, rest[a].y - rest[b].y, rest[a].z - rest[b].z) < 0.3 && stacked.length < 8 && !stacked.includes(`${rest[a].name} and ${rest[b].name}`)) stacked.push(`${rest[a].name} and ${rest[b].name}`); }
       if (now - t0 < 40000) requestAnimationFrame(tick);
       else {
         const where = {};
-        for (const p of m.presence.peers.values()) if (p.regular) { const d = [['arrival', -122, -60], ['valley path', -62, -10], ['plaza', 0, 4], ['boardwalk north', 22, -40], ['boardwalk south', 24, 40], ['pier', 61, 11], ['wheel', 110, 16], ['track', -50, -102], ['climb and tower', -4, 90], ['temple', -378, 37], ['secret cove', 178, 196], ['golden statue', 215, -300], ['falls', -290, 125], ['great pond', -165, 60]].map(([n, x, z]) => [n, Math.hypot(p.x - x, p.z - z)]).sort((a, b) => a[1] - b[1])[0]; const k = d[1] < 70 ? d[0] : 'elsewhere'; where[k] = (where[k] || 0) + 1; }
+        for (const p of m.presence.peers.values()) if (p.regular && p.visible) { const d = [['arrival', -122, -60], ['valley path', -62, -10], ['plaza', 0, 4], ['boardwalk north', 22, -40], ['boardwalk south', 24, 40], ['pier', 61, 11], ['wheel', 110, 16], ['track', -50, -102], ['climb and tower', -4, 90], ['temple', -378, 37], ['secret cove', 178, 196], ['golden statue', 215, -300], ['falls', -290, 125], ['great pond', -165, 60]].map(([n, x, z]) => [n, Math.hypot(p.x - x, p.z - z)]).sort((a, b) => a[1] - b[1])[0]; const k = d[1] < 70 ? d[0] : 'elsewhere'; where[k] = (where[k] || 0) + 1; }
         resolve({ frames, bad, kinds, stacked, where, jumps: [...seen.values()].filter((s) => s.jump > 6).map((s) => `${s.name}: ${s.jump.toFixed(1)} m (${s.where})`), moved: [...seen.values()].filter((s) => s.moved > 3).length, n: seen.size });
       }
     };
@@ -197,12 +214,25 @@ try {
   const count1 = (await ada.regulars()).count;
   check('a visitor is told nothing: no badge over their names, no word in "Who is here", which lists them with everybody', told.tags === 0 && !told.badges.includes('Bot') && told.ranks === 0 && told.buttons === 0 && Math.abs(told.rows - count1) <= 2 && /\d+ visitors/.test(told.title), JSON.stringify({ ...told, badges: told.badges.length, count1 }));
 
+  // ---- the tab looked at again after a quarter of an hour: who is there has changed, and every way is to be worked out anew
+  await ada.record();
+  await ada.page.evaluate(() => { const r = window.__mmf.regulars; r._clock = r.clock; r.clock = () => r._clock() + 14 * 60_000; });
+  const backAt = Date.now();
+  const back = await until(async () => { const r = await ada.regulars(); return Date.now() - backAt > 3000 && settled(r) ? r : null; }, 240000);
+  const rec2 = await ada.recorded();
+  await ada.page.evaluate(() => { const r = window.__mmf.regulars; r.clock = r._clock; });
+  await until(async () => settled(await ada.regulars()), 120000);
+  const counts2 = rec2.map((r) => r[1]), shown2 = rec2.map((r) => r[2]);
+  check('the tab looked at again after a quarter of an hour: the head count is right at once — it neither falls nor climbs back one by one — while they come back into view, one after the other, where they are by then',
+    !!back && Math.min(...counts2) >= back.count - 3 && Math.max(...counts2) <= back.count + 3 && Math.min(...shown2) < back.list.length / 2 && shown2[shown2.length - 1] >= back.drawn - 1,
+    JSON.stringify({ counts: [...new Set(counts2)], now: back && back.count, shown: rec2.filter((_, i) => i % Math.ceil(rec2.length / 8) === 0).map((r) => [r[0], r[2]]) }));
+
   // ---- the administrator, beside her: shown which they are; the room still holds sixty; the same ones at the same places
   const bob = await visitor('Bob');
   await bob.enter(`#admin=${ADMIN_KEY}`);
   await bob.page.waitForFunction(() => window.__mmf.who.admin, null, { timeout: 30000 });
-  await until(async () => { const r = await bob.regulars(); return r.list.length >= 35 && !r.waiting; }, 240000);
-  const two = await until(async () => { const [a, b] = await Promise.all([ada.regulars(), bob.regulars()]); return a.humans === 2 && b.humans === 2 && a.list.length === b.list.length && !a.waiting && !b.waiting ? [a, b] : null; }, 60000);
+  await until(async () => settled(await bob.regulars()), 240000);
+  const two = await until(async () => { const [a, b] = await Promise.all([ada.regulars(), bob.regulars()]); return a.humans === 2 && b.humans === 2 && a.list.length === b.list.length && settled(a) && settled(b) ? [a, b] : null; }, 60000);
   const [a2, b2] = two || [await ada.regulars(), await bob.regulars()];
   check('fewer of them as visitors come: two visitors, sixty in all at the most for each', !!two && a2.count <= 60 && b2.count <= 60 && a2.list.length <= 58 && a2.list.length >= 35, JSON.stringify({ ada: [a2.list.length, a2.count, a2.humans], bob: [b2.list.length, b2.count, b2.humans] }));
   // (asked of both pages one after the other: a tenth of a second apart, in which a quad goes a metre or two)
@@ -239,7 +269,7 @@ try {
   const waved = await ada.page.evaluate(async () => {
     const m = window.__mmf, heard = [];
     m.presence.on('emote', (e) => heard.push(e));
-    const still = [...m.presence.peers.values()].find((p) => p.regular && p.speed === 0 && (p.anim === 0 || p.anim === 5 || p.anim === 10) && !(p.flags & 64) && p.y < 9);
+    const still = [...m.presence.peers.values()].find((p) => p.regular && p.visible && p.speed === 0 && (p.anim === 0 || p.anim === 5 || p.anim === 10) && !(p.flags & 64) && p.y < 9);
     if (!still) return { none: true };
     m.player.teleport(still.x + 1.5, still.z + 1.5, 0, still.y);
     m.regulars.greeted(m.player.pos.x, m.player.pos.y, m.player.pos.z);
@@ -283,6 +313,21 @@ try {
   const wh = manners.wheel, same = (a, b) => a[0] === b[0] && a[1] === b[1];
   check('a seat of the wheel holds one of them at a time — and never one a visitor is in', wh.a[0] >= 0 && wh.b[0] >= 0 && wh.c[0] >= 0 && wh.moved[0] >= 0 && !same(wh.a, wh.b) && !same(wh.a, wh.c) && !same(wh.b, wh.c) && !same(wh.c, wh.moved), JSON.stringify(wh));
 
+  // ---- a device that draws the game light: fewer of them drawn — the same head count, the same ones at the same places
+  const cy = await visitor('Cy', null);
+  await cy.enter();
+  const light = await until(async () => { const r = await cy.regulars(); return settled(r) ? r : null; }, 240000);
+  const [a3, c3] = await Promise.all([ada.regulars(), cy.regulars()]);
+  const cyShown = c3.list.filter((p) => p.visible), off3 = cyShown.filter((p) => { const q = a3.list.find((o) => o.id === p.id); return !q || !q.visible || Math.hypot(p.x - q.x, p.z - q.z) - Math.abs(a3.at - c3.at) / 1000 * 16 > 2.5; }).length;
+  const shares = await cy.page.evaluate(() => { const m = window.__mmf, r = m.regulars, e = m.world.engine, tier = e.tier, at = (o) => { e.tier = { ...tier, ...o }; const s = r.share; e.tier = tier; return s; }; return { here: r.share, phone: at({ phone: true, quality: 2 }), light: at({ phone: false, quality: 0 }), balanced: at({ phone: false, quality: 1 }), full: at({ phone: false, quality: 2 }) }; });
+  const pills = [await ada.pill(), await cy.pill()];
+  check('a device that draws the game light draws fewer of them — half on the Light quality, two in five on a telephone, three in four on Balanced, all of them where the game is drawn in full —: the head count is the same for everybody, and those it draws are among the others\', at the same places',
+    !!light && shares.here === 0.5 && shares.phone === 0.4 && shares.light === 0.5 && shares.balanced === 0.75 && shares.full === 1 && Math.abs(c3.count - a3.count) <= 1 && pills[0] === pills[1]
+    && c3.drawn >= c3.list.length * 0.3 && c3.drawn <= c3.list.length * 0.7 && cyShown.length >= c3.drawn - 1 && cyShown.length <= c3.drawn && off3 <= 2,
+    JSON.stringify({ shares, counts: [a3.count, c3.count], pills, drawn: c3.drawn, of: c3.list.length, shown: cyShown.length, off: off3 }));
+  await cy.page.context().close();
+  await until(async () => (await ada.regulars()).humans === 2, 20000);
+
   // ---- pictures to look at (the administrator's view: with their badges)
   for (const [file, x, y, z, yaw, pitch] of [['pier.png', 52, 12, 11, -95, -10], ['beach.png', 20, 9, -60, -150, -12], ['plaza.png', -22, 11, 6, -86, -14], ['arrival.png', -121, 6, -78, 180, -6], ['valley.png', -100, 40, -40, -110, -28]]) {
     await bob.page.evaluate(([x, y, z, yaw, pitch]) => window.__mmf.setCam(x, y, z, yaw, pitch), [x, y, z, yaw, pitch]);
@@ -291,7 +336,8 @@ try {
   }
   // …and those who play, looked at closely: a few of them are told to like nothing but the stones, the tower, the theatre
   await bob.page.evaluate(() => { const r = window.__mmf.regulars; r.cast.forEach((c, i) => { c.likes = [{ climb: 1 }, { dive: 1 }, { wing: 1 }, { visit: 1 }][i % 4]; }); r.chapters.clear(); r.jobs.length = 0; });
-  await until(async () => { const r = await bob.regulars(); return !r.waiting; }, 240000);
+  await sleep(1500);
+  await until(async () => settled(await bob.regulars()), 240000);
   await sleep(20000);
   for (const [file, x, y, z, yaw, pitch] of [['climb.png', 3, 13, 46, 176, 6], ['tower.png', -27, 22, 135, -27, 10], ['theatre.png', 1.3, 4, 4.1, 135, -2]]) {
     await bob.page.evaluate(([x, y, z, yaw, pitch]) => window.__mmf.setCam(x, y, z, yaw, pitch), [x, y, z, yaw, pitch]);

@@ -546,6 +546,7 @@ export function attach(app) {
     for (const [id, st] of seen) {
       const it = items.get(id);
       if (!it) { forget(st); seen.delete(id); continue; }
+      if (!it.character) continue; // (never drawn yet: nothing to carry)
       if (clock - st.at > SILENT) st.toy = -1;
       st.shield = Math.max(0, st.shield - dt);
       st.kick = Math.max(0, st.kick - dt * 4);
