@@ -21,7 +21,8 @@
 // Variables (wrangler.jsonc): MAX_PLAYERS (200 per room), TICK_MS (100), ALLOWED_ORIGINS (default: same host),
 // NPC_MODEL; secrets: ANTHROPIC_API_KEY (without it the characters use the lines kept in the game), ADMIN_KEY
 // (the administrator's key; without it nobody is the administrator), SCORE_SECRET (optional: signs the notes
-// of the game runs; drawn and kept by the notebook otherwise); for tests only: STALE_MS, DEBUG, BUILD_ID, FREE_ROOMS.
+// of the game runs; drawn and kept by the notebook otherwise); for tests only: STALE_MS, DEBUG, BUILD_ID, FREE_ROOMS,
+// WEATHER_API (a stand-in for MET Norway), WEATHER_PLACE.
 //
 // The rooms tell the notebook how many they hold (when it changes, a few seconds apart at the most): the
 // notebook thus knows which rooms there are, can say something to all of them at once (what is released, a
@@ -50,6 +51,7 @@ import { adminOf, looksNamed, nameAdmin } from '../server/admins.js';
 import { mayPeek, peekAnswer, needsLink, linkFound } from '../server/peek.js';
 import { liveLogo } from '../server/shop.js';
 import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
+import { weatherConfig, placeOf } from '../server/weather.js';
 
 const BUILD = 'X-Fair-Build'; // which version of the game is online: read by the Worker from its own files, told to the notebook
 const MAX = 'X-Fair-Max', PASS = 'X-Fair-Pass'; // what the door said of a connection: how many the room may hold, and that it is the owner's
@@ -249,6 +251,8 @@ export class Room extends DurableObject {
       google: googleConfig(env),
       // the check that a visitor is a person, where the two keys of a Turnstile widget were given (server/turnstile.js)
       turnstile: turnstileConfig(env),
+      // the weather where a visitor is (server/weather.js)
+      weather: weatherConfig(env),
       // e-mails leave through Cloudflare's Email Service: with its binding (EMAIL) where the Worker has one,
       // through its REST API with three secrets otherwise (see server/mail.js)
       mail,
@@ -596,6 +600,24 @@ export default {
         if (kept) return kept;
         const res = await notebook.fetch(withGeo(request, to));
         if (key && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(caches.default.put(key, res.clone()).catch(() => {}));
+        return res;
+      }
+      if (url.pathname === '/api/weather' && reading) {
+        // the weather where the visitor is (server/weather.js). Where: what Cloudflare knows of the request — as near
+        // as a town —, unless the page names a place; rounded to a tenth of a degree here, and handed to the notebook
+        // with this one request, never with another. What the notebook answered for a place is in Cloudflare's cache
+        // for as long as MET Norway said it holds: the notebook is not even asked then. (An administrator who tries
+        // the weather before it is released is always answered by the notebook, and nothing of that is kept here.)
+        const named = url.searchParams.has('lat') || url.searchParams.has('lon');
+        const place = named ? placeOf(url.searchParams.get('lat'), url.searchParams.get('lon')) : placeOf(request.cf?.latitude, request.cf?.longitude);
+        if (place) { to.searchParams.set('lat', String(place.lat)); to.searchParams.set('lon', String(place.lon)); }
+        const cache = place && request.method === 'GET' && !request.headers.has('Authorization') && typeof caches !== 'undefined' ? caches.default : null;
+        const key = cache && new Request(`${url.origin}/api/weather?lat=${place.lat}&lon=${place.lon}`), kept = key && (await cache.match(key));
+        if (kept) return kept;
+        const asked = withGeo(request, to);
+        asked.headers.set(BUILD, await buildId(env, url.origin));
+        const res = await notebook.fetch(asked);
+        if (key && res.status === 200 && /\bpublic\b/.test(res.headers.get('Cache-Control') || '')) ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
         return res;
       }
       if (url.pathname !== '/api/npc') {

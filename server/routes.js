@@ -24,6 +24,7 @@
 //   the shop and the sponsors: /api/shop, /api/checkout, /api/stripe/webhook, /api/sponsor(s), /api/logo (see shop.js)
 //   POST /api/sponsor/peek { url }            what a sponsor's own site says of itself: a name, a line, an icon (peek.js)
 //   GET  /api/villages, POST /api/villages/visit   how many people visited each sky village, which are private (villages.js)
+//   GET  /api/weather                         the weather where a visitor is, asked of MET Norway (weather.js)
 //   POST /api/village/gate, POST /api/village/enter   who may come to a sky village; the ticket to a private one's room (villages.js)
 //   GET  /sponsors, /robots.txt, /sitemap.xml    pages for everybody, search engines included: every sponsor with a
 //                                             link to their site, and what a crawler asks for first (pages.js)
@@ -31,9 +32,11 @@
 // req: { method, path, query (URLSearchParams), body (object | null), client (address), admin (boolean: the
 //        owner's key came with the request), bearer (the key that came, for those the owner has named),
 //        geo ({ cc, city, region } when the host knows where the request comes from),
+//        place ({ lat, lon } when the host knows it that closely: read by the weather alone, rounded, kept nowhere),
 //        raw (the body as text, for the paths that need it), signature (Stripe's), site (https://the.game) }
 // ctx: { store: { get(key), put(key, value), delete(key) } (may be asynchronous), limiter (api.js),
 //        secret(): the signing secret of this deployment, flags: { npc, admin, shop, mail }, now(): ms,
+//        weather: where MET Norway is asked, and where a host that cannot tell says its visitors are (weather.js),
 //        stripe: what is configured for payments (stripe.js),
 //        mail: async ({ to, subject, text, html }) → sends an e-mail, or null where none can be sent (mail.js),
 //        later(promise): optional — what goes on once the answer is given (an e-mail leaving), where the host must be told,
@@ -65,6 +68,7 @@ import { uroomsRoute, memberOf, userRoom, userRoomsOn, isUserRoom } from './uroo
 import { salesRoute } from './sales.js';
 import { villagesRoute } from './villages.js';
 import { pagesRoute } from './pages.js';
+import { weatherRoute } from './weather.js';
 
 const out = (status, body, headers = {}) => ({ status, body, headers });
 
@@ -382,6 +386,9 @@ export async function route(req, ctx) {
   // (how many people visited each sky village: villages.js)
   const villages = await villagesRoute(req, ctx, limited);
   if (villages) return villages;
+  // (the weather where a visitor is: weather.js)
+  const weather = await weatherRoute(req, ctx, limited);
+  if (weather) return weather;
 
   return out(404, { error: 'Not found.' });
 }

@@ -60,6 +60,10 @@ export const FAQ = () => {
       { q: 'How do the scores work?', a: [
         'Each game has four lists: today, this week, this month and all time. Without an account your score goes on the list of the day, under the name you chose; with an account it counts for all four. A score much better than what our own robots manage waits until a person has looked at it.',
       ] },
+      { q: 'Does it ever rain in the valley? Is there a night?', a: [
+        'The fair keeps its own sunny afternoon — unless you ask otherwise. Where the settings (the cog) offer "The weather where you are", switching it on shows the valley under the sky of your own place, at the hour it is there: rain, snow, fog, wind, a thunderstorm, the night and its stars, sunrise, sunset. It is yours alone — everybody else keeps seeing their own sky — and what it takes is only fetched once you ask for it: nobody else\'s game is any heavier for it. Switch it off and the afternoon is back.',
+        'The game\'s server works out roughly where you are from your connection — as near as a town —, asks the forecast of MET Norway for that place and keeps nothing of it.',
+      ] },
       { q: 'The game is slow on my machine', a: [
         'Open the settings (the cog) and pick the "Light" quality — or add ?q=low to the address. The game also lowers its own detail by itself when it struggles. Closing other tabs helps more than one would think.',
       ] },

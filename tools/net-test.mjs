@@ -38,7 +38,8 @@ import { runOf, runLog } from '../src/ui/ArcadeRules.js';
 import { cleanGeo, packGeo, unpackGeo } from '../server/visitors.js';
 import { openRoom, sleepRoom, userRoom, isUserRoom, cleanRoomName } from '../server/urooms.js';
 import { Room as Relay, NAME_BURST, NAME_EVERY, EMOTE_RATE, EMOTE_BURST } from '../server/protocol.js';
-import { BODY_MAX } from '../server/api.js';
+import { BODY_MAX, Limiter, LIMITS, allowed } from '../server/api.js';
+import { weatherRoute, reduce as reduceWeather, placeOf, agentOf, WEATHER } from '../server/weather.js';
 import { turnstileConfig } from '../server/turnstile.js';
 
 // what the test servers are given: the secret that signs the notes of the runs, the administrator's key
@@ -208,6 +209,7 @@ async function startWorker(env = {}, port = 0) {
   if (env.STALE_MS) config.vars.STALE_MS = env.STALE_MS;
   if (env.NEAR) config.vars.NEAR = env.NEAR;
   for (const k of ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET', 'TURNSTILE_VERIFY']) if (env[k]) config.vars[k] = env[k]; // (the check that a visitor is a person: its own section)
+  for (const k of ['WEATHER_API', 'WEATHER_PLACE']) if (env[k]) config.vars[k] = env[k]; // (the weather where a visitor is: its own section)
   config.vars.FREE_ROOMS = env.FREE_ROOMS ?? '1'; // (the rooms by address: open on the test servers — most checks give each its own room)
   config.vars.ADDRESS_LIMITS = env.ADDRESS_LIMITS ?? '0'; // (no limit by address: here everybody comes from one — the limits have a test of their own)
   fs.writeFileSync(path.join(dir, 'wrangler.json'), JSON.stringify(config));
@@ -3952,6 +3954,236 @@ async function testTurnstile(start, dist, main) {
   }
 }
 
+// The weather where a visitor is (server/weather.js), against a stand-in for MET Norway's Locationforecast: it
+// answers any place with a forecast of its own making — light rain in the hour that runs, cloud after —, says how
+// long that holds (Expires: `life` seconds) and remembers what it was asked, and by whom. `down`: MET cannot be
+// asked — 'cut' (the connection is dropped) or 'busy' (it answers 503). The places are made up: 10° north, 20° east.
+function metForecast(lat, lon, now = Date.now(), more = {}) {
+  const t0 = Math.floor(now / 3600_000) * 3600_000, iso = (t) => new Date(t).toISOString().replace('.000Z', 'Z');
+  const hour = (i) => ({
+    time: iso(t0 + i * 3600_000),
+    data: {
+      instant: { details: { air_pressure_at_sea_level: 1012.4, air_temperature: 9.26 + i, cloud_area_fraction: 87.5, relative_humidity: 81.2, wind_from_direction: 270.4, wind_speed: 4.13, ...more } },
+      next_12_hours: { summary: { symbol_code: 'rain' }, details: {} },
+      next_1_hours: { summary: { symbol_code: i ? 'cloudy' : 'lightrain' }, details: { precipitation_amount: i ? 0 : 0.44 } },
+      next_6_hours: { summary: { symbol_code: 'rain' }, details: { precipitation_amount: 2.1 } },
+    },
+  });
+  return {
+    type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat, 12] },
+    properties: { meta: { updated_at: iso(t0), units: { air_temperature: 'celsius', wind_speed: 'm/s', precipitation_amount: 'mm' } }, timeseries: [hour(-2), hour(-1), ...Array.from({ length: 30 }, (_, i) => hour(i))] },
+  };
+}
+async function testWeather(start, dist) {
+  const json = (res) => { try { return JSON.parse(res.body.toString()); } catch { return null; } };
+  const met = { asked: [], down: '', life: 1800 };
+  const stand = http.createServer((req, res) => {
+    if (met.down === 'cut') return req.socket.destroy();
+    const u = new URL(req.url, 'http://met.test');
+    met.asked.push({ path: u.pathname, lat: u.searchParams.get('lat'), lon: u.searchParams.get('lon'), agent: req.headers['user-agent'] || '', since: req.headers['if-modified-since'] || '' });
+    if (met.down === 'busy') { res.writeHead(503); return res.end('busy'); }
+    res.writeHead(200, { 'Content-Type': 'application/json', Expires: new Date(Date.now() + met.life * 1000).toUTCString(), 'Last-Modified': new Date(Date.now() - 60_000).toUTCString() });
+    res.end(JSON.stringify(metForecast(Number(u.searchParams.get('lat')), Number(u.searchParams.get('lon')))));
+  });
+  const standPort = await freePort();
+  await new Promise((resolve) => stand.listen(standPort, '127.0.0.1', resolve));
+  const file = path.join(os.tmpdir(), `mmf-weather-${process.pid}.json`);
+  fs.rmSync(file, { force: true });
+  const server = await start({ DIST_DIR: dist, WEATHER_API: `http://127.0.0.1:${standPort}`, WEATHER_PLACE: '10,20', SCORES_FILE: file });
+  const { port } = server, key = { authorization: `Bearer ${ADMIN_KEY}` };
+  const ask = (query = '', from = '127.0.0.71', headers = {}) => request(port, `/api/weather${query}`, { from, headers });
+  const askedFor = (lat, lon) => met.asked.filter((a) => a.lat === String(lat) && a.lon === String(lon)).length;
+  try {
+    // ---- not released: as if it did not exist — but for the administrator, who tries it first
+    const shut = await ask('?lat=30&lon=40'), mine = await ask('?lat=30&lon=40', '127.0.0.71', key), status = json(await request(port, '/api/status'));
+    check('weather: while the owner\'s switch is off (as delivered) a visitor is answered 404 and MET is not asked; the administrator is answered',
+      status?.release?.weather === false && shut.status === 404 && json(shut)?.nowhere === undefined && mine.status === 200 && json(mine)?.lat === 30 && json(mine).lon === 40 && askedFor(30, 40) === 1, [status?.release?.weather, shut.status, mine.status, json(mine)?.lat, met.asked.length]);
+    const set = await request(port, '/api/release', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: JSON.stringify({ set: { weather: true } }) });
+    const kept0 = CF ? '' : (await sleep(300), fs.readFileSync(file, 'utf8')); // (what the Node server has written down so far)
+
+    // ---- the answer: reduced to the little the page needs, for a place rounded to a tenth of a degree
+    const t0 = Math.floor(Date.now() / 3600_000) * 3600, before = Date.now();
+    const first = await ask('?lat=10.04&lon=20.06'), b = json(first), h = b?.hours?.[0], sent = met.asked[met.asked.length - 1];
+    check('weather: the answer is the hour that runs and those that follow — symbol, °C, wind, cloud, rain, rounded — for the place rounded to a tenth of a degree, and nothing else of what MET says',
+      json(set)?.release?.weather === true && first.status === 200 && b.lat === 10 && b.lon === 20.1 && Array.isArray(b.hours) && b.hours.length === WEATHER.hours
+      && h.t === t0 && h.symbol === 'lightrain' && h.temp === 9.3 && h.wind === 4.1 && h.from === 270 && h.cloud === 88 && h.rain === 0.4 && b.hours[1].symbol === 'cloudy' && b.hours[1].t === t0 + 3600
+      && Object.keys(b).sort().join() === 'hours,lat,lon,until' && Object.keys(h).sort().join() === 'cloud,from,rain,symbol,t,temp,wind' && first.body.length < 1600,
+      [first.status, b && { ...b, hours: b.hours?.slice(0, 2) }, first.body.length]);
+    check('weather: MET is asked by the server — the compact forecast, the rounded place, a User-Agent that names the game and its site',
+      sent?.path === '/weatherapi/locationforecast/2.0/compact' && sent.lat === '10' && sent.lon === '20.1' && sent.agent === `AtomicOasis/1.0 http://127.0.0.1:${port}` && sent.since === ''
+      && agentOf('https://fair.example') === 'AtomicOasis/1.0 https://fair.example' && agentOf('https://fair.example/\r\nX: y') === 'AtomicOasis/1.0', sent);
+    check('weather: the answer says until when it holds (as MET said: half an hour here) and may be kept by whoever carries it',
+      b.until > before + 29 * 60_000 && b.until < Date.now() + 31 * 60_000 && /^public, max-age=1[78]\d\d$/.test(first.headers['cache-control'] || ''), [b.until - before, first.headers['cache-control']]);
+    // ---- kept: a second visitor of the same place — another address, a few streets away — costs MET nothing
+    const second = await ask('?lat=10.02&lon=20.14', '127.0.0.72');
+    check('weather: two visitors of the same place: MET was asked once', second.status === 200 && json(second).lat === 10 && json(second).lon === 20.1 && json(second).hours[0].t === t0 && askedFor(10, 20.1) === 1, [second.status, askedFor(10, 20.1)]);
+    if (CF) {
+      // (on Cloudflare the answer for a place is put in its cache: the notebook is then not even asked)
+      let hit = null;
+      for (let i = 0; i < 30 && !hit; i++) { const r = await ask('?lat=10.04&lon=20.06', '127.0.0.79'); if (r.status === 200 && /HIT/i.test(r.headers['cf-cache-status'] || '')) hit = r; else await sleep(100); }
+      const keyed = await ask('?lat=10.04&lon=20.06', '127.0.0.79', key);
+      check('weather: on Cloudflare the answer for a place comes from its cache once it has been given (the notebook is not asked); an administrator\'s request never does',
+        !!hit && json(hit).lat === 10 && json(hit).hours[0].t === t0 && keyed.status === 200 && !/HIT/i.test(keyed.headers['cf-cache-status'] || '') && askedFor(10, 20.1) === 1, [!!hit, keyed.status, keyed.headers['cf-cache-status'], askedFor(10, 20.1)]);
+    }
+    // (an answer MET lets go of at once is kept ten minutes all the same)
+    met.life = 5;
+    const shortA = await ask('?lat=11&lon=21'), shortB = await ask('?lat=11&lon=21', '127.0.0.72');
+    met.life = 1800;
+    check('weather: an answer is kept ten minutes at the least, whatever MET says', shortA.status === 200 && json(shortA).until > Date.now() + 9 * 60_000 && json(shortA).until < Date.now() + 11 * 60_000 && shortB.status === 200 && askedFor(11, 21) === 1,
+      [shortA.status, json(shortA)?.until - Date.now(), askedFor(11, 21)]);
+
+    // ---- where: the place the page names, or the one the host knows — here the one the test server was told (WEATHER_PLACE)
+    const plain = await ask(), pb = json(plain);
+    check('weather: with no place named, the answer is for where the host says the request comes from',
+      plain.status === 200 && (CF ? Number.isFinite(pb.lat) && Number.isFinite(pb.lon) && Math.abs(pb.lat * 10 - Math.round(pb.lat * 10)) < 1e-6 : pb.lat === 10 && pb.lon === 20), [plain.status, pb && typeof pb.lat]);
+    const asked0 = met.asked.length;
+    const bad = await Promise.all(['?lat=abc&lon=20', '?lat=95&lon=0', '?lat=10', '?lon=20', '?lat=1e1&lon=2', '?lat=10&lon=181', '?lat=&lon='].map((q) => ask(q, '127.0.0.73')));
+    const post = await request(port, '/api/weather?lat=10&lon=20', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', from: '127.0.0.73' });
+    check('weather: what is not a place is refused (400), another way of asking too (405) — MET is not asked', bad.every((r) => r.status === 400 && /place/.test(json(r)?.error)) && post.status === 405 && met.asked.length === asked0, [bad.map((r) => r.status), post.status]);
+
+    // ---- limits: one address makes the server ask MET about six places a minute, no more; another address is not concerned
+    const many = [];
+    for (let i = 0; i < 7; i++) many.push(await ask(`?lat=${40 + i}&lon=5`, '127.0.0.74'));
+    const other = await ask('?lat=46&lon=5', '127.0.0.75');
+    check('weather: an address may send the server to MET for six places a minute — the seventh is told to wait, and MET is not asked; another address is',
+      many.slice(0, 6).every((r) => r.status === 200) && many[6].status === 503 && /too often/.test(json(many[6])?.error) && !!many[6].headers['retry-after'] && askedFor(46, 5) === 1 && other.status === 200,
+      [many.map((r) => r.status), json(many[6]), askedFor(46, 5), other.status]);
+    if (!CF) {
+      // (how often an address asks at all: on Cloudflare what its cache answers is not counted — it costs nothing)
+      let last = null, n = 0;
+      for (; n < 70; n++) { last = await ask('?lat=10&lon=20.1', '127.0.0.76'); if (last.status !== 200) break; }
+      check('weather: an address asks sixty times a minute, then waits', n === LIMITS.weather[0][0] && last.status === 429 && last.headers['retry-after'] === '60' && askedFor(10, 20.1) === 1, [n, last.status]);
+    }
+
+    // ---- MET cannot be asked: a clear answer, and it is left alone for a while
+    met.down = 'busy';
+    const busy1 = await ask('?lat=12&lon=22', '127.0.0.77'), busy2 = await ask('?lat=12&lon=22', '127.0.0.78');
+    met.down = 'cut';
+    const cut = await ask('?lat=13&lon=23', '127.0.0.77');
+    met.down = '';
+    const still = await ask('?lat=10.04&lon=20.06', '127.0.0.77'), soon = await ask('?lat=12&lon=22', '127.0.0.77'), told = await ask('?lat=12&lon=22', '127.0.0.77', key);
+    await until(() => /\[weather\] MET answered 503/.test(server.log), 3000);
+    check('weather: when MET cannot be asked (in trouble, out of reach) the answer says so plainly (503) — the place is not asked about again for a minute; what is kept is still given',
+      busy1.status === 503 && /MET Norway could not be reached/.test(json(busy1)?.error) && !!busy1.headers['retry-after'] && busy2.status === 503 && askedFor(12, 22) === 1 && cut.status === 503 && still.status === 200 && soon.status === 503 && askedFor(12, 22) === 1,
+      [busy1.status, json(busy1), busy2.status, askedFor(12, 22), cut.status, still.status, soon.status]);
+    check('weather: an administrator is also told what went wrong ("MET answered 503"), to put it right — a visitor is not',
+      told.status === 503 && json(told)?.detail === 'MET answered 503' && json(busy1)?.detail === undefined && json(soon)?.detail === undefined, [told.status, json(told), json(busy1), json(soon)]);
+    check('weather: the log says what went wrong, never where', /\[weather\] MET answered 503/.test(server.log) && !/lat=|\b12,22\b|\b13,23\b/.test(server.log.split('\n').filter((l) => l.includes('[weather]')).join('\n')), server.log.split('\n').filter((l) => l.includes('[weather]')).slice(0, 4));
+
+    // ---- nothing of a place is written down
+    if (!CF) {
+      await sleep(400);
+      const kept = fs.readFileSync(file, 'utf8');
+      check('weather: nothing of it is written down — the store is as it was before anybody asked', kept === kept0 && !Object.keys(JSON.parse(kept)).some((k) => /weather|place/.test(k)), Object.keys(JSON.parse(kept)));
+    }
+  } finally {
+    await server.stop();
+    await new Promise((resolve) => stand.close(resolve));
+    fs.rmSync(file, { force: true });
+  }
+}
+
+// …and the same code by itself, with a clock of the test's own (hours go by in a line): how long an answer is kept,
+// what MET is asked when it has gone stale, what is given when MET cannot be asked, the day's ceiling.
+async function testWeatherLogic() {
+  const T0 = Date.UTC(2026, 5, 1, 12, 20);
+  const world = (over = {}) => {
+    const w = { now: T0, asked: [], life: 20 * 60_000, status: 200, fail: false, hold: null, extra: {} };
+    w.ctx = {
+      now: () => w.now, limiter: new Limiter(), weather: { api: 'http://met.test', place: null },
+      store: { get: async (k) => (k === 'release' ? { set: { weather: w.released !== false } } : undefined), put: async () => { w.wrote = true; }, delete: async () => { w.wrote = true; } },
+      fetch: async (url, init) => {
+        w.asked.push({ url, since: init.headers['If-Modified-Since'] || '', agent: init.headers['User-Agent'] });
+        if (w.hold) await w.hold;
+        if (w.fail) throw new Error('connect ECONNREFUSED');
+        const u = new URL(url), headers = new Headers({ Date: new Date(w.now).toUTCString(), Expires: new Date(w.now + w.life).toUTCString(), 'Last-Modified': new Date(w.now - 5 * 60_000).toUTCString() });
+        if (w.status === 304) return new Response(null, { status: 304, headers });
+        return new Response(JSON.stringify(metForecast(Number(u.searchParams.get('lat')), Number(u.searchParams.get('lon')), w.now, w.extra)), { status: w.status, headers });
+      },
+      ...over,
+    };
+    w.ask = (query = 'lat=10&lon=20', client = '10.0.0.1', more = {}) => weatherRoute({ method: 'GET', path: '/api/weather', query: new URLSearchParams(query), client, site: 'https://fair.example', ...more }, w.ctx, (name) => !allowed(w.ctx.limiter, name, client, w.now));
+    return w;
+  };
+  const quiet = console.error;
+  console.error = () => {}; // (the route says in the log when MET fails: that is checked against the servers)
+  try {
+    // what is read in MET's forecast
+    const now = T0, r = reduceWeather(metForecast(10, 20, now, { fog_area_fraction: 12.4, wind_speed_of_gust: 9.87 }), now);
+    const odd = metForecast(10, 20, now);
+    odd.properties.timeseries[2].data.next_1_hours = undefined; // (further ahead MET speaks six hours at a time)
+    odd.properties.timeseries[3].data.next_1_hours.summary.symbol_code = '<b>rain</b>';
+    odd.properties.timeseries[4].data.instant.details = { air_temperature: 'warm', wind_speed: -3, wind_from_direction: 9999, cloud_area_fraction: null };
+    odd.properties.timeseries[5] = { time: 'yesterday', data: {} };
+    const o = reduceWeather(odd, now);
+    check('weather: of MET\'s forecast the hours that are over are left out, twelve are kept; fog and gusts come with it when MET gives them',
+      r.length === 12 && r[0].t === Math.floor(now / 3600_000) * 3600 && r[0].fog === 12 && r[0].gust === 9.9 && r[11].t === r[0].t + 11 * 3600, r?.slice(0, 1));
+    check('weather: what is missing or odd in it is left out, never guessed (a symbol that is no symbol, a number that is none)',
+      o[0].symbol === 'rain' && o[0].rain === 2.1 && o[1].symbol === '' && !('temp' in o[2]) && o[2].wind === 0 && o[2].from === 360 && !('cloud' in o[2]) && o.length === 12
+      && reduceWeather(null, now) === null && reduceWeather({ properties: { timeseries: 'none' } }, now) === null && reduceWeather({ properties: { timeseries: [] } }, now) === null, o.slice(0, 3));
+    check('weather: a place is a latitude and a longitude, rounded to a tenth of a degree', JSON.stringify([placeOf('10.04', '20.06'), placeOf(-0.04, 179.96), placeOf('95', '0'), placeOf('10', ''), placeOf(' 10', '20'), placeOf('0x10', '2'), placeOf(null, null)]) === '[{"lat":10,"lon":20.1},{"lat":0,"lon":180},null,null,null,null,null]');
+
+    // how long an answer is kept; what MET is asked once it has gone stale
+    const a = world();
+    const a1 = await a.ask(); a.now += 19 * 60_000; const a2 = await a.ask('lat=10&lon=20', '10.0.0.2');
+    a.now += 2 * 60_000; a.status = 304; a.life = 45 * 60_000; const a3 = await a.ask();
+    check('weather: an answer is kept for as long as MET says; then MET is asked whether it changed (If-Modified-Since), and what it said is kept on when it has not',
+      a1.status === 200 && a1.body.until === T0 + 20 * 60_000 && a2.status === 200 && a.asked.length === 2 && a.asked[0].since === '' && a.asked[0].url === 'http://met.test/weatherapi/locationforecast/2.0/compact?lat=10&lon=20'
+      && a.asked[0].agent === 'AtomicOasis/1.0 https://fair.example' && a.asked[1].since === new Date(T0 - 5 * 60_000).toUTCString() && a3.status === 200 && a3.body.until === a.now + 45 * 60_000 && a3.body.hours[0].t === a1.body.hours[0].t && !a.wrote,
+      [a1.status, a.asked, a3.body?.until - a.now]);
+    a.now += 50 * 60_000; a.status = 200; a.life = 9 * 3600_000; const a4 = await a.ask();
+    check('weather: …and never longer than three hours, whatever MET says', a4.status === 200 && a4.body.until === a.now + WEATHER.most && a.asked.length === 3, [a4.body?.until - a.now]);
+
+    // MET cannot be asked: what it said earlier, for six hours; then nothing
+    const s = world();
+    await s.ask(); s.now += 30 * 60_000; s.fail = true;
+    const s1 = await s.ask(), n1 = s.asked.length; s.now += 30_000; const s2 = await s.ask(), n2 = s.asked.length; s.now += 61_000; const s3 = await s.ask(), n3 = s.asked.length;
+    s.now += 6 * 3600_000; const s4 = await s.ask(); s.fail = false; s.now += 61_000; const s5 = await s.ask();
+    check('weather: when MET cannot be asked, what it said earlier is given (marked as such) for six hours — MET is tried again a minute later, not before; after that the answer is 503, until MET is back',
+      s1.status === 200 && s1.body.stale === true && !s1.headers['Cache-Control'] && n1 === 2 && s2.status === 200 && n2 === 2 && s3.status === 200 && s3.body.stale === true && n3 === 3 && s4.status === 503 && s5.status === 200 && !s5.body.stale,
+      [s1.status, s1.body?.stale, n1, n2, n3, s4.status, s5.status]);
+
+    // what went wrong: for an administrator alone
+    const f = world(); f.fail = true;
+    const f1 = await f.ask(), f2 = await f.ask('lat=10&lon=20', '10.0.0.9', { admin: true }), f3 = await f.ask('lat=10&lon=20', '10.0.0.8');
+    check('weather: what went wrong is told to an administrator, never to a visitor', f1.status === 503 && f1.body.detail === undefined && f2.status === 503 && f2.body.detail === 'connect ECONNREFUSED' && f3.body.detail === undefined && f.asked.length === 1, [f1.body, f2.body, f3.body, f.asked.length]);
+
+    // asked together: one question to MET
+    const d = world();
+    let open = null; d.hold = new Promise((resolve) => { open = resolve; });
+    const both = [d.ask('lat=10&lon=20', '10.0.0.1'), d.ask('lat=10.02&lon=19.97', '10.0.0.2'), d.ask('lat=10&lon=20', '10.0.0.3')];
+    await sleep(20); open();
+    const got = await Promise.all(both);
+    check('weather: three who ask about a place together make one question to MET', got.every((g) => g.status === 200 && g.body.lat === 10 && g.body.lon === 20) && d.asked.length === 1, [got.map((g) => g.status), d.asked.length]);
+
+    // where: named, known to the host, or told to the server — or nowhere
+    const p = world();
+    const p0 = await p.ask(''), p1 = await p.ask('', '10.0.0.1', { place: { lat: '10.04', lon: '20.06' } }), p2 = await p.ask('lat=7&lon=8', '10.0.0.1', { place: { lat: '10.04', lon: '20.06' } });
+    p.ctx.weather.place = { lat: 3, lon: 4 }; const p3 = await p.ask(''), p4 = await p.ask('', '10.0.0.1', { place: { lat: '', lon: '' } });
+    check('weather: the place is the one the page names, else the one the host knows for the request, else the one the server was told — else the answer says that nobody knows (404)',
+      p0.status === 404 && p0.body.nowhere === true && p1.status === 200 && p1.body.lat === 10 && p1.body.lon === 20.1 && p2.body.lat === 7 && p3.body.lat === 3 && p4.body.lat === 3, [p0.status, p0.body, p1.body?.lat, p2.body?.lat, p3.body?.lat]);
+
+    // the owner's switch
+    const g = world(); g.released = false;
+    const g1 = await g.ask(), g2 = await g.ask('lat=10&lon=20', '10.0.0.1', { admin: true });
+    check('weather: not released, only an administrator is answered', g1.status === 404 && !g1.body.nowhere && g2.status === 200 && g.asked.length === 1, [g1.status, g2.status]);
+
+    // the day's ceiling, for everybody together
+    const c = world();
+    for (let i = 0; i < LIMITS.weatherDay[0]; i++) c.ctx.limiter.allow('weather:day', ...LIMITS.weatherDay, c.now);
+    const c1 = await c.ask('lat=1&lon=1'), none = c.asked.length;
+    c.now += 24 * 3600_000 + 1000; const c2 = await c.ask('lat=1&lon=1');
+    check('weather: everybody together sends the server to MET six thousand times a day — then MET is left alone until the day is over',
+      LIMITS.weatherDay[0] === 6000 && c1.status === 503 && /too often/.test(c1.body.error) && none === 0 && c2.status === 200 && c.asked.length === 1, [c1.status, c1.body, none, c2.status, c.asked.length]);
+
+    // no more answers in memory than it may hold: the oldest go
+    const m = world();
+    for (let i = 0; i < WEATHER.places + 5; i++) await m.ask(`lat=${(i % 180) - 89}&lon=${Math.floor(i / 180)}`, `10.1.${Math.floor(i / 250)}.${i % 250}`);
+    const book = m.ctx.weatherBook;
+    check('weather: the answers kept in memory are two thousand at the most — the oldest go first', m.asked.length === WEATHER.places + 5 && book.places.size <= WEATHER.places && book.places.size >= WEATHER.places * 0.9 && !book.places.has('-89,0') && book.asking.size === 0, [m.asked.length, book.places.size]);
+  } finally { console.error = quiet; }
+}
+
 const uncaught = [];
 const warn = console.warn;
 process.on('uncaughtException', (err) => uncaught.push(err));
@@ -3994,6 +4226,7 @@ try {
     await section('urooms', () => testUserRooms(startWorker, fx.dist));
     await section('gates', () => testGates(startWorker, fx.dist));
     await section('turnstile', () => testTurnstile(startWorker, fx.dist, server));
+    await section('weather', () => testWeather(startWorker, fx.dist));
     if (process.env.NET_TEST_LOG) fs.writeFileSync(process.env.NET_TEST_LOG, server.log);
     // (the local tool also logs its own failed attempts to reach Cloudflare when offline: not the Worker's)
     const trouble = server.log.split('\n').filter((line) => /\[wrangler:error\]|\[ERROR\]|Uncaught/.test(line));
@@ -4027,6 +4260,8 @@ try {
     await section('urooms', () => testUserRooms(startServer, fx.dist));
     await section('gates', () => testGates(startServer, fx.dist));
     await section('turnstile', () => testTurnstile(startServer, fx.dist, server));
+    await section('weather', () => testWeather(startServer, fx.dist));
+    await section('weather', () => testWeatherLogic());
     const kept = (() => { try { return JSON.parse(fs.readFileSync(path.join(fx.tmp, 'scores.json'), 'utf8')); } catch { return null; } })();
     if (!ONLY.length || ONLY.includes('api')) check('api: the Node server keeps the boards and the visits in its file', kept?.['board:sky']?.all?.length === 2 && kept['board:sky'].all[0].at > 0 && kept['board:shoot']?.day?.list?.[0]?.name === 'Dana' && Object.keys(kept).some((k) => k.startsWith('visit:')), kept);
     check('server: still running at the end, nothing on stderr', server.alive() && !/error|exception/i.test(server.log), server.log);

@@ -11,6 +11,8 @@
 // The version online is read from dist/version.json (written by the build); BUILD_ID says it instead (tests).
 // FREE_ROOMS=1: the rooms by address (?room=a-name) are open where the owner decided nothing (tests, development).
 // ADDRESS_LIMITS=0: no limit on how many connections one address may have (tests that all come from one address).
+// WEATHER_PLACE=lat,lon: where this server says its visitors are, for "The weather where you are" (it cannot tell
+// by itself; development); WEATHER_API: where MET Norway is asked (the tests' stand-in).
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -38,6 +40,7 @@ import { adminOf, looksNamed, nameAdmin } from './admins.js';
 import { geoFromHeaders } from './visitors.js';
 import { randomId, sameSecret, bearerKey } from './token.js';
 import { NPC_MODEL, cleanTalk, npcReply } from './npc.js';
+import { weatherConfig } from './weather.js';
 
 const env = (name, def, min, max) => {
   const n = Number(process.env[name]);
@@ -61,6 +64,8 @@ const MAIL = MAIL_FILE ? (m) => fs.promises.appendFile(MAIL_FILE, `${JSON.string
 // behind a proxy that says where each visitor comes from (Cloudflare's "visitor location" headers): GEO_HEADERS=1
 const GEO_HEADERS = /^(1|true|yes)$/i.test(process.env.GEO_HEADERS || '');
 const geoOf = (req) => (GEO_HEADERS ? geoFromHeaders((name) => req.headers[name]) : null);
+// (…and, with the same headers, where to within a town: read by the weather alone — weather.js)
+const placeOf = (req) => (GEO_HEADERS ? { lat: String(req.headers['cf-iplatitude'] || ''), lon: String(req.headers['cf-iplongitude'] || '') } : null);
 
 const now = () => Math.round(performance.now());
 const splitUrl = (url) => String(url || '/').split(/\?(.*)/s); // → [path, query]
@@ -204,6 +209,7 @@ const api = {
   google: googleConfig(process.env), // (signing in with Google, where its two secrets were given: google.js)
   mail: MAIL,
   turnstile: TURNSTILE,
+  weather: weatherConfig(process.env), // (the weather where a visitor is: weather.js — WEATHER_PLACE=lat,lon says where, on a server that cannot tell)
   // what is released is said to every room at once; how many are connected; which version is online (release.js, stats.js)
   build: buildId,
   push: async (message) => { const text = JSON.stringify(message); let told = 0; for (const room of rooms.values()) if (room.joined) { room.broadcast(text); told++; } return told; },
@@ -293,7 +299,7 @@ async function onApi(req, res, pathname, query) {
   const link = needsLink(pathname, req.method, body) && mayPeek(limiter, client) ? await linkFound(body) : undefined;
   const out = await route({
     method: req.method, path: pathname, query: new URLSearchParams(query), client, link,
-    body, admin: sameSecret(bearer, ADMIN_KEY), bearer, geo: geoOf(req),
+    body, admin: sameSecret(bearer, ADMIN_KEY), bearer, geo: geoOf(req), place: placeOf(req),
     raw, signature: String(req.headers['stripe-signature'] || ''), site: `${proto}://${host}`,
     cookie: String(req.headers.cookie || ''), // (read by one route only: the way back from Google — google.js)
   }, api);

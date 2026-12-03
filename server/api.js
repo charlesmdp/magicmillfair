@@ -106,6 +106,12 @@ export const LIMITS = {
   stats: [[120, 60_000], [4800, 3600_000]],
   statsNew: [[60, 60_000], [600, 3600_000], [3000, 24 * 3600_000]], // …a browser counted for the first time: a new person in the figures
   figures: [[120, 60_000], [2400, 3600_000]], // the figures read (the page /opendata asks every half minute)
+  // the weather where one is (weather.js): asked by a page every half hour or so — a school, sixty pages behind one
+  // address —; the places one address makes the server ask MET Norway about (an answer already kept costs MET nothing);
+  // and everyone together: a ceiling on what strangers can send the server to ask MET in a day
+  weather: [[60, 60_000], [600, 3600_000]],
+  weatherNew: [[6, 60_000], [30, 3600_000]],
+  weatherDay: [6000, 24 * 3600_000],
 };
 
 /**

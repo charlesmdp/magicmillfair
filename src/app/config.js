@@ -54,6 +54,11 @@ export const RELEASE = {
   // which they are (net/Regulars.js)
   regulars: false,
   under: false, // Still Humming: a cave under the oasis in two dimensions, down Service Lift No. 3 by the valley path — what one finds opens new ways — and a big screen by the lift where the others watch it live (an extra)
+  // The weather where one is: a setting each visitor may switch on for themselves — the valley under the weather and
+  // the hour of their own place (MET Norway's forecast, asked by the server: server/weather.js; the light, the rain,
+  // the snow, the night: src/weather/, fetched only by who switches it on). This switch says whether the setting is
+  // offered at all; the administrator is offered it either way, to try it first.
+  weather: false,
 };
 export const SKY_STAGES = ['hidden', 'soon', 'open'];
 /** Switches made clean: only those above, each of its kind; what is missing or wrong is as in `base`. */

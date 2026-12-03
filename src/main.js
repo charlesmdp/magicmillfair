@@ -205,7 +205,7 @@ async function boot() {
   // (running is on unless the visitor switched it off; the camera that always stays behind the character is
   // off unless they switched it on. The camera turns with the walker for everybody — it was a setting that
   // nobody left off: only the tools still switch it off, for a camera that stays where they put it)
-  const settings = { run: store.get('mmf.run') !== '0', behind: store.get('mmf.behind') === '1' };
+  const settings = { run: store.get('mmf.run') !== '0', behind: store.get('mmf.behind') === '1', weather: store.get('mmf.weather') === '1' };
   player.autoRun = settings.run;
   rig.follow = !((import.meta.env.DEV || typeof __LAB__ !== 'undefined' || typeof __TEST__ !== 'undefined') && store.get('mmf.follow') === '0');
   rig.behind = settings.behind;
@@ -1912,6 +1912,20 @@ async function boot() {
     return near(p, [ads.x, ads.z], ads.reach) ? { label: 'The games and their sponsors', run: openTrading } : null;
   });
   Object.assign(app, { sponsorsView, openTrading, openThanks, visitSponsor });
+  // ---------- the weather where one is (src/weather/): each visitor's own choice, in the settings — off until they
+  // ask, remembered by this browser (`mmf.weather`). Nothing of it is fetched before the switch first goes on: its
+  // code, its shaders, its sounds come then, and only then. The owner's switch `weather` says whether the setting
+  // is offered; the administrator is offered it either way, to try it before everybody (the server then answers
+  // their key alone: server/weather.js).
+  const weather = { released: false, loading: null };
+  const weatherChoice = () => {
+    const may = () => weather.released || who.admin;
+    hud.setWeather(may());
+    if (!(may() && settings.weather) && !weather.loading) return; // (never asked for: nothing is loaded)
+    (weather.loading ||= import('./weather/index.js').then((m) => m.attach(app)))
+      .then((w) => w.set(may() && settings.weather, { key: weather.released ? '' : who.key }))
+      .catch((err) => { weather.loading = null; console.error('[weather]', err); });
+  };
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
@@ -1932,6 +1946,7 @@ async function boot() {
     regulars?.set(regularsOn);
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
     plaqueWall(release.plaqueWall === true); // (the wall of the companions: built the first time, then shown or taken away at once)
+    weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
     // (the rooms that players make: their card in the shop and their corner of "Who is here" come and go with the switch)
     if (!before || before.userRooms !== release.userRooms) queueMicrotask(() => refreshMine(release.userRooms === true));
     // (the sky is built with the world: another stage of it is another world)
@@ -2776,6 +2791,7 @@ async function boot() {
     presence?.setAdminKey(who.key);
     presence?.setBadge(badgeOn && who.admin);
     hud.setAdmin(who.admin);
+    weatherChoice(); // (the administrator is offered the weather before it is released)
     pending = who.admin ? (await shop.all(who.key)) || {} : {};
     refreshShop();
     const said = who.admin ? `Administrator: on.${Object.values(pending).some((s) => s.draft) ? ' Sponsors await your approval: go and see their panels.' : ''}` : key ? why || 'That key was not recognised.' : 'Administrator: off.';
@@ -2812,6 +2828,7 @@ async function boot() {
       presence?.setAdminKey('');
       presence?.setBadge(false);
       hud.setAdmin(false);
+      weatherChoice();
       pending = {};
       refreshShop();
       hud.setFreeCamera(mayFly());
@@ -2889,6 +2906,7 @@ async function boot() {
       store.set(`mmf.${key}`, on ? '1' : '0');
       player.autoRun = settings.run;
       rig.behind = settings.behind;
+      if (key === 'weather') weatherChoice();
     })
     .on('color', (i) => { if (i >= FREE_COLORS && !shop.hasPass) return; color = i; me.setColor(i); store.set('mmf.color', String(color)); presence?.setIdentity(name, color); shopView.stale(); keepProfile(); })
     .on('size', (i) => { if (i && !shop.hasPass) return; size = i; store.set('mmf.size', SIZES[size]); keepProfile(); })

@@ -293,6 +293,10 @@ export class Hud {
         <div class="row"><span>Minimap</span><button class="switch" data-sw="map" aria-pressed="true" aria-label="Minimap"></button></div>
         <div class="row"><span>Performance figures</span><button class="switch" data-sw="stats" aria-pressed="false" aria-label="Performance figures"></button></div>
         <div class="row full-row" hidden><span>Full screen</span><button class="switch" data-fs aria-pressed="false" aria-label="Full screen"></button></div>
+        <div class="weather-box" style="display: none">
+          <div class="row"><span>The weather where you are <small>(and the hour it is there)</small></span><button class="switch" data-set="weather" aria-pressed="false" aria-label="The weather where you are"></button></div>
+          <p class="weather-say"><b></b>Rain, snow, fog, wind, night, sunrise: the valley as the sky is over you. The server works out roughly where you are from your connection — as near as a town — and keeps nothing of it. Weather data from MET Norway.</p>
+        </div>
         <h3>Sound</h3>
         <div class="row"><span>Sounds</span><input type="range" class="vol" data-vol="sound" min="0" max="100" step="5" aria-label="Volume of the sounds" /></div>
         <div class="row"><span>Music</span><input type="range" class="vol" data-vol="music" min="0" max="100" step="5" aria-label="Volume of the music" /></div>
@@ -924,6 +928,10 @@ export class Hud {
     b.querySelector('.what').textContent = text;
     b.querySelector('.leave').setAttribute('href', leave);
   }
+  /** "The weather where you are", in the settings: offered or not (the owner's switch, or an administrator: main.js). */
+  setWeather(offered) { this.panel.querySelector('.weather-box').style.display = offered ? '' : 'none'; }
+  /** …and, while it is on, what it found ("Light rain, 9 °C, a west wind."): said before the line that explains it. */
+  weatherSay(now) { this.panel.querySelector('.weather-say b').textContent = now ? `${now} ` : ''; }
   /** May the visitor fly the camera about? (the button disappears otherwise) */
   setFreeCamera(on) { this.cameraBtn.style.display = on ? '' : 'none'; }
 
