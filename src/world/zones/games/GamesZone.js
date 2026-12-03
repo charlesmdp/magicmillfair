@@ -293,7 +293,9 @@ export class GamesZone {
     const pt = (u, r, y) => V(T.x + Math.sin(face + u - LAND / 2) * r, y, T.z + Math.cos(face + u - LAND / 2) * r);
     const uOf = (x, z) => { const u = (Math.atan2(x - T.x, z - T.z) - face + LAND / 2) % TAU; return u < 0 ? u + TAU : u; };
     const rise = (u) => (u < LAND ? 0 : (P * (u - LAND)) / (TAU - LAND)); // the landing, then the steps up to the next one
-    this.tower = { x: T.x, z: T.z, top, r: RD };
+    // (`face`: which way its door and its landings look — towards the lawn —; `land`: how wide a landing is, round it; its
+    // stair: between which radii, how much higher a turn — for who goes up it without eyes: net/Regulars.js)
+    this.tower = { x: T.x, z: T.z, top, r: RD, face, land: LAND, pitch: P, base, stair: [R0, R1] };
 
     // --- what one walks on: each turn of the stair, then the deck (all round outside the stair, and its last landing)
     for (let k = 0; k < N; k++) {

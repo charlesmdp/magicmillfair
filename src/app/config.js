@@ -48,9 +48,10 @@ export const RELEASE = {
   dive: false, // diving under the water — where it is deep one goes under and swims in three dimensions — and a secret cave under the sea, to be found (an extra; a place, not a game)
   weapons: false, // toy weapons: a cork gun and a spark zapper anybody can draw (C) — a robot that is hit falls as after a strange mushroom, and stands again where it fell (an extra; not a game)
   bar: false, // The Velvet Gasket: a hidden cabaret of robots in a cave of its own under the southern slopes — one pays in flowers, one drinks "Alcooil", and what comes off on the stage is hardware (an extra; a place, not a game)
-  // The regulars: about thirty robots the fair runs itself in the common rooms — they walk, sit, swim, ride the wheel,
-  // race quads, try the booths —, so that nobody arrives in an empty valley; fewer as visitors come; never in a room a
-  // player made nor in a private village; the administrator is shown which they are (net/Regulars.js)
+  // The regulars: about sixty robots the fair runs itself in the common rooms — they walk, sit, swim, ride the wheel,
+  // race quads, try the booths, climb, dive, see the sights, each its own way —, so that nobody arrives in an empty
+  // valley; fewer as visitors come; never in a room a player made nor in a private village; the administrator is shown
+  // which they are (net/Regulars.js)
   regulars: false,
   under: false, // Still Humming: a cave under the oasis in two dimensions, down Service Lift No. 3 by the valley path — what one finds opens new ways — and a big screen by the lift where the others watch it live (an extra)
 };

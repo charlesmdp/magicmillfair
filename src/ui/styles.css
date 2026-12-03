@@ -525,6 +525,9 @@ button.pill.relics:hover { border-color: rgba(242, 193, 78, 0.7); }
 .roster .see-as:hover { background: rgba(242, 193, 78, 0.22); border-color: rgba(242, 193, 78, 0.7); }
 .roster .see-as.wear { margin-top: -6px; }
 .roster .see-as.wear.on { background: rgba(207, 42, 42, 0.32); border-color: rgba(255, 107, 94, 0.8); }
+/* (the administrator's: the fair's own robots listed, drawn on the maps — or not) */
+.roster .see-as.bots-list, .roster .see-as.bots-map { margin-top: -6px; }
+.roster .see-as.bots-list.on, .roster .see-as.bots-map.on { background: rgba(127, 196, 238, 0.24); border-color: rgba(127, 196, 238, 0.8); }
 .pill.as-visitor { pointer-events: auto; gap: 7px; background: rgba(242, 193, 78, 0.92); color: #2a1d05 !important; border-color: transparent; font-size: 12.5px; font-weight: 700; }
 .pill.as-visitor[hidden] { display: none; }
 .pill.as-visitor svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

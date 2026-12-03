@@ -273,7 +273,7 @@ export class Hud {
         <div class="sheet"><h2></h2><p class="lead"></p><div class="list"></div><button class="close" type="button">Stay here</button></div>
       </div>
       <div class="roster" role="dialog" aria-label="Visitors">
-        <div class="sheet"><h2>Who is here</h2><p class="lead"></p><button class="see-as" type="button" hidden>See the game as a visitor does</button><button class="see-as wear" type="button" hidden></button><div class="body"><div class="rooms"></div><div class="list"></div><div class="admins"></div><div class="bans"></div><div class="visitors"></div></div><button class="close" type="button">Close</button></div>
+        <div class="sheet"><h2>Who is here</h2><p class="lead"></p><button class="see-as" type="button" hidden>See the game as a visitor does</button><button class="see-as wear" type="button" hidden></button><button class="see-as bots-list" type="button" hidden></button><button class="see-as bots-map" type="button" hidden></button><div class="body"><div class="rooms"></div><div class="list"></div><div class="admins"></div><div class="bans"></div><div class="visitors"></div></div><button class="close" type="button">Close</button></div>
       </div>
       <div class="flash" aria-hidden="true"></div>
       <div class="banner" role="alert"></div>
@@ -477,6 +477,9 @@ export class Hud {
     this.rosterEl.querySelector('.close').onclick = () => this.closeRoster();
     this.rosterEl.querySelector('.see-as').onclick = () => { this.closeRoster(); this.emit('visitorview', true); };
     this.rosterEl.querySelector('.wear').onclick = () => this.emit('badge');
+    // (the administrator's alone: the robots the fair runs itself — net/Regulars.js — listed here or not, drawn on the maps or not)
+    this.rosterEl.querySelector('.bots-list').onclick = () => this.emit('bots', 'list');
+    this.rosterEl.querySelector('.bots-map').onclick = () => this.emit('bots', 'map');
     h.querySelector('.as-visitor').onclick = (e) => { e.currentTarget.blur(); this.emit('visitorview', false); };
     // what is said while the page is in the background is still received: the title of the tab counts it, and
     // a line in the log marks where one had stopped reading
@@ -936,7 +939,7 @@ export class Hud {
    * `room` ({ name, label }: the one one is in) and `rooms` ([{ name, label, players, quiet }]: the common rooms)
    * list the rooms above the visitors: 'room' (a name) asks to change to it, 'roomlink' (a name) for a link to it.
    */
-  showRoster({ people, mode, admin = false, owner = false, details = null, bans = null, admins = null, visitors = null, now = 0, rooms = null, room = null, badge = false, own = null }) {
+  showRoster({ people, mode, admin = false, owner = false, details = null, bans = null, admins = null, visitors = null, now = 0, rooms = null, room = null, badge = false, own = null, bots = null }) {
     const box = this.rosterEl, list = box.querySelector('.list'), bansEl = box.querySelector('.bans'), adminsEl = box.querySelector('.admins'), visitorsEl = box.querySelector('.visitors');
     if (!this.rosterOpen) { this.panel.classList.remove('on'); this.emotes.classList.remove('on'); this.toggleBigMap(false); this._lowGoes(); this.input.exitLock(); }
     box.querySelector('h2').textContent = people.length > 1 ? `Who is here — ${people.length} visitors` : 'Who is here';
@@ -946,6 +949,15 @@ export class Hud {
     wear.hidden = !admin;
     wear.textContent = badge ? 'Take my ADMIN badge off' : 'Wear the ADMIN badge (everybody around sees it)';
     wear.classList.toggle('on', badge);
+    // (`bots`: { n: how many robots of the fair's own are in the room, list, map: are they listed here, drawn on the
+    // maps } — for the administrator, while there are any: two buttons to see the visitors alone)
+    const botsList = box.querySelector('.bots-list'), botsMap = box.querySelector('.bots-map');
+    botsList.hidden = botsMap.hidden = !(admin && bots && bots.n > 0);
+    if (bots) {
+      botsList.textContent = bots.list ? `Hide the ${bots.n} bots from this list` : `Show the ${bots.n} bots in this list`;
+      botsMap.textContent = bots.map ? 'Hide the bots from the maps' : 'Show the bots on the maps';
+      botsList.classList.toggle('on', !bots.list); botsMap.classList.toggle('on', !bots.map);
+    }
     box.querySelector('.lead').textContent = mode === 'online' ? (admin ? `You are ${owner ? 'the owner' : 'an administrator'}: you also see where each visitor connects from, can put them out, and can name other administrators.` : 'Everyone in this room.')
       : mode === 'local' ? 'No server here: nobody else can be seen.' : 'Offline: nobody else can be seen.';
     list.textContent = '';

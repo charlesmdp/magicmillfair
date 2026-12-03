@@ -254,6 +254,8 @@ async function boot() {
   // empty valley — the owner's switch `regulars`. The administrator is shown which they are; nobody else is.
   let regulars = null, regularsOn = false;
   const seesRegulars = () => who.admin;
+  // (…and may choose not to see them in "Who is here", or on the maps — to look at the visitors alone: kept by this browser)
+  const botsShown = { list: store.get('mmf.bots.list') !== '0', map: store.get('mmf.bots.map') !== '0' };
   let liveScore = () => {}; // (set once the boards exist)
   // (the room one was in before the page loaded itself again — a refresh, a new version —: gone back to, as
   // long as the address still asks for the same thing)
@@ -481,11 +483,12 @@ async function boot() {
     const people = [{ id: presence?.id || 0, name, color, me: true, where: zoneOf(p.x, p.z) }];
     if (presence) {
       for (const o of [...presence.peers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+        if (o.regular && seesRegulars() && !botsShown.list) continue; // (the administrator asked not to see them here)
         const known = o.visible || o.far, d = known ? Math.hypot(o.x - p.x, o.z - p.z) : 0;
         people.push({ id: o.id, name: o.name, color: o.color, bot: !!o.regular && seesRegulars(), where: known ? `${d < 1000 ? `${Math.round(d)} m away` : 'far away'}${zoneOf(o.x, o.z) ? ` · ${zoneOf(o.x, o.z)}` : ''}` : '' });
       }
     }
-    hud.showRoster({ people, mode: presence?.mode || 'offline', admin: who.admin && presence?.admin, owner: who.owner, details: roster.details, bans: roster.bans, admins: roster.admins, visitors: roster.visitors, now: roster.now, rooms: roster.rooms, room: roomInfo(), badge: badgeOn,
+    hud.showRoster({ people, bots: seesRegulars() ? { n: regulars?.count || 0, ...botsShown } : null, mode: presence?.mode || 'offline', admin: who.admin && presence?.admin, owner: who.owner, details: roster.details, bans: roster.bans, admins: roster.admins, visitors: roster.visitors, now: roster.now, rooms: roster.rooms, room: roomInfo(), badge: badgeOn,
       // (a room of one's own — only while such rooms are switched on: the one this visitor pays for, and whether the room they are in is one)
       own: mine.on ? { room: mine.room, life: mine.life, here: presence?.inOwn ? { host: presence.host } : null } : null });
   };
@@ -2845,6 +2848,13 @@ async function boot() {
     .on('show', (kind) => (kind === 'room' ? roomPitch() : kind === 'sponsor' ? sponsorShow() : kind === 'pass' ? pitch('pass', true, (passPreview = (passPreview + 1) % PASS_LINES.length)) : kind === 'account' ? pitch('account', true, (accountPreview = (accountPreview + 1) % ACCOUNT_LINES.length)) : pitch(kind, true))) // (the Game Pass, an account: each click, the next of its six cards; a place for a sponsor: the next of the five kinds)
     .on('putout', (id) => { if (presence?.host) { presence.kick(id); hud.note('Put out: they cannot come back for an hour.', 4500); } })
     .on('room', (to) => changeRoom(to))
+    .on('bots', (what) => {
+      // the administrator's choice: the fair's own robots in the list of who is here, on the maps — or the visitors alone
+      if (what !== 'list' && what !== 'map') return;
+      botsShown[what] = !botsShown[what];
+      store.set(`mmf.bots.${what}`, botsShown[what] ? '1' : '0');
+      showRoster();
+    })
     .on('badge', () => {
       // the administrator's badge: worn or not, as they choose — kept by this browser, shown by the relay only
       // while their key is recognised
@@ -3144,7 +3154,8 @@ async function boot() {
     }
     if (mode === 'walk' || mode === 'free') {
       const p = mode === 'walk' ? player.pos : camera.position;
-      const heading = mode === 'walk' ? rig.yaw : free.yaw, others = avatars ? avatars.everyone : [];
+      // (the maps: everybody — but the fair's own robots, when the administrator asked not to see them there)
+      const heading = mode === 'walk' ? rig.yaw : free.yaw, all = avatars ? avatars.everyone : [], others = seesRegulars() && !botsShown.map ? all.filter((o) => !o.regular) : all;
       if (hud.bigMapOpen) hud.drawBigMap(p.x, p.z, heading, others);
       else if (app.frames % 3 === 0) hud.drawMap(p.x, p.z, heading, others);
     }

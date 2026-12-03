@@ -2192,40 +2192,61 @@ village alone: it has no boards of its own, and whoever leaves the village leave
 ### The regulars: robots the fair runs itself
 
 A valley with nobody in it does not make one want to stay. The switch **The regulars** (`regulars`, off as the fair
-is delivered: the page `/admin`, *Releases*) puts about thirty robots of the fair's own in the common rooms
-(`src/net/Regulars.js`). They walk the paths, the boardwalk and the pier, sit on the benches, lie on the towels of
-the beach, swim off the shore, ride the big wheel, race quads round the fields — two or three laps, never fast — and
-try the booths of the pier; each goes round four to six such things, drawn as it likes them, and those near where
-visitors are (the arrival, the valley path, the plaza, the boardwalk, the pier) far more often than a bench up in the
-hills. One in ten of those who may come (44: about two in three are there at a time, each for half an hour to an
-hour, then away) wears something that is paid for — a hat, a rare paint, a size or a colour of the Game Pass —, the
-others a free colour and nothing else; a third bear the name the game gives who chooses none (*Visitor 47*).
+is delivered: the page `/admin`, *Releases*) puts about sixty robots of the fair's own in the common rooms
+(`src/net/Regulars.js`). They walk and run about the valley, sit on the benches, lie on the towels of the beach,
+swim, ride the big wheel, race quads round the fields — a lap or two, never fast —, try the booths of the pier, hop
+up the stones of *Mostly Up* as far as they get (never far) and fall, climb the tower and dive from its lower boards
+into the splash pool, fly in the little theatre, and go and see what there is to see: the temple, the secret cove,
+the golden statue, the falls, the high clearing, the camp, the old tree, the boards by the arrival… One in ten of
+those who may come (88: about two in three are there at a time, each for half an hour to an hour, then away) wears
+something that is paid for — a hat, a rare paint, a size or a colour of the Game Pass —, the others a free colour
+and nothing else; one in four bears the name the game gives who chooses none (*Visitor 47*).
 
+- **So that they are not told from visitors by the way they go.** The first ones followed the middle of the same
+  paths, round and round the same few places, and visitors could tell. Now each finds its own way over a map of
+  where one can walk and swim in the whole world (`Nav`: a grid of 2.5 m made once from the game's own collisions and
+  heights — two neighbouring cells are tied only if a robot gets from one to the other, tried by walking it wherever
+  something is built or the ground is not plain; the paths cost less than the grass, the water much more, and every
+  robot has its own likings for one stretch of ground or another: two of them do not go the same way between the
+  same two places), wanders a little to either side of it, and is moved a foot at a time with the game's collisions
+  as a visitor's robot is (`layWay`, `tread`: round the trees, never through a wall, off a height nor out of the
+  world one may be in, up a kerb with a hop, a stair followed step by step; a stretch that cannot be walked as it
+  was first laid is gone along cell by cell instead). Those who run jump now and then, as visitors do; all stop on
+  their way to look about; who stands turns its head. And no round is ever done twice: a visit is cut in chapters of
+  five minutes, each drawn anew — a few things to do between the place where the last one ended and the place where
+  the next begins (`planChapter`). They do not arrive on one spot either.
+- **Their manners.** A seat a visitor is on is left to the visitor: the regular who meant to sit there stands by it,
+  looks elsewhere, and sits down once it is free. In the big wheel each takes a seat nobody is in — the first car
+  that comes by with one free, never a seat of a visitor's, never two of them in one seat (`_board`).
 - **What they are for the page.** Peers like the others: `Presence.adopt()` hands each to whatever draws or lists the
   visitors (the robots and their names, the maps, *Who is here*, the count of the pill), and asks `Regulars` where it
   is every frame instead of asking the relay. They take the seats they sit on — each seat has its regular, so no two
-  of them are ever on the same one —, keep to their side of a path, and stand side by side at a counter; a wave near
-  one that stands or sits is waved back, a bouquet held out to one is taken.
+  of them are ever on the same one —, and stand side by side at a counter; a wave near one that stands or sits is
+  waved back, a bouquet held out to one is taken.
 - **What they are not.** Nothing of them reaches the server: no connection, no message, no score — they are on no
   board —, no line in the chat, and none of the fair's figures counts them (the visits, the clicks of the sponsors,
   the page of the game in figures, the head count of the rooms the server gives: all the server's). What a sponsor
   is told of who saw their place is therefore of visitors only.
-- **The same for everybody.** Who each is, when it comes and goes, where it walks and what it does there are drawn
+- **The same for everybody.** Who each is, when it comes and goes, where it goes and what it does there are drawn
   from numbers that depend on a seed, the robot and the time alone — the clock everybody shares (`sharedNow`) —: two
-  visitors side by side see the same regular sit on the same bench. Their ways are found on the world as it stands
-  (its paths tied where they meet, laid on the ground with the game's own collisions: `Ways`, `layWay`).
+  visitors side by side see the same regular sit on the same bench.
 - **Where, and how many.** In the common rooms only — never in a room a player made, a room by address or a private
-  sky village: those are for who was invited —, and fewer as visitors come: a room is kept at thirty in all at the
-  most (`TARGET`; between twenty-two and thirty as the hours go — a room that held exactly thirty day and night would
-  not ring true), so thirty visitors have the valley to themselves.
+  sky village: those are for who was invited —, and fewer as visitors come: a room is kept at sixty in all at the
+  most (`TARGET`; between forty-eight and sixty as the hours go — a room that held exactly sixty day and night would
+  not ring true), so sixty visitors have the valley to themselves. Those near where visitors are (the arrival, the
+  valley path, the plaza, the boardwalk, the pier) are chosen far more often than a bench up in the hills.
 - **Who is told.** The administrator: a **BOT** badge over their names, *bot* in *Who is here*, how many in the pill
-  ("30 visitors · 28 bots"); *See the game as a visitor does* takes it all away. A visitor is told nothing in the
-  game; the questions people ask (`/faq`, *Who are the other robots?*) say, in a sentence, that some are the fair's
-  own — the game does not say of a robot that it is a person when it is not. Whoever reads the code of the page, or
-  watches its connection, can tell.
+  ("60 visitors · 58 bots") — and two buttons in *Who is here* not to see them in that list, nor on the maps, when
+  it is the visitors one wants to look at (kept by the browser); *See the game as a visitor does* takes it all away.
+  A visitor is told nothing in the game; the questions people ask (`/faq`, *Who are the other robots?*) say, in a
+  sentence, that some are the fair's own — the game does not say of a robot that it is a person when it is not.
+  Whoever reads the code of the page, or watches its connection, can tell.
 - **What it costs.** Nothing on the server. In the page: a robot drawn like any visitor (the nearest fourteen in
-  full, the others light, none beyond 240 m — `RemoteAvatars`), a few numbers a frame for each, and their ways worked
-  out once each, a couple a frame, when they first come.
+  full, the others light, none beyond 240 m — `RemoteAvatars`) and a few numbers a frame for each. The map of the
+  world (some 70,000 cells, 27,000 of them within reach) is made once, when they first come — a little under a second
+  of work in all on a laptop, spread over the frames — and their chapters a little before they are needed (some
+  twenty milliseconds each): both a few milliseconds a frame — a third of the page's time while they are still to
+  come, a tenth after —, so they are all there a few seconds after one enters the world.
 
 `node tools/regulars-test.mjs` checks all of it in the real game (see *Tools*).
 
@@ -2287,7 +2308,7 @@ others a free colour and nothing else; a third bear the name the game gives who 
 | `node tools/sales-test.mjs` | the list of the sales and their refunds, without a browser, against a stand-in for Stripe (`tools/lib/stripe.mjs`): 88 checks — a line for each thing paid (said twice: one line), the search (an address only Stripe knows is asked of Stripe, and kept nowhere), fifty lines at a time, one record a sale; what Stripe remembers of the past, read a page at a time, pressed twice, cut in the middle; a full refund of each kind of thing and what it takes back (a hat of a browser, of an account — worn —, paid twice, kept; the Game Pass, kept or not; a room by the month and for good; a place by the month, for good, a plaque, a bid; a place sold again since); a part, another part, the rest; more than what is left; a payment that has an invoice; what Stripe refuses (too old, no balance, a dispute, out of reach, silent at the very moment) and that nothing changes then; the same click twice at once, said again later, two pages at once, Stripe's own word come first; a visitor and a named administrator refused everywhere; a refund made in Stripe, a dispute opened, lost, won; test payments left out once the shop sells for real; Stripe's newer invoices; the backdrop and a village bought for good, said so on their lines, and given back; a sky village bought private (its gate shut at once, its holder alone going in) or open, its buyer told once — Stripe's word, then the return — at the address given to Stripe, and nothing when that kind is switched off |
 | `npm run test:shop` | the shop in the real game, on the Node server with test keys and a stand-in for Stripe: a hat bought and worn, the panel of a game sponsored, filled in (with a logo) and approved by the administrator, the stand of the gondolas (one held by the month since before, one bought for good — $199, once, no subscription —; the administrator offered to pay as well as to fill one in), a beach hut (offered on the sand by the hut, for good, its panel on the roof, its card in the Trading Post), a plaque for a companion (bought at a bare plate, engraved with a picture, approved), an account made and signed in to on its card, the payment form inside the game (and Stripe's page when it cannot be shown); and a newcomer: the padlocks of the welcome card and the free day of the jetpack, the Game Pass bought as a subscription, what it lends (black, the largest size, a hat that was never bought), stopped (its card says until when), its end and the end of the free day; the cards of the Game Pass and of an account, come by themselves at their times; the window of the Trading Post; and a room of one's own: its card and its payment, for good, its settings from a form, its password asked for at the door, a score on its board and on the world's, a visitor put out, one held by the month since before asleep when it ends and woken for good; the five sponsors of a big attraction; the card that sells each place before its form (the panel of a game at its board and from the Trading Post, a gondola, a beach hut); the light jetpack out of breath, whose offer of the Jetpack opens its payment at once (43 checks) |
 | `node tools/village-test.mjs` | the private sky villages in the real game, on the Node server with a stand-in for Stripe and the sky open: buying a village asks who may come (*Anyone*, *Password only*: the password typed twice, a typo caught; the payment page told only that it is private); back from it, the village is private — its sign locked, its buyer told once by e-mail and in the chat, the password in no store, no address, nothing the page keeps —; its holder goes in without one; a visitor carried onto it in the room of the fair sees nobody and is put back in the valley; the window of the villages shows its lock, *Go there* asks the password (a wrong one refused), the right one opens it and both see each other inside; back through its ring, the room of the fair again; his pass lets him in again without the password, and sent *To the common rooms* by the administrator he is back in the valley, once — not through its gate again and again; its holder opens it to anybody from *Set up your village* (9 checks; pictures in `tools/preview/village/`) |
-| `node tools/regulars-test.mjs` | the regulars — the robots the fair runs itself — in the real game, on the Node server, with a visitor and then the administrator beside her: none as delivered; the owner's switch brings about thirty at once, thirty in all whoever comes; each is somewhere one can be (the ground, a deck, a seat, deep water, a car of the wheel, a quad on its track) and nobody is thrown from one place to another; most move, and between them they walk, rest, swim, ride and play; one in ten of the cast wears something paid for; a visitor is told nothing, the administrator is (badge, *Who is here*, the pill); two visitors see the same ones at the same places; the server's room holds the two visitors alone; no two of them on the same seat; a wave is waved back; none in a room by address; the switch off, gone at once (20 checks) |
+| `node tools/regulars-test.mjs` | the regulars — the robots the fair runs itself — in the real game, on the Node server, with a visitor and then the administrator beside her: none as delivered; the owner's switch brings about sixty, sixty in all at the most whoever comes; each is somewhere one can be (the ground, a deck, a seat, deep water, a car of the wheel, a quad on its track, the stage of the theatre, the stones of the climb, the tower and its pool) and nobody is thrown from one place to another; most move; no two on the same seat; the world offers them everything they are said to do and see (the temple, the secret cove, the golden statue…) and between them they do it; two of them do not go the same way between the same two places; a chapter is not the last one again, and ends where the next begins; one in ten of the cast wears something paid for; a visitor is told nothing, the administrator is (badge, *Who is here*, the pill) and may hide them from the list and the maps; two visitors see the same ones at the same places; the server's room holds the two visitors alone; a wave is waved back; a seat a visitor is on is left to the visitor, and taken once it is free; one of them to a seat of the wheel, never a visitor's; told to, they climb, dive and fly; none in a room by address; the switch off, gone at once (28 checks) |
 | `node tools/sponsors-page-test.mjs` | the public page of the sponsors in a real browser (the Node server alone: no build, no 3D): what each sponsor has put in, the most generous first; a link opened from the page counted on its place — left button, middle button, keyboard —, once in ten minutes for the same visitor, and still a direct link; the page's own script let through by its hash and one slipped in stopped; a phone; the preview with imaginary sponsors counts nothing. Pictures in `tools/preview/sponsors-page*.png` |
 | `node tools/crowd-test.mjs` | the preview of a fair gone viral (`?crowd=100`) in the real game, on the Node server with a stand-in for Stripe: a visitor whose address asks for it sees the fair as it is and is told the preview is the administrator's; the administrator sees a hundred imaginary sponsors on every place (24 gondolas, 26 huts, 49 villages, the wall of thanks on four faces), the banner and its way out; nothing can be bought, filled in, approved or counted meanwhile, and no payment page is asked of Stripe; a sponsor's site opens no tab; the windows and the lists are full, their logos drawn in the browser; the shop asked again keeps them and nothing reaches the server; the same address without `?crowd` is the fair as it is; `/sponsors?preview=100` shows the same hundred, says it is a preview, is `noindex`, links nowhere real and fits a phone. Pictures in `tools/preview/crowd-*.png` |
 | `npm run test:smoke` | drives the real site: welcome screen, walking, free camera, settings, large map (and its stars), who comes back going straight in, the two cards that make an offer, the emotes and the pictures of their animals, the story of the opening told once (`-- --mobile` for the touch layout) |
