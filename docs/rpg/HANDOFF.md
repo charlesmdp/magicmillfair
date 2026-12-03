@@ -11,7 +11,7 @@ the plan. This file is brought up to date at every delivery.
 | M1 `/rpg` exists, alone | **done** |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
-| M4 The slice complete (first playable) | **under way** — done: the three classes. Left: two more families, ranks and modifiers, the first Guardian (boss), the build screen |
+| M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families and a Guardian, a territory, loot, a hero that is kept. Left of M4: modifiers and Elite ranks, a fourth family, the build screen, the Lost Stair |
 | M5 The server's word | — |
 | M6 The owner's tools | — |
 | M7, M8 | — |
@@ -39,6 +39,13 @@ slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shif
 **Skitters** (spiders: fast, they bite) and **Watchers** (drones: they keep their distance and shoot) wake when one
 comes near; packs are drawn from a seed, never twice the same; a cleared camp fills again when left alone. Shield
 over integrity, energy, experience and levels. Destroyed, the shell starts again at the edge of the territory.
+
+**Crushers** (golems: slow and heavy — their slam is drawn on the ground before it lands: leave the ring) walk
+with the packs. The camp furthest from the way in is held by **The Warden**, the Guardian of the territory: it
+throws a volley at who keeps away, slams who comes near, calls machines to it at two thirds and one third of its
+health, and rages at the end; its health is shown across the top of the picture. Fallen, it yields the **Ember
+Core** — once — with a Legendary component; the cores are kept with the hero (they will open the way to the heart
+of the machine).
 
 Fallen machines sometimes leave a **component** (a rare machine always does): a gem under a shaft of light the
 colour of its rarity — Common, Tuned, Rare, Legendary, Mythic. Walking over it picks it up. A component is a base
@@ -159,7 +166,8 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
   branch in `Instance._do` plus what it looks like in `Fight._heard` and an icon in `Bars.js` (`KIND`). A new class
   is an entry in `CLASSES` (its five powers, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
-  is a branch in `Instance._think` / `_strike`.
+  is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
+  and an `enrage`).
 - **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
   else along a way (A*, a few a step). Line of sight is the relief only — trees and walls do not stop a shot yet.
   The page puts each machine's feet on the real ground when it draws it.
@@ -178,8 +186,10 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - No server: a visitor fights alone, and its hero is kept in its own browser — a page can cheat itself (it can
   only claim components the tables know: `validItem`). M5 moves the instance and the character to the server.
   **Until then the switch `rpg` must stay off for visitors.**
-- Three classes of five powers each, all worn at once (no choice of build yet); two families; no modifiers,
-  only a few rare machines (the rest of M4).
+- Three classes of five powers each, all worn at once (no choice of build yet); three families and one
+  Guardian; no modifiers, only a few rare machines (the rest of M4).
+- The Guardian's camp is simply the one furthest from the way in — in a wood, on a slope: an arena of its own,
+  on open ground, would be better (a fixed place in `tables/territories.js`).
 - Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
 - No phones: the fight has no touch controls yet (the page loads and one can walk).
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
@@ -192,17 +202,17 @@ machines, a territory, loot, a progress that is kept, a first boss. Loot and pro
 
 1. ~~Two more classes~~ — **done**: Stormcaller and Guardian, their kinds (`chain`, `nova`, `blink`, `ward`,
    `dome`), `shock` and `slow`, the choice of class in the town (`Instance.setClass`: refused in a territory).
-2. **Two more families** (`tables/monsters.js`, `play/shapes.js`, `POSES`): a *golem* (slow, heavy, a ground slam
-   with a ring that warns: use a `strike` of its own) and a *scorpion* (a charge in a straight line: wind-up, then
-   a dash that hits what is in the way).
+2. ~~A heavy family~~ — **done**: the Crusher (`golem`), with the `slam` attack (a ring that warns). Still
+   wanted: a *scorpion* (a charge in a straight line: wind-up, then a dash that hits what is in the way).
 3. **Ranks and modifiers** (`tables/modifiers.js`): Elite and Legendary machines; modifiers as data plus a hook
    each (Regenerating, Volatile — bursts when it falls —, Hasted, Shielded, Splitting, Charged…). The page shows
    them in the name (the target frame) and by a mark on the body.
 4. **The Lost Stair** (a second territory, `tables/territories.js`): the stairway up to the Lost Temple. The baked
    map does not link the cells of a stair (`pure` links only): either bake an RPG map with the ways laid
    (`tools/bake-nav.mjs` knows them: `Nav.to`), or let machines stand on the landings only.
-5. **The Warden of the Temple**: the first Guardian — a boss with phases (a wind-up bar, areas to leave, adds),
-   its core guaranteed at the first victory (`core` kept in the character), a Legendary component guaranteed.
+5. ~~The first Guardian~~ — **done**: The Warden (`warden`: `boss`, `volley`, `phases`, `enrage` in
+   `tables/monsters.js`; `boss: { family, level, core }` in the territory; the core kept in the character).
+   Wanted next: a fight that scales with the number of heroes; an arena.
 6. **The build screen**: more powers than slots (eight a class), chosen in the town.
 7. Tests: each new kind and modifier in `rpg-sim-test`; a boss fight scripted there from a seed; the class panel
    and the boss in `rpg-test`.

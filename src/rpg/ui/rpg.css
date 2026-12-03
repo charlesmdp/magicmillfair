@@ -175,3 +175,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-class i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--class); box-shadow: 0 0 7px var(--class); }
 .rpg-class:hover { background: rgba(255, 255, 255, 0.13); }
 .rpg-class.on { box-shadow: inset 0 0 0 2px var(--class); background: color-mix(in srgb, var(--class) 18%, transparent); cursor: default; }
+
+/* ---- a Guardian: its health across the top (the machine aimed at moves down meanwhile) */
+.rpg-boss { position: absolute; left: 50%; top: 12px; width: min(620px, 72vw); transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.3s; }
+.rpg-boss.on { opacity: 1; }
+.rpg-boss b { display: block; margin-bottom: 4px; font: 700 20px Georgia, 'Times New Roman', serif; letter-spacing: 0.06em; color: #f1c8ff; text-shadow: 0 2px 8px #000; }
+.rpg-bossbar { position: relative; height: 14px; border-radius: 7px; background: rgba(12, 6, 26, 0.8); box-shadow: 0 0 0 2px rgba(210, 120, 255, 0.45); overflow: hidden; }
+.rpg-bossbar i { position: absolute; inset: 0; background: linear-gradient(#e06cff, #8b2fd0); transform-origin: left; transition: transform 0.2s; }
+.rpg-bossbar u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.55); }
+.rpg-bossbar u:nth-of-type(1) { left: 66%; }
+.rpg-bossbar u:nth-of-type(2) { left: 33%; }
+.rpg-fight.bossing .rpg-target { top: 62px; }
+.rpg-totals small.cores { color: #ffb066; font-weight: 600; }

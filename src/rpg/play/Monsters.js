@@ -151,6 +151,22 @@ class Part {
  * is, which way it faces, its size —; each part is placed in it.
  */
 const POSES = {
+  golem(v, parts, time) {
+    const winding = v.state === STATE.windup ? Math.min(1, v.wind * 1.3) : 0, step = Math.sin(v.gait) * 0.55 * v.stride;
+    // (it leans into its walk, rears back as it raises its arms, and comes down with them)
+    _l.makeRotationX(0.08 * v.stride - 0.22 * winding + 0.4 * v.lunge).setPosition(0, Math.abs(Math.sin(v.gait)) * 0.05 * v.stride, 0);
+    _m.multiplyMatrices(_b, _l);
+    parts.torso.add(_m, v);
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 ? -1 : 1, arm = i < 2;
+      // arms swing against the legs; before a slam they go up over its head — and come down
+      const swing = arm ? -step * side - 2.7 * winding + 1.1 * v.lunge : step * side;
+      _e.set(swing, 0, arm ? side * (0.12 + 0.25 * winding) : 0);
+      _l.makeRotationFromEuler(_e).setPosition(side * (arm ? 0.82 : 0.3), arm ? 1.56 : 0.86, 0);
+      _m.multiplyMatrices(_b, _l);
+      parts.limb.add(_m, v);
+    }
+  },
   spider(v, parts, time) {
     const winding = v.state === STATE.windup ? Math.min(1, v.wind * 4) : 0;
     // (it rears up before it bites, and lunges as the blow lands)
@@ -232,7 +248,7 @@ export class Monsters {
       v.stride += ((moved > dt * 0.4 ? 1 : 0) - v.stride) * Math.min(1, dt * 10);
       v.gait += moved * (v.fly ? 0 : 3.4 / v.draw);
       if (v.state === STATE.windup) v.wind += dt; else v.wind = 0;
-      v.glow += ((v.state === STATE.windup ? 2.6 : v.rank ? 0.9 : 0.25) + 0.25 * Math.sin(time * 5 + v.vary[0] * 9) - v.glow) * Math.min(1, dt * 9);
+      v.glow += ((v.state === STATE.windup ? 2.6 : v.rank || v.boss ? 0.9 : 0.25) + 0.25 * Math.sin(time * 5 + v.vary[0] * 9) - v.glow) * Math.min(1, dt * 9);
       if (v.dead) v.gone = Math.min(1, v.gone + dt * 2.6);
       else if (v.born < 1) { v.born = Math.min(1, v.born + dt * 2.2); v.gone = 1 - v.born; } // (it comes out of nothing, the other way round)
       const dist = Math.hypot(x - cam.x, v.ry - cam.y, z - cam.z);
@@ -249,7 +265,7 @@ export class Monsters {
         this.blobA[blobs++] = (v.fly ? 0.28 : 0.42) * (1 - v.gone);
       }
       // its bar: once it has been hit, or while it is aimed at
-      const show = !v.dead && (v.hp < v.hpMax || v === aimed) && dist < 60;
+      const show = !v.dead && !v.boss && (v.hp < v.hpMax || v === aimed) && dist < 60; // (a Guardian's is at the top of the picture)
       v.bar += ((show ? 1 : 0) - v.bar) * Math.min(1, dt * 8);
       if (v.bar > 0.03 && bars < MAX) {
         this.barAt.set([x, v.ry + (v.fly ? 0.95 : v.height + 0.75) * v.size, z, Math.max(0, v.hp / v.hpMax)], bars * 4);
@@ -270,9 +286,9 @@ export class Monsters {
 export function viewOf(brief, def) {
   const seed = brief.seed >>> 0, rank = brief.rank || 0, a = frac(seed, 0), b = frac(seed, 8), c = frac(seed, 16);
   // its plating: a dark alloy of its own shade — bluer and brighter for a rare one, gold for an elite
-  const tint = rank >= 3 ? [0.6, 0.12, 0.1] : rank === 2 ? [0.8, 0.58, 0.2] : rank === 1 ? [0.3, 0.46, 0.78] : [0.2 + a * 0.08, 0.19 + b * 0.07, 0.25 + c * 0.1];
+  const tint = def.boss ? [0.34, 0.16, 0.4] : rank >= 3 ? [0.6, 0.12, 0.1] : rank === 2 ? [0.8, 0.58, 0.2] : rank === 1 ? [0.3, 0.46, 0.78] : [0.2 + a * 0.08, 0.19 + b * 0.07, 0.25 + c * 0.1];
   // (`size`: what its rank makes of it; `draw`: how large the recipe is drawn for it)
-  return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
+  return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
     x: brief.x, y: brief.y, z: brief.z, yaw: brief.yaw, px: brief.x, py: brief.y, pz: brief.z, pyaw: brief.yaw, rx: brief.x, ry: brief.y, rz: brief.z, ryaw: brief.yaw,
     hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, dead: false,
     tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0 };

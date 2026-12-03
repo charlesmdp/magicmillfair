@@ -16,6 +16,8 @@
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
 //   · classes (step M4): the panel offers three; chosen in the town, another class wears its own five powers and
 //     is kept; out in a territory the class is not changed;
+//   · the Guardian of the territory: come near, it is there, its health across the top of the picture; fallen, its
+//     core is the hero's, and kept;
 //   · components (step M3): a rare machine that falls leaves one under a shaft of light; walked over, it is in the
 //     bag and kept in this browser (under a key of the RPG's own); the panel (I) shows it; a click puts it on: the
 //     shell is worth more and the robot shows it; the page loaded again, the hero is as it was left;
@@ -308,6 +310,17 @@ try {
         check('the page loaded again, the hero is as it was left: its class, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
         await v.page.evaluate(() => { const a = window.__rpg, c = a.fight.link.camps[0]; a.player.teleport(Math.min(c.x + 15, a.fight.land.box[2] - 1), c.z, 0); });
         await frames(5);
+        // ---- the Guardian of the territory
+        await v.page.evaluate(() => { const a = window.__rpg, f = a.fight, c = f.link.camps.find((k) => k.boss), b = f.land.box; a.player.teleport(Math.max(b[0] + 2, Math.min(b[2] - 2, c.x + 12)), Math.max(b[1] + 2, Math.min(b[3] - 2, c.z - 12)), 0); });
+        const guardian = () => v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero, b = [...f.link.monsters.values()].find((m) => m.boss && !m.dead); return { there: !!b, name: b ? b.name : '', bar: document.querySelector('.rpg-boss').classList.contains('on'), title: document.querySelector('.rpg-boss b').textContent, cores: h.cores.slice(), kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')).cores; } catch { return null; } })(), golem: !!window.__rpg.engine.scene.children.find((o) => o.name === 'rpg-golem-torso' && o.visible) }; });
+        const met = await until(async () => { const s = await guardian(); return s.there && s.bar ? s : null; }, 30000);
+        check(`the Guardian of the territory is there (${met?.name}), drawn, its health across the top of the picture`, !!met && met.title === met.name && met.golem && met.cores.length === 0, await guardian());
+        await v.page.screenshot({ path: path.join(OUT, '9-guardian.png') });
+        await v.page.evaluate(() => { const inst = window.__rpg.fight.link.inst, b = inst.monsters.find((m) => m.def.boss); inst._hurt(b, 1e9, 1); });
+        const won = await until(async () => { const s = await guardian(); return s.cores.length ? s : null; }, 15000);
+        check('fallen, its core is the hero\'s — and kept', !!won && won.cores.join() === 'ember' && won.kept && won.kept.join() === 'ember' && !won.there, await guardian());
+        await frames(8);
+        check('…and its health is no longer shown', !(await guardian()).bar);
         // destroyed: back at the edge of the territory, whole
         await v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero; h.integrity = 1; h.shield = 0; f.link.inst._harm(h, 99999, 0); });
         const down = await until(async () => ((await state()).down ? true : null), 10000);

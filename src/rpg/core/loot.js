@@ -7,11 +7,11 @@ import { SLOTS, RARITIES, STATS, BASES, AFFIXES, UNIQUES, DROPS } from '../table
 
 const BASE_IDS = Object.keys(BASES), UNIQUE_IDS = Object.keys(UNIQUES);
 
-/** A component drawn for a machine of level `level`. `luck`: per cent more chance of the better rarities. */
-export function rollItem(rng, level = 1, luck = 0) {
+/** A component drawn for a machine of level `level`. `luck`: per cent more chance of the better rarities. `atLeast`: never plainer than that rarity. */
+export function rollItem(rng, level = 1, luck = 0, atLeast = 0) {
   // its rarity: the better ones weigh more with luck
   const table = RARITIES.map((r, i) => [i, r.weight * (i ? (1 + luck / 100) ** Math.min(i, 3) : 1)]);
-  let rarity = rng.weighted(table);
+  let rarity = Math.max(atLeast, rng.weighted(table));
   let unique = null;
   if (rarity >= 3) {
     // a unique of that rarity — if there is one; otherwise the best of the ordinary ones

@@ -19,6 +19,11 @@
 //     and shocks — a shocked machine loses the blow it was winding up and takes more; a surge strikes all round;
 //     a flash step puts the hero elsewhere, no further than the ground lets it; a ward weakens every blow; a dome
 //     stops what the machines throw; a quake slows;
+//   · heavy machines: a slam is told before it lands, with where — who has left the ring by then is not struck;
+//   · the Guardian of the territory holds the camp furthest from the way in, alone; it throws a volley at who keeps
+//     away and slams who comes near; at shares of its health it calls other machines to it, and rages at the end;
+//     it is not thrown back, and shock does not stop it; left alone it is whole again; fallen, it yields its core
+//     — once — and a Legendary component the first time; the core is kept with the hero;
 //   · sixty machines awake: what a step costs.
 // usage: node tools/rpg-sim-test.mjs
 import fs from 'node:fs';
@@ -455,6 +460,80 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   slowed.target = quick.target = 1; slowed.hp = quick.hp = 1e6; slowed.slowUntil = 1e9;
   run(race.i, 20);
   check('a slowed machine goes slower', (x + 40 - slowed.x) < (x + 40 - quick.x) * 0.75 && x + 40 - quick.x > 6, [x + 40 - slowed.x, x + 40 - quick.x]);
+}
+
+// ---- heavy machines, and the Guardian
+{
+  const x = -205, z = -60, y = ground.heightAt(x, z, 0);
+  // a slam: told before it lands
+  const slam = (stay) => {
+    const i = new Instance({ ground, seed: 71 }), h = i.join(1, { x, y, z }), m = i.spawn('golem', x + 2.5, z, {});
+    m.target = 1; m.next = 0;
+    let wind = null, struck = false, landed = false;
+    for (let k = 0; k < 40 && !landed; k++) {
+      for (const e of run(i, 1)) { if (e.e === 'wind') wind = e; if (e.e === 'hurt') struck = true; if (e.e === 'slam') landed = true; }
+      if (wind && !stay) i.move(1, x - 12, ground.heightAt(x - 12, z, y), z); // (out of the ring, well before it lands)
+    }
+    return { wind, struck, landed };
+  };
+  const stayed = slam(true), left = slam(false);
+  check('a slam is told before it lands, with where it will', !!stayed.wind && stayed.wind.r > 3 && stayed.wind.t >= 0.9 && Number.isFinite(stayed.wind.x) && stayed.landed, stayed.wind);
+  check('who stays in the ring is struck; who has left it by then is not', stayed.struck && left.landed && !left.struck, { stayed: stayed.struck, left: left.struck });
+
+  // the Guardian of the territory
+  const inst = make(7), e = WEST.entry, bossCamp = inst.camps.filter((c) => c.boss);
+  const furthest = inst.camps.reduce((a, b) => (Math.hypot(b.x - e.x, b.z - e.z) > Math.hypot(a.x - e.x, a.z - e.z) ? b : a));
+  check('one camp of the territory is its Guardian\'s: the furthest from the way in', bossCamp.length === 1 && bossCamp[0] === furthest);
+  const c = bossCamp[0], h = inst.join(1, { x: c.x + 22, y: ground.heightAt(c.x + 22, c.z, 0), z: c.z, level: 4 });
+  h.integrityMax = h.integrity = 1e7; // (a hero that does not fall: the Guardian is looked at, not the fight)
+  run(inst, 2);
+  const mine = () => inst.monsters.filter((m) => m.camp === c.i), boss = mine()[0];
+  check('who comes near wakes it — alone', mine().length === 1 && boss.def.boss && boss.fam === 'warden' && boss.hp === boss.hpMax && boss.hp > 2000, mine().map((m) => m.fam));
+  // it throws a volley at who keeps away
+  inst.move(1, boss.x + 18, ground.heightAt(boss.x + 18, boss.z, 0), boss.z);
+  boss.volleyAt = 0;
+  const far = run(inst, 25), volley = far.filter((ev) => ev.e === 'shot');
+  check(`it throws a volley — ${volley.length} shots in a fan — at who keeps away`, volley.length === MONSTERS.warden.volley.n && new Set(volley.map((s) => `${s.dx.toFixed(2)} ${s.dz.toFixed(2)}`)).size === MONSTERS.warden.volley.n, volley.length);
+  // …and slams who comes near
+  let slammed = false;
+  for (let k = 0; k < 120 && !slammed; k++) { inst.move(1, boss.x + 2, boss.y, boss.z); slammed = run(inst, 1).some((ev) => ev.e === 'slam' && ev.m === boss.id); }
+  check('it slams who comes near', slammed);
+  // not thrown back, not stopped
+  const at = [boss.x, boss.z];
+  inst._push(boss, boss.x + 1, boss.z, 50);
+  boss.state = STATE.windup; boss.until = inst.t + 5;
+  inst._shock(boss, 3);
+  check('it is not thrown back, and shock does not stop it', boss.pushX === 0 && boss.pushZ === 0 && boss.state === STATE.windup && boss.x === at[0], [boss.pushX, boss.state]);
+  boss.state = STATE.chase; boss.shockUntil = 0;
+  // phases, rage
+  inst.drain();
+  inst._hurt(boss, boss.hpMax * 0.36, 1);
+  const p1 = inst.drain(), adds1 = mine().length - 1;
+  inst._hurt(boss, boss.hpMax * 0.33, 1);
+  const p2 = inst.drain(), adds2 = mine().length - 1 - adds1;
+  check(`at two thirds of its health it calls machines to it (${adds1}), at one third again (${adds2})`, p1.some((ev) => ev.e === 'phase' && ev.n === 1) && adds1 === 4 && p2.some((ev) => ev.e === 'phase' && ev.n === 2) && adds2 === 5 && !p1.some((ev) => ev.e === 'enrage'), { adds1, adds2 });
+  inst._hurt(boss, boss.hpMax * 0.1, 1);
+  check('under a quarter it rages: everything comes faster', inst.drain().some((ev) => ev.e === 'enrage') && boss.enraged && boss.haste > 1.2);
+  // left alone, it is whole again
+  inst.move(1, c.x + 300, 0, c.z);
+  run(inst, 30);
+  check('left alone, it lets go and is whole again — its rage gone', boss.hp === boss.hpMax && boss.target === 0 && boss.phase === 0 && !boss.enraged && boss.haste === 1, [boss.hp, boss.phase]);
+  // fallen: its core, once
+  inst.move(1, boss.x + 6, boss.y, boss.z);
+  run(inst, 2);
+  inst.drain();
+  inst._hurt(boss, 1e9, 1);
+  const end = inst.drain(), core = end.filter((ev) => ev.e === 'core'), found = end.filter((ev) => ev.e === 'drop');
+  check('fallen, it is said — and it yields its core, and a Legendary component, to who was there', end.some((ev) => ev.e === 'boss') && core.length === 1 && core[0].core === 'ember' && h.cores.join() === 'ember' && found.some((ev) => ev.item.r >= 3) && found.every((ev) => ev.item.r >= 1), found.map((ev) => ev.item.r));
+  check('…a great deal of experience too', end.some((ev) => ev.e === 'xp' && ev.n >= MONSTERS.warden.xp));
+  const second = make(8), h2 = second.join(1, { ...inst.character(1), x: 0, y: 0, z: 0 }), c2 = second.camps.find((k) => k.boss);
+  check('the core is kept with the hero; a core nobody yields is not', h2.cores.join() === 'ember' && new Instance({ ground, seed: 9 }).join(1, { cores: ['ember', 'made-up', 'ember'] }).cores.join() === 'ember');
+  second.move(1, c2.x + 8, ground.heightAt(c2.x + 8, c2.z, 0), c2.z);
+  run(second, 2);
+  second.drain();
+  second._hurt(second.monsters.find((m) => m.def.boss), 1e9, 1);
+  const again = second.drain();
+  check('the second time it yields no core — a Rare component at least', !again.some((ev) => ev.e === 'core') && again.filter((ev) => ev.e === 'drop').some((ev) => ev.item.r >= 2), again.filter((ev) => ev.e === 'drop').map((ev) => ev.item.r));
 }
 
 // ---- what a step costs

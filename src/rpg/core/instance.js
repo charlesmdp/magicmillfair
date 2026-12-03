@@ -14,7 +14,8 @@ import { TUNING, xpFor } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
 import { SLOTS, DROPS } from '../tables/items.js';
-import { validItem, slotOf, gearTotals, dropsFor } from './loot.js';
+import { validItem, slotOf, gearTotals, dropsFor, rollItem } from './loot.js';
+import { CORES } from '../tables/territories.js';
 
 /** What a machine is doing. */
 export const STATE = { idle: 0, chase: 1, windup: 2, recover: 3, home: 4 };
@@ -61,6 +62,10 @@ export class Instance {
     this.camps = territory
       ? ground.spots(territory.box, territory.camps.apart, hash(this.seed, 0xca), { max: territory.camps.max }).map((s, i) => ({ ...s, i, visit: 0, state: ASLEEP, alive: 0, quiet: 0 }))
       : [];
+    if (territory?.boss && this.camps.length) {
+      const e = territory.entry, far = this.camps.reduce((a, b) => (Math.hypot(b.x - e.x, b.z - e.z) > Math.hypot(a.x - e.x, a.z - e.z) ? b : a));
+      far.boss = true;
+    }
     this._paths = 0;
   }
 
@@ -74,14 +79,15 @@ export class Instance {
    * A hero comes in. `slots`: the six powers worn (the class's own unless said). `gear`: { slot: component } — what
    * it wears —, `bag`: the components it carries: both are looked at, and what the tables do not know is left out.
    */
-  join(id, { cls = 'pyro', level = 1, xp = 0, slots = null, gear = null, bag = null, x = 0, y = 0, z = 0 } = {}) {
+  join(id, { cls = 'pyro', level = 1, xp = 0, slots = null, gear = null, bag = null, cores = null, x = 0, y = 0, z = 0 } = {}) {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: (slots || c.slots).slice(0, 6), ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
-      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0 };
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [] };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
     for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
     for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
+    for (const core of Array.isArray(cores) ? cores : []) if (CORES[core] && !h.cores.includes(core)) h.cores.push(core);
     this._stats(h);
     h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
     this.heroes.set(id, h);
@@ -104,7 +110,7 @@ export class Instance {
   /** What is kept of a hero from one visit to the next. */
   character(id) {
     const h = this.heroes.get(id);
-    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag })) : null;
+    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores })) : null;
   }
   /** A hero changes class: in the town only — never in a territory. Its level and what it wears stay. → { ok } */
   setClass(id, cls) {
@@ -279,7 +285,7 @@ export class Instance {
     if (!s || m.dead) return;
     const now = this.now;
     m.shockUntil = Math.max(m.shockUntil, now + s);
-    if (m.state === STATE.windup) { m.state = STATE.recover; m.until = now + 0.6; m.next = now + 0.6 + m.def.attack.every * 0.5; this.events.push({ e: 'stun', m: m.id }); }
+    if (m.state === STATE.windup && !m.def.boss) { m.state = STATE.recover; m.until = now + 0.6; m.next = now + 0.6 + m.def.attack.every * 0.5; this.events.push({ e: 'stun', m: m.id }); }
   }
 
   /** A hero dashes: nothing hits it for a moment. (The move itself is its page's.) → { ok } */
@@ -322,7 +328,16 @@ export class Instance {
     m.hp -= n;
     this.events.push({ e: 'hit', m: m.id, n, k: kind, c: crit ? 1 : 0, by });
     if (!m.target && by && m.state !== STATE.home) m.target = by; // (hit from afar: it comes)
-    if (m.hp <= 0) this._kill(m, by);
+    if (m.hp <= 0) { this._kill(m, by); return; }
+    const def = m.def;
+    if (!def.boss) return;
+    // a Guardian: at shares of its health it calls other machines to it; under the last it rages
+    while (def.phases && m.phase < def.phases.length && m.hp / m.hpMax <= def.phases[m.phase].at) {
+      const adds = def.phases[m.phase].adds;
+      for (let k = 0; k < adds.length; k += 2) for (let n = adds[k + 1]; n > 0; n--) { const add = this.spawn(adds[k], m.x, m.z, { level: Math.max(1, m.level - 1), camp: m.camp, spread: 7 }); add.target = by || m.target; }
+      this.events.push({ e: 'phase', m: m.id, n: ++m.phase });
+    }
+    if (def.enrage && !m.enraged && m.hp / m.hpMax <= def.enrage.at) { m.enraged = true; m.haste = def.enrage.times; this.events.push({ e: 'enrage', m: m.id }); }
   }
   _kill(m, by) {
     m.dead = true; m.hp = 0;
@@ -336,10 +351,15 @@ export class Instance {
       this._blast(m.x, m.y + m.height * 0.5, m.z, 3.5, killer, { damage: [14, 20], element: 'fire', burn: 1 }, m);
     }
     // the experience goes to everybody near — and each finds what the machine leaves for them
-    const X = this.T.xp, g = this.ground;
+    const X = this.T.xp, g = this.ground, boss = m.def.boss ? this.land?.boss : null;
+    if (m.def.boss) this.events.push({ e: 'boss', m: m.id, x: m.x, y: m.y, z: m.z });
     for (const h of this.heroes.values()) {
       if (h.dead || Math.hypot(h.x - m.x, h.z - m.z) > X.share) continue;
-      for (const item of dropsFor(this.lootRng, m.level, m.rank, h.mod.luck)) {
+      // (a Guardian: its core the first time — with a Legendary component —, a Rare one at least afterwards)
+      const first = boss && boss.core && !h.cores.includes(boss.core);
+      if (first) { h.cores.push(boss.core); this.events.push({ e: 'core', who: h.id, core: boss.core }); }
+      const left = m.def.boss ? [rollItem(this.lootRng, m.level + 1, h.mod.luck + 200, first ? 3 : 2), rollItem(this.lootRng, m.level + 1, h.mod.luck + 100, 1)] : dropsFor(this.lootRng, m.level, m.rank, h.mod.luck);
+      for (const item of left) {
         const a = this.lootRng() * TAU, r = 0.4 + this.lootRng() * 1.1, x = m.x + Math.cos(a) * r, z = m.z + Math.sin(a) * r;
         const d = { id: this.nextId++, item, x, y: g.heightAt(x, z, m.y - m.fly), z, who: h.id, until: this.now + DROPS.lasts, told: false };
         this.drops.push(d);
@@ -365,6 +385,7 @@ export class Instance {
     m.burnUntil = now + B.time; m.burnDps = Math.max(m.burnDps, B.dps * h.power * h.mod.fire * h.mod.burn); m.burnBy = h.id;
   }
   _push(m, fromX, fromZ, force) {
+    if (m.def.boss) return;
     const dx = m.x - fromX, dz = m.z - fromZ, d = Math.hypot(dx, dz) || 1;
     m.pushX += (dx / d) * force; m.pushZ += (dz / d) * force;
   }
@@ -459,7 +480,7 @@ export class Instance {
       hpMax: Math.round(def.hp * (1 + M.perLevel.hp * L) * R.hp), hp: 0, dmg: (1 + M.perLevel.damage * L) * R.damage, xp: Math.round(def.xp * (1 + M.perLevel.xp * L) * R.xp),
       radius: def.radius * R.size, height: def.height * R.size, fly: def.fly || 0,
       state: STATE.idle, until: 0, next: 0, target: 0, dead: false, pushX: 0, pushZ: 0, burnUntil: 0, burnDps: 0, burnBy: 0, burnTick: 0,
-      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0 };
+      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste: 1, volleyAt: 0 };
     m.hp = m.hpMax;
     m.y = g.heightAt(px, pz, 0) + m.fly;
     this.monsters.push(m);
@@ -478,13 +499,14 @@ export class Instance {
       else {
         // cleared: filled again — with another pack — once it has been left alone long enough
         c.quiet = near > M.sleep ? c.quiet + this.dt : 0;
-        if (c.quiet >= M.respawn) { c.state = ASLEEP; c.visit++; }
+        if (c.quiet >= M.respawn * (c.boss ? 6 : 1)) { c.state = ASLEEP; c.visit++; }
       }
     }
   }
   /** The pack of a camp, drawn from the seed of the instance, the camp and how many times it was filled. */
   _fill(c) {
     const land = this.land, M = this.T.monster, rng = rngOf(hash(this.seed, 0x9ac, c.i, c.visit));
+    if (c.boss) { c.state = AWAKE; this.spawn(land.boss.family, c.x, c.z, { level: land.boss.level, camp: c.i, rng }); return; } // (the Guardian, alone)
     const pack = rng.weighted(land.packs.map(([w, of]) => [of, w]));
     // (further into the territory, higher levels)
     const far = Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220);
@@ -495,7 +517,7 @@ export class Instance {
   /** Is a place out of the territory by more than `by` m? (never, on a ground with no territory) */
   _out(x, z, by) { const b = this.land?.box; return !!b && (x < b[0] - by || x > b[2] + by || z < b[1] - by || z > b[3] + by); }
   /** A machine lets go: it walks back to where it was put, whole again. */
-  _release(m) { m.target = 0; m.state = STATE.home; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
+  _release(m) { m.target = 0; m.state = STATE.home; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = 1; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
 
   /** Moves a machine by (sx, sz) if the ground lets it — along one of the two otherwise. → did it move? */
   _shift(m, sx, sz) {
@@ -543,7 +565,7 @@ export class Instance {
     this._paths = 4;
     for (const m of list) {
       if (m.dead) continue;
-      const A = m.def.attack, speed = m.def.speed * (m.slowUntil > now ? this.T.slow.times : 1);
+      const A = m.atk || m.def.attack, speed = m.def.speed * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1);
       let h = m.target ? this.heroes.get(m.target) : null;
       if (h && h.dead) h = null;
       const fromHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
@@ -568,15 +590,30 @@ export class Instance {
           const dx = h.x - m.x, dz = h.z - m.z, d = Math.hypot(dx, dz);
           if (m.state === STATE.windup) {
             m.yaw = Math.atan2(dx, dz);
-            if (now >= m.until) { this._strike(m, h, A); m.state = STATE.recover; m.until = now + 0.35; m.next = now + A.every * (0.85 + this.rng() * 0.35); }
+            if (now >= m.until) {
+              this._strike(m, h, A);
+              m.state = STATE.recover; m.until = now + 0.35;
+              const every = (A.every * (0.85 + this.rng() * 0.35)) / m.haste;
+              if (A.kind === 'volley') { m.volleyAt = now + every; m.next = Math.max(m.next, now + 1.2); } else m.next = now + every;
+              m.atk = null;
+            }
           } else if (m.state === STATE.recover) {
             if (now >= m.until) m.state = STATE.chase;
           } else {
             m.state = STATE.chase;
-            if (A.kind === 'bite') {
+            const V = m.def.volley;
+            if (V && d > V.min && now >= m.volleyAt && g.sees(m.x, m.y + m.height * 0.6, m.z, h.x, h.y + chest, h.z)) {
+              // (a Guardian throws a volley at who keeps away)
+              m.atk = V; m.state = STATE.windup; m.until = now + V.windup / m.haste; m.yaw = Math.atan2(dx, dz);
+              this.events.push({ e: 'wind', m: m.id, t: V.windup / m.haste });
+            } else if (A.kind === 'bite' || A.kind === 'slam') {
               if (d <= A.reach + m.radius - m.def.radius) {
                 m.yaw = Math.atan2(dx, dz);
-                if (now >= m.next && !(m.shockUntil > now)) { m.state = STATE.windup; m.until = now + A.windup; this.events.push({ e: 'wind', m: m.id, t: A.windup }); }
+                if (now >= m.next && (m.def.boss || !(m.shockUntil > now))) {
+                  m.state = STATE.windup; m.until = now + A.windup / m.haste;
+                  // (a slam is seen coming: where it will land is told)
+                  this.events.push(A.kind === 'slam' ? { e: 'wind', m: m.id, t: A.windup / m.haste, r: A.radius * m.size, x: m.x, y: m.y, z: m.z } : { e: 'wind', m: m.id, t: A.windup });
+                }
                 m.stuck = 0;
               } else if (this._go(m, h.x, h.z, speed)) m.stuck = 0;
               else if ((m.stuck += this.dt) > M.stuck) this._release(m); // (it cannot get there: a ledge, water — it gives up)
@@ -626,10 +663,22 @@ export class Instance {
       else this.events.push({ e: 'miss', m: m.id });
       return;
     }
-    const oy = m.y + 0.2, tx = h.x - m.x, ty = h.y + this.T.hero.chest * 0.8 - oy, tz = h.z - m.z, l = Math.hypot(tx, ty, tz) || 1;
-    const s = { id: this.nextId++, team: 1, by: m.id, dmg: amount, x: m.x, y: oy, z: m.z, dx: tx / l, dy: ty / l, dz: tz / l, speed: A.speed, left: A.range, r: A.radius, t: this.t };
-    this.shots.push(s);
-    this.events.push({ e: 'shot', s: s.id, m: m.id, x: s.x, y: s.y, z: s.z, dx: s.dx, dy: s.dy, dz: s.dz, speed: s.speed, range: A.range });
+    if (A.kind === 'slam') {
+      // everybody still within its ring is struck
+      const r = A.radius * m.size;
+      this.events.push({ e: 'slam', m: m.id, x: m.x, y: m.y, z: m.z, r });
+      for (const o of this.heroes.values()) if (!o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r && Math.abs(o.y - m.y) < 4) this._harm(o, this.rng.range(A.damage[0], A.damage[1]) * m.dmg, m.id);
+      return;
+    }
+    const oy = m.y + (A.kind === 'volley' ? m.height * 0.6 : 0.2), tx = h.x - m.x, ty = h.y + this.T.hero.chest * 0.8 - oy, tz = h.z - m.z, l = Math.hypot(tx, ty, tz) || 1;
+    // (one shot — or several, in a fan)
+    const n = A.kind === 'volley' ? A.n : 1;
+    for (let k = 0; k < n; k++) {
+      const turn = n > 1 ? (k / (n - 1) - 0.5) * A.spread : 0, c = Math.cos(turn), q = Math.sin(turn), dx = (tx * c - tz * q) / l, dz = (tx * q + tz * c) / l;
+      const s = { id: this.nextId++, team: 1, by: m.id, dmg: k ? this.rng.range(A.damage[0], A.damage[1]) * m.dmg : amount, x: m.x, y: oy, z: m.z, dx, dy: ty / l, dz, speed: A.speed, left: A.range, r: A.radius, t: this.t };
+      this.shots.push(s);
+      this.events.push({ e: 'shot', s: s.id, m: m.id, x: s.x, y: s.y, z: s.z, dx: s.dx, dy: s.dy, dz: s.dz, speed: s.speed, range: A.range });
+    }
   }
 
   // ------------------------------------------------------------------------------------------------ what flies, falls and burns

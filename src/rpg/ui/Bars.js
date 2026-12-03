@@ -35,6 +35,7 @@ export class Bars {
     this.cross = el('div', 'rpg-cross', '<i></i>');
     this.target = el('div', 'rpg-target', '<b></b><small></small><div class="rpg-tbar"><i></i></div>');
     this.bannerEl = el('div', 'rpg-banner', '<b></b><span></span>');
+    this.bossEl = el('div', 'rpg-boss', '<b></b><div class="rpg-bossbar"><i></i><u></u><u></u></div>');
     this.wayEl = el('div', 'rpg-way', '<i></i><b></b><span></span>');
     const vitals = el('div', 'rpg-vitals');
     this.bar = {};
@@ -46,7 +47,7 @@ export class Bars {
     this.vignette = el('div', 'rpg-vignette');
     this.downEl = el('div', 'rpg-down', 'Shell destroyed<small>Restarting…</small>');
     this.note = el('div', 'rpg-note');
-    h.append(this.vignette, this.cross, this.target, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp, this.downEl);
+    h.append(this.vignette, this.cross, this.target, this.bossEl, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp, this.downEl);
     root.append(h);
     this._target = null; this._targetHp = -1; this._dashes = -1; this._level = 0; this._xp = -1; this._aimed = false;
   }
@@ -99,6 +100,17 @@ export class Bars {
       }
       if (target.hp !== this._targetHp) { this._targetHp = target.hp; this.target.children[2].firstChild.style.transform = `scaleX(${Math.max(0, target.hp / target.hpMax).toFixed(3)})`; }
     }
+  }
+
+  /** The Guardian one is fighting (its view), or null: its name and its health across the top of the picture. */
+  boss(v) {
+    if (v !== this._boss) {
+      this._boss = v; this._bossHp = -1;
+      this.bossEl.classList.toggle('on', !!v);
+      this.root.classList.toggle('bossing', !!v);
+      if (v) this.bossEl.firstChild.textContent = v.name;
+    }
+    if (v && v.hp !== this._bossHp) { this._bossHp = v.hp; this.bossEl.querySelector('i').style.transform = `scaleX(${Math.max(0, v.hp / v.hpMax).toFixed(4)})`; }
   }
 
   /** A cast (or a dash) that was refused: its slot says so. `why`: 'energy' | 'cooldown'. */

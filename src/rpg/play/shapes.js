@@ -93,7 +93,23 @@ export function recipes() {
   const ring = new Solid().torus(0, 0, 0, 0.68, 0.055, DARK, 0, 14, 4);
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; ring.box(Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68, 0.16, 0.16, 0.16, k % 2 ? GLOW : ALLOY, k % 2 ? 1 : 0); }
 
+  // ---- the golem: blocks — a chest with its core, a head with one slit of an eye — and four limbs. Forward is +z;
+  // the feet touch y = 0. (A limb hangs from its joint at the origin.)
+  const torso = new Solid()
+    .box(0, 1.28, 0, 1.2, 0.9, 0.76, ALLOY) // chest
+    .box(0, 0.74, 0, 0.72, 0.36, 0.52, DARK) // hips
+    .box(0, 1.94, 0.06, 0.52, 0.44, 0.52, DARK) // head
+    .box(0, 1.96, 0.325, 0.38, 0.09, 0.03, GLOW, 1) // its eye
+    .ball(0, 1.3, 0.37, 0.19, 0.19, 0.1, GLOW, 1, 7, 4) // the core in its chest
+    .box(0.68, 1.62, 0, 0.36, 0.3, 0.6, DARK).box(-0.68, 1.62, 0, 0.36, 0.3, 0.6, DARK) // shoulders
+    .box(0, 1.3, -0.4, 0.5, 0.5, 0.06, GLOW, 1); // a vent in its back
+  const limb = new Solid()
+    .box(0, -0.3, 0, 0.3, 0.6, 0.3, ALLOY)
+    .box(0, -0.6, 0, 0.35, 0.07, 0.35, GLOW, 1)
+    .box(0, -0.85, 0, 0.4, 0.44, 0.4, DARK);
+
   return {
+    golem: { parts: { torso: torso.build(), limb: limb.build() }, count: { torso: 1, limb: 4 } },
     spider: { parts: { body: body.build(), leg: leg.build() }, count: { body: 1, leg: 8 } },
     drone: { parts: { core: core.build(), ring: ring.build() }, count: { core: 1, ring: 1 } },
   };

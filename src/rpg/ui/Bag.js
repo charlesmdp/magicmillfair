@@ -18,8 +18,8 @@ const ICON = {
 
 export class Bag {
   /** `classes`: { id: { name, color, says } } — the classes one may be; `onClass(id)`: asked when one is pressed. */
-  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null }) {
-    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass });
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, cores = {} }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, cores }); // (`cores`: { id: its name })
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
       + '<div class="rpg-classes"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
@@ -118,6 +118,7 @@ export class Bag {
     }
     // what it is all worth
     const { stats, fx } = gearTotals(h.gear), lines = Object.entries(stats).map(([k, v]) => `<li>${STATS[k].replace('#', v)}</li>`);
-    this.totals.innerHTML = `<small>Integrity ${h.integrityMax} · Shield ${h.shieldMax} · Energy ${h.energyMax}</small><ul>${lines.join('') || '<li class="none">Bare: fallen machines sometimes leave a component — walk over it to pick it up.</li>'}</ul>${fx.size ? `<small class="fx">${fx.size} unique effect${fx.size > 1 ? 's' : ''} at work</small>` : ''}`;
+    const cores = (h.cores || []).map((c) => this.cores?.[c] || c);
+    this.totals.innerHTML = `${cores.length ? `<small class="cores">◆ ${cores.join(' · ')}</small>` : ''}<small>Integrity ${h.integrityMax} · Shield ${h.shieldMax} · Energy ${h.energyMax}</small><ul>${lines.join('') || '<li class="none">Bare: fallen machines sometimes leave a component — walk over it to pick it up.</li>'}</ul>${fx.size ? `<small class="fx">${fx.size} unique effect${fx.size > 1 ? 's' : ''} at work</small>` : ''}`;
   }
 }

@@ -15,7 +15,7 @@ import { RARITIES } from '../tables/items.js';
 import { itemName, itemScore, slotOf } from '../core/loot.js';
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
-import { TERRITORIES } from '../tables/territories.js';
+import { TERRITORIES, CORES } from '../tables/territories.js';
 
 const RUN = 8.2; // m/s: how fast the robot runs (player/PlayerController.js)
 const KEYS = { Digit1: 2, Digit2: 3, Digit3: 4, KeyF: 5 }; // (the two buttons of the mouse are 0 and 1)
@@ -46,7 +46,7 @@ export class Fight {
       onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
       onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
       onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
-      classes: CLASSES,
+      classes: CLASSES, cores: CORES,
       onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
     });
     this.bag.show(this.link.hero);
@@ -190,6 +190,10 @@ export class Fight {
     const b = this.land.box, inside = p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
     if (inside !== this.inside) { this.inside = inside; bars.banner(inside ? this.land.name : 'The Oasis', inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (inside) this.been = true; }
     bars.set(h, link.now, this.aim.target);
+    // (a Guardian near by: its health across the top)
+    let guardian = null;
+    for (const v of link.monsters.values()) if (v.boss && !v.dead && Math.hypot(v.rx - p.x, v.rz - p.z) < 75) guardian = v;
+    bars.boss(guardian);
     if ((this._slow += dt) > 0.2) {
       this._slow = 0;
       const e = this.land.entry;
@@ -267,7 +271,26 @@ export class Fight {
         audio.play('whack', { volume: 0.7 * near(ev.x, ev.z), rate: 0.75 + Math.random() * 0.2 });
         break;
       }
-      case 'wind': { const v = views.get(ev.m); if (v) { v.wind = 0; v.state = 2; if (v.fly) audio.play('tick', { volume: 0.4 * near(v.rx, v.rz), rate: 0.6 }); } break; }
+      case 'wind': {
+        const v = views.get(ev.m);
+        if (v) { v.wind = 0; v.state = 2; if (v.fly) audio.play('tick', { volume: 0.4 * near(v.rx, v.rz), rate: 0.6 }); }
+        // (a slam: where it will land is drawn on the ground, closing in as the moment comes)
+        if (ev.r) { fx.mark(0, ev.x, ev.y, ev.z, ev.r, ev.t, fx.colors('corrupt').edge); audio.play('tick', { volume: 0.6 * near(ev.x, ev.z), rate: 0.4 }); }
+        break;
+      }
+      case 'slam': {
+        const v = views.get(ev.m);
+        if (v) v.lunge = 1;
+        fx.ring(ev.x, ev.y + 0.2, ev.z, ev.r, 'corrupt');
+        fx.burst(ev.x, ev.y + 0.3, ev.z, Math.min(5, ev.r * 0.6), 'corrupt');
+        fx.shake = Math.max(fx.shake, 0.45 * near(ev.x, ev.z));
+        audio.play('boom', { volume: near(ev.x, ev.z), rate: 0.8 });
+        break;
+      }
+      case 'phase': { const v = views.get(ev.m); bars.banner(v ? v.name : 'The Guardian', 'calls its machines to it'); audio.play('rage', { volume: 0.8 }); break; }
+      case 'enrage': { const v = views.get(ev.m); bars.banner(v ? v.name : 'The Guardian', 'rages'); audio.play('rage', { volume: 0.9, rate: 0.8 }); break; }
+      case 'boss': { const v = views.get(ev.m); bars.banner(`${v ? v.name : 'The Guardian'} has fallen`, ''); audio.play('victory', { volume: 0.9, rate: 0.8 }); for (let k = 0; k < 4; k++) fx.wreck(ev.x + (Math.random() - 0.5) * 3, ev.y + 1 + Math.random() * 3, ev.z + (Math.random() - 0.5) * 3, 2); break; }
+      case 'core': if (ev.who === me) { setTimeout(() => bars.banner(CORES[ev.core] || 'A core', 'A core of the machine is yours'), 2600); this.bag.found(); this.bag.show(link.hero); } break;
       case 'miss': { const v = views.get(ev.m); if (v) v.lunge = 1; break; }
       case 'hurt':
         if (ev.who !== me) break;
