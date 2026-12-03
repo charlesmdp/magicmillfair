@@ -22,6 +22,7 @@ import { SPAWN, WORLD_DIR } from '../world/layout/layout.js';
 import { Shell } from './ui/Shell.js';
 import { readGround } from './core/ground.js';
 import { Fight } from './play/Fight.js';
+import { Bench, tuneFromBrowser } from './ui/Bench.js';
 
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -75,11 +76,16 @@ export async function start({ canvas, ui, admin = false, progress = () => {} }) 
 
   const shell = new Shell(ui, { admin });
   app.shell = shell;
+  // (an administrator's own tuning of the numbers, kept in this browser, is laid over the tables before anything reads them)
+  if (admin || import.meta.env.DEV) tuneFromBrowser();
   // the fight (none without the map of the ground: one then only walks about)
   const ground = await groundLoading;
   const fight = ground ? new Fight({ engine, world, input, player, rig, me, audio, ui, canvas, ground, shell }) : null;
   app.fight = fight;
   if (!fight) console.warn('[rpg] no map of the ground (nav.bin): no fight');
+  // the owner's stress test: an administrator's only (and on a development page)
+  const bench = fight && (admin || import.meta.env.DEV) ? new Bench(ui, app) : null;
+  app.bench = bench;
   input.on('perf', () => shell.toggleStats());
   // (one click takes the pointer: the camera aims)
   canvas.addEventListener('click', () => { if (!input.isTouch && !input.locked) input.requestLock(); });
@@ -126,6 +132,7 @@ export async function start({ canvas, ui, admin = false, progress = () => {} }) 
     }
     world.update(dt, camera);
     engine.renderer.render(scene, camera);
+    bench?.update(dt);
     app.frames++;
     if ((slow += dt) > 0.5) {
       slow = 0;

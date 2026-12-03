@@ -18,6 +18,9 @@
 //     is kept; out in a territory the class is not changed;
 //   · the Guardian of the territory: come near, it is there, its health across the top of the picture; fallen, its
 //     core is the hero's, and kept;
+//   · the owner's bench (an administrator's): F9 opens it; machines are put round the robot by the dozen and what
+//     they cost is read; a number of the game is changed there without the code, in force at once, kept in this
+//     browser, and put back as delivered;
 //   · components (step M3): a rare machine that falls leaves one under a shaft of light; walked over, it is in the
 //     bag and kept in this browser (under a key of the RPG's own); the panel (I) shows it; a click puts it on: the
 //     shell is worth more and the robot shows it; the page loaded again, the hero is as it was left;
@@ -321,6 +324,30 @@ try {
         check('fallen, its core is the hero\'s — and kept', !!won && won.cores.join() === 'ember' && won.kept && won.kept.join() === 'ember' && !won.there, await guardian());
         await frames(8);
         check('…and its health is no longer shown', !(await guardian()).bar);
+        // ---- the owner's bench: the stress test, the tuning
+        const bench = () => v.page.evaluate(() => { const a = window.__rpg, inst = a.fight.link.inst; return { panel: document.querySelector('.rpg-bench')?.classList.contains('on') || false, button: !!document.querySelector('.rpg-bench-button'), machines: inst.monsters.filter((m) => !m.dead).length, camps: inst.camps.length, out: document.querySelector('.rpg-bench .out')?.textContent || '', said: document.querySelector('.rpg-bench .said')?.textContent || '', integrity: inst.T.hero.integrity, max: a.fight.link.hero.integrityMax, kept: localStorage.getItem('rpg.tuning') }; });
+        await v.page.keyboard.press('F9');
+        await frames(2);
+        const opened0 = await bench();
+        await v.page.selectOption('.rpg-bench .n', '20');
+        await v.page.click('.rpg-bench .go');
+        const crowd = await until(async () => { const s = await bench(); return s.machines >= 20 && /pictures a second[\s\S]*draw calls/.test(s.out) ? s : null; }, 30000);
+        check(`the administrator's bench (F9): twenty machines put round the robot, and what they cost is read`, opened0.panel && opened0.button && !!crowd, crowd || (await bench()));
+        if (crowd) console.log(`      (${crowd.out.replace(/\n/g, ' | ')})`);
+        await v.page.click('.rpg-bench .clear');
+        const emptied = await until(async () => { const s = await bench(); return s.machines === 0 && s.camps >= 8 ? s : null; }, 15000);
+        check('…cleared, the ground is as it was', !!emptied, await bench());
+        // a number of the game, changed without the code
+        const base = (await bench()).max;
+        await v.page.selectOption('.rpg-bench .table', 'TUNING');
+        await v.page.fill('.rpg-bench .tune', JSON.stringify({ hero: { integrity: 137 } }));
+        await v.page.click('.rpg-bench .apply');
+        const tuned = await bench();
+        check('a number of the game is changed there without the code: in force at once, kept in this browser', tuned.integrity === 137 && tuned.max === base + 37 && /1 number changed/.test(tuned.said) && JSON.parse(tuned.kept).TUNING.hero.integrity === 137, tuned);
+        await v.page.click('.rpg-bench .reset');
+        const reset = await bench();
+        check('…and put back as the game is delivered', reset.integrity === 100 && reset.max === base && reset.kept === null, reset);
+        await v.page.keyboard.press('F9');
         // destroyed: back at the edge of the territory, whole
         await v.page.evaluate(() => { const f = window.__rpg.fight, h = f.link.hero; h.integrity = 1; h.shield = 0; f.link.inst._harm(h, 99999, 0); });
         const down = await until(async () => ((await state()).down ? true : null), 10000);

@@ -187,3 +187,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-bossbar u:nth-of-type(2) { left: 33%; }
 .rpg-fight.bossing .rpg-target { top: 62px; }
 .rpg-totals small.cores { color: #ffb066; font-weight: 600; }
+
+/* ---- the owner's stress test (ui/Bench.js) */
+.rpg-bench-button { position: absolute; left: 14px; bottom: 60px; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.5); color: var(--ink); font: 600 11px system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.rpg-bench-button kbd { margin-left: 5px; opacity: 0.7; font: 700 9px system-ui, sans-serif; }
+.rpg-bench { position: absolute; left: 14px; top: 62px; width: 330px; padding: 11px 13px; border-radius: 14px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.4), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 12px system-ui, sans-serif; pointer-events: auto; display: none; }
+.rpg-bench.on { display: block; }
+.rpg-bench header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.rpg-bench header b { font: 700 16px Georgia, serif; }
+.rpg-bench header small { flex: 1; opacity: 0.6; }
+.rpg-bench header .x { border: 0; background: none; color: var(--ink); font-size: 20px; cursor: pointer; opacity: 0.7; }
+.rpg-bench-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.rpg-bench select, .rpg-bench button:not(.x) { padding: 4px 8px; border-radius: 7px; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--ink); font: inherit; cursor: pointer; }
+.rpg-bench button.go { background: #7a3fd0; font-weight: 600; }
+.rpg-bench pre.out { margin: 8px 0; padding: 8px; min-height: 76px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.rpg-bench textarea { width: 100%; box-sizing: border-box; border-radius: 8px; border: 0; padding: 6px; background: rgba(0, 0, 0, 0.35); color: var(--ink); font: 10.500px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+.rpg-bench .note { display: block; margin-top: 6px; opacity: 0.6; font-size: 10.500px; }
+.rpg-bench header.second { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.rpg-bench textarea.tune { font-size: 10.500px; }
+.rpg-bench .said { display: block; min-height: 14px; margin-top: 4px; color: #b9f3ff; font-size: 10.500px; }
+.rpg-bench { max-height: calc(100vh - 140px); overflow-y: auto; }

@@ -13,7 +13,7 @@ the plan. This file is brought up to date at every delivery.
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
 | M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families and a Guardian, a territory, loot, a hero that is kept. Left of M4: modifiers and Elite ranks, a fourth family, the build screen, the Lost Stair |
 | M5 The server's word | — |
-| M6 The owner's tools | — |
+| M6 The owner's tools | **begun**: the stress test and the tuning, on the RPG's page, for an administrator (in the browser: the server-wide tuning and the tab in `/admin` come with M5) |
 | M7, M8 | — |
 
 What is in the code:
@@ -28,6 +28,7 @@ What is in the code:
 | `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
 | `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
 | `vite.rpg.config.js` | the RPG's own build: adds `rpg.html` and `assets/rpg-*` to `dist/`, touches nothing else |
+| `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
 
@@ -150,6 +151,21 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - Release switches: `RELEASE` in `src/app/config.js`, described for the back office in `public/admin/admin.js`.
 - The server keeps everything in one store behind `route(req, ctx)` (`server/routes.js`); its limits are in
   `server/api.js` (`LIMITS`).
+
+## The owner's bench (`F9` on `/rpg`, for an administrator)
+
+- **Stress test.** Choose how many machines (20 to 160) and of which family, *Put them round me* (the robot is
+  taken to open ground in the territory first; the territory's own camps sleep meanwhile), tick *The robot fights
+  by itself* to have casts, shots and bursts without playing. The figures are read twice a second: pictures a
+  second, the time of a frame and its worst, what of it is script, what a step of the rules takes, draw calls,
+  triangles, machines, sparks, memory. *Measure ten seconds* keeps one line (date, build, quality, the averages)
+  to paste somewhere and compare with another version. Two things a page cannot read are said so in the panel:
+  the graphics card's own time, and the network (none until M5).
+- **Tuning.** Every table of `src/rpg/tables` is shown as text. Change numbers, *Apply*: only numbers that are
+  already there are changed (`core/tune.js`), at once, and kept in this browser (`rpg.tuning`) — the owner's own
+  game is tuned, nobody else's. *Copy what I changed* gives the difference from the game as delivered: that text
+  is what to hand over to have it made the default (edit the tables), or — after M5 — what the server will keep
+  for everybody (`rpg:tuning`, the same shape, laid over by the same function).
 
 ## How the fight is put together (read this before touching it)
 

@@ -20,6 +20,7 @@ export class LocalLink {
     this.hero = inst.join(this.id, { ...hero, ...kept(), x: hero.x, y: hero.y, z: hero.z }); // (what the rules hold of one's own hero: read, never written, by the page)
     this.drops = new Map(); // what lies on the ground for this hero: id → { item, x, y, z }
     this._dirty = false; this._saved = 0;
+    this.stats = { ms: 0, worst: 0 }; // what a step of the rules takes (ms: lately, and at worst)
     window.addEventListener('pagehide', () => this.save());
     this.step = inst.dt;
     this.acc = 0;
@@ -38,7 +39,15 @@ export class LocalLink {
     const inst = this.inst;
     inst.move(this.id, x, y, z, yaw);
     this.acc += Math.min(dt, 0.3);
-    while (this.acc >= this.step) { this.acc -= this.step; inst.step(); this._mirror(); }
+    while (this.acc >= this.step) {
+      this.acc -= this.step;
+      // (what a step of the rules takes is measured: the stress test shows it)
+      const t0 = performance.now();
+      inst.step();
+      const took = performance.now() - t0, s = this.stats;
+      s.ms += (took - s.ms) * 0.1; s.worst = Math.max(s.worst, took);
+      this._mirror();
+    }
     inst.late = this.acc;
     const events = inst.drain();
     for (const ev of events) {

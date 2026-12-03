@@ -38,6 +38,7 @@ import { MONSTERS } from '../src/rpg/tables/monsters.js';
 import { SLOTS, RARITIES, BASES, AFFIXES, UNIQUES, DROPS } from '../src/rpg/tables/items.js';
 import { rollItem, validItem, itemName, itemLines, itemStats, slotOf, gearTotals, dropsFor } from '../src/rpg/core/loot.js';
 import { rngOf } from '../src/rpg/core/rng.js';
+import { applyTuning, diffTuning } from '../src/rpg/core/tune.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -534,6 +535,20 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   second._hurt(second.monsters.find((m) => m.def.boss), 1e9, 1);
   const again = second.drain();
   check('the second time it yields no core — a Rare component at least', !again.some((ev) => ev.e === 'core') && again.filter((ev) => ev.e === 'drop').some((ev) => ev.item.r >= 2), again.filter((ev) => ev.e === 'drop').map((ev) => ev.item.r));
+}
+
+// ---- the owner's tuning
+{
+  const tables = { TUNING: JSON.parse(JSON.stringify(TUNING)), POWERS: JSON.parse(JSON.stringify(POWERS)), MONSTERS: JSON.parse(JSON.stringify(MONSTERS)), CLASSES };
+  const before = JSON.parse(JSON.stringify(tables));
+  const n = applyTuning(tables, { TUNING: { hero: { integrity: 150, nothing: 9, crit: 'a lot' }, dash: { charges: 3 } }, POWERS: { ember: { damage: [20, 30], name: 'Hacked', cooldown: null }, made_up: { cost: 1 } }, MONSTERS: { spider: { hp: 45, attack: { damage: [1, 2, 3] } } } });
+  check('a tuning changes the numbers that are there, each by a number — and nothing else', n === 5 && tables.TUNING.hero.integrity === 150 && tables.TUNING.dash.charges === 3 && tables.POWERS.ember.damage.join() === '20,30' && tables.MONSTERS.spider.hp === 45
+    && tables.POWERS.ember.name === 'Ember' && tables.POWERS.ember.cooldown === POWERS.ember.cooldown && tables.TUNING.hero.crit === TUNING.hero.crit && !('nothing' in tables.TUNING.hero) && !tables.POWERS.made_up && tables.MONSTERS.spider.attack.damage.join() === MONSTERS.spider.attack.damage.join(), n);
+  const tuned = new Instance({ ground, seed: 3, tables }), h = tuned.join(1, { x: -200, y: 0, z: -40 }), m = tuned.spawn('spider', -190, -40, {});
+  check('the rules play by the tuned numbers', h.integrityMax === 150 && h.dashes === 3 && m.hpMax === 45);
+  const diff = diffTuning(before, tables);
+  check('what was changed can be told — and laid over the game as delivered gives the same', JSON.stringify(diff) === JSON.stringify({ TUNING: { hero: { integrity: 150 }, dash: { charges: 3 } }, POWERS: { ember: { damage: [20, 30] } }, MONSTERS: { spider: { hp: 45 } } }) && (() => { const again = JSON.parse(JSON.stringify(before)); applyTuning(again, diff); return JSON.stringify(again) === JSON.stringify(tables); })(), diff);
+  check('the tables of the game itself were not touched by it', TUNING.hero.integrity === 100 && POWERS.ember.damage.join() === '10,14');
 }
 
 // ---- what a step costs
