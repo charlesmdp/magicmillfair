@@ -299,7 +299,8 @@ export class Fight {
           for (const [x, y, z, t] of ev.rain || []) fx._after(t - ev.delay, () => { fall(x, y, z, ev.delay); audio.play('rocket', { volume: 0.3 * near(x, z), rate: 0.5 + Math.random() * 0.25 }); });
           audio.play('rocket', { volume: 0.6, rate: el === 'fire' ? 0.6 : 1.5 });
           if (ev.rain) audio.play('rage', { volume: 0.5, rate: 0.6 });
-        } else if (power.kind === 'storm') {
+        } else if (power.kind === 'wall') { fx.wall(ev.wall[0], ev.wall[1], ev.wall[2], ev.wall[3], ev.py, ev.t, el); audio.play('jet', { volume: 0.8, rate: 0.7 }); audio.play('rage', { volume: 0.35, rate: 0.8 }); }
+        else if (power.kind === 'storm') {
           fx.storm(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
           audio.play('boom', { volume: 0.8, rate: 0.5 }); audio.play('teleport', { volume: 0.5, rate: 0.5 });
         } else if (power.kind === 'surge') {

@@ -28,7 +28,8 @@ const [W, H] = (opt.size || '960x600').split('x').map(Number);
 // pictured each time (a lash that is held, the three swings of the hammer — with `rest` frames at full speed between
 // two). `first`: powers cast before, at full speed (a fire to set, for what makes burning machines burst). `then`:
 // powers cast after, each [slot, slow, shots, each] and pictured too (what a power that lasts does to the others).
-// `back`: the camera stands that much further behind (what is tall, or wide).
+// `back`: the camera stands that much further behind (what is tall, or wide). `power`: one the class knows and does
+// not wear as delivered — it is put in that slot.
 const SPOT = [-208, -63.5]; // open ground in the West Wilds: a meadow, nothing in the way of the camera
 const LOOKS = [
   { cls: 'pyro', slot: 0, far: 9, n: 3, slow: 0.12, again: 3, shots: 1, each: 2 },
@@ -37,6 +38,7 @@ const LOOKS = [
   { cls: 'pyro', slot: 3, far: 9, n: 3, slow: 0.12, shots: 8, each: 2 },
   { cls: 'pyro', slot: 4, far: 7, n: 4, slow: 0.1, shots: 4, each: 2, first: [1] },
   { cls: 'pyro', slot: 5, far: 11, n: 5, slow: 0.25, shots: 12, each: 3, back: 4 },
+  { cls: 'pyro', slot: 2, power: 'flamewall', far: 9, n: 5, slow: 0.25, shots: 10, each: 3, back: 3 },
   { cls: 'storm', slot: 0, far: 9, n: 3, slow: 0.15, again: 6, shots: 1, each: 3 },
   { cls: 'storm', slot: 1, far: 9, n: 5, slow: 0.1, shots: 3, each: 1 },
   { cls: 'storm', slot: 2, far: 7, n: 4, slow: 0.3, shots: 3, each: 7 },
@@ -71,17 +73,18 @@ const frames = (n) => ev((n) => { const app = window.__mmf, target = app.frames 
 const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${name}.png`) }); };
 const slow = (k) => ev((k) => { window.__k = k; }, k);
 /** The robot of that class on the spot, the camera behind it, and `n` machines that stand still `far` m in front. → the names of its powers */
-const stand = async (cls, far, n, back = 0) => {
-  await ev(([cls, spot, back]) => {
+const stand = async (cls, far, n, back = 0, slot = 0, power = null) => {
+  await ev(([cls, spot, back, slot, power]) => {
     const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero;
     inst.camps.splice(0); // (the territory's own camps are put away: nothing else comes)
     for (const m of inst.monsters) m.dead = true;
     inst.shots.length = 0; inst.zones.length = 0; inst.strikes.length = 0; inst.domes.length = 0;
     a.player.teleport(spot[0], spot[1], 0);
     const land = inst.land; inst.land = null; inst.setClass(1, cls); inst.land = land; // (out here the rules would refuse: by hand)
+    if (power) h.slots[slot] = power;
     h.integrityMax = h.integrity = 1e6; h.swings = 0;
     a.rig.snap(a.player.pos, Math.PI / 2); a.rig.pitch = -0.22; a.rig.distance = 7.5 + back;
-  }, [cls, SPOT, back]);
+  }, [cls, SPOT, back, slot, power]);
   await frames(5); // (the camera settles: the machines are put where it looks)
   return ev(([far, n]) => {
     const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, p = a.player.pos, d = a.engine.camera.getWorldDirection(a.engine.camera.position.clone());
@@ -135,9 +138,9 @@ if (ok) {
   // (which power is which is read in the game's own tables: this follows them when they change)
   const kits = await ev(async () => { const { CLASSES } = await import('/src/rpg/tables/powers.js'); return Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.slots])); });
   for (const look of LOOKS) {
-    const name = kits[look.cls]?.[look.slot];
+    const name = look.power || kits[look.cls]?.[look.slot];
     if (!name || !want(name)) continue;
-    await stand(look.cls, look.far, look.n, look.back);
+    await stand(look.cls, look.far, look.n, look.back, look.slot, look.power);
     await slow(1); await frames(10);
     for (const before of look.first || []) { await cast(before); await frames(14); }
     let k = 0, last = null;

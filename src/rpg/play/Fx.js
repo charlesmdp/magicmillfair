@@ -243,6 +243,47 @@ export class Fx {
       step: (r, dt, t) => { const k = Math.min(1, t / 0.18), p = r.pts; for (let i = 0; i < n; i++) { const u = 1 - i / (n - 1), sway = Math.sin(t * 7 + u * 2.5 + turn) * 0.18 * u + lean * u * u; p[i * 3] = x + Math.cos(turn) * sway; p[i * 3 + 1] = y + u * tall * k; p[i * 3 + 2] = z + Math.sin(turn) * sway; } } });
   }
 
+  /**
+   * A wall of fire between two places on the ground, for `T` s. It runs out from its middle to its two ends as it
+   * rises: two lines of fire, a tall one of deep orange behind a lower, hotter one, on a foot of white heat. Flames
+   * leap out of it, embers go up.
+   */
+  wall(x1, z1, x2, z2, y, T, el = 'fire') {
+    const c = ELEMENT[el] || ELEMENT.fire, deep = el === 'fire' ? ELEMENT.burn : c, v = this.vfx, n = 18, len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = (z2 - z1) / len, nz = -(x2 - x1) / len;
+    const at = (u, off) => { const px = x1 + (x2 - x1) * u + nx * off, pz = z1 + (z2 - z1) * u + nz * off; return [px, this._ground(px, pz, y), pz]; };
+    const made = [];
+    // (its points, once it has run out to its ends, are where they stay: the ground is not asked again)
+    const laid = (r, off, lift, tall) => {
+      if (!r) return;
+      let whole = false;
+      r.step = (q, dt, t) => {
+        if (tall) q.width = tall * Math.min(1, t / 0.45) * (1 + 0.04 * Math.sin(t * 7 + q.seed));
+        if (whole) return;
+        const run = Math.min(1, t / 0.28), p = q.pts;
+        for (let i = 0; i < n; i++) { const a = at(0.5 + (i / (n - 1) - 0.5) * run, off); p[i * 3] = a[0]; p[i * 3 + 1] = a[1] + lift; p[i * 3 + 2] = a[2]; }
+        whole = run >= 1;
+      };
+      r.step(r, 0, 0);
+      made.push(r);
+    };
+    laid(v.ribbon({ n, width: 0.1, taper: [1, 1], kind: 4, stand: true, colA: deep.edge, colB: deep.core, held: true }), -0.3, -0.2, 5.2);
+    laid(v.ribbon({ n, width: 0.1, taper: [1, 1], kind: 4, stand: true, colA: c.edge, colB: c.core, held: true }), 0.25, -0.2, 3.7);
+    laid(v.ribbon({ n, width: 1.3, taper: [1, 1], kind: 2, flat: true, colA: c.core, colB: [2.4, 1.9, 0.9], held: true, alpha: 0.9 }), 0, 0.14, 0);
+    let next = 0.3;
+    this.auras.push({ until: this.time + T,
+      tick: (dt) => {
+        if ((next -= dt) > 0) return;
+        next = 0.14;
+        // (a flame leaps out of it somewhere along it, embers go up)
+        const a = at(rnd(0.06, 0.94), rnd(-0.3, 0.3));
+        this._flame(a[0], a[1], a[2], rnd(2.6, 4.6));
+        for (let k = 0; k < 3; k++) { const b = at(Math.random(), rnd(-0.4, 0.4)), hot = Math.random(); this.spark({ x: b[0], y: b[1] + rnd(0.5, 3), z: b[2], vx: rnd(-0.6, 0.6), vy: rnd(2, 5.5), vz: rnd(-0.6, 0.6), life: rnd(0.5, 1.1), r: 1, g: 0.3 + hot * 0.45, b: 0.03 + hot * 0.15, glow: 1.6 + hot * 0.6, size: rnd(0.07, 0.15), drag: 0.7 }); }
+      },
+      end: () => { for (const r of made) v.release(r, 0.6); } });
+    // (it catches: a burst of flames all along it)
+    for (let k = 0; k < 7; k++) { const a = at((k + 0.5) / 7, 0); this._after(0.03 * Math.abs(k - 3), () => this._flame(a[0], a[1], a[2], rnd(3, 4.6))); }
+  }
+
   // ------------------------------------------------------------------------------------------------ lightning
   /**
    * A bolt between two points, that writhes for as long as it lasts — a thick one and a thin one. `a`, `b`: [x, y, z],

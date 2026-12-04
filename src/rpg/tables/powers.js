@@ -8,6 +8,9 @@
 //             ground then burns — { radius, time, dps }. `rain`: { n, every, spread } — it is the first of `n`
 //             that fall, one every `every` s, each somewhere within `spread` m of where one points
 //   detonate  every machine on fire within `range` m bursts: `damage`, and what its fire had left to do times `rest`
+//   wall      a wall across the way, through where one points (up to `range` m): `length` m from end to end,
+//             `width` m thick, for `time` s. Whatever goes through it catches fire, however fast it goes; what
+//             stays in it takes `dps` a second besides
 //
 //   chain     at once: the machine aimed at (within `range` m), then up to `jumps` others, each within `reach` m of
 //             the one before, each hit `fade` times as hard as the one before
@@ -51,6 +54,8 @@ export const POWERS = {
     says: 'A sheet of flame in front of you: burns and throws back what is close.' },
   meteor: { name: 'Meteor', cls: 'pyro', kind: 'strike', element: 'fire', cost: 35, cooldown: 11, damage: [85, 115], range: 38, blast: 6.5, delay: 0.85, push: 6, burn: 1, zone: { radius: 5, time: 4, dps: 12 },
     says: 'Falls where you point, a moment later. The ground keeps burning.' },
+  flamewall: { name: 'Flame Wall', cls: 'pyro', kind: 'wall', element: 'fire', cost: 24, cooldown: 14, range: 30, length: 16, width: 2.4, time: 7, dps: 16, burn: 1,
+    says: 'A wall of fire across where you point, for seven seconds: whatever comes through it catches fire.' },
   combust: { name: 'Combustion', cls: 'pyro', kind: 'detonate', element: 'fire', cost: 20, cooldown: 8, damage: [22, 30], range: 22, rest: 2.5, blast: 3,
     says: 'Every machine on fire near you bursts — the longer it still had to burn, the harder.' },
   firestorm: { name: 'Firestorm', cls: 'pyro', kind: 'strike', element: 'fire', great: true, cost: 50, cooldown: 50, damage: [55, 75], range: 40, blast: 5.5, delay: 1, push: 4, burn: 1, rain: { n: 8, every: 0.22, spread: 9 },
@@ -89,7 +94,7 @@ export const POWERS = {
  * waits the longest), and what it is made of (`stats`: so many times the usual integrity, shield, damage, speed).
  */
 export const CLASSES = {
-  pyro: { name: 'Pyromancer', color: 0xff7a2e, powers: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], stats: {},
+  pyro: { name: 'Pyromancer', color: 0xff7a2e, powers: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm', 'flamewall'], slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], stats: {},
     says: 'Fire. From afar: balls of fire that burst, ground that burns, machines that blow up. Fragile when rushed.' },
   storm: { name: 'Stormcaller', color: 0x6fd3ff, powers: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
     says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },

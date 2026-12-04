@@ -252,6 +252,19 @@ export class Instance {
       }
       ev.shot = ev.shots[0][0];
     } else if (p.kind === 'cone') this._cone(h, p, dx, dz);
+    else if (p.kind === 'wall') {
+      // through the point asked for — no further than the power reaches —, from side to side of the way there
+      let px = aim.px, pz = aim.pz;
+      if (!Number.isFinite(px) || !Number.isFinite(pz)) { px = h.x + dx * p.range; pz = h.z + dz * p.range; }
+      let ux = px - h.x, uz = pz - h.z, d = Math.hypot(ux, uz);
+      if (d > p.range) { px = h.x + (ux * p.range) / d; pz = h.z + (uz * p.range) / d; }
+      if (d < 0.5) { ux = dx; uz = dz; d = Math.hypot(ux, uz) || 1; } // (asked for at its own feet: across where it looks)
+      ux /= d; uz /= d;
+      const half = p.length / 2, y = this.ground.heightAt(px, pz, h.y);
+      const z = { id: this.nextId++, wall: true, x: px + uz * half, z: pz - ux * half, x2: px - uz * half, z2: pz + ux * half, y, r: p.width / 2, until: now + p.time, dps: p.dps * h.power * h.mod.fire, by: id, tick: now + this.T.burn.tick, p };
+      this.zones.push(z);
+      ev.wall = [z.x, z.z, z.x2, z.z2]; ev.py = y; ev.r = z.r; ev.t = p.time; ev.zone = z.id;
+    }
     else if (p.kind === 'strike') {
       // where it falls: the point asked for — no further than the power reaches —, on the ground
       let px = aim.px, pz = aim.pz;
@@ -693,6 +706,11 @@ export class Instance {
     const O = M.odds, rank = () => { const r = rng(); return r < O[3] ? 3 : r < O[3] + O[2] ? 2 : r < O[3] + O[2] + O[1] ? 1 : 0; };
     for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rank(), camp: c.i, rng, spread: 10 });
   }
+  /** How far a place is from the stretch between two others (on the map: heights are left out). */
+  _off(x, z, ax, az, bx, bz) {
+    const ux = bx - ax, uz = bz - az, l = ux * ux + uz * uz, t = l ? Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l)) : 0;
+    return Math.hypot(x - ax - ux * t, z - az - uz * t);
+  }
   /** Is a place out of the territory by more than `by` m? (never, on a ground with no territory) */
   _out(x, z, by) { const b = this.land?.box; return !!b && (x < b[0] - by || x > b[2] + by || z < b[1] - by || z > b[3] + by); }
   /**
@@ -992,13 +1010,15 @@ export class Instance {
       }
     }
     for (let i = this.zones.length - 1; i >= 0; i--) {
-      const z = this.zones[i];
-      if (now >= z.tick) {
-        z.tick += B.tick;
+      const z = this.zones[i], bite = now >= z.tick;
+      if (bite) z.tick += B.tick;
+      // (ground that burns bites now and then; a wall is looked at at every step: whatever goes through it catches
+      // fire, however fast it goes — between two bites as well)
+      if (bite || z.wall) {
         const h = this.heroes.get(z.by);
         for (const m of this.monsters) {
-          if (m.dead || m.fly > 3 || Math.hypot(m.x - z.x, m.z - z.z) > z.r + m.radius) continue;
-          this._hurt(m, z.dps * B.tick, z.by, 'burn');
+          if (m.dead || m.fly > 3 || (z.wall ? this._off(m.x, m.z, z.x, z.z, z.x2, z.z2) : Math.hypot(m.x - z.x, m.z - z.z)) > z.r + m.radius) continue;
+          if (bite) this._hurt(m, z.dps * B.tick, z.by, 'burn');
           if (h) this._lit(m, h, z.p, true);
         }
       }

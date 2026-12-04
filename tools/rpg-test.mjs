@@ -41,6 +41,7 @@ import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { freePort, request, sleep } from './lib/net.mjs';
 import { TUNING } from '../src/rpg/tables/tuning.js';
+import { POWERS } from '../src/rpg/tables/powers.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -214,6 +215,22 @@ try {
         await v.page.keyboard.press('KeyI');
         await frames(2);
         const chips = (await who()).chips;
+        // ---- more powers than keys: what the class knows and does not wear is shown beside the six. A worn one is
+        // clicked, then that one: it takes its key (the Pyromancer's Flame Wall, on the key 2 — cast further down)
+        const spare = () => v.page.evaluate(() => {
+          const h = window.__mmf.rpg.fight.link.hero, panel = document.querySelector('.rpg-bag').getBoundingClientRect(), tiles = [...document.querySelectorAll('.rpg-build-spare .rpg-power')];
+          const clear = (e) => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
+          return { cls: h.cls, slots: h.slots.slice(), spare: tiles.map((t) => t.dataset.power), names: tiles.map((t) => t.title.split(' — ')[0]),
+            seen: tiles.length > 0 && tiles.every((t) => { const r = t.getBoundingClientRect(); return clear(t) > 0.9 && r.width >= 40 && r.left >= panel.left && r.right <= panel.right && r.top >= panel.top && r.bottom <= panel.bottom; }),
+            bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((e) => e.title.split(' — ')[0]), kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.builds?.[h.cls] || null; } catch { return null; } })() };
+        });
+        const s0 = await spare();
+        await v.page.click(`.rpg-build-worn .rpg-power[data-power="${s0.slots[3]}"]`);
+        await frames(2);
+        await v.page.click('.rpg-build-spare .rpg-power[data-power="flamewall"]', { timeout: 5000 }).catch(() => {});
+        await frames(3);
+        const s1 = await spare();
+        check('a class knows more powers than it has keys: the others are shown beside the six; a worn one clicked, then one of those — it takes its key, on the bar too, and is kept', s0.cls === 'pyro' && s0.spare.join() === 'flamewall' && s0.names[0] === 'Flame Wall' && s0.seen && s1.slots[3] === 'flamewall' && s1.spare.join() === s0.slots[3] && s1.seen && s1.bar[3] === 'Flame Wall' && s1.kept?.[3] === 'flamewall', { s0, s1 });
         await v.page.click('.rpg-class:not(.on)');
         await frames(3);
         const c1 = await who();
@@ -363,7 +380,7 @@ try {
             window.__heard = {};
             f._heard = (ev) => {
               const H = window.__heard;
-              if (ev.e === 'cast') H.casts.push({ power: ev.power, n: ev.n || 0, t: ev.t || 0, rain: ev.rain ? ev.rain.length : 0, giant: h.surgeUntil > inst.now });
+              if (ev.e === 'cast') H.casts.push({ power: ev.power, n: ev.n || 0, t: ev.t || 0, rain: ev.rain ? ev.rain.length : 0, wall: ev.wall || null, giant: h.surgeUntil > inst.now });
               else if (ev.e === 'boom') H.booms++;
               else if (ev.e === 'bolt') H.bolts++;
               heard(ev);
@@ -411,6 +428,22 @@ try {
         check('…the Guardian\'s Colossus: the robot is drawn a giant, and while it is one every swing of its hammer is the heavy one', !!cleared && !!grown && grown.power === 'colossus' && grown.casts[0]?.power === 'colossus' && grown.surge && heavy.length >= 1 && heavy.every((c) => c.n === 3) && swung.hp < hpG, { cleared: !!cleared, size0, grown, swung });
         const shrunk = await until(async () => { const s = await great(); return !s.giant && !s.surge && s.size === size0 ? s : null; }, 120000);
         check('…and its own size again once that is over', !!shrunk, await great());
+        // ---- a power that is not among the usual six: the Pyromancer's Flame Wall, put on the key 2 in the town above
+        const hpW = await sixth('pyro');
+        await frames(4); await look(); await frames(2);
+        const walled = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, m = window.__dummy, slot = document.querySelectorAll('.rpg-slot')[3];
+          const cast = window.__heard.casts.find((c) => c.power === 'flamewall'), w = cast?.wall, long = w ? Math.hypot(w[2] - w[0], w[3] - w[1]) : 0;
+          // (off: how far the machine stands from the line of the wall)
+          return { power: h.slots[3], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: !!cast, long: +long.toFixed(1), off: w ? +(Math.abs((w[2] - w[0]) * (m.z - w[1]) - (w[3] - w[1]) * (m.x - w[0])) / long).toFixed(2) : -1,
+            zones: inst.zones.filter((z) => z.wall).length, fire: f.fx.vfx.ribbons.filter((r) => r.kind === 4 && r.held).length, burning: m.burnUntil > inst.now, hp: m.hp };
+        });
+        await v.page.keyboard.press('Digit2');
+        const wall = await until(async () => { const s = await walled(); return s.cast && s.burning && s.hp < hpW ? s : null; }, 60000);
+        check('…a power chosen in the town is cast by the key it was put on — the Flame Wall: a wall of fire drawn across where one points, as long as the rules say, and what stands in it burns', !!wall && wall.power === 'flamewall' && wall.key === '2' && wall.title === 'Flame Wall' && wall.long === POWERS.flamewall.length && wall.zones === 1 && wall.fire === 2 && wall.off <= POWERS.flamewall.width / 2 + 0.01, wall || (await walled()));
+        await v.page.screenshot({ path: path.join(OUT, '6f-flamewall.png') });
+        const out = await until(async () => { const s = await walled(); return s.zones === 0 && s.fire === 0 ? s : null; }, 120000);
+        check('…and it is gone when its time is up', !!out, await walled());
         await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {

@@ -17,7 +17,7 @@ const SHELLS = 72;
 const RIBBON_VERT = /* glsl */ `
 ${GLSL_COMMON}
 in vec2 aUv;
-in vec4 aLook;  // x: how far gone (0 fresh, 1 over), y: a seed, z: kind (0 a flame · 1 a bolt · 2 a sheet of light · 3 a wall of flame), w: how visible
+in vec4 aLook;  // x: how far gone (0 fresh, 1 over), y: a seed, z: kind (0 a flame · 1 a bolt · 2 a sheet of light · 3 a wall of flame · 4 a line of fire), w: how visible
 in vec3 aColA;  // its edge
 in vec3 aColB;  // its heart
 out vec2 vUv;
@@ -49,7 +49,7 @@ void main() {
   float gone = vLook.x, seed = vLook.y, kind = vLook.z;
   float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
   float ends = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-  if (kind < 0.5 || kind > 2.5) {
+  if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) {
     // fire. Its stuff is the world's noise, two layers at two paces: along it for a flame that trails, upwards for a
     // wall that stands. It is cut out of the noise, sharply — and more and more of it is eaten away as it dies.
     bool wall = kind > 2.5;
@@ -62,6 +62,21 @@ void main() {
     if (a < 0.02) discard;
     float heat = clamp((body - cut) * 1.7, 0.0, 1.0);
     gl_FragColor = vec4(outputColor(ramp(vColA, vColB, heat)) * a, a * (0.94 - 0.4 * heat));
+  } else if (kind > 3.5) {
+    // a line of fire that stays: tongues of all heights, that lean and change, and gaps between them. How tall it
+    // is at each place along it comes from the noise, slowly; its stuff goes up through that shape. White-hot at
+    // its foot, the colour of its edge at its tips.
+    float tall = texture(uNoiseTex, vec2(vUv.x * 1.9 + seed, uTime * 0.21 + seed * 1.7)).r * 0.55 + texture(uNoiseTex, vec2(vUv.x * 5.3 - seed, uTime * 0.47 + seed)).g * 0.45;
+    float top = (0.3 + 0.7 * clamp((tall - 0.27) / 0.52, 0.0, 1.0)) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+    float h = vUv.y / max(top, 0.001);
+    vec2 q = vec2(vUv.x * 3.4 + seed + (vUv.y - 0.5) * 0.25 * sin(uTime * 1.3 + seed * 5.0), vUv.y * 0.9 - uTime * 1.35 + seed * 3.1);
+    float n = texture(uNoiseTex, q).r * 0.6 + texture(uNoiseTex, q * 2.9 + vec2(0.37, -uTime * 1.2)).g * 0.4;
+    float body = (1.0 - h) * (0.5 + n * 1.1);
+    float cut = 0.16 + gone * 0.9;
+    float a = smoothstep(cut, cut + 0.06, body) * vLook.w;
+    if (a < 0.02) discard;
+    float heat = clamp((1.0 - h) * (0.45 + n * 0.9) * 1.25 - 0.12 - gone * 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(outputColor(ramp(vColA, vColB, heat)) * a, a * (0.92 - 0.45 * heat));
   } else if (kind < 1.5) {
     // a bolt: a white-hot core in a band of its colour — which is what lets it be seen in broad daylight —, whole
     // from end to end
@@ -206,7 +221,7 @@ export class Vfx {
 
   /**
    * A ribbon. `o`: { n: points (2 to 20), width (m), taper: [at its head, at its tail] (shares of the width), kind: 0 a
-   * flame · 1 a bolt · 2 a sheet of light · 3 a wall of flame, colA: its edge [r, g, b], colB: its heart, life (s) —
+   * flame · 1 a bolt · 2 a sheet of light · 3 a wall of flame, that is thrown · 4 a line of fire, that stays, colA: its edge [r, g, b], colB: its heart, life (s) —
    * or held —, from, alpha, flat: it lies flat (seen from above) instead of facing the eye — or stand: it stands
    * upright on the line of its points, like a curtain —, step(r, dt, t): called each frame to put its points
    * (r.pts: x, y, z each, head first) }. → the ribbon (its points can be written at once), or null when all are

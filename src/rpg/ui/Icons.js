@@ -164,6 +164,16 @@ const PAINT = {
     ctx.shadowBlur = 0;
     sparks(ctx, rnd, 9, 62, 34, 30, P);
   },
+  // a wall of fire across the way: flames side by side from one edge of the picture to the other, on a foot of white heat
+  flamewall(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 80);
+    blotch(ctx, 50, 86, 56, P.hot, 0.55);
+    for (let k = 0; k < 6; k++) flame(ctx, 9 + k * 16.5, 76 - Math.sin((k / 5) * Math.PI) * 5, 19, 40 + ((k * 7) % 3) * 7, ((k % 3) - 1) * 3, P, 4); // (the row behind)
+    for (let k = 0; k < 5; k++) flame(ctx, 14 + k * 18, 88 - Math.sin((k / 4) * Math.PI) * 4, 25, 60 + ((k * 5) % 3) * 9, ((k % 2) - 0.5) * 7, P, 8);
+    ctx.beginPath(); ctx.moveTo(2, 90); ctx.quadraticCurveTo(50, 80, 98, 90);
+    ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 7; ctx.strokeStyle = rgb(P.white, 0.9); ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.stroke(); ctx.shadowBlur = 0;
+    sparks(ctx, rnd, 11, 50, 22, 40, P);
+  },
   // everything that burns bursts
   combust(ctx, P, rnd) {
     ground(ctx, P, rnd, 50, 52);

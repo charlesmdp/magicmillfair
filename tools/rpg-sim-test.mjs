@@ -662,6 +662,42 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   fallen.hero.safeUntil = 0; fallen.hero.shield = 0;
   fallen.i._harm(fallen.hero, 1e9);
   check('a giant that falls is one no more', giantThen && fallen.hero.dead && fallen.hero.surgeUntil === 0, { giantThen, dead: fallen.hero.dead, surge: fallen.hero.surgeUntil });
+
+  // ---- more powers than slots: those a class knows besides the six it wears, put on in the town
+  // a wall of fire
+  const FW = POWERS.flamewall, B = TUNING.burn, waller = stand('pyro'), wi = waller.i;
+  check('a class knows more powers than it wears: the Pyromancer its Flame Wall, which is not among its usual six', CLASSES.pyro.powers.includes('flamewall') && !CLASSES.pyro.slots.includes('flamewall') && FW.cls === 'pyro' && !FW.basic && !FW.great);
+  const wallBuilt = wi.setBuild(1, ['ember', 'fireball', 'flamewall', 'meteor', 'combust', 'firestorm']);
+  // (the wall is asked for 12 m east of the hero: it lies north to south there)
+  const inWall = dummy(wi, x + 12, z + 5), offWall = dummy(wi, x + 12 + FW.width / 2 + 2.5, z), pastEnd = dummy(wi, x + 12, z + FW.length / 2 + 2.5);
+  for (const m of [inWall, offWall, pastEnd]) m.speedTimes = 0;
+  wi.drain();
+  const wallUp = wi.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: x + 12, pz: z }), wallCast = wi.drain().find((e) => e.e === 'cast'), W = wallCast.wall || [];
+  check(`a wall of fire stands across the way, through where one points: ${FW.length} m from end to end, for ${FW.time} s`, wallBuilt.ok && wallUp.ok && wallCast.power === 'flamewall' && W.length === 4 && Math.abs(Math.hypot(W[2] - W[0], W[3] - W[1]) - FW.length) < 1e-6
+    && Math.abs((W[0] + W[2]) / 2 - (x + 12)) < 1e-6 && Math.abs((W[1] + W[3]) / 2 - z) < 1e-6 && Math.abs(W[2] - W[0]) < 1e-6 && wallCast.t === FW.time && wi.zones.length === 1, { wallBuilt, wallUp, W });
+  const wallLog = run(wi, 22), wallBites = wallLog.filter((e) => e.e === 'hit' && e.m === inWall.id && e.k === 'burn').length;
+  check(`…what stands in it burns (${wallBites} bites in two seconds) and is on fire; not what stands beside it, nor past its end`, wallBites >= 3 && inWall.burnUntil > wi.now && inWall.hp < inWall.hpMax && offWall.hp === offWall.hpMax && !(offWall.burnUntil > 0) && pastEnd.hp === pastEnd.hpMax && !(pastEnd.burnUntil > 0), { wallBites, offWall: offWall.hp, pastEnd: pastEnd.hp });
+  // (a machine that goes through it between two bites: put in the wall for one step only, right after a bite)
+  const hasty2 = dummy(wi, x + 40, z - 5);
+  hasty2.speedTimes = 0;
+  while (wi.zones[0].tick - wi.now < B.tick - 0.05) wi.step();
+  wi.drain();
+  hasty2.x = x + 12; hasty2.z = z - 5;
+  const gone = run(wi, 1);
+  hasty2.x = x + 40;
+  check('…whatever goes through it catches fire, however fast — between two bites of the wall as well', gone.some((e) => e.e === 'lit' && e.m === hasty2.id) && !gone.some((e) => e.e === 'hit' && e.m === hasty2.id) && hasty2.burnUntil > wi.now, { gone: gone.map((e) => e.e) });
+  run(wi, Math.ceil(FW.time * 10));
+  const lateOne = dummy(wi, x + 12, z + 3);
+  lateOne.speedTimes = 0;
+  const afterIt = run(wi, 12);
+  check('…and the wall is gone when its time is up', wi.zones.length === 0 && !afterIt.some((e) => e.m === lateOne.id) && lateOne.hp === lateOne.hpMax);
+  // (out of reach: no further than the power reaches; at one's own feet: across where one looks)
+  const farCast = stand('pyro'), nearCast = stand('pyro');
+  farCast.i.setBuild(1, ['ember', 'fireball', 'flamewall', 'meteor', 'combust', 'firestorm']); nearCast.i.setBuild(1, ['ember', 'fireball', 'flamewall', 'meteor', 'combust', 'firestorm']);
+  farCast.i.drain(); nearCast.i.drain();
+  farCast.i.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: x + 500, pz: z }); nearCast.i.cast(1, 2, { dx: 0, dy: 0, dz: 1, px: x, pz: z });
+  const Wf = farCast.i.drain().find((e) => e.e === 'cast').wall, Wn = nearCast.i.drain().find((e) => e.e === 'cast').wall;
+  check('…asked for too far, it stands as far as the power reaches; at one\'s own feet, across where one looks', Math.abs((Wf[0] + Wf[2]) / 2 - (x + FW.range)) < 1e-6 && Math.abs(Wn[3] - Wn[1]) < 1e-6 && Math.abs(Math.abs(Wn[2] - Wn[0]) - FW.length) < 1e-6, { Wf, Wn });
 }
 
 // ---- heavy machines, and the Guardian
