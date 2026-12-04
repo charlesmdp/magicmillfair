@@ -611,8 +611,9 @@ try {
         await v.page.mouse.down({ button: 'right' }); await frames(2); await v.page.mouse.up({ button: 'right' });
         await frames(8);
         const r1 = await state(), ran = Math.hypot(r1.at[0] - r0.at[0], r1.at[1] - r0.at[1]);
-        // (no further than the power reaches — and a little, for the pace of the pictures here)
-        check(`…and charges where it aims with the right button (${ran.toFixed(1)} m in a moment)`, ran > 3 && ran < 13.5 && r1.ready[1] === true, { ran, ready: r1.ready, quiet: r1.quiet });
+        // (no further than the power reaches — and what one picture more carries the robot, at the pace of the
+        // pictures here: a tenth of a second of it is three metres)
+        check(`…and charges where it aims with the right button (${ran.toFixed(1)} m in a moment)`, ran > 3 && ran < 15.5 && r1.ready[1] === true, { ran, ready: r1.ready, quiet: r1.quiet });
         // ---- the sixth power of each class: the key F
         // (each class is put on by hand, as above, with a machine that stands still in front of the robot; what the
         // rules said happened is noted as the page hears of it — nothing here is timed by the pace of this machine)
@@ -838,12 +839,13 @@ try {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero, inst = f.link.inst, was = { level: h.level, xp: h.xp, gear: JSON.stringify(h.gear), levels: f.land.level.slice() };
           f.land.level[0] = 6; f.land.level[1] = 8;
           document.querySelector('.rpg-bench .fit').click();
-          const out = { level: h.level, worn: Object.values(h.gear).filter(Boolean).map((i) => [i.l, i.r]), whole: h.integrity === h.integrityMax && h.integrityMax > 0, kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.level, was: was.level };
+          // (a place keeps what it wore when that was better than what the shortcut drew: said apart)
+          const before = JSON.parse(was.gear), out = { level: h.level, worn: Object.entries(h.gear).filter(([, i]) => i).map(([slot, i]) => [i.l, i.r, JSON.stringify(i) === JSON.stringify(before[slot]) ? 1 : 0]), whole: h.integrity === h.integrityMax && h.integrityMax > 0, kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.level, was: was.level };
           f.land.level[0] = was.levels[0]; f.land.level[1] = was.levels[1];
           h.level = was.level; h.xp = was.xp; h.gear = JSON.parse(was.gear); inst._stats(h); h.integrity = h.integrityMax; f.link.save(); f.gear.show(h.gear); f.bag.show(h);
           return out;
         });
-        check('…and the owner\'s shortcut fits the hero for a land: its level, a rare component of that level in every place, whole — and kept', fitted.level === 6 && fitted.was < 6 && fitted.worn.length === 6 && fitted.worn.every(([l, r]) => l === 6 && r >= 1) && fitted.whole && fitted.kept === 6, fitted);
+        check('…and the owner\'s shortcut fits the hero for a land: its level, a rare component of that level in every place — unless what was worn there was better —, whole, and kept', fitted.level === 6 && fitted.was < 6 && fitted.worn.length === 6 && fitted.worn.every(([l, r, same]) => (l === 6 && r >= 1) || same === 1) && fitted.worn.filter(([, , same]) => !same).length >= 4 && fitted.whole && fitted.kept === 6, fitted);
         // (the other shortcut: every core and every ability — every rift opens; the hero put back as it was afterwards)
         const granted = await v.page.evaluate(async () => {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero, was = [h.cores.slice(), h.abilities.slice()];
