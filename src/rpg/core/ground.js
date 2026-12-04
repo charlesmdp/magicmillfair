@@ -155,7 +155,9 @@ export class Ground {
         const j = i + this.step[d];
         if (j < 0 || j >= this.N || !this.walkable(j) || !this.linked(i, d)) continue;
         const g = cost[i] + (d < 4 ? 1 : 1.414) * (this.type[j] === WADES ? 1.6 : 1);
-        if (seen[j] === epoch && cost[j] <= g) continue;
+        // (what is kept of a cost is rounded: a hair's breadth is given, or two cells would send each other the same
+        // cost back and forth for ever — a long way round was never found)
+        if (seen[j] === epoch && cost[j] <= g + 1e-3) continue;
         seen[j] = epoch; cost[j] = g; from[j] = i;
         push(j, g + h(j));
       }

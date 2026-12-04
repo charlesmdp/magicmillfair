@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeZone } from '../src/rpg/core/zone.js';
+import { makeZone, landOf } from '../src/rpg/core/zone.js';
 import { Instance, STATE } from '../src/rpg/core/instance.js';
 import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING } from '../src/rpg/tables/tuning.js';
@@ -25,7 +25,7 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const KEY = opt.land || 'ash', RUNS = +(opt.runs || 24), LEVEL = +(opt.level || TERRITORIES[KEY].level[0]), SLOTS = +(opt.slots || 6), FIT = !!opt.fit;
 // (the land of that territory, made from its seed as the page makes it)
 const ZONE = makeZone(TERRITORIES[KEY].zone), ground = ZONE.ground;
-const LAND = { ...TERRITORIES[KEY], box: ZONE.box, entry: ZONE.entry }, RUN = 8.2;
+const LAND = landOf(TERRITORIES[KEY], ZONE, KEY), RUN = 8.2;
 /** What a fitted hero wears: a rare component of its level in every place (the bench's shortcut: ui/Bench.js). */
 const gearFor = (level, seed) => {
   if (!FIT) return null;

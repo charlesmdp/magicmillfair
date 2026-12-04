@@ -293,15 +293,17 @@ try {
           return { x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), onLand: L.inside, on: L.cur.key, made: [...L.made.keys()], name: f.land.name, level: f.land.level, inside: f.inside, quiet: f.quiet(),
             mark: document.documentElement.classList.contains('rpg-zone'), map: getComputedStyle(document.querySelector('.minimap')).visibility, pill: a.hud.root.querySelector('.pill.zone')?.textContent,
             ground: +a.world.collision.groundAt(p.x, p.z, p.y + 0.3).toFixed(2), grounded: a.player.grounded, swimming: a.player.swimming, island: a.world.data.half, camps: f.link.camps.length, far: Math.min(...f.link.camps.map((c) => Math.hypot(c.x, c.z))),
-            campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent, hard: g.label.classList.contains('hard') })),
+            campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent, sealed: !!g.sealed })),
             entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)), shown: [...L.made.values()].filter((m) => m.view.group.visible).map((m) => m.key),
             land: !!view.group.getObjectByName('rpg-land'), rocks: view.group.getObjectByName('rpg-rocks')?.count || 0, trees: view.zone.trees.length, standing: view.props.reduce((n, P) => n + (P.near?.count || 0) + P.rest.count, 0), lake: !!view.zone.lake,
-            hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length, h.cores]), models: Object.keys(f.monsters.rigs).sort().join() };
+            tiered: view.zone.tiered, lift: (() => { const c = view.zone.ground.cellAt(p.x, p.z); return c >= 0 ? +view.zone.lift[c * 4].toFixed(2) : -1; })(), finds: view.finds.map((q) => (q.open ? 1 : 0)).join(''), beams: view.finds.filter((q) => q.beam.visible).length,
+            drops: f.link.drops.size, said: [...document.querySelectorAll('.rpg-note > div')].map((e) => e.textContent).join(' | '), abilities: h.abilities.join(), cores: h.cores.join(),
+            hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length]), models: Object.keys(f.monsters.rigs).sort().join() };
         });
         const t0 = await where();
-        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name and levels over it — as a warning where they are beyond the hero's`,
-          t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.shown.length === 0 && t0.rifts.length >= 2 && t0.rifts.every((r) => r.seen && Math.hypot(r.x, r.z) < t0.island && /level \d+ to \d+$/.test(r.says))
-          && t0.rifts[0].says.startsWith('The Ash Flats') && !t0.rifts[0].hard && t0.rifts[t0.rifts.length - 1].hard && new Set(t0.rifts.map((r) => r.says)).size === t0.rifts.length && t0.rifts.every((r, i) => !i || Math.hypot(r.x - t0.rifts[i - 1].x, r.z - t0.rifts[i - 1].z) > 6), t0);
+        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name over it and what it is — or what seals it: no level opens a rift, the cores of the Guardians do (${t0.rifts.filter((r) => r.sealed).length} are sealed)`,
+          t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.shown.length === 0 && t0.rifts.length >= 2 && t0.rifts.every((r) => r.seen && Math.hypot(r.x, r.z) < t0.island && !/level/i.test(r.says))
+          && t0.rifts[0].says.startsWith('The Ash Flats') && !t0.rifts[0].sealed && !t0.rifts[1].sealed && t0.rifts.slice(2).every((r) => r.sealed && /Sealed — the .+ Core.* opens? it$/.test(r.says)) && new Set(t0.rifts.map((r) => r.says)).size === t0.rifts.length && t0.rifts.every((r, i) => !i || Math.hypot(r.x - t0.rifts[i - 1].x, r.z - t0.rifts[i - 1].z) > 6), t0);
         // (standing in the first rift: a moment later the robot is on that land, at its way in)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const there = await until(async () => { const s = await where(); return s.onLand && s.grounded && s.mark ? s : null; }, 30000);
@@ -336,40 +338,101 @@ try {
         const home = await goHome();
         const t3 = await where(), fromGate = Math.hypot(t3.x - t3.rifts[0].x, t3.z - t3.rifts[0].z);
         check('…and its own rift leads home: the robot stands by that land\'s rift of the Oasis again, a few steps from it, the map back — and the land is no longer drawn', !!home && !t3.onLand && !t3.mark && t3.map === 'visible' && fromGate > 2.5 && fromGate < 9 && t3.quiet === 'town' && t3.shown.length === 0 && t3.pill !== t1.name, { t3, fromGate });
+        // (a sealed rift lets nobody through: standing in it, one is told what opens it — and stays in the Oasis)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[2].at; a.player.teleport(g.x, g.z, 0); });
+        const told = await until(async () => { const s = await where(); return /Sealed/.test(s.said) ? s : null; }, 30000);
+        await frames(20);
+        const t3b = await where();
+        check(`a sealed rift lets nobody through: who stands in it is told what opens it ("${told?.said}") and stays in the Oasis`, !!told && /Sealed — the .+ Core opens it/.test(told.said) && !t3b.onLand && t3b.made.join() === 'ash' && t3b.quiet === 'town', { told: told?.said, t3b });
         // (the second rift: another land, made when one first goes there — and the hero comes as it is)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[1].at; a.player.teleport(g.x, g.z, 0); });
         const other = await until(async () => { const s = await where(); return s.onLand && s.on !== 'ash' && s.grounded && s.mark ? s : null; }, 30000);
         await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.view.ready);
-        await v.page.evaluate(() => Promise.all(Object.values(window.__mmf.rpg.fight.monsters.asked))); // (the models of that land's own machines: asked for on the way in)
         await frames(14);
         const t4 = await where();
-        check(`the second rift leads to another land, made when one first goes there (${t4.name}, level ${t4.level?.join(' to ')}): its own ground, its trees (${t4.standing} of ${t4.trees} in the picture), its own machines — their models fetched on the way in, not before (${t4.models}) — and the hero comes as it is`,
-          !!other && t3.made.join() === 'ash' && t4.made.join() === 'ash,frost' && t4.on === 'frost' && t4.name !== t1.name && t4.pill === t4.name && t4.level[0] > 1 && t4.shown.join() === 'frost' && t4.land && t4.trees >= 40 && t4.standing >= 10 && t4.lake
-          && Math.hypot(t4.x - t4.entry[0], t4.z - t4.entry[1]) < 3 && Math.abs(t4.y - t4.ground) < 0.3 && t4.camps >= 10 && t4.campsOn === t4.camps && Math.hypot(t4.x - t1.x, t4.z - t1.z) > 1000 && t4.hero === t3.hero && t4.quiet === 'town' && !/gunner|brute/.test(t3.models) && /brute/.test(t4.models) && /gunner/.test(t4.models), { t3, t4 });
+        check(`the second rift leads to another land, made when one first goes there (${t4.name}): its own ground — in terraces —, what is to be found on it under beams of light (${t4.beams}), its own machines — and the hero comes as it is`,
+          !!other && t3.made.join() === 'ash' && t4.made.join() === 'ash,peaks' && t4.on === 'peaks' && t4.name !== t1.name && t4.pill === t4.name && t4.shown.join() === 'peaks' && t4.land && t4.tiered && t4.finds.length >= 4 && t4.beams === t4.finds.length && !t4.finds.includes('1')
+          && Math.hypot(t4.x - t4.entry[0], t4.z - t4.entry[1]) < 3 && Math.abs(t4.y - t4.ground) < 0.3 && t4.camps >= 10 && t4.campsOn === t4.camps && Math.hypot(t4.x - t1.x, t4.z - t1.z) > 1000 && t4.hero === t3.hero && t4.quiet === 'town', { t3, t4 });
         await v.page.screenshot({ path: path.join(OUT, '4-land-2.png') });
+        // ---- the relief one climbs. At the foot of a way up the robot runs at it, jumping all the way: a ramp is
+        // walked, low ledges are hopped, tall ones stop who has no Spring Legs. (The machines are put away meanwhile.
+        // However slow the pictures: what is asked is where the robot stands in the end, after as many tries as it takes.)
+        const climb = async (n, tries = 44) => {
+          await v.page.evaluate((n) => {
+            const a = window.__mmf, f = a.rpg.fight, z = f.lands.cur.zone, w = z.ways[n], out = w.len * z.cell + 7;
+            f.link.inst.camps.splice(0); for (const m of f.link.inst.monsters) { m.dead = true; m.hp = 0; }
+            f.link.hero.integrityMax = f.link.hero.integrity = 1e6;
+            a.player.teleport(z.x0 + (w.i + 0.5) * z.cell + w.di * out, z.z0 + (w.j + 0.5) * z.cell + w.dj * out, 0); a.rig.snap(a.player.pos, Math.atan2(w.di, w.dj));
+          }, n);
+          await frames(6);
+          const from = (await where()).lift;
+          let s = null, top = -1e9;
+          await v.page.keyboard.down('KeyW');
+          for (let k = 0; k < tries; k++) { await v.page.keyboard.press('Space'); await frames(3); s = await where(); top = Math.max(top, s.y); if (s.lift >= from + 4.7 && s.grounded) break; }
+          await v.page.keyboard.up('KeyW');
+          await frames(4);
+          return { from, to: s.lift, rose: +(top - (await where()).y).toFixed(2) };
+        };
+        const kinds = await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.zone.ways.map((w) => w.kind));
+        const up0 = await climb(kinds.indexOf('ramp')), up1 = await climb(kinds.indexOf('hop'));
+        check(`on that land one climbs: a ramp is walked up (from ${up0.from} to ${up0.to} m over the floor), and low ledges are hopped, one after the other (from ${up1.from} to ${up1.to} m)`,
+          kinds.join() === 'ramp,hop,spring,spring' && up0.from === 0 && Math.abs(up0.to - 4.8) < 0.01 && Math.abs(up1.from - 4.8) < 0.01 && Math.abs(up1.to - 9.6) < 0.01, { kinds, up0, up1 });
+        const no = await climb(kinds.indexOf('spring'), 30);
+        await v.page.evaluate(() => { window.__mmf.rpg.fight.link.hero.abilities.push('spring'); });
+        const yes = await climb(kinds.indexOf('spring'));
+        await v.page.evaluate(() => { window.__mmf.rpg.fight.link.hero.abilities.length = 0; });
+        check(`…the tall ledges stop who has no stronger legs (still at ${no.to} m after thirty jumps at them) — and the Spring Legs take them (to ${yes.to} m)`,
+          Math.abs(no.from - 9.6) < 0.01 && Math.abs(no.to - 9.6) < 0.01 && Math.abs(yes.from - 9.6) < 0.01 && Math.abs(yes.to - 14.4) < 0.01, { no, yes });
+        // (what is found: the robot comes to a chest — it opens, its beam goes out, components lie round it)
+        const cz0 = await where();
+        await v.page.evaluate(() => { const a = window.__mmf, z = a.rpg.fight.lands.cur.zone, c = z.chests.find((q) => q.kind === 'chest' && q.needs === 1); a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
+        const pried = await until(async () => { const s = await where(); return s.finds.includes('1') && s.drops >= cz0.drops + 2 ? s : null; }, 30000);
+        await v.page.screenshot({ path: path.join(OUT, '4-chest.png') });
+        check('…and what is found there: who comes to a chest opens it — its beam goes out, components lie round it', !!pried && pried.beams === cz0.beams - 1 && pried.finds.split('').filter((q) => q === '1').length === 1, { before: { finds: cz0.finds, beams: cz0.beams, drops: cz0.drops }, pried });
         const home2 = await goHome();
         const t5 = await where(), from2 = Math.hypot(t5.x - t5.rifts[1].x, t5.z - t5.rifts[1].z);
         check('…and from there one comes home by that land\'s own rift in the row', !!home2 && !t5.onLand && t5.map === 'visible' && from2 > 2.5 && from2 < 9 && t5.shown.length === 0 && t5.pill !== t4.name, { t5, from2 });
-        // (the other rifts, one after the other: each leads to its own land — what the page draws of each is made and
-        // shown: a land whose shader did not compile, or whose models did not arrive, is seen here)
+        // (the other rifts open to who holds the cores they ask for — given here for the time of the visit, and taken
+        // back —, each leads to its own land: what the page draws of each is made and shown — a land whose shader did
+        // not compile, or whose models did not arrive, is seen here)
+        await v.page.evaluate(() => { window.__mmf.rpg.fight.link.hero.cores.push('ember', 'stone', 'frost', 'bloom'); });
+        await frames(4);
+        const unsealed = await where();
         const others = [];
         for (let k = 2; k < t0.rifts.length; k++) {
           await v.page.evaluate((k) => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[k].at; a.player.teleport(g.x, g.z, 0); }, k);
           const got = await until(async () => { const s = await where(); return s.onLand && s.on === t0.rifts[k].key && s.grounded ? s : null; }, 30000);
           await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.view.ready);
+          await v.page.evaluate(() => Promise.all(Object.values(window.__mmf.rpg.fight.monsters.asked))); // (the models of that land's own machines: asked for on the way in)
           await frames(14);
           const s = await where(), more = await v.page.evaluate(() => { const view = window.__mmf.rpg.fight.lands.cur.view, h = view.group.getObjectByName('rpg-houses'); return { houses: h?.count || 0, built: view.zone.houses.length, sorts: view.props.length, asked: (view.look.trees?.length || 0) + (view.look.decor?.length || 0) }; });
           await v.page.screenshot({ path: path.join(OUT, `4-land-${k + 1}.png`) });
           const back = await goHome(), after = await where();
-          others.push({ key: t0.rifts[k].key, name: s.name, level: s.level, ok: !!got && s.pill === s.name && t0.rifts[k].says.startsWith(s.name) && s.shown.join() === s.on && s.land && s.camps >= 10 && s.campsOn === s.camps && Math.hypot(s.x - s.entry[0], s.z - s.entry[1]) < 3
-            && Math.abs(s.y - s.ground) < 0.3 && s.hero === t3.hero && more.sorts === more.asked && more.houses === more.built && (s.trees === 0 || s.standing > 0) && !!back && Math.hypot(after.x - after.rifts[k].x, after.z - after.rifts[k].z) < 9, ...more, trees: s.trees, standing: s.standing });
+          others.push({ key: t0.rifts[k].key, name: s.name, ok: !!got && s.pill === s.name && t0.rifts[k].says.startsWith(s.name) && s.shown.join() === s.on && s.land && s.camps >= 10 && s.campsOn === s.camps && Math.hypot(s.x - s.entry[0], s.z - s.entry[1]) < 3
+            && Math.abs(s.y - s.ground) < 0.3 && s.hero === t3.hero && more.sorts === more.asked && more.houses === more.built && (s.trees === 0 || s.standing > 0) && !!back && Math.hypot(after.x - after.rifts[k].x, after.z - after.rifts[k].z) < 9
+            && (s.on !== 'frost' || (!/gunner|brute/.test(t3.models) && /brute/.test(s.models) && /gunner/.test(s.models))), ...more, trees: s.trees, standing: s.standing, models: s.models });
         }
-        check(`…and every other rift to its own land (${others.map((o) => `${o.name}, level ${o.level?.join(' to ')}`).join('; ')}): its ground, what stands on it — the trees of one, the buildings of another —, its machines; and home again by its own rift`,
-          others.length === t0.rifts.length - 2 && others.every((o) => o.ok) && others.some((o) => o.houses >= 60) && others.some((o) => o.trees >= 200), others);
+        await v.page.evaluate(() => { const f = window.__mmf.rpg.fight; f.link.hero.cores.length = 0; f.link.save(); });
+        check(`…and the rifts that were sealed open to who holds the cores they ask for, each to its own land (${others.map((o) => o.name).join('; ')}): its ground, what stands on it — the trees of one, the buildings of another —, its machines, their models fetched on the way in; and home again by its own rift`,
+          unsealed.rifts.every((r) => !r.sealed) && others.length === t0.rifts.length - 2 && others.every((o) => o.ok) && others.some((o) => o.houses >= 60) && others.some((o) => o.trees >= 200), { others, rifts: unsealed.rifts });
         // (the rest of this test is played on the first land: through its rift again — a new instance of it)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
         check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t3.hero, again);
+        // (its vault, behind its Guardian's ground: sealed for as long as the Guardian stands — then it gives what the
+        // land has to give, and the hero keeps it)
+        const toVault = () => v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.lands.cur.zone.chests.find((q) => q.kind === 'vault'); f.link.hero.integrityMax = f.link.hero.integrity = 1e6; a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
+        await toVault();
+        const shut = await until(async () => { const s = await where(); return /sealed/.test(s.said) ? s : null; }, 30000);
+        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, e = f.land.entry; inst.camps.find((c) => c.boss).state = 2; for (const m of inst.monsters) { m.dead = true; m.hp = 0; } a.player.teleport(e.x - 40, e.z, 0); });
+        await frames(8);
+        await toVault();
+        const given = await until(async () => { const s = await where(); return s.abilities === 'spring' ? s : null; }, 30000);
+        await frames(6);
+        const gift = await v.page.evaluate(() => ({ banner: document.querySelector('.rpg-banner')?.textContent || '', panel: document.querySelector('.rpg-totals .gift')?.textContent || '', kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.abilities || null }));
+        await v.page.screenshot({ path: path.join(OUT, '4-vault.png') });
+        check(`…its Guardian's vault is sealed while the Guardian stands ("${shut?.said}"); once it has fallen the vault gives the Spring Legs — said across the picture, shown in the panel, kept`,
+          !!shut && shut.abilities === '' && !!given && /Spring Legs/.test(gift.banner) && /Spring Legs/.test(gift.panel) && gift.kept?.join() === 'spring' && given.finds.includes('1'), { shut: shut?.said, gift, given });
         // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
         // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
         const stood = async (out) => {
@@ -716,6 +779,16 @@ try {
           return out;
         });
         check('…and the owner\'s shortcut fits the hero for a land: its level, a rare component of that level in every place, whole — and kept', fitted.level === 6 && fitted.was < 6 && fitted.worn.length === 6 && fitted.worn.every(([l, r]) => l === 6 && r >= 1) && fitted.whole && fitted.kept === 6, fitted);
+        // (the other shortcut: every core and every ability — every rift opens; the hero put back as it was afterwards)
+        const granted = await v.page.evaluate(async () => {
+          const a = window.__mmf, f = a.rpg.fight, h = f.link.hero, was = [h.cores.slice(), h.abilities.slice()];
+          document.querySelector('.rpg-bench .grant').click();
+          await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+          const out = { cores: h.cores.length, abilities: h.abilities.join(), sealed: f.lands.rifts.list.filter((g) => f.lands.rifts.sealed(g.key, h.cores)).length, kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.cores?.length, was: was[0].length };
+          h.cores.length = 0; h.cores.push(...was[0]); h.abilities.length = 0; h.abilities.push(...was[1]); f.link.save(); f.bag.show(h);
+          return out;
+        });
+        check('…and the other one opens every rift: every core, every ability the vaults give', granted.cores === 5 && /spring/.test(granted.abilities) && granted.sealed === 0 && granted.kept === 5 && granted.was < 5, granted);
         // a number of the game, changed without the code
         const base = (await bench()).max;
         await v.page.selectOption('.rpg-bench .table', 'TUNING');

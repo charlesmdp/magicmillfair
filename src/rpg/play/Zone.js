@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { makeMaterial, G, GLSL_COMMON, GLSL_SHADOW, GLSL_LIGHTING, GLSL_SURFACE } from '../../render/globals.js';
 import { LAYER } from '../../render/Shadows.js';
 import { Polygon } from '../../world/Areas.js';
-import { makeZone } from '../core/zone.js';
+import { makeZone, landOf } from '../core/zone.js';
 import { loadProp } from './Props.js';
 
 const VERT = /* glsl */ `
@@ -116,6 +116,21 @@ void main() {
 }
 `;
 
+// A beam of light over what is still to be found: seen from afar, gone once it is opened.
+const BEAM_VERT = /* glsl */ `
+out float vUp;
+void main() { vUp = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const BEAM_FRAG = /* glsl */ `
+${GLSL_COMMON}
+${GLSL_LIGHTING}
+uniform vec3 uTint;
+in float vUp;
+void main() {
+  float a = (1.0 - vUp) * (1.0 - vUp) * (0.5 + 0.1 * sin(uTime * 2.3)) * smoothstep(0.0, 0.05, vUp);
+  gl_FragColor = vec4(outputColor(uTint * 1.7) * a, a * 0.45);
+}
+`;
 const NEAR = 46; // m: nearer than this a tree casts its shadow (where the computer draws those)
 const FAR = { trees: 270, decor: 95 }; // m: further away what stands on a land is not drawn (it shrinks to nothing over the last steps) — unless its table says (`look.far`)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _d = new THREE.Vector3(), _c = new THREE.Color();
@@ -134,9 +149,12 @@ function riftMesh(at, vein) {
   return m;
 }
 
-/** The rifts of the Oasis: one for each land, in a row, each of its land's light, its land's name over it. */
+/**
+ * The rifts of the Oasis: one for each land, in a row, each of its land's light, its land's name over it — and what
+ * it is, or what seals it: a rift opens to who holds the cores it asks for (the Guardians' of other lands).
+ */
 export class Rifts {
-  /** @param lands [{ key, name, level: [from, to], vein: [r, g, b], gate: { x, z } }] @param layer where the RPG puts what it shows over the picture */
+  /** @param lands [{ key, name, says, needs: [core, …], asks: its cores by their names, vein: [r, g, b], gate: { x, z } }] @param layer where the RPG puts what it shows over the picture */
   constructor(app, lands, layer) {
     this.app = app;
     const col = app.world.collision;
@@ -146,25 +164,33 @@ export class Rifts {
       label.className = 'rpg-rift';
       label.style.setProperty('--vein', `rgb(${L.vein.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')})`);
       const name = document.createElement('b'), level = document.createElement('span');
-      name.textContent = L.name; level.textContent = `level ${L.level[0]} to ${L.level[1]}`;
+      name.textContent = L.name;
       label.append(name, level);
       layer.append(label);
-      return { key: L.key, name: L.name, level: L.level, at, mesh, label, shown: false, hard: false };
+      return { key: L.key, name: L.name, says: L.says || '', needs: L.needs || [], asks: L.asks || '', at, mesh, label, line: level, shown: false, sealed: null, light: mesh.material.uniforms.uVein.value, own: new THREE.Color(...L.vein) };
     });
   }
   /** The rift of a land. */
   of(key) { return this.list.find((r) => r.key === key); }
   /** The rift within `r` m of a place (the robot's feet), or null. */
   near(p, r) { for (const g of this.list) if (Math.hypot(g.at.x - p.x, g.at.z - p.z) < r && Math.abs(p.y - g.at.y) < 3) return g; return null; }
+  /** Is the rift of a land sealed for who holds those cores? */
+  sealed(key, cores) { const g = this.of(key); return !!g && g.needs.some((c) => !cores.includes(c)); }
   /**
-   * Once a frame: the names over the rifts that are near and in the picture (`on`: the robot is in the Oasis). The
-   * levels of a land read as a warning for a hero (`level`) that is more than a level short of its first.
+   * Once a frame: the names over the rifts that are near and in the picture (`on`: the robot is in the Oasis), and
+   * each rift open or sealed for who holds `cores`: a sealed one is small and grey, and says what opens it.
    */
-  update(on, level = 99) {
+  update(on, cores = []) {
     const { engine, player } = this.app, cam = engine.camera, w = engine.width, h = engine.height, p = player.pos;
     for (const g of this.list) {
-      const hard = level < g.level[0] - 1;
-      if (hard !== g.hard) { g.hard = hard; g.label.classList.toggle('hard', hard); }
+      const sealed = g.needs.some((c) => !cores.includes(c));
+      if (sealed !== g.sealed) {
+        g.sealed = sealed;
+        g.label.classList.toggle('sealed', sealed);
+        g.line.textContent = sealed ? `Sealed — ${g.asks} open${g.needs.length > 1 ? '' : 's'} it` : g.says;
+        g.mesh.scale.setScalar(sealed ? 0.55 : 1);
+        if (sealed) g.light.setRGB(0.2, 0.2, 0.24); else g.light.copy(g.own);
+      }
       let show = false;
       if (on && Math.hypot(g.at.x - p.x, g.at.z - p.z) < 60) {
         _p.set(g.at.x, g.at.y + 5.3, g.at.z).project(cam);
@@ -204,45 +230,93 @@ export class ZoneView {
     this.group.add(riftMesh(this.back, look.vein));
     // what stands on it: the models arrive when they do
     this.props = [];
+    this.finds = []; // what is to be found on it (zone.chests): { mesh, beam, open }
     this._seen = [1e9, 0, 0, 0];
-    this.ready = this._props().catch((err) => console.warn('[rpg] what stands on the land could not be read', err));
+    this.propMaterial = makeMaterial({ uniforms: { uVein: { value: this.vein } }, defines: { LEAVES: 1 }, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide });
+    this.propMaterial.name = 'rpg-prop';
+    this.ready = Promise.all([this._props(), this._finds()]).catch((err) => console.warn('[rpg] what stands on the land could not be read', err));
     app.engine.scene.add(this.group);
   }
 
   /** Asks for the models of a land ahead of time (near its rift): they are there when one arrives. */
   static warm(look) { for (const m of [...(look.trees || []), ...(look.decor || [])]) loadProp(`/assets/rpg/lands/${m.file}`, { tall: m.tall, paint: look.paint }).catch(() => {}); }
 
-  /** The land itself: one mesh, a corner of a cell a vertex — its colour from how high and how steep it is, darker round the rocks. */
+  /**
+   * The land itself: one mesh. A cell is a square of its own — its four corners at the height of the ground that
+   * rolls plus the lift the land gives that cell (../core/zone.js) —, and where two cells side by side stand at
+   * different heights a wall joins them: the ledges and the cliffs. Its colour comes from how high and how steep it
+   * is, darker round the rocks; a wall is bare rock.
+   */
   _land() {
-    const z = this.zone, n = z.N + 1, P = this.look.palette, H = z.heights, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
-    const floor = z.def.floor ?? 12, at = (i, j) => H[Math.min(z.N, Math.max(0, j)) * n + Math.min(z.N, Math.max(0, i))], lake = z.lake;
+    const z = this.zone, N = z.N, n = N + 1, P = this.look.palette, H = z.heights, L = z.lift, cell = z.cell, floor = z.def.floor ?? 12, lake = z.lake;
+    const at = (i, j) => H[Math.min(N, Math.max(0, j)) * n + Math.min(N, Math.max(0, i))];
+    // what a corner of the grid knows whatever cell looks at it: how the ground slopes there, its patches, the rocks near
+    const slopeX = new Float32Array(n * n), slopeZ = new Float32Array(n * n), patch = new Float32Array(n * n), near = new Float32Array(n * n), snow = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const o = (j * n + i) * 3, x = z.x0 + i * z.cell, zz = z.z0 + j * z.cell, h = H[j * n + i];
-      pos[o] = x; pos[o + 1] = h; pos[o + 2] = zz;
-      const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * z.cell), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * z.cell), l = Math.hypot(gx, 1, gz);
-      nor[o] = -gx / l; nor[o + 1] = 1 / l; nor[o + 2] = -gz / l;
+      const o = j * n + i, x = z.x0 + i * cell, zz = z.z0 + j * cell;
+      slopeX[o] = (at(i + 1, j) - at(i - 1, j)) / (2 * cell); slopeZ[o] = (at(i, j + 1) - at(i, j - 1)) / (2 * cell);
+      patch[o] = step(0.52, 0.74, z.noise(x * 0.012 + 3, zz * 0.012 + 7)) * 0.8;
+      snow[o] = 3 * (z.noise(x * 0.03 + 5, zz * 0.03 + 1) - 0.5);
+      let k = 1;
+      for (const r of z.rocks) { const d = Math.hypot(r.x - x, r.z - zz); if (d < r.r + 3.2) k = Math.min(k, Math.max(0, (d - r.r * 0.6) / (r.r * 0.4 + 3.2))); }
+      near[o] = k;
+    }
+    const dark = P.stone.map((v) => v * 0.45);
+    /** The colour of the ground at a corner (`o`), for a cell that stands `h` m high there and slopes (gx, gz). */
+    const tint = (o, x, zz, h, gx, gz) => {
+      const steep = Math.hypot(gx, gz);
       // its ground, paler on the crests; patches of another; bare rock where it is steep, and up in the mountains; darker round the rocks
       let c = mix3(P.sand, P.pale, step(-1.5, 5, h - floor) * 0.85);
-      c = mix3(c, P.ash, step(0.52, 0.74, z.noise(x * 0.012 + 3, zz * 0.012 + 7)) * 0.8);
-      c = mix3(c, P.rock, Math.max(step(0.42, 0.85, Math.hypot(gx, gz)), step(9, 22, h - floor)));
+      c = mix3(c, P.ash, patch[o]);
+      c = mix3(c, P.rock, Math.max(step(0.42, 0.85, steep), step(9, 22, h - floor - (z.tiered ? 30 : 0))));
       // (what lies on the heights of a land that has some — snow: where it is not too steep to hold)
-      if (P.top) c = mix3(c, P.top, step(P.crest[0], P.crest[1], h - floor + 3 * (z.noise(x * 0.03 + 5, zz * 0.03 + 1) - 0.5)) * (1 - step(0.55, 1, Math.hypot(gx, gz))));
-      let near = 1;
-      for (const r of z.rocks) { const d = Math.hypot(r.x - x, r.z - zz); if (d < r.r + 3.2) near = Math.min(near, Math.max(0, (d - r.r * 0.6) / (r.r * 0.4 + 3.2))); }
-      c = mix3(P.stone.map((v) => v * 0.45), c, 0.35 + 0.65 * near);
+      if (P.top) c = mix3(c, P.top, step(P.crest[0], P.crest[1], h - floor + snow[o]) * (1 - step(0.55, 1, steep)));
+      c = mix3(dark, c, 0.35 + 0.65 * near[o]);
       // (the ice of a lake: its own colour, clouded here and there, paler at its rim)
       if (lake && P.lake) { const t = Math.hypot(x - lake.x, zz - lake.z) / lake.r; if (t < 1.04) c = mix3(mix3(P.lake, P.pale, 0.35 * z.noise(x * 0.05 + 9, zz * 0.05 + 2) + 0.5 * step(0.8, 1.04, t)), c, step(0.96, 1.04, t)); }
-      col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2];
+      return c;
+    };
+    // how many walls: a side shared by two cells that do not meet
+    const gap = (a, b) => Math.abs(z.ledge(a, b)) > 0.01 || Math.abs(z.ledge(b, a)) > 0.01;
+    let walls = 0;
+    if (z.tiered) for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const c = j * N + i; if (gap(c, c + 1)) walls++; if (gap(c, c + N)) walls++; }
+    const count = N * N * 4 + walls * 4, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), index = new Uint32Array(N * N * 6 + walls * 6);
+    let v = 0, k = 0;
+    const put = (x, y, zz, nx, ny, nz, c) => { const o = v * 3; pos[o] = x; pos[o + 1] = y; pos[o + 2] = zz; nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz; col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2]; return v++; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = j * N + i, l = c * 4;
+      // (how the cell's own lift slopes: a ramp)
+      const rx = (L[l + 1] - L[l] + L[l + 3] - L[l + 2]) / (2 * cell), rz = (L[l + 2] - L[l] + L[l + 3] - L[l + 1]) / (2 * cell), first = v;
+      for (let q = 0; q < 4; q++) {
+        const ci = i + (q & 1), cj = j + (q >> 1), o = cj * n + ci, x = z.x0 + ci * cell, zz = z.z0 + cj * cell, h = H[o] + L[l + q], gx = slopeX[o] + rx, gz = slopeZ[o] + rz, len = Math.hypot(gx, 1, gz);
+        put(x, h, zz, -gx / len, 1 / len, -gz / len, tint(o, x, zz, h, gx, gz));
+      }
+      index[k++] = first; index[k++] = first + 2; index[k++] = first + 1; index[k++] = first + 1; index[k++] = first + 2; index[k++] = first + 3;
     }
-    const index = new Uint32Array(z.N * z.N * 6);
-    for (let j = 0, k = 0; j < z.N; j++) for (let i = 0; i < z.N; i++) { const a = j * n + i; index[k++] = a; index[k++] = a + n; index[k++] = a + 1; index[k++] = a + 1; index[k++] = a + n; index[k++] = a + n + 1; }
+    if (walls) {
+      const rock = (y, lo, hi) => mix3(P.rock.map((c) => c * 0.55), mix3(P.rock, P.stone, 0.5), step(lo, hi, y));
+      /** A wall along the side from corner (i0, j0) to corner (i1, j1), between the lifts of the cell `a` there (la0, la1) and of `b` (lb0, lb1); it faces (nx, nz). */
+      const wall = (i0, j0, i1, j1, la0, la1, lb0, lb1, nx, nz) => {
+        const o0 = j0 * n + i0, o1 = j1 * n + i1, x0 = z.x0 + i0 * cell, z0 = z.z0 + j0 * cell, x1 = z.x0 + i1 * cell, z1 = z.z0 + j1 * cell;
+        const a0 = H[o0] + la0, a1 = H[o1] + la1, b0 = H[o0] + lb0, b1 = H[o1] + lb1, lo = Math.min(a0, a1, b0, b1), hi = Math.max(a0, a1, b0, b1), first = v;
+        put(x0, a0, z0, nx, 0, nz, rock(a0, lo, hi)); put(x1, a1, z1, nx, 0, nz, rock(a1, lo, hi)); put(x0, b0, z0, nx, 0, nz, rock(b0, lo, hi)); put(x1, b1, z1, nx, 0, nz, rock(b1, lo, hi));
+        index[k++] = first; index[k++] = first + 1; index[k++] = first + 2; index[k++] = first + 1; index[k++] = first + 3; index[k++] = first + 2;
+      };
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+        const c = j * N + i, a = c * 4;
+        // (it faces the side that is lower)
+        if (gap(c, c + 1)) { const b = (c + 1) * 4, s = L[b] + L[b + 2] < L[a + 1] + L[a + 3] ? 1 : -1; wall(i + 1, j, i + 1, j + 1, L[a + 1], L[a + 3], L[b], L[b + 2], s, 0); }
+        if (gap(c, c + N)) { const b = (c + N) * 4, s = L[b] + L[b + 1] < L[a + 2] + L[a + 3] ? 1 : -1; wall(i, j + 1, i + 1, j + 1, L[a + 2], L[a + 3], L[b], L[b + 1], 0, s); }
+      }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeBoundingSphere();
-    this.landMaterial = makeMaterial({ uniforms: { uVein: { value: this.vein } }, defines: { VEINS: 1 }, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true });
+    // (a wall is seen from its low side whichever way it was wound: both its faces are drawn, lit as the wall is)
+    this.landMaterial = makeMaterial({ uniforms: { uVein: { value: this.vein } }, defines: { VEINS: 1 }, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: walls ? THREE.DoubleSide : THREE.FrontSide });
     this.landMaterial.name = 'rpg-land';
     const mesh = new THREE.Mesh(g, this.landMaterial);
     mesh.name = 'rpg-land'; mesh.matrixAutoUpdate = false;
@@ -307,8 +381,6 @@ export class ZoneView {
    */
   async _props() {
     const z = this.zone, L = this.look;
-    this.propMaterial = makeMaterial({ uniforms: { uVein: { value: this.vein } }, defines: { LEAVES: 1 }, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide });
-    this.propMaterial.name = 'rpg-prop';
     const sort = async (models, things, far, casts) => {
       if (!models?.length || !things.length) return;
       await Promise.all(models.map(async (model, v) => {
@@ -329,6 +401,36 @@ export class ZoneView {
       this._seen[0] = 1e9; // (drawn from the next frame)
     };
     await Promise.all([sort(L.trees, z.trees, L.far?.trees || FAR.trees, true), sort(L.decor, z.decor, L.far?.decor || FAR.decor, false)]);
+  }
+
+  /**
+   * What is to be found on the land (zone.chests): a box for a chest, a tall console for the vault of its
+   * Guardian — free models too —, each under a beam of light for as long as it is closed.
+   */
+  async _finds() {
+    const z = this.zone;
+    if (!z.chests.length) return;
+    const [box, vault] = await Promise.all([loadProp('/assets/rpg/lands/lootbox.glb', { tall: 1 }), loadProp('/assets/rpg/lands/vault.glb', { tall: 3.1 })]);
+    const shaft = new THREE.CylinderGeometry(0.12, 0.42, 26, 10, 1, true).translate(0, 13, 0);
+    const light = (tint) => makeMaterial({ uniforms: { uTint: { value: new THREE.Color(...tint) } }, vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const gold = light([1, 0.72, 0.2]), own = light(this.look.vein);
+    this.finds = z.chests.map((c, i) => {
+      const mesh = new THREE.Mesh(c.kind === 'vault' ? vault : box, this.propMaterial), beam = new THREE.Mesh(shaft, c.kind === 'vault' ? own : gold);
+      mesh.position.set(c.x, c.y - 0.03, c.z);
+      mesh.rotation.y = Math.atan2(z.entry.x - c.x, z.entry.z - c.z); // (it faces the way one comes from)
+      mesh.name = 'rpg-find'; mesh.layers.enable(LAYER.DYNAMIC_CASTER);
+      beam.position.set(c.x, c.y + 0.4, c.z); beam.name = 'rpg-find-beam'; beam.renderOrder = 5;
+      this.group.add(mesh, beam);
+      return { mesh, beam, open: false, kind: c.kind, i };
+    });
+  }
+
+  /** A chest is opened — or closed again (`open` false: another visit). */
+  found(i, open = true) {
+    const f = this.finds[i];
+    if (!f) return;
+    f.open = open; f.beam.visible = !open;
+    f.mesh.scale.setScalar(open && f.kind !== 'vault' ? 0.8 : 1);
   }
 
   /** Is that place on this land? */
@@ -365,12 +467,12 @@ export class ZoneView {
  * takes up its machines there.
  */
 export class Lands {
-  /** @param app the running game @param tables the territories (tables/territories.js) @param layer where the RPG puts what it shows over the picture */
-  constructor(app, tables, layer) {
+  /** @param app the running game @param tables the territories (tables/territories.js) @param layer where the RPG puts what it shows over the picture @param names the cores by their names */
+  constructor(app, tables, layer, names = {}) {
     Object.assign(this, { app, tables });
     this.keys = Object.keys(tables);
     this.made = new Map(); // by name: { key, zone (the land), land (the territory: its table, its box, its way in), view }
-    this.rifts = new Rifts(app, this.keys.map((key) => ({ key, name: tables[key].name, level: tables[key].level, vein: tables[key].look.vein, gate: tables[key].look.gate })), layer);
+    this.rifts = new Rifts(app, this.keys.map((key) => { const T = tables[key]; return { key, name: T.name, says: T.says, needs: T.needs, asks: (T.needs || []).map((c) => `the ${names[c] || c}`).join(' and '), vein: T.look.vein, gate: T.look.gate }; }), layer);
     this.cur = this.make(this.keys[0]); // (before one has been anywhere: the first)
     this.inside = false; // is the robot on a land?
     this.hold = 0; // s the robot has stood in a rift
@@ -378,7 +480,7 @@ export class Lands {
     this.going = null; // where a crossing leads: { key } — a land —, or { key: null } — home
     this.mood = 0; // how much of the land's own air is in the picture (0: the Oasis's, 1: its own)
     this.onEnter = null;
-    this.level = 99; // the hero's level (the fight says): a rift warns who is too weak for its land
+    this.cores = []; // the cores the hero holds (the fight says): they open the rifts
     this.veil = document.createElement('div');
     this.veil.className = 'rpg-veil';
     layer.append(this.veil);
@@ -389,7 +491,9 @@ export class Lands {
     let L = this.made.get(key);
     if (!L) {
       const T = this.tables[key], zone = makeZone(T.zone);
-      L = { key, zone, land: { ...T, key, box: zone.box, entry: zone.entry }, view: new ZoneView(this.app, zone, { ...T.look, name: T.name }) };
+      // (the territory as the rules take it: the table's, and what the land itself says — its box, its way in, its
+      // Guardian's ground, how deep a place is, what is to be found)
+      L = { key, zone, land: landOf(T, zone, key), view: new ZoneView(this.app, zone, { ...T.look, name: T.name }) };
       this.made.set(key, L);
     }
     return L;
@@ -410,7 +514,7 @@ export class Lands {
     this.inside = this.cur.view.holds(p.x, p.z);
     for (const L of this.made.values()) L.view.group.visible = L === this.cur && (this.inside || this.busy > 0); // (from anywhere else nothing of a land shows: it is not drawn at all)
     if (this.inside) this.cur.view.update(engine.camera);
-    this.rifts.update(!this.inside, this.level);
+    this.rifts.update(!this.inside, this.cores);
     this._said();
     this._air(dt);
     let said = '';
@@ -423,6 +527,7 @@ export class Lands {
         this.going = null;
         if (to) {
           const L = (this.cur = this.make(to)), e = L.zone.entry;
+          L.view.finds.forEach((f) => L.view.found(f.i, false)); // (another visit: what was opened is closed again)
           this.onEnter?.(L);
           player.teleport(e.x, e.z, e.yaw);
           rig.snap(player.pos, e.yaw);
@@ -450,7 +555,11 @@ export class Lands {
       if ((this._warm = (this._warm || 0) + dt) > 0.5) { this._warm = 0; const n = this.rifts.near(p, 40); if (n && !this.made.has(n.key)) ZoneView.warm(this.tables[n.key].look); }
     }
     this.hold = to !== undefined ? this.hold + dt : 0;
-    if (this.hold > 0.35 && !player.dead) this.cross(to);
+    if (this.hold > 0.35 && !player.dead) {
+      // (a sealed rift lets nobody through: it says so, once for as long as one stands in it)
+      if (to && this.rifts.sealed(to, this.cores)) { if (this.hold < 50) { this.hold = 100; said = 'sealed'; this.asks = this.rifts.of(to); } }
+      else this.cross(to);
+    }
     return said;
   }
 

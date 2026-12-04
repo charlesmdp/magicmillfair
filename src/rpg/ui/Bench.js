@@ -14,6 +14,7 @@
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
+import { CORES, ABILITIES } from '../tables/territories.js';
 import { DROPS, RARITIES, BASES, AFFIXES, SLOTS } from '../tables/items.js';
 import { applyTuning, diffTuning } from '../core/tune.js';
 import { rollItem, slotOf, itemScore } from '../core/loot.js';
@@ -39,7 +40,8 @@ export class Bench {
       + '<label>Of <select class="of"><option value="mix">every family</option><option value="spider">Skitters</option><option value="drone">Watchers</option><option value="golem">Crushers</option></select></label></div>'
       + '<div class="rpg-bench-row"><button class="put" type="button">Put them round me</button><button class="clear" type="button">Clear</button></div>'
       + '<div class="rpg-bench-row"><label><input type="checkbox" class="auto" /> The robot fights by itself, and cannot fall</label></div>'
-      + '<div class="rpg-bench-row"><button class="fit" type="button" title="Its level, and a rare component of that level in every place: to judge a land without playing the ones before it">Fit my hero for this land</button></div>'
+      + '<div class="rpg-bench-row"><button class="fit" type="button" title="Its level, and a rare component of that level in every place: to judge a land without playing the ones before it">Fit my hero for this land</button>'
+      + '<button class="grant" type="button" title="Every core and every ability, as if every Guardian had fallen and every vault been opened: every rift opens">Open every rift</button></div>'
       + '<pre class="out"></pre><div class="rpg-bench-row"><button class="rec" type="button">Measure ten seconds</button></div><textarea class="kept" readonly rows="3" placeholder="A measure kept: one line, to copy and compare."></textarea>'
       + '<small class="note">Not readable from a page: the time the graphics card takes. Network: none yet — the fight runs in this page.</small>'
       + '<header class="second"><b>Tuning</b><small>numbers, without the code</small></header>'
@@ -54,6 +56,7 @@ export class Bench {
     p.querySelector('.put').addEventListener('click', () => this.spawn(+p.querySelector('.n').value, p.querySelector('.of').value));
     p.querySelector('.clear').addEventListener('click', () => this.clear());
     p.querySelector('.fit').addEventListener('click', () => this.fit());
+    p.querySelector('.grant').addEventListener('click', () => this.grant());
     p.querySelector('.auto').addEventListener('change', (e) => { this.auto = e.target.checked; });
     p.querySelector('.rec').addEventListener('click', () => this.record(10));
     window.addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); this.toggle(); } });
@@ -140,6 +143,19 @@ export class Bench {
     link.save();
     fight.gear.show(h.gear); fight.bag.show(h);
     this.app.hud.note(`Your hero is level ${h.level}, fitted for ${fight.land.name}`, 5000);
+  }
+
+  /**
+   * The owner's other shortcut: every core and every ability, as if every Guardian had fallen and every vault been
+   * opened — every rift opens, every ledge is within reach. (As `fit`: in this page's own instance.)
+   */
+  grant() {
+    const fight = this.app.rpg.fight, link = fight.link, h = link.hero;
+    for (const c of Object.keys(CORES)) if (!h.cores.includes(c)) h.cores.push(c);
+    for (const a of Object.keys(ABILITIES)) if (!h.abilities.includes(a)) h.abilities.push(a);
+    link.save();
+    fight.bag.show(h);
+    this.app.hud.note('Every rift is open to your hero, and it has every ability the vaults give', 5000);
   }
 
   /** Measures `seconds` and keeps the result as one line. */

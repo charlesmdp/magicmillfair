@@ -29,8 +29,9 @@ export class Bag {
    * `classes`: { id: { name, color, says, powers } } — the classes one may be; `onClass(id)`: asked when one is
    * pressed. `powers`: the table of the powers; `onBuild(six)`: asked when the powers worn are chosen again.
    */
-  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, powers = null, onBuild = null, cores = {}, may = null }) {
-    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, powers, onBuild, cores, may }); // (`cores`: { id: its name }; `may()`: false while the panel is not to be opened — the visitor has not walked in)
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, powers = null, onBuild = null, cores = {}, abilities = {}, may = null }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, powers, onBuild, cores, abilities, may }); // (`abilities`: { id: { name, says } } — what the vaults of the lands gave)
+    // (`cores`: { id: its name }; `may()`: false while the panel is not to be opened — the visitor has not walked in)
     this.pick = null; // the power clicked first, of the two that are to change places: { slot } (one that is worn) or { id } (one that is not)
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
@@ -221,7 +222,9 @@ export class Bag {
     // what it is all worth
     const { stats, fx } = gearTotals(h.gear), lines = Object.entries(stats).map(([k, v]) => `<li>${STATS[k].replace('#', v)}</li>`);
     const cores = (h.cores || []).map((c) => this.cores?.[c] || c);
-    this.totals.innerHTML = `<small class="head">What your shell is worth</small>${cores.length ? `<small class="cores">◆ ${cores.join(' · ')}</small>` : ''}`
+    // (what the vaults of the lands gave: kept for good, whatever is worn)
+    const gifts = (h.abilities || []).map((a) => this.abilities?.[a]).filter(Boolean).map((A) => `<small class="gift"><b>▲ ${A.name}</b> ${A.says}</small>`).join('');
+    this.totals.innerHTML = `<small class="head">What your shell is worth</small>${cores.length ? `<small class="cores">◆ ${cores.join(' · ')}</small>` : ''}${gifts}`
       + `<div class="rpg-vital"><span class="integrity"><b>${h.integrityMax}</b>Integrity</span><span class="shield"><b>${h.shieldMax}</b>Shield</span><span class="energy"><b>${h.energyMax}</b>Energy</span></div>`
       + `<ul>${lines.join('') || '<li class="none">Nothing more yet: its components will add to it.</li>'}</ul>${fx.size ? `<small class="fx">${fx.size} unique effect${fx.size > 1 ? 's' : ''} at work</small>` : ''}`;
     // the bag: how full, and what the colours mean

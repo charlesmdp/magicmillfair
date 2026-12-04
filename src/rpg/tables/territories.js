@@ -22,11 +22,19 @@
 //   packs: [[weight, [[family, at least, at most], …]], …]   what a camp may hold
 //   boss: the Guardian of the territory — it holds the camp furthest from the way in; `core`: what it yields the
 //         first time it falls (kept by the hero: the cores open the way to the heart of the machine)
-// The order they are written in is the order of their rifts, and of how hard they are.
+//   needs: the cores that open its rift — the Guardians' of other lands: a land is not reached by being strong
+//          enough but by having been elsewhere first (none: its rift is open from the start). `level` is what its
+//          machines are worth, not a door: nothing shows it.
+//   zone.relief: what one climbs there (../core/zone.js) — `mesas` (table rocks: `n` of them, `wide` m, `rise` m
+//          high, each with one of the `ways` up: a ramp, shelves one hops, shelves that want the Spring Legs), a
+//          `peak` (terraces one inside the other, of those `radii`, each `rise` m over the one below, a way up
+//          each) — and zone.gift: what its vault gives (ABILITIES), by its Guardian
+// The order they are written in is the order of their rifts.
 export const TERRITORIES = {
   ash: {
-    name: 'The Ash Flats', level: [1, 3],
-    zone: { seed: 7, size: 400, at: [6000, 0], floor: 12, dunes: 2.6, hills: 7, rocks: 26, trees: { groves: 22, each: [1, 4], spread: 22, kinds: 4 }, decor: { n: 120, kinds: 4 } },
+    name: 'The Ash Flats', says: 'A desert of table rocks', level: [1, 3],
+    zone: { seed: 7, size: 400, at: [6000, 0], floor: 12, dunes: 2.6, hills: 7, rocks: 26, trees: { groves: 22, each: [1, 4], spread: 22, kinds: 4 }, decor: { n: 120, kinds: 4 },
+      relief: { kind: 'mesas', n: 6, wide: [13, 20], rise: 4.8, ways: ['hop', 'ramp', 'spring', 'hop', 'ramp', 'spring'] }, gift: 'spring' },
     look: {
       palette: { sand: [0.34, 0.2, 0.1], pale: [0.5, 0.36, 0.2], ash: [0.14, 0.13, 0.14], rock: [0.2, 0.12, 0.09], stone: [0.22, 0.13, 0.1] },
       fog: [0.6, 0.44, 0.33, 1.3], vein: [0.75, 0.12, 1], gate: { x: -176, z: -52 },
@@ -45,54 +53,13 @@ export const TERRITORIES = {
     ],
     boss: { family: 'warden', level: 4, core: 'ember' },
   },
-  frost: {
-    name: 'The Frost Hollow', level: [3, 5],
-    zone: { seed: 19, size: 400, at: [6000, 2600], floor: 12, dunes: 1.7, hills: 5, high: [4, 9], rocks: 12, lake: { r: 44 }, trees: { groves: 40, each: [3, 7], spread: 26, kinds: 4 }, decor: { n: 130, kinds: 5 } },
-    look: {
-      palette: { sand: [0.5, 0.54, 0.62], pale: [0.72, 0.75, 0.8], ash: [0.24, 0.27, 0.34], rock: [0.2, 0.22, 0.28], stone: [0.2, 0.23, 0.3], cap: [0.66, 0.7, 0.78], lake: [0.2, 0.4, 0.52] },
-      fog: [0.62, 0.7, 0.8, 1.7], vein: [0.15, 0.8, 1], gate: { x: -176, z: -62 }, tint: [0.6, 0.9, 1.4],
-      trees: [{ file: 'pine-snow-a.glb', tall: 9.5 }, { file: 'pine-snow-b.glb', tall: 8 }, { file: 'birch-bare-snow-a.glb', tall: 7.5 }, { file: 'birch-bare-snow-b.glb', tall: 6.5 }],
-      decor: [{ file: 'bush-snow.glb', tall: 1.1 }, { file: 'rock-snow-a.glb', tall: 0.9 }, { file: 'rock-snow-b.glb', tall: 1.3 }, { file: 'stump-snow.glb', tall: 0.7 }, { file: 'log-snow.glb', tall: 0.6 }],
-      paint: { Snow: [0.7, 0.74, 0.82], Green: [0.06, 0.16, 0.12] },
-    },
-    camps: { apart: 36, max: 16, inside: 6 },
-    packs: [
-      [3, [['drone', 3, 5]]],
-      [2, [['spider', 5, 7], ['drone', 1, 2]]],
-      [2, [['golem', 1, 2], ['drone', 2, 3]]],
-      [2, [['golem', 2, 3]]],
-      [1, [['spider', 9, 12]]],
-      [2, [['gunner', 3, 4]]],
-      [2, [['gunner', 2, 3], ['spider', 3, 4]]],
-    ],
-    boss: { family: 'icebreaker', level: 6, core: 'frost' },
-  },
-  wilds: {
-    name: 'The Overgrowth', level: [5, 7],
-    zone: { seed: 31, size: 400, at: [6000, -2600], floor: 12, dunes: 3, hills: 8, high: [4, 9], rocks: 14, trees: { groves: 54, each: [4, 8], spread: 28, kinds: 5 }, decor: { n: 240, kinds: 6 } },
-    look: {
-      palette: { sand: [0.09, 0.16, 0.06], pale: [0.17, 0.27, 0.08], ash: [0.13, 0.1, 0.06], rock: [0.11, 0.12, 0.09], stone: [0.15, 0.17, 0.14], cap: [0.1, 0.24, 0.07] },
-      fog: [0.34, 0.48, 0.34, 5], vein: [0.55, 1, 0.1], gate: { x: -176, z: -72 }, tint: [0.6, 1.15, 0.5], far: { trees: 125, decor: 65 },
-      trees: [{ file: 'palm-a.glb', tall: 8 }, { file: 'palm-b.glb', tall: 7 }, { file: 'willow-a.glb', tall: 7.5 }, { file: 'tree-a.glb', tall: 8.5 }, { file: 'willow-b.glb', tall: 7 }],
-      decor: [{ file: 'plant-a.glb', tall: 0.7 }, { file: 'plant-b.glb', tall: 1.6 }, { file: 'plant-c.glb', tall: 1.3 }, { file: 'bush-a.glb', tall: 1.2 }, { file: 'rock-moss.glb', tall: 0.9 }, { file: 'log-moss.glb', tall: 0.6 }],
-    },
-    camps: { apart: 32, max: 20, inside: 6 },
-    packs: [
-      [3, [['spider', 7, 10]]],
-      [3, [['spider', 4, 6], ['drone', 2, 4]]],
-      [2, [['drone', 4, 6]]],
-      [2, [['golem', 1, 2], ['spider', 5, 7]]],
-      [1, [['golem', 2, 3], ['drone', 2, 3]]],
-      [2, [['gunner', 3, 5], ['spider', 4, 6]]],
-    ],
-    boss: { family: 'gardener', level: 8, core: 'bloom' },
-  },
   peaks: {
-    name: 'The Shattered Peaks', level: [7, 9],
-    zone: { seed: 43, size: 400, at: [8600, 0], floor: 14, dunes: 3.2, hills: 16, high: [8, 16], wide: [30, 50], rocks: 44, trees: { groves: 18, each: [2, 5], spread: 18, kinds: 3 }, decor: { n: 110, kinds: 4 } },
+    name: 'The Shattered Peaks', says: 'A mountain to climb', level: [2, 5],
+    zone: { seed: 43, size: 400, at: [8600, 0], floor: 14, dunes: 1.1, hills: 0, rocks: 44, trees: { groves: 18, each: [2, 5], spread: 18, kinds: 3 }, decor: { n: 110, kinds: 4 },
+      relief: { kind: 'peak', radii: [128, 98, 66, 36], rise: 4.8, ways: ['ramp', 'hop', 'spring', 'spring'] } },
     look: {
       palette: { sand: [0.1, 0.09, 0.09], pale: [0.19, 0.17, 0.16], ash: [0.055, 0.055, 0.065], rock: [0.085, 0.08, 0.095], stone: [0.15, 0.14, 0.16], cap: [0.6, 0.63, 0.7], top: [0.64, 0.67, 0.74], crest: [7, 13] },
-      fog: [0.5, 0.56, 0.68, 0.9], vein: [1, 0.35, 0.08], gate: { x: -176, z: -82 }, tint: [1.2, 0.8, 0.7],
+      fog: [0.5, 0.56, 0.68, 0.9], vein: [1, 0.35, 0.08], gate: { x: -176, z: -62 }, tint: [1.2, 0.8, 0.7],
       trees: [{ file: 'pine-a.glb', tall: 8 }, { file: 'pine-b.glb', tall: 9.5 }, { file: 'birch-bare.glb', tall: 7 }],
       decor: [{ file: 'rock-a.glb', tall: 0.9 }, { file: 'rock-b.glb', tall: 1.4 }, { file: 'bush-b.glb', tall: 1 }, { file: 'stump.glb', tall: 0.6 }],
       paint: { Rock: [0.2, 0.2, 0.24] },
@@ -107,10 +74,52 @@ export const TERRITORIES = {
       [2, [['raider', 3, 4]]],
       [2, [['raider', 2, 3], ['golem', 1, 2]]],
     ],
-    boss: { family: 'quarrymaster', level: 10, core: 'stone' },
+    boss: { family: 'quarrymaster', level: 6, core: 'stone' },
+  },
+  frost: {
+    name: 'The Frost Hollow', says: 'Snow, and a lake of ice', level: [4, 6], needs: ['ember'],
+    zone: { seed: 19, size: 400, at: [6000, 2600], floor: 12, dunes: 1.7, hills: 5, high: [4, 9], rocks: 12, lake: { r: 44 }, trees: { groves: 40, each: [3, 7], spread: 26, kinds: 4 }, decor: { n: 130, kinds: 5 } },
+    look: {
+      palette: { sand: [0.5, 0.54, 0.62], pale: [0.72, 0.75, 0.8], ash: [0.24, 0.27, 0.34], rock: [0.2, 0.22, 0.28], stone: [0.2, 0.23, 0.3], cap: [0.66, 0.7, 0.78], lake: [0.2, 0.4, 0.52] },
+      fog: [0.62, 0.7, 0.8, 1.7], vein: [0.15, 0.8, 1], gate: { x: -176, z: -72 }, tint: [0.6, 0.9, 1.4],
+      trees: [{ file: 'pine-snow-a.glb', tall: 9.5 }, { file: 'pine-snow-b.glb', tall: 8 }, { file: 'birch-bare-snow-a.glb', tall: 7.5 }, { file: 'birch-bare-snow-b.glb', tall: 6.5 }],
+      decor: [{ file: 'bush-snow.glb', tall: 1.1 }, { file: 'rock-snow-a.glb', tall: 0.9 }, { file: 'rock-snow-b.glb', tall: 1.3 }, { file: 'stump-snow.glb', tall: 0.7 }, { file: 'log-snow.glb', tall: 0.6 }],
+      paint: { Snow: [0.7, 0.74, 0.82], Green: [0.06, 0.16, 0.12] },
+    },
+    camps: { apart: 36, max: 16, inside: 6 },
+    packs: [
+      [3, [['drone', 3, 5]]],
+      [2, [['spider', 5, 7], ['drone', 1, 2]]],
+      [2, [['golem', 1, 2], ['drone', 2, 3]]],
+      [2, [['golem', 2, 3]]],
+      [1, [['spider', 9, 12]]],
+      [2, [['gunner', 3, 4]]],
+      [2, [['gunner', 2, 3], ['spider', 3, 4]]],
+    ],
+    boss: { family: 'icebreaker', level: 7, core: 'frost' },
+  },
+  wilds: {
+    name: 'The Overgrowth', says: 'A jungle in the haze', level: [6, 8], needs: ['stone'],
+    zone: { seed: 31, size: 400, at: [6000, -2600], floor: 12, dunes: 3, hills: 8, high: [4, 9], rocks: 14, trees: { groves: 54, each: [4, 8], spread: 28, kinds: 5 }, decor: { n: 240, kinds: 6 } },
+    look: {
+      palette: { sand: [0.09, 0.16, 0.06], pale: [0.17, 0.27, 0.08], ash: [0.13, 0.1, 0.06], rock: [0.11, 0.12, 0.09], stone: [0.15, 0.17, 0.14], cap: [0.1, 0.24, 0.07] },
+      fog: [0.34, 0.48, 0.34, 5], vein: [0.55, 1, 0.1], gate: { x: -176, z: -82 }, tint: [0.6, 1.15, 0.5], far: { trees: 125, decor: 65 },
+      trees: [{ file: 'palm-a.glb', tall: 8 }, { file: 'palm-b.glb', tall: 7 }, { file: 'willow-a.glb', tall: 7.5 }, { file: 'tree-a.glb', tall: 8.5 }, { file: 'willow-b.glb', tall: 7 }],
+      decor: [{ file: 'plant-a.glb', tall: 0.7 }, { file: 'plant-b.glb', tall: 1.6 }, { file: 'plant-c.glb', tall: 1.3 }, { file: 'bush-a.glb', tall: 1.2 }, { file: 'rock-moss.glb', tall: 0.9 }, { file: 'log-moss.glb', tall: 0.6 }],
+    },
+    camps: { apart: 32, max: 20, inside: 6 },
+    packs: [
+      [3, [['spider', 7, 10]]],
+      [3, [['spider', 4, 6], ['drone', 2, 4]]],
+      [2, [['drone', 4, 6]]],
+      [2, [['golem', 1, 2], ['spider', 5, 7]]],
+      [1, [['golem', 2, 3], ['drone', 2, 3]]],
+      [2, [['gunner', 3, 5], ['spider', 4, 6]]],
+    ],
+    boss: { family: 'gardener', level: 9, core: 'bloom' },
   },
   city: {
-    name: 'The Silent City', level: [9, 12],
+    name: 'The Silent City', says: 'A city nobody lives in', level: [8, 11], needs: ['frost', 'bloom'],
     zone: { seed: 59, size: 400, at: [8600, 2600], floor: 12, dunes: 0.5, hills: 0, rocks: 0, city: { block: 6, street: 4, open: 0.2, plaza: 30, high: [9, 34] }, decor: { n: 150, kinds: 4 } },
     look: {
       palette: { sand: [0.045, 0.045, 0.055], pale: [0.1, 0.1, 0.12], ash: [0.022, 0.022, 0.028], rock: [0.08, 0.075, 0.09], stone: [0.14, 0.14, 0.16], walls: [[0.14, 0.14, 0.17], [0.18, 0.14, 0.12], [0.1, 0.13, 0.16], [0.16, 0.16, 0.14]] },
@@ -128,8 +137,16 @@ export const TERRITORIES = {
       [2, [['raider', 4, 5]]],
       [2, [['golem', 2, 2], ['gunner', 3, 4]]],
     ],
-    boss: { family: 'overseer', level: 13, core: 'signal' },
+    boss: { family: 'overseer', level: 12, core: 'signal' },
   },
+};
+
+/**
+ * What a land's vault gives, and the hero keeps: by what it is called — its name, what it does (a line), and what
+ * it changes: `hop`, how many times as strong its legs push off (the page's walker: ../play/Fight.js).
+ */
+export const ABILITIES = {
+  spring: { name: 'Spring Legs', says: 'You jump three times as high, and further: the tall ledges of the lands are yours', hop: 1.75 },
 };
 
 /** The cores the Guardians yield, by what they are called. */

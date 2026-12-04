@@ -11,8 +11,10 @@ at a time** (the owner's word, below; `git log origin/claude/busy-ptolemy-7mspwe
 laid over the fair, three classes that play three ways, powers drawn as surfaces, painted icons, a sixth power for
 each class on the key `F`, the build chosen in the town, a seventh power for each class, a card for every power, the
 components made plain, the machines drawn with models — and no machine in the Oasis any more: lands of their
-own, each reached through its rift — five of them: the Ash Flats, the Frost Hollow, the Overgrowth, the Shattered
-Peaks, the Silent City. Both owner's switches are **off**: only
+own, each reached through its rift — five of them: the Ash Flats, the Shattered Peaks, the Frost Hollow, the
+Overgrowth, the Silent City —, and, the last step made, the beginning of an adventure: rifts that open with the
+cores of the Guardians rather than by level, ground one climbs, chests, a vault, and an ability to win in one land
+that opens the heights of another (see *The adventure*). Both owner's switches are **off**: only
 an administrator sees the RPG, at `/rpg`.
 
 **The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
@@ -21,20 +23,21 @@ commit (the rules, the browser, the fair's smoke test) and a look at the deploy'
 the RPG's own steps (`src/rpg`, `tools/`, `docs/`); what changes the main game, what is sold, and turning a
 switch on are still asked first.
 
-**The owner has played it twice, and what they said the second time is answered**: see *Next: what the owner's
-second look asked for* below — five remarks, each with where it stands; the last overruled one decision of the
-plan (no machine in today's Oasis: the fights go to new zones). **What comes next is theirs to choose**: what was
-put to them is in point 4 below.
+**The owner has played it three times.** What they said the second time is answered (*Next: what the owner's
+second look asked for*, below). **What they said the third time is the work in hand** — *Next: what the owner's
+third look asked for*, just below it: it comes before everything else in this file.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
-   rifts stand there in a row, each with its land's name and its levels over it. Stand in one: a moment later the
-   robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Silent City** (9 to 12) the last; no
-   machine is in the Oasis. To judge a land without playing the ones before it: `F9`, *Fit my hero for this land*.
-   The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse,
-   `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (200 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (90
+   rifts stand there in a row, each with its land's name over it — two are open (**the Ash Flats**, **the Shattered
+   Peaks**), three are sealed and say which core opens them. Stand in an open one: a moment later the robot is on
+   that land. On the Ash Flats, beams of light mark what is to be found (a chest on each table rock; the vault
+   behind the Guardian gives the **Spring Legs**); on the Peaks one climbs — a ramp, ledges one hops (`Space`), then
+   ledges only the Spring Legs take. To judge without playing it all: `F9`, *Fit my hero for this land* and *Open
+   every rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons
+   of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (205 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (96
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -469,22 +472,80 @@ powers a class wears as delivered: this player knows no seventh.)
   before the walker reads it), `CameraRig.update` (given a point a little to the right of the robot), `hud.note`,
   the sounds of `audio/Effects.js` by name.
 
+## The adventure (read this before touching what one climbs, finds or opens)
+
+The owner's third look (2026-12-04), in their words: *the zones must be more fun — it is flat, there is nothing to
+do but kill monsters; it must not be by level: some zones are not reachable until others are finished, because
+some zones give legs that jump further, which let one finish the ascent of the mountain; more fun, more
+complicated, more of an adventure.* What answers it so far:
+
+- **No level opens a land: cores do** (`needs` in `tables/territories.js`). The Ash Flats and the Shattered Peaks
+  are open from the start; the Frost Hollow asks for the Ember Core (the Warden's, in the Ash Flats), the
+  Overgrowth for the Stone Core (the Quarrymaster's, on the summit of the Peaks), the Silent City for the Frost and
+  Bloom Cores. A sealed rift is small and grey, says what opens it, and lets nobody through (`Rifts`, `Lands.update`
+  → `'sealed'`). `level` in the table is still what a land's machines are worth — nothing shows it any more.
+- **Abilities** (`ABILITIES`, same file): what a land's vault gives, kept on the hero for good (`hero.abilities`,
+  in `Instance.character` — whatever is worn). One so far: **the Spring Legs** (`hop: 1.75` — the page lays it over
+  the fair's walker, `player.hop`, in `Fight.before`, **on a land only**: in the Oasis the legs are the fair's; whether
+  an ability should work in the fair too is the owner's to say, it changes the main game). They are the Ash Flats'
+  gift (`zone.gift`), and what the upper half of the Peaks asks for.
+- **A land may stand in steps** (`core/zone.js`, `relief`). Over the ground that rolls, each cell has a *lift* for
+  each of its four corners (`zone.lift`), so two cells side by side may stand at different heights: a **ledge**.
+  The page's walker (the fair's, untouched) takes a step of 0.62 m, jumps 0.97 m, and 2.98 m with the Spring Legs —
+  on a platform, which a land is, it is stopped by anything higher than its feet plus a hand: so a ledge of `HOP`
+  (0.8 m) wants a jump, one of `SPRING` (2.4 m) wants the Spring Legs, and a cliff (4.8 m) nobody takes. Both
+  heights leave room for a slow computer (a jump is lower when the pictures are few). A **ramp** is cells whose
+  lift is not the same at their two ends: it is walked. What is built with them: `mesas` (table rocks, each with one
+  way up — a ramp, shelves one hops, shelves for the Spring Legs) and a `peak` (terraces one inside the other, a
+  way up each: ramp, hop, spring, spring — the first facing the way in, the next a quarter of the way round).
+  `zone.ledge(a, b)` says how much higher a cell stands than its neighbour; `zone.ways` where the ways up are.
+- **Who gets where**: the rules' ground gets no link across a ledge — **a machine takes no ledge**, it goes up and
+  down by the ramps or not at all (one that cannot reach its target gives up and goes home whole: there is no
+  shooting it for free from a shelf). `zone.reach` says, cell by cell, what a hero needs to get there from the way
+  in: 1 walked to, 2 a hop on the way, 3 the Spring Legs, 0 nobody. The rules test holds the lands to it (every camp
+  is where a hero gets to; the summit of the Peaks asks for the Spring Legs; almost no land is out of reach).
+- **Drawn** (`ZoneView._land`): a cell is a square of its own (four vertices: 4 × N² of them), and where two cells
+  do not meet a wall joins them — bare rock, both its faces drawn. Nothing stands on a ledge or beside one (`edgy`).
+- **What is found** (`zone.chests`, `Instance._finds`, `ZoneView._finds`): a **chest** on each height (a table rock's
+  top, each terrace — across the mountain from its way up), which says what its place asks of the legs (`needs`);
+  who comes within two metres opens it: two components, Rare at least. Once a visit. And, where the land has a
+  gift, a **vault** a few steps behind its Guardian's ground: sealed while the Guardian stands (unless the hero holds
+  its core already), then it gives the ability and three components — once: a vault that has given holds nothing
+  more. Both are free models (a loot box and a large console of the *Cyberpunk Game Kit*), under a beam of light
+  for as long as they are closed.
+- **The Guardian's own ground** (`zone.bossAt`, passed to the rules by `landOf`): the summit of the Peaks; on a
+  land of table rocks, the open place furthest from the way in. Its camp is put there and none stands near it. A
+  land without relief keeps the old rule (the furthest camp). `zone.depth` tells the rules how deep a camp is — on
+  the Peaks, how high: the higher the camp, the stronger its machines.
+- **The owner's shortcuts** (`F9`): *Fit my hero for this land* (its level and components), and *Open every rift*
+  (every core and every ability, as if every Guardian had fallen and every vault been opened).
+- **A flaw found on the way**: `Ground.path` never found a long way round (two cells sent each other the same cost
+  back and forth, the costs being kept rounded) — the lands had been open ground, a way was always nearly straight.
+  It gives a hair's breadth now. A machine still looks no further than 900 cells for its way (`_go`): round a
+  mountain it gives up, which is what one wants.
+- **Not done — the next steps of this**: the three other lands are still open ground (frost: ice one slides on —
+  `player.grip` is there —, ledges of ice; jungle; city: its roofs) and give nothing yet (`zone.gift`); more
+  abilities, each opening something in another land (a way across a gap, through a barrier, over what burns); things
+  to do that are neither a fight nor a climb (something to switch on or carry back, somebody to bring home to the
+  Oasis…); moving things (lifts, platforms); a chest a visit is generous — who runs in, opens the one by the gate and
+  leaves is paid for it: to be weighed with the owner; a land's map.
+
 ## The lands (read this before touching a zone)
 
 The owner's word (2026-12-04): *no monster where the Oasis is today — only in new zones* (the brief: at least five
 — arid, frozen, mountain, jungle, an abandoned city). The island is the town, all of it. A territory is a **land of
 its own**, made from a seed, far from the island; one goes there through its rift in the town and comes back
-through the rift that stands on the land. The five are made, harder one after the other:
+through the rift that stands on the land. The five are made:
 
-| Land | Level | What it is | Its Guardian, its core |
+| Land | Its rift opens with | What it is | Its Guardian, its core |
 |---|---|---|---|
-| **The Ash Flats** (`ash`) | 1 to 3 | arid: dunes, cacti, bare trees, rocks | The Warden — Ember Core |
-| **The Frost Hollow** (`frost`) | 3 to 5 | frozen: snow, a lake of ice (flat, open), pines and bare birches | The Icebreaker — Frost Core |
-| **The Overgrowth** (`wilds`) | 5 to 7 | a jungle: dense groves, a thick green haze — one does not see far —, more camps | The Gardener — Bloom Core |
-| **The Shattered Peaks** (`peaks`) | 7 to 9 | mountains: dark rock, high ground everywhere, snow on the heights, rocks by the hundred | The Quarrymaster — Stone Core |
-| **The Silent City** (`city`) | 9 to 12 | an abandoned city: streets in a grid, towers — one fights in the streets, round the corners | The Overseer — Signal Core |
+| **The Ash Flats** (`ash`) | nothing: open | arid: dunes, cacti, bare trees, rocks — and table rocks with a chest on each; its vault gives the Spring Legs | The Warden — Ember Core |
+| **The Shattered Peaks** (`peaks`) | nothing: open | a mountain of four terraces: a ramp, ledges one hops, then ledges for the Spring Legs; snow on the heights | The Quarrymaster, on the summit — Stone Core |
+| **The Frost Hollow** (`frost`) | the Ember Core | frozen: snow, a lake of ice (flat, open), pines and bare birches | The Icebreaker — Frost Core |
+| **The Overgrowth** (`wilds`) | the Stone Core | a jungle: dense groves, a thick green haze — one does not see far —, more camps | The Gardener — Bloom Core |
+| **The Silent City** (`city`) | the Frost and Bloom Cores | an abandoned city: streets in a grid, towers — one fights in the streets, round the corners | The Overseer — Signal Core |
 
-**What they are worth as fights is a first guess** — see *Not done* at the end of this section.
+(How a land is reached, what one climbs and finds there: *The adventure*, above.) **What they are worth as fights is a first guess** — see *Not done* at the end of this section.
 
 - **Made from a seed** (`core/zone.js`, pure: the page makes it, the server will make the same). A land is a hollow
   ringed by mountains — one walks up to its edge, never out —, 400 m across, with dunes, a few hills (the high
@@ -680,6 +741,17 @@ The owner found the first effects — dots of light — not impressive, and poin
   round it (see *As it stands*); camps keep `camps.inside` (6 m) from the edge of the box, but a machine sees a
   hero from 22 to 30 m: the pack nearest the way in wakes as one walks in, and a step back over the line lets it
   go — whole again. A gate, a line drawn on the ground, or a first camp further in would say where the line is.
+
+## Next: what the owner's third look asked for (2026-12-04) — the work in hand
+
+The owner played the five lands online and said (in their words, translated):
+
+| What was said | What it asks for | Where it stands |
+|---|---|---|
+| "The other zones must be more fun: it is flat, there is nothing to do but kill monsters" — "more fun, more complicated, more of an adventure" | ground one climbs, things to find, ways that open: an adventure, not a row of camps | **begun**: see *The adventure* — ledges, ramps, table rocks and a mountain of terraces, chests, a vault. Done on the Ash Flats and the Shattered Peaks; the three other lands are still open ground |
+| "It must not be by level: some zones are not reachable until others are finished, because some zones give legs that jump further, which let one finish the ascent of the mountain" | no level on a rift; lands sealed until others are finished; abilities won in one land that open something in another | **done for the first of them**: rifts open with cores (`needs`), no level is shown; the Ash Flats' vault gives the Spring Legs, and the upper half of the Peaks cannot be climbed without them. More abilities are to make, one a land |
+| "Can you not put in ten new types of monster? I feel I see the same three on a loop, and there is nothing to do but kill the next wave" | ten new families: other bodies, and above all other ways to fight (a charge, a leap, a mortar, a turret, one that bursts, one that mends the others, a nest…) | **not begun** (five families exist: the first three, the Stalker and the Raider) |
+| "Make other classes of robot" | the classes of the brief that are not made (a Cryomancer, a Voidwalker, a Necrobot…) | **not begun** (three exist) |
 
 ## Next: what the owner's second look asked for (2026-12-04), in this order
 

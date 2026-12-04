@@ -17,7 +17,7 @@ import { itemName, itemScore, slotOf } from '../core/loot.js';
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
-import { TERRITORIES, CORES } from '../tables/territories.js';
+import { TERRITORIES, CORES, ABILITIES } from '../tables/territories.js';
 import { Lands } from './Zone.js';
 
 const RUN = 8.2; // m/s: how fast the robot runs (player/PlayerController.js)
@@ -32,7 +32,7 @@ export class Fight {
     const scene = engine.scene, p = player.pos;
     // the lands of the machines: their rifts in the Oasis, and the one the robot is on — or was on last (the first
     // of them before it has been anywhere): its territory is `this.land`, and the link holds an instance of it
-    this.lands = new Lands(app, TERRITORIES, layer);
+    this.lands = new Lands(app, TERRITORIES, layer, CORES);
     this.lands.onEnter = (L) => this._enter(L);
     const first = this.lands.cur;
     this.link = new LocalLink({ ground: first.zone.ground, seed: (Math.random() * 0x7fffffff) | 0, territory: first.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
@@ -55,7 +55,7 @@ export class Fight {
       onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
       onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
       onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
-      classes: CLASSES, powers: POWERS, cores: CORES, may: () => !!app.ready && app.input.enabled,
+      classes: CLASSES, powers: POWERS, cores: CORES, abilities: ABILITIES, may: () => !!app.ready && app.input.enabled,
       onBuild: (slots) => { const r = this.link.setBuild(slots); if (r.ok) audio.play('click', { volume: 0.6 }); else { this.bars.say(r.why === 'territory' ? 'Powers are chosen in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
       onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
     });
@@ -148,6 +148,8 @@ export class Fight {
     const input = this.input, player = this.player, D = TUNING.dash, p = player.pos, b = this.land.box, E = TUNING.monster.edge;
     // (a territory is its box and `edge` m round it: where its machines hunt, the fight is on — the rules' own line, Instance._town)
     this.inside = p.x >= b[0] - E && p.x <= b[2] + E && p.z >= b[1] - E && p.z <= b[3] + E;
+    // (on a land the legs are the hero's own: the Spring Legs, once a vault has given them — in the Oasis the fair's)
+    if (this.lands.inside) player.hop = this.link.hero.abilities.reduce((k, a) => Math.max(k, ABILITIES[a]?.hop || 1), 1);
     const on = control && !this.quiet();
     if (on !== this.on) { this.on = on; document.documentElement.classList.toggle('rpg-aiming', on); if (!on) { this.held.fill(false); this.fresh.fill(false); this.wantDash = false; this.dashT = 0; this.rushing = false; } }
     this.shift += ((on ? 1 : 0) - this.shift) * Math.min(1, dt * 5);
@@ -305,13 +307,15 @@ export class Fight {
 
     // the lands of the machines: their rifts, their own air — and what is said on the way through one
     const lands = this.lands;
-    lands.level = h.level;
-    if (lands.update(dt) === 'crossed') {
+    lands.cores = h.cores;
+    const went = lands.update(dt);
+    if (went === 'sealed') { bars.say(`Sealed — ${lands.asks.asks} open${lands.asks.needs.length > 1 ? '' : 's'} it`); audio.play('miss', { volume: 0.4 }); }
+    if (went === 'crossed') {
       audio.play('teleport', { volume: 0.6 });
       bars.banner(lands.inside ? this.land.name : 'The Oasis', lands.inside ? 'The rift behind you leads home — nothing hunts on its ground' : 'Nothing hunts here');
     }
     // the territory: said when one walks in or out; where the rifts are, shown until one has been
-    if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : lands.inside ? 'The rift' : 'The Oasis', this.inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (this.inside) this.been = true; }
+    if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : lands.inside ? 'The rift' : 'The Oasis', this.inside ? 'Corrupted machines hunt here' : 'Nothing hunts here'); if (this.inside) this.been = true; }
     // (the bars of the fight show in a territory — and for as long as the hero is not whole)
     const show = this.inside || h.integrity < h.integrityMax || h.shield < h.shieldMax - 0.5;
     if (show !== this._shown) { this._shown = show; document.documentElement.classList.toggle('rpg-fighting', show); }
@@ -491,6 +495,16 @@ export class Fight {
       case 'phase': { const v = views.get(ev.m); bars.banner(v ? v.name : 'The Guardian', 'calls its machines to it'); audio.play('rage', { volume: 0.8 }); break; }
       case 'enrage': { const v = views.get(ev.m); bars.banner(v ? v.name : 'The Guardian', 'rages'); audio.play('rage', { volume: 0.9, rate: 0.8 }); break; }
       case 'boss': { const v = views.get(ev.m); bars.banner(`${v ? v.name : 'The Guardian'} has fallen`, ''); audio.play('victory', { volume: 0.9, rate: 0.8 }); for (let k = 0; k < 4; k++) fx.wreck(ev.x + (Math.random() - 0.5) * 3, ev.y + 1 + Math.random() * 3, ev.z + (Math.random() - 0.5) * 3, 2); break; }
+      // what is found: a chest opened, a vault — and what it gives —, a vault its Guardian still holds
+      case 'chest': this.lands.cur.view.found(ev.chest); if (ev.who === me) { audio.play('teleport', { volume: 0.5, rate: 1.5 }); bars.say('A cache of the machines — components'); } break;
+      case 'vault':
+        this.lands.cur.view.found(ev.chest);
+        if (ev.who !== me) break;
+        audio.play('rage', { volume: 0.5, rate: 1.2 });
+        if (ev.gift) { const A = ABILITIES[ev.gift]; bars.banner(A.name, A.says); this.bag.found(); this.bag.show(link.hero); }
+        else bars.say('The vault is empty: what it held is yours already');
+        break;
+      case 'sealed': if (ev.who === me) { bars.say('The vault is sealed: its Guardian still stands'); audio.play('miss', { volume: 0.35 }); } break;
       case 'core': if (ev.who === me) { setTimeout(() => bars.banner(CORES[ev.core] || 'A core', 'A core of the machine is yours'), 2600); this.bag.found(); this.bag.show(link.hero); } break;
       case 'miss': { const v = views.get(ev.m); if (v) v.lunge = 1; break; }
       case 'hurt':

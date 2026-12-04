@@ -15,7 +15,7 @@ import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
 import { SLOTS, DROPS } from '../tables/items.js';
 import { validItem, slotOf, gearTotals, dropsFor, rollItem } from './loot.js';
-import { CORES } from '../tables/territories.js';
+import { CORES, ABILITIES } from '../tables/territories.js';
 import { MODIFIERS } from '../tables/modifiers.js';
 
 /** What a machine is doing. */
@@ -67,9 +67,20 @@ export class Instance {
       ? ground.spots(territory.box, territory.camps.apart, hash(this.seed, 0xca), { max: territory.camps.max, ok: (x, z) => !this._out(x, z, -(territory.camps.inside || 0)) }).map((s, i) => ({ ...s, i, visit: 0, state: ASLEEP, alive: 0, quiet: 0 }))
       : [];
     if (territory?.boss && this.camps.length) {
-      const e = territory.entry, far = this.camps.reduce((a, b) => (Math.hypot(b.x - e.x, b.z - e.z) > Math.hypot(a.x - e.x, a.z - e.z) ? b : a));
-      far.boss = true;
+      const at = territory.bossAt, cell = at ? ground.cellAt(at.x, at.z) : -1;
+      if (cell >= 0 && ground.walkable(cell)) {
+        // (its Guardian's own ground, where the land says — a summit, an arena: its camp is there, and none stands near it)
+        this.camps = this.camps.filter((k) => Math.hypot(k.x - at.x, k.z - at.z) >= territory.camps.apart * 0.8);
+        this.camps.push({ x: ground.cx(cell), z: ground.cz(cell), y: ground.hgt[cell], cell, visit: 0, state: ASLEEP, alive: 0, quiet: 0, boss: true });
+        this.camps.forEach((k, i) => { k.i = i; });
+      } else {
+        const e = territory.entry, far = this.camps.reduce((a, b) => (Math.hypot(b.x - e.x, b.z - e.z) > Math.hypot(a.x - e.x, a.z - e.z) ? b : a));
+        far.boss = true;
+      }
     }
+    // what is found on the land (../core/zone.js): chests, and a vault where the land has something to give —
+    // each opened once a visit by who comes to it
+    this.chests = (territory?.chests || []).map((c, i) => ({ ...c, i, open: false, told: -99 }));
     this._paths = 0;
   }
 
@@ -84,17 +95,18 @@ export class Instance {
    * of the class (see `_build`); the class's usual six unless said. `gear`: { slot: component } — what it wears —,
    * `bag`: the components it carries. All of it is looked at, and what the tables do not know is left out.
    */
-  join(id, { cls = 'pyro', level = 1, xp = 0, builds = null, gear = null, bag = null, cores = null, x = 0, y = 0, z = 0 } = {}) {
+  join(id, { cls = 'pyro', level = 1, xp = 0, builds = null, gear = null, bag = null, cores = null, abilities = null, x = 0, y = 0, z = 0 } = {}) {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const mine = {}; // (the builds that are kept: one a class, each a build that class may wear)
     for (const k of Object.keys(this.classes)) { const b = this._build(k, builds?.[k]); if (b) mine[k] = b; }
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: mine[cls] || c.slots.slice(0, 6), builds: mine, cool: {}, ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
-      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], abilities: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
     for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
     for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
     for (const core of Array.isArray(cores) ? cores : []) if (CORES[core] && !h.cores.includes(core)) h.cores.push(core);
+    for (const a of Array.isArray(abilities) ? abilities : []) if (ABILITIES[a] && !h.abilities.includes(a)) h.abilities.push(a);
     this._stats(h);
     h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
     this.heroes.set(id, h);
@@ -117,7 +129,7 @@ export class Instance {
   /** What is kept of a hero from one visit to the next. */
   character(id) {
     const h = this.heroes.get(id);
-    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores, builds: h.builds })) : null;
+    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores, abilities: h.abilities, builds: h.builds })) : null;
   }
   /**
    * Whether six powers are a build a hero of that class may wear: six of the class's own (its `powers`), all
@@ -709,13 +721,47 @@ export class Instance {
       }
     }
   }
+  /**
+   * A hero that comes to a chest opens it: components fall out of it. A vault is its Guardian's: sealed for as long
+   * as the Guardian stands (unless the hero holds its core already) — then it gives what the land has to give, an
+   * ability the hero keeps (../tables/territories.js, ABILITIES), and more components.
+   */
+  _finds() {
+    for (const c of this.chests) {
+      if (c.open) continue;
+      for (const h of this.heroes.values()) {
+        if (h.dead || Math.hypot(h.x - c.x, h.z - c.z) > 2 || Math.abs(h.y - c.y) > 2.2) continue;
+        const vault = c.kind === 'vault';
+        if (vault) {
+          const guard = this.camps.find((k) => k.boss);
+          if (guard && guard.state !== CLEARED && !h.cores.includes(this.land.boss.core)) {
+            if (this.t - c.told > 4) { c.told = this.t; this.events.push({ e: 'sealed', who: h.id, chest: c.i }); }
+            continue;
+          }
+        }
+        c.open = true;
+        const fresh = vault && c.gift && ABILITIES[c.gift] && !h.abilities.includes(c.gift);
+        if (fresh) h.abilities.push(c.gift);
+        this.events.push({ e: vault ? 'vault' : 'chest', who: h.id, chest: c.i, ...(vault && { gift: fresh ? c.gift : null }) });
+        const level = (this.land?.level?.[0] || 1) + (vault ? 2 : 1);
+        // (a vault that has given already holds nothing more)
+        for (let n = vault ? (fresh ? 3 : 0) : 2; n > 0; n--) {
+          const item = rollItem(this.lootRng, level, h.mod.luck + (vault ? 200 : 120), vault && n === 3 ? 2 : 1), a = this.lootRng() * TAU, r = 1.3 + this.lootRng() * 0.9, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+          const d = { id: this.nextId++, item, x, y: this.ground.heightAt(x, z, c.y), z, who: h.id, until: this.now + DROPS.lasts, told: false };
+          this.drops.push(d);
+          this.events.push({ e: 'drop', d: d.id, who: h.id, item, x: d.x, y: d.y, z: d.z });
+        }
+        break;
+      }
+    }
+  }
   /** The pack of a camp, drawn from the seed of the instance, the camp and how many times it was filled. */
   _fill(c) {
     const land = this.land, M = this.T.monster, rng = rngOf(hash(this.seed, 0x9ac, c.i, c.visit));
     if (c.boss) { c.state = AWAKE; this.spawn(land.boss.family, c.x, c.z, { level: land.boss.level, camp: c.i, rng }); return; } // (the Guardian, alone)
     const pack = rng.weighted(land.packs.map(([w, of]) => [of, w]));
     // (further into the territory, higher levels)
-    const far = Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220);
+    const far = land.depth ? Math.min(1, land.depth(c.x, c.z)) : Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220); // (a land of terraces says: the higher, the deeper)
     const level = land.level[0] + Math.round((land.level[1] - land.level[0]) * Math.min(1, far * 0.8 + rng() * 0.35));
     c.state = AWAKE;
     // (most are ordinary; now and then a Rare, an Elite, a Legendary one)
@@ -1101,6 +1147,7 @@ export class Instance {
       if (h.dashes < D.charges && now >= h.dashAt) { h.dashes++; h.dashAt = now + D.recharge; }
     }
     this._camps();
+    this._finds();
     this._think();
     this._fly();
     this._fall();
