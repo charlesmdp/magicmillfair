@@ -297,7 +297,7 @@ try {
             entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)), shown: [...L.made.values()].filter((m) => m.view.group.visible).map((m) => m.key),
             land: !!view.group.getObjectByName('rpg-land'), rocks: view.group.getObjectByName('rpg-rocks')?.count || 0, trees: view.zone.trees.length, standing: view.props.reduce((n, P) => n + (P.near?.count || 0) + P.rest.count, 0), lake: !!view.zone.lake,
             tiered: view.zone.tiered, lift: (() => { const c = view.zone.ground.cellAt(p.x, p.z); return c >= 0 ? +view.zone.lift[c * 4].toFixed(2) : -1; })(), finds: view.finds.map((q) => (q.open ? 1 : 0)).join(''), beams: view.finds.filter((q) => q.beam.visible).length,
-            drops: f.link.drops.size, said: [...document.querySelectorAll('.rpg-note > div')].map((e) => e.textContent).join(' | '), abilities: h.abilities.join(), cores: h.cores.join(),
+            drops: f.link.drops.size, bag: h.bag.length, said: [...document.querySelectorAll('.rpg-note > div')].map((e) => e.textContent).join(' | '), abilities: h.abilities.join(), cores: h.cores.join(),
             hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length]), models: Object.keys(f.monsters.rigs).sort().join() };
         });
         const t0 = await where();
@@ -386,9 +386,9 @@ try {
         // (what is found: the robot comes to a chest — it opens, its beam goes out, components lie round it)
         const cz0 = await where();
         await v.page.evaluate(() => { const a = window.__mmf, z = a.rpg.fight.lands.cur.zone, c = z.chests.find((q) => q.kind === 'chest' && q.needs === 1); a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
-        const pried = await until(async () => { const s = await where(); return s.finds.includes('1') && s.drops >= cz0.drops + 2 ? s : null; }, 30000);
+        const pried = await until(async () => { const s = await where(); return s.finds.includes('1') && s.drops + s.bag >= cz0.drops + cz0.bag + 2 ? s : null; }, 30000);
         await v.page.screenshot({ path: path.join(OUT, '4-chest.png') });
-        check('…and what is found there: who comes to a chest opens it — its beam goes out, components lie round it', !!pried && pried.beams === cz0.beams - 1 && pried.finds.split('').filter((q) => q === '1').length === 1, { before: { finds: cz0.finds, beams: cz0.beams, drops: cz0.drops }, pried });
+        check('…and what is found there: who comes to a chest opens it — its beam goes out, two components fall out of it (and are picked up by who stands there)', !!pried && pried.beams === cz0.beams - 1 && pried.finds.split('').filter((q) => q === '1').length === 1, { before: { finds: cz0.finds, beams: cz0.beams, drops: cz0.drops, bag: cz0.bag }, pried });
         const home2 = await goHome();
         const t5 = await where(), from2 = Math.hypot(t5.x - t5.rifts[1].x, t5.z - t5.rifts[1].z);
         check('…and from there one comes home by that land\'s own rift in the row', !!home2 && !t5.onLand && t5.map === 'visible' && from2 > 2.5 && from2 < 9 && t5.shown.length === 0 && t5.pill !== t4.name, { t5, from2 });
@@ -409,7 +409,7 @@ try {
           await v.page.screenshot({ path: path.join(OUT, `4-land-${k + 1}.png`) });
           const back = await goHome(), after = await where();
           others.push({ key: t0.rifts[k].key, name: s.name, ok: !!got && s.pill === s.name && t0.rifts[k].says.startsWith(s.name) && s.shown.join() === s.on && s.land && s.camps >= 10 && s.campsOn === s.camps && Math.hypot(s.x - s.entry[0], s.z - s.entry[1]) < 3
-            && Math.abs(s.y - s.ground) < 0.3 && s.hero === t3.hero && more.sorts === more.asked && more.houses === more.built && (s.trees === 0 || s.standing > 0) && !!back && Math.hypot(after.x - after.rifts[k].x, after.z - after.rifts[k].z) < 9
+            && Math.abs(s.y - s.ground) < 0.3 && s.hero === t5.hero && more.sorts === more.asked && more.houses === more.built && (s.trees === 0 || s.standing > 0) && !!back && Math.hypot(after.x - after.rifts[k].x, after.z - after.rifts[k].z) < 9
             && (s.on !== 'frost' || (!/gunner|brute/.test(t3.models) && /brute/.test(s.models) && /gunner/.test(s.models))), ...more, trees: s.trees, standing: s.standing, models: s.models });
         }
         await v.page.evaluate(() => { const f = window.__mmf.rpg.fight; f.link.hero.cores.length = 0; f.link.save(); });
@@ -418,7 +418,7 @@ try {
         // (the rest of this test is played on the first land: through its rift again — a new instance of it)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
-        check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t3.hero, again);
+        check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t5.hero, again);
         // (its vault, behind its Guardian's ground: sealed for as long as the Guardian stands — then it gives what the
         // land has to give, and the hero keeps it)
         const toVault = () => v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.lands.cur.zone.chests.find((q) => q.kind === 'vault'); f.link.hero.integrityMax = f.link.hero.integrity = 1e6; a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
@@ -429,7 +429,12 @@ try {
         await toVault();
         const given = await until(async () => { const s = await where(); return s.abilities === 'spring' ? s : null; }, 30000);
         await frames(6);
-        const gift = await v.page.evaluate(() => ({ banner: document.querySelector('.rpg-banner')?.textContent || '', panel: document.querySelector('.rpg-totals .gift')?.textContent || '', kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.abilities || null }));
+        const banner = await v.page.evaluate(() => document.querySelector('.rpg-banner')?.textContent || '');
+        await v.page.keyboard.press('KeyI'); // (the panel opens on the components: something new is in it)
+        await frames(4);
+        const gift = await v.page.evaluate((banner) => ({ banner, panel: document.querySelector('.rpg-totals .gift')?.textContent || '', kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.abilities || null }), banner);
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
         await v.page.screenshot({ path: path.join(OUT, '4-vault.png') });
         check(`…its Guardian's vault is sealed while the Guardian stands ("${shut?.said}"); once it has fallen the vault gives the Spring Legs — said across the picture, shown in the panel, kept`,
           !!shut && shut.abilities === '' && !!given && /Spring Legs/.test(gift.banner) && /Spring Legs/.test(gift.panel) && gift.kept?.join() === 'spring' && given.finds.includes('1'), { shut: shut?.said, gift, given });
