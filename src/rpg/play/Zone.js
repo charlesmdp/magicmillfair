@@ -16,6 +16,9 @@ ${GLSL_COMMON}
 out vec3 vCol;
 out vec3 vWp;
 out vec3 vN;
+#ifdef FACADE
+in vec3 iWall;
+#endif
 void main() {
   vec4 p = vec4(position, 1.0);
   vN = normal;
@@ -25,12 +28,18 @@ void main() {
   #endif
   vec4 wp = modelMatrix * p;
   vWp = wp.xyz;
+  #ifdef FACADE
+  vN = normal; // (a box, only stretched: its faces look where they looked)
+  vCol = iWall;
+  #else
   vCol = color;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
 // (FACETS: what is of stone is cut in facets — its light is worked out from the face itself. VEINS: the ground
-// itself, where the corruption shows. LEAVES: what stands on it — a leaf is lit from both its sides)
+// itself, where the corruption shows. LEAVES: what stands on it — a leaf is lit from both its sides. FACADE: a
+// building — its windows are drawn on its walls, floor above floor; a few are lit, of the corruption's light)
 const FRAG = /* glsl */ `
 ${GLSL_COMMON}
 ${GLSL_SHADOW}
@@ -58,8 +67,22 @@ void main() {
   #else
   s.albedo = vCol * (0.84 + 0.3 * coarse) * (0.92 + 0.16 * fine);
   #endif
+  #ifdef FACADE
+  // (a window a bay and a floor, each its own: dark glass, or broken — black —, or lit; none on the ground floor's
+  // foot nor on the roof)
+  float lit = 0.0;
+  if (abs(N.y) < 0.5) {
+    vec2 g = vec2((abs(N.x) > 0.5 ? vWp.z : vWp.x) / 2.5, vWp.y / 3.2), f = fract(g);
+    float pane = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.8), h = hash12(floor(g) + floor(vWp.xz * 0.11) * 7.0);
+    s.albedo = mix(s.albedo * (0.85 + 0.3 * step(f.y, 0.08)), vec3(0.025, 0.03, 0.045) * step(0.22, h), pane);
+    lit = pane * step(0.9, h);
+  } else s.albedo *= 0.7;
+  #endif
   s.N = N; s.Ng = N; s.rough = 0.95; s.ao = 1.0; s.spec = 0.0; s.sss = 0.0;
   vec3 c = shadeSurface(s, vWp, normalize(cameraPosition - vWp), sunShadow(vWp, N));
+  #ifdef FACADE
+  c = mix(c, uVein * (1.1 + 0.3 * sin(uTime * 0.9 + vWp.x * 0.7 + vWp.y)), lit);
+  #endif
   #ifdef VEINS
   // the corruption in the ground: thin veins of its light, here and there, that breathe
   // (on the flat only: the mountains are bare)
@@ -94,7 +117,7 @@ void main() {
 `;
 
 const NEAR = 46; // m: nearer than this a tree casts its shadow (where the computer draws those)
-const FAR = { trees: 270, decor: 95 }; // m: further away what stands on a land is not drawn (it shrinks to nothing over the last steps)
+const FAR = { trees: 270, decor: 95 }; // m: further away what stands on a land is not drawn (it shrinks to nothing over the last steps) — unless its table says (`look.far`)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _d = new THREE.Vector3(), _c = new THREE.Color();
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -162,12 +185,14 @@ export class ZoneView {
     this.group.name = 'rpg-zone';
     this.group.visible = false; // (drawn while one is on it only: Lands.update)
     this.group.add(this._land(), this._rocks());
+    if (zone.houses.length) this.group.add(this._houses());
     // given to the world: where one may be, what one stands on, what is in the way
     col.addArea(new Polygon(zone.outline, { name: look.name }));
     // (`bounds`: what the fair's regulars look at to know that nothing of their map is under this floor)
     col.addPlatform({ heightAt: (x, z) => (this.holds(x, z) ? zone.heightAt(x, z) : null), clearance: 1e9, bounds: [zone.x0, zone.z0, zone.x0 + zone.size, zone.z0 + zone.size] });
     for (const r of zone.rocks) col.addCircle(r.x, r.z, r.r * 0.84);
     for (const t of zone.trees) col.addCircle(t.x, t.z, t.r);
+    for (const o of zone.houses) col.addBox(o.x, o.z, o.hw, o.hl);
     // the rift that leads home: behind where one arrives
     const e = zone.entry;
     this.back = { x: e.x + 7.5, y: zone.heightAt(e.x + 7.5, e.z), z: e.z };
@@ -195,6 +220,8 @@ export class ZoneView {
       let c = mix3(P.sand, P.pale, step(-1.5, 5, h - floor) * 0.85);
       c = mix3(c, P.ash, step(0.52, 0.74, z.noise(x * 0.012 + 3, zz * 0.012 + 7)) * 0.8);
       c = mix3(c, P.rock, Math.max(step(0.42, 0.85, Math.hypot(gx, gz)), step(9, 22, h - floor)));
+      // (what lies on the heights of a land that has some — snow: where it is not too steep to hold)
+      if (P.top) c = mix3(c, P.top, step(P.crest[0], P.crest[1], h - floor + 3 * (z.noise(x * 0.03 + 5, zz * 0.03 + 1) - 0.5)) * (1 - step(0.55, 1, Math.hypot(gx, gz))));
       let near = 1;
       for (const r of z.rocks) { const d = Math.hypot(r.x - x, r.z - zz); if (d < r.r + 3.2) near = Math.min(near, Math.max(0, (d - r.r * 0.6) / (r.r * 0.4 + 3.2))); }
       c = mix3(P.stone.map((v) => v * 0.45), c, 0.35 + 0.65 * near);
@@ -247,6 +274,27 @@ export class ZoneView {
     return mesh;
   }
 
+  /** The buildings of a city: one box, drawn once for all of them — each its own size, its own grey; its windows are the shader's. */
+  _houses() {
+    const z = this.zone, walls = this.look.palette.walls || [this.look.palette.stone], box = new THREE.BoxGeometry(1, 1, 1);
+    box.translate(0, 0.5, 0); // (it stands on its base)
+    const tone = new Float32Array(z.houses.length * 3);
+    this.houseMaterial = makeMaterial({ uniforms: { uVein: { value: this.vein } }, defines: { FACADE: 1 }, vertexShader: VERT, fragmentShader: FRAG });
+    this.houseMaterial.name = 'rpg-houses';
+    const mesh = new THREE.InstancedMesh(box, this.houseMaterial, z.houses.length);
+    mesh.name = 'rpg-houses'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
+    z.houses.forEach((o, i) => {
+      _m.compose(_p.set(o.x, o.y, o.z), _q.identity(), _s.set(o.hw * 2, o.h, o.hl * 2));
+      mesh.setMatrixAt(i, _m);
+      const c = walls[o.v % walls.length], k = 0.8 + 0.4 * z.noise(o.x * 0.21, o.z * 0.21);
+      tone[i * 3] = c[0] * k; tone[i * 3 + 1] = c[1] * k; tone[i * 3 + 2] = c[2] * k;
+    });
+    box.setAttribute('iWall', new THREE.InstancedBufferAttribute(tone, 3));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.layers.enable(LAYER.DYNAMIC_CASTER);
+    return mesh;
+  }
+
   /**
    * What stands on the land — its trees, and the small things that are only looked at: a model a sort
    * (tables/territories.js, `look.trees` and `look.decor`), all of a sort drawn at once. A sort of tree is two
@@ -275,7 +323,7 @@ export class ZoneView {
       }));
       this._seen[0] = 1e9; // (drawn from the next frame)
     };
-    await Promise.all([sort(L.trees, z.trees, FAR.trees, true), sort(L.decor, z.decor, FAR.decor, false)]);
+    await Promise.all([sort(L.trees, z.trees, L.far?.trees || FAR.trees, true), sort(L.decor, z.decor, L.far?.decor || FAR.decor, false)]);
   }
 
   /** Is that place on this land? */

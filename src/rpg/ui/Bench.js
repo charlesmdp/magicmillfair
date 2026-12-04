@@ -14,8 +14,10 @@
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
-import { DROPS, RARITIES, BASES, AFFIXES } from '../tables/items.js';
+import { DROPS, RARITIES, BASES, AFFIXES, SLOTS } from '../tables/items.js';
 import { applyTuning, diffTuning } from '../core/tune.js';
+import { rollItem, slotOf, itemScore } from '../core/loot.js';
+import { rngOf } from '../core/rng.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 /** The tables the owner may tune, by name. */
@@ -37,6 +39,7 @@ export class Bench {
       + '<label>Of <select class="of"><option value="mix">every family</option><option value="spider">Skitters</option><option value="drone">Watchers</option><option value="golem">Crushers</option></select></label></div>'
       + '<div class="rpg-bench-row"><button class="put" type="button">Put them round me</button><button class="clear" type="button">Clear</button></div>'
       + '<div class="rpg-bench-row"><label><input type="checkbox" class="auto" /> The robot fights by itself, and cannot fall</label></div>'
+      + '<div class="rpg-bench-row"><button class="fit" type="button" title="Its level, and a rare component of that level in every place: to judge a land without playing the ones before it">Fit my hero for this land</button></div>'
       + '<pre class="out"></pre><div class="rpg-bench-row"><button class="rec" type="button">Measure ten seconds</button></div><textarea class="kept" readonly rows="3" placeholder="A measure kept: one line, to copy and compare."></textarea>'
       + '<small class="note">Not readable from a page: the time the graphics card takes. Network: none yet — the fight runs in this page.</small>'
       + '<header class="second"><b>Tuning</b><small>numbers, without the code</small></header>'
@@ -50,6 +53,7 @@ export class Bench {
     p.querySelector('.x').addEventListener('click', () => this.toggle(false));
     p.querySelector('.put').addEventListener('click', () => this.spawn(+p.querySelector('.n').value, p.querySelector('.of').value));
     p.querySelector('.clear').addEventListener('click', () => this.clear());
+    p.querySelector('.fit').addEventListener('click', () => this.fit());
     p.querySelector('.auto').addEventListener('change', (e) => { this.auto = e.target.checked; });
     p.querySelector('.rec').addEventListener('click', () => this.record(10));
     window.addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); this.toggle(); } });
@@ -120,6 +124,24 @@ export class Bench {
     if (this.camps && this.campsOf === inst) inst.camps.push(...this.camps);
     this.camps = null;
   }
+  /**
+   * The owner's shortcut, to judge a land without playing the ones before it: the hero is given the level of the
+   * land it is on (or was on last) — never a lower one than it has —, and wears a rare component of that level in
+   * every place where it has nothing better. (In this page's own instance: once the server keeps the game — M5 —
+   * this is an administrator's request to it.)
+   */
+  fit() {
+    const fight = this.app.rpg.fight, link = fight.link, h = link.hero, level = fight.land.level[0], rng = rngOf((Math.random() * 0x7fffffff) | 0), found = {};
+    for (let tries = 0; tries < 400 && Object.keys(found).length < SLOTS.length; tries++) { const item = rollItem(rng, level, 0, 1), slot = slotOf(item); if (!found[slot]) found[slot] = item; }
+    for (const [slot, item] of Object.entries(found)) if (!h.gear[slot] || itemScore(item) > itemScore(h.gear[slot])) h.gear[slot] = item;
+    if (h.level < level) { h.level = level; h.xp = 0; }
+    link.inst._stats(h);
+    h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
+    link.save();
+    fight.gear.show(h.gear); fight.bag.show(h);
+    this.app.hud.note(`Your hero is level ${h.level}, fitted for ${fight.land.name}`, 5000);
+  }
+
   /** Measures `seconds` and keeps the result as one line. */
   record(seconds) { this.rec = { left: seconds, frames: 0, ms: 0, cpu: 0, worst: 0, step: 0, steps: 0, calls: 0, machines: 0 }; this.kept.value = `measuring ${seconds} s…`; }
 

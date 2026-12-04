@@ -26,4 +26,19 @@ export const MONSTERS = {
     attack: { kind: 'slam', reach: 5.8, radius: 8.5, windup: 1.45, damage: [30, 38], every: 3.9 },
     volley: { kind: 'volley', n: 7, spread: 0.9, min: 8, windup: 1.1, damage: [8, 11], every: 5, speed: 14, range: 44, radius: 0.45 },
     phases: [{ at: 0.7, adds: ['drone', 3] }, { at: 0.4, adds: ['golem', 1, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
+  // (the Overgrowth's: quicker, and it calls swarms)
+  gardener: { name: 'The Gardener', shape: 'golem', scale: 2.2, boss: true, hp: 3000, speed: 3.9, radius: 1.9, height: 4, xp: 640, aggro: 30, livery: [0.6, 1.3, 0.45],
+    attack: { kind: 'slam', reach: 5.2, radius: 7, windup: 1.1, damage: [26, 34], every: 3 },
+    volley: { kind: 'volley', n: 5, spread: 0.5, min: 8, windup: 0.9, damage: [8, 11], every: 4.5, speed: 17, range: 40, radius: 0.45 },
+    phases: [{ at: 0.75, adds: ['spider', 5] }, { at: 0.5, adds: ['spider', 5] }, { at: 0.25, adds: ['spider', 4, 'drone', 2] }], enrage: { at: 0.2, times: 1.4 } },
+  // (the Shattered Peaks': the largest, the slowest — its blow reaches far)
+  quarrymaster: { name: 'The Quarrymaster', shape: 'golem', scale: 2.9, boss: true, hp: 3800, speed: 2.7, radius: 2.4, height: 5.2, xp: 780, aggro: 32, livery: [1.35, 0.75, 0.35],
+    attack: { kind: 'slam', reach: 6.5, radius: 10, windup: 1.6, damage: [34, 44], every: 4.2 },
+    volley: { kind: 'volley', n: 3, spread: 0.3, min: 10, windup: 1.2, damage: [12, 16], every: 4.5, speed: 20, range: 48, radius: 0.6 },
+    phases: [{ at: 0.6, adds: ['golem', 2] }, { at: 0.3, adds: ['golem', 2, 'drone', 2] }], enrage: { at: 0.25, times: 1.3 } },
+  // (the Silent City's: it fights from afar — a wide fan, often — and never alone)
+  overseer: { name: 'The Overseer', shape: 'golem', scale: 2.5, boss: true, hp: 3400, speed: 3.3, radius: 2.1, height: 4.5, xp: 950, aggro: 36, livery: [1.4, 0.45, 1.05],
+    attack: { kind: 'slam', reach: 5.5, radius: 8, windup: 1.25, damage: [30, 38], every: 3.6 },
+    volley: { kind: 'volley', n: 9, spread: 1.2, min: 7, windup: 0.95, damage: [9, 12], every: 3.8, speed: 17, range: 46, radius: 0.45 },
+    phases: [{ at: 0.75, adds: ['drone', 3] }, { at: 0.5, adds: ['golem', 1, 'drone', 2] }, { at: 0.25, adds: ['spider', 5, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
 };

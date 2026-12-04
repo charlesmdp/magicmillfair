@@ -172,6 +172,17 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   check(`…and what is only looked at (${z.decor.length} small things) changes nothing of the land: the rules know the same ground with or without`,
     z.decor.length >= 60 && bare.decor.length === 0 && bare.heights.every((v, n) => v === z.heights[n]) && bare.ground.type.every((v, n) => v === g.type[n]) && JSON.stringify(bare.trees) === JSON.stringify(z.trees)
     && z.decor.every((d) => d.v >= 0 && d.v < F.zone.decor.kinds && z.inside(d.x, d.z)), z.decor.length);
+  // the three others: a jungle, mountains, a city
+  const W = zones[keys.indexOf('wilds')], P = zones[keys.indexOf('peaks')], Ci = zones[keys.indexOf('city')], top = (zz) => { let m = -1e9; for (let c = 0; c < zz.ground.N; c++) if (zz.ground.type[c] === LAND) m = Math.max(m, zz.ground.hgt[c]); return m - (zz.def.floor ?? 12); };
+  check(`the Overgrowth is dense (${W.trees.length} trees: one does not see far), the Shattered Peaks rise (${top(P).toFixed(0)} m over their floor — the Ash Flats ${top(zones[0]).toFixed(0)} m — and ${P.rocks.length} rocks)`,
+    W.trees.length >= 200 && W.trees.length > z.trees.length * 1.5 && top(P) > top(zones[0]) + 4 && P.rocks.length > zones[0].rocks.length * 1.4, { trees: W.trees.length, peaks: top(P), ash: top(zones[0]) });
+  const cg = Ci.ground, cells = (o) => { const out = []; for (let x = o.x - o.hw + 1.25; x < o.x + o.hw; x += 2.5) for (let zz = o.z - o.hl + 1.25; zz < o.z + o.hl; zz += 2.5) out.push(cg.cellAt(x, zz)); return out; };
+  const walls = Ci.houses.every((o) => cells(o).every((c) => cg.type[c] === NONE) && Math.abs((o.x - o.hw - Ci.x0) / 2.5 - Math.round((o.x - o.hw - Ci.x0) / 2.5)) < 1e-6 && Math.abs((o.z - o.hl - Ci.z0) / 2.5 - Math.round((o.z - o.hl - Ci.z0) / 2.5)) < 1e-6 && o.h >= 8 && o.y < Ci.heightAt(o.x, o.z));
+  let street = 0;
+  for (let x = Ci.entry.x; x > Ci.cx; x -= 2.5) { if (cg.kindAt(x, Ci.cz) !== LAND) break; street += 2.5; }
+  const pavement = Ci.decor.every((d) => !Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw && Math.abs(d.z - o.z) < o.hl) && Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw + 2 && Math.abs(d.z - o.z) < o.hl + 2));
+  check(`the Silent City has buildings (${Ci.houses.length}), each on whole cells that are nobody's, and streets between them: one runs from the way in to the middle (${street.toFixed(0)} m of it); what stands on its pavements (${Ci.decor.length}) is against a wall, never in one`,
+    Ci.houses.length >= 60 && walls && street > 140 && Ci.decor.length >= 60 && pavement && Ci.rocks.length === 0 && Ci.trees.length === 0, { houses: Ci.houses.length, walls, street, pavement });
   // from a land to another: the hero as it is, the machines of the land it comes to
   const A = { ...ASH, box: zones[0].box, entry: zones[0].entry }, B = { ...F, box: z.box, entry: z.entry };
   const here = new Instance({ ground: zones[0].ground, seed: 5, territory: A }), h = here.join(1, { cls: 'storm', level: 4, xp: 77, x: A.entry.x, y: A.entry.y, z: A.entry.z });

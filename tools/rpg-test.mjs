@@ -349,6 +349,22 @@ try {
         const home2 = await goHome();
         const t5 = await where(), from2 = Math.hypot(t5.x - t5.rifts[1].x, t5.z - t5.rifts[1].z);
         check('…and from there one comes home by that land\'s own rift in the row', !!home2 && !t5.onLand && t5.map === 'visible' && from2 > 2.5 && from2 < 9 && t5.shown.length === 0 && t5.pill !== t4.name, { t5, from2 });
+        // (the other rifts, one after the other: each leads to its own land — what the page draws of each is made and
+        // shown: a land whose shader did not compile, or whose models did not arrive, is seen here)
+        const others = [];
+        for (let k = 2; k < t0.rifts.length; k++) {
+          await v.page.evaluate((k) => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[k].at; a.player.teleport(g.x, g.z, 0); }, k);
+          const got = await until(async () => { const s = await where(); return s.onLand && s.on === t0.rifts[k].key && s.grounded ? s : null; }, 30000);
+          await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.view.ready);
+          await frames(14);
+          const s = await where(), more = await v.page.evaluate(() => { const view = window.__mmf.rpg.fight.lands.cur.view, h = view.group.getObjectByName('rpg-houses'); return { houses: h?.count || 0, built: view.zone.houses.length, sorts: view.props.length, asked: (view.look.trees?.length || 0) + (view.look.decor?.length || 0) }; });
+          await v.page.screenshot({ path: path.join(OUT, `4-land-${k + 1}.png`) });
+          const back = await goHome(), after = await where();
+          others.push({ key: t0.rifts[k].key, name: s.name, level: s.level, ok: !!got && s.pill === s.name && t0.rifts[k].says.startsWith(s.name) && s.shown.join() === s.on && s.land && s.camps >= 10 && s.campsOn === s.camps && Math.hypot(s.x - s.entry[0], s.z - s.entry[1]) < 3
+            && Math.abs(s.y - s.ground) < 0.3 && s.hero === t3.hero && more.sorts === more.asked && more.houses === more.built && (s.trees === 0 || s.standing > 0) && !!back && Math.hypot(after.x - after.rifts[k].x, after.z - after.rifts[k].z) < 9, ...more, trees: s.trees, standing: s.standing });
+        }
+        check(`…and every other rift to its own land (${others.map((o) => `${o.name}, level ${o.level?.join(' to ')}`).join('; ')}): its ground, what stands on it — the trees of one, the buildings of another —, its machines; and home again by its own rift`,
+          others.length === t0.rifts.length - 2 && others.every((o) => o.ok) && others.some((o) => o.houses >= 60) && others.some((o) => o.trees >= 200), others);
         // (the rest of this test is played on the first land: through its rift again — a new instance of it)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
@@ -674,6 +690,18 @@ try {
         await v.page.click('.rpg-bench .clear');
         const emptied = await until(async () => { const s = await bench(); return s.machines === 0 && s.camps >= 8 ? s : null; }, 15000);
         check('…cleared, the ground is as it was', !!emptied, await bench());
+        // (the owner's shortcut: the hero made fit for the land it is on — asked here as if this land were of level
+        // 6 to 8, and the hero put back as it was for what follows)
+        const fitted = await v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, h = f.link.hero, inst = f.link.inst, was = { level: h.level, xp: h.xp, gear: JSON.stringify(h.gear), levels: f.land.level.slice() };
+          f.land.level[0] = 6; f.land.level[1] = 8;
+          document.querySelector('.rpg-bench .fit').click();
+          const out = { level: h.level, worn: Object.values(h.gear).filter(Boolean).map((i) => [i.l, i.r]), whole: h.integrity === h.integrityMax && h.integrityMax > 0, kept: JSON.parse(localStorage.getItem('rpg.char') || 'null')?.level, was: was.level };
+          f.land.level[0] = was.levels[0]; f.land.level[1] = was.levels[1];
+          h.level = was.level; h.xp = was.xp; h.gear = JSON.parse(was.gear); inst._stats(h); h.integrity = h.integrityMax; f.link.save(); f.gear.show(h.gear); f.bag.show(h);
+          return out;
+        });
+        check('…and the owner\'s shortcut fits the hero for a land: its level, a rare component of that level in every place, whole — and kept', fitted.level === 6 && fitted.was < 6 && fitted.worn.length === 6 && fitted.worn.every(([l, r]) => l === 6 && r >= 1) && fitted.whole && fitted.kept === 6, fitted);
         // a number of the game, changed without the code
         const base = (await bench()).max;
         await v.page.selectOption('.rpg-bench .table', 'TUNING');

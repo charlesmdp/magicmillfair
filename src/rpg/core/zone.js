@@ -9,7 +9,9 @@
 // in by its east side, at the gate; the gate's own ground is not the machines': the territory stops short of it.
 // What else a land has is said by its table: a frozen lake (flat, open: nowhere to hide), trees in groves (each
 // stands in the middle of a cell, and that cell is nobody's: the rules and the page agree on where a trunk is),
-// and small things that are only looked at (`decor`: the rules know nothing of them).
+// a city (streets in a grid, buildings on the blocks between them: boxes on whole cells that are nobody's — one
+// fights in the streets, round the corners), and small things that are only looked at (`decor`: the rules know
+// nothing of them).
 import { Ground, NONE, LAND } from './ground.js';
 import { rngOf } from './rng.js';
 
@@ -20,11 +22,14 @@ const TAU = Math.PI * 2, CELL = 2.5;
  * ([x, z]: its middle, in the world), `floor` (m: how high its ground lies), `dunes` (m: how much it rolls),
  * `hills` (how many; `high`: [least, most] m; `wide`: [least, most] m across, halved), `rocks` (how many clusters
  * of them), `lake` ({ r, at: [x, z] from the middle }: a frozen one, flat), `trees` ({ groves, each: [least, most],
- * spread: m, kinds: how many sorts }), `decor` ({ n, kinds }: small things to look at).
+ * spread: m, kinds: how many sorts }), `decor` ({ n, kinds }: small things to look at), `city` ({ block, street:
+ * cells wide, open: the share of the blocks left bare, plaza: m of open ground round the middle, high: [least,
+ * most] m }).
  * → { def, N, cell, x0, z0, size, R, heights (the corners of its cells: (N + 1)² of them), heightAt(x, z), edgeAt(angle),
  *     ground (for the rules), box (the territory: [x0, z0, x1, z1]), entry ({ x, y, z, yaw }), outline ([[x, z], …]: as far
  *     as one walks), rocks ([{ x, y, z, r, h, turn, kind }]), trees ([{ x, y, z, r, v: which sort, s: how large, turn }]),
- *     decor ([{ x, y, z, v, s, turn }]), lake ({ x, z, r, y } or null), hills, noise(x, z) }
+ *     decor ([{ x, y, z, v, s, turn }]), houses ([{ x, y, z, hw, hl: half its sides, h: how tall, v }]), lake ({ x,
+ *     z, r, y } or null), hills, noise(x, z) }
  */
 export function makeZone(def) {
   const size = def.size || 400, N = Math.round(size / CELL), half = size / 2, cx = def.at[0], cz = def.at[1], x0 = cx - half, z0 = cz - half;
@@ -93,9 +98,42 @@ export function makeZone(def) {
       trees.push({ x, y: heightAt(x, z), z, r: 0.5, v, s, turn });
     }
   }
-  // ---- what is only looked at: numbers of its own, so that more or less of it changes nothing else
+  // ---- a city: streets in a grid — one runs along the middle, from the way in —, a block between four of them,
+  // and on most blocks a building, or two side by side: boxes, each on whole cells that are nobody's
+  const houses = [], built = new Set(), C = def.city;
+  if (C) {
+    const block = C.block || 6, street = C.street || 4, pitch = block + street, mid = Math.floor(N / 2), from = (mid + Math.ceil(street / 2)) % pitch, tall = C.high || [8, 30];
+    const put = (i0, j0, w, l, h, v) => {
+      const x = x0 + (i0 + w / 2) * CELL, z = z0 + (j0 + l / 2) * CELL;
+      for (let j = j0; j < j0 + l; j++) for (let i = i0; i < i0 + w; i++) built.add(j * N + i);
+      // (it stands a little into the ground: no light under it where the ground rolls)
+      houses.push({ x, y: Math.min(heightAt(x - w * CELL / 2, z - l * CELL / 2), heightAt(x + w * CELL / 2, z - l * CELL / 2), heightAt(x - w * CELL / 2, z + l * CELL / 2), heightAt(x + w * CELL / 2, z + l * CELL / 2)) - 0.4, z, hw: (w * CELL) / 2, hl: (l * CELL) / 2, h, v });
+    };
+    for (let j0 = from - pitch; j0 + block < N; j0 += pitch) for (let i0 = from - pitch; i0 + block < N; i0 += pitch) {
+      // (the same numbers are drawn for every block, built or not: one block more or less changes no other)
+      const lot = rng(), split = rng(), a = rng(), b = rng(), va = Math.floor(rng() * 4), vb = Math.floor(rng() * 4);
+      if (i0 < 1 || j0 < 1) continue;
+      const x = x0 + (i0 + block / 2) * CELL, z = z0 + (j0 + block / 2) * CELL, half = (block * CELL) / 2;
+      if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([sx, sz]) => inside(x + sx * half, z + sz * half, 10)) || Math.hypot(x - entry.x, z - entry.z) < 34 || Math.hypot(x - cx, z - cz) < (C.plaza || 0) || lot < (C.open ?? 0.2)) continue;
+      const ha = tall[0] + (tall[1] - tall[0]) * a * a, hb = tall[0] + (tall[1] - tall[0]) * b * b, part = Math.floor(block / 2);
+      if (split < 0.3) { put(i0, j0, part, block, ha, va); put(i0 + part, j0, block - part, block, hb, vb); }
+      else if (split < 0.6) { put(i0, j0, block, part, ha, va); put(i0, j0 + part, block, block - part, hb, vb); }
+      else put(i0, j0, block, block, ha, va);
+    }
+  }
+  const inHouse = (x, z, by = 0) => houses.some((o) => Math.abs(x - o.x) < o.hw + by && Math.abs(z - o.z) < o.hl + by);
+  // ---- what is only looked at: numbers of its own, so that more or less of it changes nothing else. In a city
+  // it stands along the walls, on the pavement; elsewhere anywhere on the land
   const decor = [], D = def.decor, own = rngOf((def.seed | 0) ^ 0x5eed);
   for (let k = 0; D && k < D.n; k++) {
+    if (C && houses.length) {
+      const o = houses[Math.floor(own() * houses.length)], side = Math.floor(own() * 4), along = own() * 2 - 1, v = Math.floor(own() * D.kinds), s = 0.85 + own() * 0.3, out = 1.3;
+      const x = side < 2 ? o.x + (side ? 1 : -1) * (o.hw + out) : o.x + along * o.hw, z = side < 2 ? o.z + along * o.hl : o.z + (side === 3 ? 1 : -1) * (o.hl + out);
+      if (!inside(x, z, 4) || inHouse(x, z, 0.4)) continue;
+      // (it faces the street: its back to the wall)
+      decor.push({ x, y: heightAt(x, z), z, v, s, turn: side === 0 ? -Math.PI / 2 : side === 1 ? Math.PI / 2 : side === 2 ? Math.PI : 0 });
+      continue;
+    }
     const a = own() * TAU, d = Math.sqrt(own()) * (R - 6), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, v = Math.floor(own() * D.kinds), s = 0.7 + own() * 0.7, turn = own() * TAU;
     if (!inside(x, z, 4) || onLake(x, z, 1) || Math.hypot(x - entry.x, z - entry.z) < 9 || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue;
     decor.push({ x, y: heightAt(x, z), z, v, s, turn });
@@ -105,7 +143,7 @@ export function makeZone(def) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL, c = j * N + i;
     hgt[c] = heightAt(x, z);
-    type[c] = inside(x, z, 3) && !trunks.has(c) && !rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.7) ? LAND : NONE;
+    type[c] = inside(x, z, 3) && !trunks.has(c) && !built.has(c) && !rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.7) ? LAND : NONE;
   }
   // (a walker gets from a cell to the next when both are land and the step between them is one it can take; across a
   // corner, when the two cells beside the corner are land too)
@@ -122,5 +160,5 @@ export function makeZone(def) {
   const ground = new Ground({ W: N, H: N, x0, z0, cell: CELL, mark: def.seed | 0, type, hgt, link });
   const outline = [];
   for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU, r = edgeAt(a) - 2.5; outline.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
-  return { def, N, cell: CELL, x0, z0, size, R, cx, cz, heights, heightAt, edgeAt, inside, ground, box, entry, outline, rocks, trees, decor, lake, hills, noise };
+  return { def, N, cell: CELL, x0, z0, size, R, cx, cz, heights, heightAt, edgeAt, inside, ground, box, entry, outline, rocks, trees, decor, houses, lake, hills, noise };
 }

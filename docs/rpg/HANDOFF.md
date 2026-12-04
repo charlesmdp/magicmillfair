@@ -11,7 +11,8 @@ at a time** (the owner's word, below; `git log origin/claude/busy-ptolemy-7mspwe
 laid over the fair, three classes that play three ways, powers drawn as surfaces, painted icons, a sixth power for
 each class on the key `F`, the build chosen in the town, a seventh power for each class, a card for every power, the
 components made plain, the machines drawn with models — and no machine in the Oasis any more: lands of their
-own, each reached through its rift (two are made — the Ash Flats, the Frost Hollow —, three are to make). Both owner's switches are **off**: only
+own, each reached through its rift — five of them: the Ash Flats, the Frost Hollow, the Overgrowth, the Shattered
+Peaks, the Silent City. Both owner's switches are **off**: only
 an administrator sees the RPG, at `/rpg`.
 
 **The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
@@ -27,11 +28,11 @@ in today's Oasis: the fights go to new zones).
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
    rifts stand there in a row, each with its land's name and its levels over it. Stand in one: a moment later the
-   robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Frost Hollow** (3 to 5) the second;
-   no machine is in the Oasis. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
+   robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Silent City** (9 to 12) the last; no
+   machine is in the Oasis. To judge a land without playing the ones before it: `F9`, *Fit my hero for this land*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (197 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (87
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (199 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (89
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -138,8 +139,8 @@ wait wherever it is put, and through a change of class and back (`hero.cool`): c
 wait. **For now a class knows only the six it wears**: they can change places, and that is all — the powers to
 come are listed under *what is left of M4*.
 
-**No machine is in the Oasis** (the owner's word: the whole island is the town). In their lands — the Ash Flats, the Frost
-Hollow: lands of their own, each reached through its rift west of the mill: see *The lands* — camps of **Skitters** (walkers: fast, they
+**No machine is in the Oasis** (the owner's word: the whole island is the town). In their lands — five of them, each a
+land of its own reached through its rift west of the mill: see *The lands* — camps of **Skitters** (walkers: fast, they
 bite) and **Watchers** (flying eyes: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
 the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
 Destroyed, the shell goes down as it does in the fair (the same screen) and stands again by the rift of that
@@ -282,7 +283,7 @@ door for `rpg-…` rooms).
     is there unless the layer is attached, and all of it is six kilometres from anything of the fair; the fair's
     regulars see the collision world changed once a land and mark their map again — nothing of theirs is near. —
     `rpg-test` ("no machine is in the Oasis…", "standing in the rift…", "…one walks on it as on the island",
-    "…and its own rift leads home", "the second rift leads to another land…"), and the fair's own tests (`tools/smoke.mjs`: the walk, the map, the relics).
+    "…and its own rift leads home", "the second rift leads to another land…", "…and every other rift to its own land…"), and the fair's own tests (`tools/smoke.mjs`: the walk, the map, the relics).
 
 **What `attach(app)` wraps** (nothing of it happens unless the layer is attached — and the fair's own extras wrap
 the same way, so the order matters little: each calls what was there before): `player.update` (→ `fight.before`),
@@ -435,26 +436,38 @@ powers a class wears as delivered: this player knows no seventh.)
 The owner's word (2026-12-04): *no monster where the Oasis is today — only in new zones* (the brief: at least five
 — arid, frozen, mountain, jungle, an abandoned city). The island is the town, all of it. A territory is a **land of
 its own**, made from a seed, far from the island; one goes there through its rift in the town and comes back
-through the rift that stands on the land. Two are made: **the Ash Flats** (arid, level 1 to 3) and **the Frost
-Hollow** (frozen, level 3 to 5). Three are still to make — see *Not done* at the end of this section.
+through the rift that stands on the land. The five are made, harder one after the other:
+
+| Land | Level | What it is | Its Guardian, its core |
+|---|---|---|---|
+| **The Ash Flats** (`ash`) | 1 to 3 | arid: dunes, cacti, bare trees, rocks | The Warden — Ember Core |
+| **The Frost Hollow** (`frost`) | 3 to 5 | frozen: snow, a lake of ice (flat, open), pines and bare birches | The Icebreaker — Frost Core |
+| **The Overgrowth** (`wilds`) | 5 to 7 | a jungle: dense groves, a thick green haze — one does not see far —, more camps | The Gardener — Bloom Core |
+| **The Shattered Peaks** (`peaks`) | 7 to 9 | mountains: dark rock, high ground everywhere, snow on the heights, rocks by the hundred | The Quarrymaster — Stone Core |
+| **The Silent City** (`city`) | 9 to 12 | an abandoned city: streets in a grid, towers — one fights in the streets, round the corners | The Overseer — Signal Core |
+
+**What they are worth as fights is a first guess** — see *Not done* at the end of this section.
 
 - **Made from a seed** (`core/zone.js`, pure: the page makes it, the server will make the same). A land is a hollow
   ringed by mountains — one walks up to its edge, never out —, 400 m across, with dunes, a few hills (the high
   ground counts in a fight) and rocks in clusters. What else it has is said by its table: a **frozen lake** (flat,
   open: nowhere to hide on it), **trees** in groves (each stands in the middle of a cell of the rules' ground, and
   that cell is nobody's — the rules and the page agree on where a trunk is; never two side by side: a row of trunks
-  would be a wall to the machines), and **decor** (small things that are only looked at: they have numbers of their
-  own, so that more or less of them changes nothing else, and the rules know nothing of them). `makeZone(def)`
+  would be a wall to the machines), a **city** (streets in a grid — one runs along the middle, from the way in —,
+  a block between four of them and, on most blocks, a building or two side by side: boxes on whole cells that are
+  nobody's; some blocks are left bare, and the middle is an open square), and **decor** (small things that are only
+  looked at: they have numbers of their own, so that more or less of them changes nothing else, and the rules know
+  nothing of them — in a city they stand along the walls, on the pavement). `makeZone(def)`
   gives the heights at the corners of its cells, `heightAt` (between them: what is drawn, to the centimetre), the
   **`Ground`** the rules walk the machines on (`core/ground.js`: the same face as the island's map), its `box`
   (where the machines hunt), its `entry` (where one arrives: on the east side, a few steps from the edge — **the
   territory stops short of it**, so the gate's own ground is "the town" to the rules: nothing hunts there, a pack
-  lets go of who reaches it), its `outline`, its `rocks`, `trees`, `decor`, `lake`. 60 to 150 ms on a slow
+  lets go of who reaches it), its `outline`, its `rocks`, `trees`, `decor`, `houses`, `lake`. 60 to 150 ms on a slow
   computer. The same seed, the same land. **A change of the generator must leave the lands that exist as they
   are** unless it means to change them: what a land asks for is an option of its table, and the numbers it draws
   come after those the others draw.
-- **Where they are**: `at` in each table — six kilometres east of the island, out over the sea, 2.6 km from one
-  another: beyond what the fair draws (the camera sees 3.2 km), where the fair's own ground is the sea bed and its
+- **Where they are**: `at` in each table — six to nine kilometres east of the island, out over the sea, 2.6 km
+  from one another: beyond what the fair draws (the camera sees 3.2 km), where the fair's own ground is the sea bed and its
   sea is at 0 — a land lies above it (`floor`: 12 m). Nothing of a land shows from anywhere else.
 - **Made when one first goes there** (`play/Zone.js`, `Lands`): `lands.make(key)` makes the land and its view the
   first time it is asked for — in the dark of the crossing. The first land is made at the start (the link needs an
@@ -469,20 +482,25 @@ Hollow** (frozen, level 3 to 5). Three are still to make — see *Not done* at t
 - **Drawn and walked on** (`ZoneView`). One mesh for the ground (a corner of a cell a vertex: its colour from how
   high and how steep it is, darker round the rocks, the ice of a lake; the world's light, shadows and fog; veins of
   the corruption's light on the flat) and one instanced mesh for the rocks (cut in facets, with what lies on top
-  of them where the palette has a `cap`: snow). It is given to the world **the way the fair's extras give theirs**:
+  of them where the palette has a `cap`: snow, moss); what lies on the heights of a land that has some (`top`,
+  from `crest`: the snow of the Peaks); and the **buildings** of a city: ONE box, drawn once for all of them, each
+  its own size and its own grey — their windows are the shader's work (a bay and a floor each, dark, broken, or lit
+  with the corruption's light: twelve triangles a tower). It is given to the world **the way the fair's extras give theirs**:
   an area one may be in (`collision.addArea`: the outline), a floor (`addPlatform`, with a clearance so wide that
   it is always the ground there, and `bounds` so that the fair's regulars know it is not over their map), an
-  obstacle a rock and a trunk (`addCircle`). The fair's walker, camera and jumps then work there untouched. On a
+  obstacle a rock and a trunk (`addCircle`), a building (`addBox`). The fair's walker, camera and jumps then work there untouched. On a
   land the page says so (`html.rpg-zone`): the fair's map of the island is put away, its label of where one is
   reads the land's name, the air is the land's own haze (the world's fog, kept and put back), and no jetpack.
-- **What stands on it** (`play/Props.js`, and `ZoneView._props`): free models (the *Ultimate Nature Pack* by
-  Quaternius, CC0 — `public/assets/rpg/lands/`, credited in the README), each read once and made one geometry in
+- **What stands on it** (`play/Props.js`, and `ZoneView._props`): free models by Quaternius, CC0 (the *Ultimate
+  Nature Pack*; for the city, a street light and a fence of the *Cyberpunk Game Kit*, a traffic light and a sign of
+  the *Modular Streets Pack* — `public/assets/rpg/lands/`, credited in the README), each read once and made one geometry in
   its materials' flat colours (`look.paint` gives a material another colour, by its name: the same pine is green
   here and frosted there). All the trees of a sort are ONE instanced mesh — two for the trees: those within 46 m
   cast a shadow, the others do not —, filled each time the camera has moved with those near enough and not behind
   it (they shrink to nothing over the last steps before the limit: nothing pops). The models of a land are asked
-  for when the robot comes near its rift, so they are there on arrival. A land costs 170 000 to 320 000 triangles
-  a frame with its machines; the Oasis costs 300 000 to 530 000.
+  for when the robot comes near its rift, so they are there on arrival. How far they are drawn is the land's to
+  say (`look.far`: the jungle's haze hides what is beyond 125 m). A land costs 150 000 to 320 000 triangles a
+  frame with its machines — the jungle up to 400 000 —; the Oasis costs 300 000 to 530 000.
 - **The rifts** (`Rifts`): one for each land, in a row west of the mill (`look.gate` — ten metres apart, on ground
   checked free and level), each of its land's light (`look.vein`), with the land's name and its levels over it when
   one is near. Standing in one for a third of a second: the picture goes dark, the robot is elsewhere
@@ -498,14 +516,20 @@ Hollow** (frozen, level 3 to 5). Three are still to make — see *Not done* at t
 - **The tools follow**: `rpg-look` stands the robot on the flattest open ground of the land one is on;
   `rpg-balance` plays on the Ash Flats (its figures are below); `rpg-sim-test` makes every land and plays the
   rules on them — and still tests them on the island's map, which is a harder ground.
-- **Not done**: the three other lands the owner asked for (a jungle — dense groves, short sight —, a mountain —
-  high ground, big rocks —, an abandoned city — streets and blocks: `Collision.addBox` is there for the houses,
-  and the rules' ground wants their cells nobody's); new families of machines for them (see *The machines'
-  bodies*: the kit has more models); a map of the land (a marker points at the nearest camp the machines still
-  hold, then at the Guardian, then at the rift home); what another visitor sees of somebody who is on a land
-  (the server keeps every position within two kilometres of the island's middle: seen from the fair they stand
-  far out at sea, out of sight — M5 gives a land its own room); a sky of its own; the balance of the second land
-  for a hero of its level (`rpg-balance` plays the first only).
+- **The owner's shortcut** (`F9`, *Fit my hero for this land*): the hero gets the level of the land it is on — never
+  a lower one than it has — and a rare component of that level in every place where it wears nothing better: to
+  judge a land without playing the ones before it. (It writes in this page's own instance; once the server keeps
+  the game — M5 — it is an administrator's request to it.)
+- **Not done**: **the balance of the lands after the first** — their packs, their Guardians' numbers and their
+  levels are a first guess, written to be different from one another, not measured (`rpg-balance` plays the Ash
+  Flats only: give it a land and a hero's level, then tune the tables); new families of machines (the same three
+  are everywhere, plated in each land's colours — see *The machines' bodies*: the kit has more models) and bodies
+  of their own for the Guardians (all five are the Crusher's, larger); a map of the land (a marker points at the
+  nearest camp the machines still hold, then at the Guardian, then at the rift home); what another visitor sees of
+  somebody who is on a land (the server keeps every position within two kilometres of the island's middle: seen
+  from the fair they stand far out at sea, out of sight — M5 gives a land its own room); a sky of its own for each;
+  whether the rifts open one after the other (a land's core opening the next) or all at once as now: the owner's
+  to say.
 
 ## The machines' bodies (read this before touching them)
 
