@@ -466,6 +466,22 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '6g-rod.png') });
         const pulled = await until(async () => { const s = await rodded(); return s.planted === 0 && s.drawn === 0 ? s : null; }, 120000);
         check('…and it is gone when its time is up', !!pulled, await rodded());
+        // the Guardian's Whirlwind (its build made by hand, as its class is: the panel was used for the two others)
+        const hpH = await sixth('guard');
+        await v.page.evaluate(() => { const inst = window.__mmf.rpg.fight.link.inst, land = inst.land; inst.land = null; inst.setBuild(1, ['hammer', 'charge', 'whirl', 'aegis', 'quake', 'colossus']); inst.land = land; });
+        await frames(4); await look(); await frames(2);
+        const spinning = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, slot = document.querySelectorAll('.rpg-slot')[2], H = window.__heard;
+          return { power: h.slots[2], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: H.casts.some((c) => c.power === 'whirl'), riding: inst.storms.length, blades: f.fx.whirls.size, spin: !!f.spin, rot: a.me.root.rotation.y,
+            bolts: H.bolts, clouds: f.fx.storms.size, hp: window.__dummy.hp };
+        });
+        await v.page.keyboard.press('Digit1');
+        let rot = null, turned = false;
+        const whirled = await until(async () => { const s = await spinning(); if (rot !== null && s.spin && s.rot !== rot) turned = true; rot = s.rot; return s.cast && s.bolts >= 2 && s.hp < hpH && turned ? s : null; }, 60000);
+        check('…the Whirlwind: the robot is drawn turning on itself, blades of light round it, and what stands within its reach is struck again and again', !!whirled && whirled.power === 'whirl' && whirled.key === '1' && whirled.title === 'Whirlwind' && whirled.riding === 1 && whirled.blades === 1 && whirled.spin && whirled.clouds === 0, whirled || { turned, ...(await spinning()) });
+        await v.page.screenshot({ path: path.join(OUT, '6h-whirlwind.png') });
+        const stopped = await until(async () => { const s = await spinning(); return s.riding === 0 && s.blades === 0 && !s.spin ? s : null; }, 120000);
+        check('…and it stands still again when that is over', !!stopped, await spinning());
         await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {

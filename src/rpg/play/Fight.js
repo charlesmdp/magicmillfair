@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { LocalLink } from './Link.js';
 import { Monsters } from './Monsters.js';
-import { Fx } from './Fx.js';
+import { Fx, WHIRL } from './Fx.js';
 import { Bars } from '../ui/Bars.js';
 import { Bag } from '../ui/Bag.js';
 import { Loot, Gear } from './Loot.js';
@@ -60,6 +60,7 @@ export class Fight {
     this.pose = 0; this.poseYaw = 0; this.poseBoth = false;
     this.swing = null; // a swing of the hammer being shown: { n: which of the three, t }
     this.giant = null; // a surge being shown: { left: s it still lasts, of: s it lasts in all, aura, base: the size the game wants, wrote: the size written here } — the robot is larger meanwhile
+    this.spin = null; // a whirlwind being shown: { left: s it still lasts } — the robot turns on itself meanwhile
     this.rushing = false; this.rush = 0; this.rushSpeed = 0; this.rushTo = [0, 0]; this.rushDir = [0, 1]; // a charge that carries the robot: how long it should still take (s), how fast (times its run), where to, which way
     this._hand = new THREE.Vector3(); this._at = [0, 0, 0];
     this.dashT = 0; this.dashX = 0; this.dashY = 1; this.wantDash = false;
@@ -239,6 +240,12 @@ export class Fight {
       }
     }
 
+    // a whirlwind: the robot is drawn turning on itself, both arms out, whatever way it walks or casts
+    if (this.spin) {
+      if ((this.spin.left -= dt) <= 0 || h.dead || !this.on) this.spin = null;
+      else { me.root.rotation.y = -fx.time * WHIRL; me.root.updateMatrixWorld(true); me._reach?.('R', _t.set(-0.66, 1.0, 0.06)); me._reach?.('L', _t.set(0.66, 1.0, 0.06)); }
+    }
+
     // a surge: the robot is a giant for as long as it lasts (growing in a third of a second, shrinking back at the
     // end). The game sets the size of its robot every frame, and this is laid over it — over the size the game
     // wants, never over what was written here the frame before
@@ -300,7 +307,12 @@ export class Fight {
           audio.play('rocket', { volume: 0.6, rate: el === 'fire' ? 0.6 : 1.5 });
           if (ev.rain) audio.play('rage', { volume: 0.5, rate: 0.6 });
         } else if (power.kind === 'wall') { fx.wall(ev.wall[0], ev.wall[1], ev.wall[2], ev.wall[3], ev.py, ev.t, el); audio.play('jet', { volume: 0.8, rate: 0.7 }); audio.play('rage', { volume: 0.35, rate: 0.8 }); }
-        else if (power.kind === 'storm' && ev.rod) {
+        else if (power.kind === 'storm' && power.spin) {
+          // (who turns on itself: blades of light round it — and one's own robot is drawn turning: see update)
+          fx.whirl(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
+          if (mine) this.spin = { left: ev.t };
+          audio.play('jet', { volume: 0.6, rate: 1.3 });
+        } else if (power.kind === 'storm' && ev.rod) {
           // (planted: it stays where it was put)
           fx.rod(ev.rod, ev.who, ev.px, ev.py, ev.pz, ev.t, ev.r, el);
           audio.play('bang', { volume: 0.7 * near(ev.px, ev.pz), rate: 0.8 }); audio.play('teleport', { volume: 0.4, rate: 0.7 });
@@ -385,13 +397,15 @@ export class Fight {
         break;
       }
       case 'bolt': {
+        // (struck by who turns on itself: a clash of light — the blow itself is told, and heard, as any other)
+        if (POWERS[ev.power]?.spin) { fx.clang(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power].element); break; }
         // lightning out of a storm, on a machine: it leaves from the clouds over who the storm rides — or from the
         // rod, when the storm was planted
         fx.thunder(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power]?.element || 'lightning', ev.rod ? fx.rodAt(ev.rod) : fx.stormAt(ev.who));
         audio.play('bang', { volume: 0.45 * near(ev.x, ev.z), rate: 1.25 + Math.random() * 0.5 });
         break;
       }
-      case 'still': fx.calm(ev.who); if (ev.who === me && this.giant) this.giant.left = Math.min(this.giant.left, 0.4); break;
+      case 'still': fx.calm(ev.who); if (ev.who === me) { this.spin = null; if (this.giant) this.giant.left = Math.min(this.giant.left, 0.4); } break;
       case 'zone': fx.mark(1, ev.x, ev.y, ev.z, ev.r, ev.t); break;
       case 'hit': {
         const v = views.get(ev.m);

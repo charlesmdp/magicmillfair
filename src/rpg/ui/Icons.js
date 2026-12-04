@@ -343,6 +343,23 @@ const PAINT = {
     orb(ctx, 50, 22, 13, P, 2.3);
     sparks(ctx, rnd, 10, 50, 44, 42, P);
   },
+  // who turns on itself, striking all round: blades of light going round it
+  whirl(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 54);
+    blotch(ctx, 50, 54, 50, P.hot, 0.6);
+    ring(ctx, 50, 80, 40, 9, 1.6, P.bright, 0.55);
+    // (three blades, each a third of a turn behind the one before, the nearest the widest — then who turns, dark
+    // against them, an arm out either side)
+    for (let k = 0; k < 3; k++) { const a = -2.5 + k * (TAU / 3); crescent(ctx, 50, 54, 42 - k * 3, a, a + 1.75, 13 - k * 1.5, P); }
+    ctx.shadowColor = rgb(P.white); ctx.shadowBlur = 6;
+    robot(ctx, 50, 62, 13, P.deep);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = rgb(P.deep); ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(43, 56); ctx.lineTo(27, 50); ctx.moveTo(57, 56); ctx.lineTo(73, 50); ctx.stroke();
+    ctx.strokeStyle = rgb(P.bright, 0.9); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(43, 54.5); ctx.lineTo(27, 48.5); ctx.moveTo(57, 54.5); ctx.lineTo(73, 48.5); ctx.stroke();
+    sparks(ctx, rnd, 14, 50, 54, 46, P);
+  },
   // a giant
   surge(ctx, P, rnd) {
     ground(ctx, P, rnd, 50, 44);

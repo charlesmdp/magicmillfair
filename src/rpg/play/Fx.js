@@ -20,6 +20,7 @@ const ELEMENT = {
   lightning: { core: [0.8, 1.2, 1.8], edge: [0.04, 0.24, 1.6], dark: [0.02, 0.05, 0.45] },
   force: { core: [1.7, 1.3, 0.45], edge: [1.3, 0.45, 0.02], dark: [0.3, 0.1, 0.01] },
 };
+export const WHIRL = 13; // how fast who turns on itself turns, radians a second (its blades of light, and the robot: see Fight)
 const CLOUD = { edge: [0.008, 0.01, 0.02], heart: [0.042, 0.05, 0.088] }; // a storm cloud: slate, nearly black where it is torn (light before the tone curve, like every colour here)
 
 const RING_VERT = /* glsl */ `
@@ -74,6 +75,7 @@ export class Fx {
     this.auras = []; // what stays with somebody for a while: { until, tick(dt), end() }
     this.storms = new Map(); // the storms that ride over somebody: who → its aura (see storm)
     this.rods = new Map(); // the rods of lightning planted in the ground: its own name → its aura (see rod)
+    this.whirls = new Map(); // who is turning, blades of light round it: who → its aura (see whirl)
     this.soon = []; // what is to happen in a moment: { at, fn }
     this.stops = null; // (s, how far it goes this frame) → does it meet something on the way? Given by the fight.
     // marks on the ground
@@ -487,8 +489,46 @@ export class Fx {
     q.lit = 1; // (the cloud it leaves is lit by it for an instant)
     return [q.s.x + rnd(-1, 1), q.s.y - 0.9, q.s.z + rnd(-1, 1)];
   }
-  /** The storm over `key` is over before its time — and what it had planted with it. */
-  calm(key) { const a = this.storms.get(key); if (a) a.until = 0; for (const q of this.rods.values()) if (q.who === key) q.until = 0; }
+  /** The storm over `key` is over before its time — and what it had planted with it, and its turning. */
+  calm(key) { for (const a of [this.storms.get(key), this.whirls.get(key)]) if (a) a.until = 0; for (const q of this.rods.values()) if (q.who === key) q.until = 0; }
+  /**
+   * Somebody turns on itself for `T` s, striking all round (`r` m): three blades of light go round it, one above
+   * the other, each trailing behind its head; sparks fly off them the way they turn. `key`: who; `pos`: () → its
+   * place. What it strikes is clang().
+   */
+  whirl(key, pos, T, r, el = 'force') {
+    const c = ELEMENT[el] || ELEMENT.force, v = this.vfx, n = 16, blades = [], p0 = pos();
+    const was = this.whirls.get(key);
+    if (was) was.until = 0;
+    for (let k = 0; k < 3; k++) {
+      // (each as the trail of the hammer is: a band of its stuff, and a bright edge a little further out)
+      const far = r * (0.95 - k * 0.14), band = v.ribbon({ n, width: 1.25 - k * 0.2, taper: [1, 0.05], kind: 0, colA: c.edge, colB: c.core, held: true }), edge = v.ribbon({ n, width: 0.45, taper: [1, 0.05], kind: 2, colA: c.core, colB: c.core, held: true });
+      blades.push({ a: (k / 3) * TAU, up: 0.65 + k * 0.5, parts: [[band, far], [edge, far + 0.22]].filter((q) => q[0]) });
+    }
+    const aura = { until: this.time + T, next: 0,
+      tick: () => {
+        const p = pos(), t = this.time;
+        for (const b of blades) {
+          const head = b.a + t * WHIRL;
+          for (const [rb, far] of b.parts) { const q = rb.pts; for (let i = 0; i < n; i++) { const a = head - (i / (n - 1)) * 2.6; q[i * 3] = p.x + Math.cos(a) * far; q[i * 3 + 1] = p.y + b.up + Math.sin(a * 2 + b.a) * 0.14; q[i * 3 + 2] = p.z + Math.sin(a) * far; } }
+        }
+        if (t < aura.next) return;
+        aura.next = t + 0.04;
+        const a = rnd(0, TAU), sp = rnd(5, 10);
+        this.spark({ x: p.x + Math.cos(a) * r * 0.9, y: p.y + rnd(0.2, 1.7), z: p.z + Math.sin(a) * r * 0.9, vx: -Math.sin(a) * sp + Math.cos(a) * 2, vy: rnd(0.5, 2.5), vz: Math.cos(a) * sp + Math.sin(a) * 2, life: rnd(0.25, 0.45), r: c.core[0], g: c.core[1], b: c.core[2], glow: 2, size: rnd(0.1, 0.22), drag: 2 });
+      },
+      end: () => { for (const b of blades) for (const [rb] of b.parts) v.release(rb, 0.25); if (this.whirls.get(key) === aura) this.whirls.delete(key); } };
+    aura.tick();
+    this.auras.push(aura);
+    this.whirls.set(key, aura);
+    this.ring(p0.x, p0.y + 0.4, p0.z, r, el);
+  }
+  /** Something is struck by who turns: a clash of light on it. */
+  clang(x, y, z, r, el = 'force') {
+    const c = ELEMENT[el] || ELEMENT.force;
+    this.vfx.shell({ x, y: y + 0.8, z, r0: r, r1: r * 0.4, kind: 3, colA: c.edge, colB: c.core, life: 0.16, ease: 1 });
+    for (let k = 0; k < 5; k++) { const a = rnd(0, TAU), sp = rnd(3, 7); this.spark({ x, y: y + rnd(0.5, 1.2), z, vx: Math.cos(a) * sp, vy: rnd(1, 4), vz: Math.sin(a) * sp, life: rnd(0.2, 0.4), r: c.core[0], g: c.core[1], b: c.core[2], glow: 2.2, size: rnd(0.1, 0.2), drag: 2.5 }); }
+  }
   /**
    * A rod of lightning planted in the ground at (x, y, z) for `T` s: a shaft of lightning that writhes, a ball of it
    * at its top, threads that crawl from it to the ground round it (`r` m: how far it strikes). `key`: its own name;

@@ -52,6 +52,7 @@ const LOOKS = [
   { cls: 'guard', slot: 3, far: 6, n: 2, slow: 0.2, shots: 3, each: 3 },
   { cls: 'guard', slot: 4, far: 6, n: 4, slow: 0.1, shots: 6, each: 2 },
   { cls: 'guard', slot: 5, far: 2.6, n: 3, slow: 0.1, shots: 5, each: 2, then: [[0, 0.025, 4, 1], [0, 0.025, 4, 1]] },
+  { cls: 'guard', slot: 2, power: 'whirl', far: 3, n: 5, slow: 0.25, shots: 8, each: 2 },
 ];
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5216, strictPort: false, host: '127.0.0.1' } });
@@ -117,7 +118,7 @@ if (ok) {
     performance.now = () => { const r = real(); virt += (r - base) * window.__k; base = r; return virt; };
   });
   if (want('icons')) {
-    const n = await ev(async () => {
+    const { n, tall } = await ev(async () => {
       const { iconOf } = await import('/src/rpg/ui/Icons.js'), { POWERS } = await import('/src/rpg/tables/powers.js');
       const sheet = document.createElement('div');
       sheet.id = 'icons-sheet';
@@ -129,11 +130,14 @@ if (ok) {
         sheet.append(box);
       }
       document.body.append(sheet);
-      return sheet.children.length;
+      return { n: sheet.children.length, tall: sheet.scrollHeight };
     });
+    // (there are more of them than a picture of the game holds: this one is as tall as they need)
+    if (tall > H) await page.setViewportSize({ width: W, height: tall });
     await frames(2);
     await shot('icons');
     await ev(() => document.getElementById('icons-sheet').remove());
+    if (tall > H) { await page.setViewportSize({ width: W, height: H }); await frames(2); }
     console.log(`icons: ${n} of them → icons.png`);
   }
   // (which power is which is read in the game's own tables: this follows them when they change)

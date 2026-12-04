@@ -11,18 +11,19 @@ of it is online yet.** Online (the production branch, at `3ce99d7`): the RPG lai
 that play three ways, powers drawn as surfaces, painted icons. **Waiting for the owner's word** on the branch
 `claude/optimistic-ritchie-xi2mys`, each tested there on a fresh clone (the rules, the browser, the fair's smoke
 test): a sixth power for each class, its greatest, on the key `F`; the build — the six powers worn are chosen in
-the town, in the shell's panel; one line for where a territory ends; the first powers a class knows beyond its
-usual six — the Pyromancer's Flame Wall, the Stormcaller's Lightning Rod. They change nothing outside `src/rpg`,
-`tools/` and `docs/`; a session may not push them to production by itself (the project's rule, and the session's
-own guard refuses it): ask the owner, then fast-forward production to that branch and look at the deploy's
-outcome. Both owner's switches are **off**: only an administrator sees the RPG, at `/rpg`.
+the town, in the shell's panel; one line for where a territory ends; a seventh power for each class, to be put
+on a key in the town — the Pyromancer's Flame Wall, the Stormcaller's Lightning Rod, the Guardian's Whirlwind.
+They change nothing outside `src/rpg`, `tools/` and `docs/`; a session may not push them to production by itself
+(the project's rule, and the session's own guard refuses it): ask the owner, then fast-forward production to that
+branch and look at the deploy's outcome. Both owner's switches are **off**: only an administrator sees the RPG,
+at `/rpg`.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
    fight begins inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (176 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (72
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (181 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (74
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -110,7 +111,8 @@ each played its own way (the owner found the first three "too much alike": each 
   up by two swings in the air), Shield Charge (a rush through the pack: nothing touches it meanwhile), Bulwark
   (shield back, blows weaker), Aegis Dome (stops what is thrown), Quake (drags the machines to its feet, slows
   them — to be hammered); and on `F`, **Colossus** (ten seconds a giant: the robot is drawn half as large again,
-  every swing of the hammer is the heavy one, every blow harder). A thicker shell.
+  every swing of the hammer is the heavy one, every blow harder). Its seventh: **Whirlwind** (five seconds turning
+  on itself, wherever it goes: everything within reach is struck, again and again). A thicker shell.
 
 The two buttons of the mouse, `1 2 3` and `F` cast; `Shift` dashes — twice. The sixth power (`F`) is the class's
 greatest and waits the longest — close to a minute: its slot is larger, lit in the class's colour when it is
@@ -363,7 +365,8 @@ a flier beyond ground the scripted player cannot walk round. A person walks roun
   held —, `melee` — with its `combo` —, `charge`, `orb`, `storm` — it rides over the hero for a time and strikes
   the machines round it (`Instance.storms`, the event `'bolt'` for each one struck); with `plant` it stays where
   one points and strikes the nearest (it has an `id` and a place of its own there; the cast says `rod`, `px`,
-  `py`, `pz`, and each `'bolt'` which `rod`; one of each power a hero at a time) —, `surge` — for a time every
+  `py`, `pz`, and each `'bolt'` which `rod`; one of each power a hero at a time); `spin` is a look only: the hero
+  itself turning, for a storm of short reach that strikes all it can (`most: 99`) —, `surge` — for a time every
   swing is the heavy one and every blow is harder (`surgeUntil`, `might`) —, `wall` — a wall across the way,
   through where one points, for a time: a burning zone that is a stretch between two places (`wall: true`, `x2`,
   `z2`; `Instance._off`: how far one is from it), which lights what is in it at every step and not only when it
@@ -414,7 +417,7 @@ The owner found the first effects — dots of light — not impressive, and poin
   and the flame it leaves), `burst`, `fan`, `meteor`, `arc`, `thunder`, `beam` (held), `orb`, `streak`, `slash`,
   `slam`, `ridge`, `rush`, `ward`, `dome`, `quake`, `wreck`, `storm` (clouds that follow somebody, and where its
   bolts leave from: `stormAt`), `rod` (a planted storm: a shaft of lightning, a ball of it at its top — `rodAt`),
-  `surge`, `wall` (two lines of fire on a foot of white heat, held for its time)… A new look is a function there, called from `Fight._heard`.
+  `whirl` (blades of light round who turns on itself; `clang` on what it strikes), `surge`, `wall` (two lines of fire on a foot of white heat, held for its time)… A new look is a function there, called from `Fight._heard`.
 - **A giant** (the Guardian's Colossus) is the fair's own robot drawn larger: `Fight.update` lays its factor over
   the size the fair sets every frame (`me.size`, in `src/main.js`) — over what the fair wants, never over what it
   wrote the frame before, so nothing of it stays once it is over. Nothing in the fair's files was changed for it.
@@ -441,8 +444,8 @@ The owner found the first effects — dots of light — not impressive, and poin
   browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
   instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
   visitors.**
-- Three classes: the build chooses among the powers a class knows — seven for the Pyromancer and the
-  Stormcaller, and for now only the six it wears for the Guardian; three families and one
+- Three classes: the build chooses among the powers a class knows — seven each for now, of which one basic
+  and one great (those two tiles do not move); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The
   machines' own blows and shots still look much as before (a ball, a burst): they deserve the same care.
@@ -494,11 +497,12 @@ that seems best (none of it needs the server; the owner may well prefer M5 first
    Colossus — the kinds `storm` and `surge`, the option `rain`). **Wanted: more powers than slots** — eight a
    class, one at a time (the rules and their checks, the effect judged on slowed pictures, the painting, the
    handoff). **Done: the Pyromancer's *Flame Wall*** (the kind `wall`, `Fx.wall`, the ribbon kind `4`) **and the
-   Stormcaller's *Lightning Rod*** (the kind `storm` with `plant`, `Fx.rod`; wanted: its reach shown on the
-   ground, and planted beside a machine one aims at rather than inside it). The scripted player of `rpg-balance`
-   wears the usual six: it knows neither. Proposed next, in this order: Guardian — *Whirlwind* (the kind `storm`
-   with a short reach and a look of its own); then Pyromancer — *Cinder Volley* (a fan of embers), Stormcaller —
-   *Static Field* (a nova that shocks), Guardian — *Leap*. A second basic power and a second great one a class would make the first button and
+   Stormcaller's *Lightning Rod*** (the kind `storm` with `plant`, `Fx.rod`; pointed at a machine it is planted
+   beside it, not inside it; wanted: its reach shown on the ground) **and the Guardian's *Whirlwind***
+   (the kind `storm` with `spin` and `most: 99`, `Fx.whirl`, `Fight.spin`: the fair's robot is drawn turning, as
+   the giant is drawn larger — laid over what the game wrote, every frame). The scripted player of `rpg-balance`
+   wears the usual six: it knows none of the three. Proposed next, an eighth each: Pyromancer — *Cinder Volley*
+   (a fan of embers), Stormcaller — *Static Field* (a nova that shocks), Guardian — *Leap*. A second basic power and a second great one a class would make the first button and
    `F` a choice too (today each class has one of each: their tiles do not move).
 7. Tests: each new kind and modifier in `rpg-sim-test`; a boss fight scripted there from a seed; the class panel
    and the boss in `rpg-test`.

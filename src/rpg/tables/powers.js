@@ -34,7 +34,8 @@
 //             machine within so many metres, turning no faster than `turn` (radians a second)
 //   storm     a storm that rides over the hero for `time` s, wherever it goes: every `every` s lightning falls on
 //             `most` of the machines within `radius` m of it, drawn by lot. With `plant` it does not ride: it
-//             stays where one points (up to `range` m), and strikes the machines nearest to it
+//             stays where one points (up to `range` m), and strikes the machines nearest to it. `spin`: what it
+//             looks like — the hero itself, turning, instead of clouds over it
 //   surge     the hero itself, for `time` s: everything it strikes is struck `might` times as hard, and every
 //             swing of a `melee` power is its third — it comes down on the ground, with its wave
 //
@@ -89,6 +90,8 @@ export const POWERS = {
     says: 'The ground gives way round you: machines are dragged to your feet, struck and slowed.' },
   colossus: { name: 'Colossus', cls: 'guard', kind: 'surge', element: 'force', great: true, cost: 40, cooldown: 60, time: 10, might: 1.25,
     says: 'For ten seconds your shell is a giant: every swing of the hammer comes down on the ground and sends its wave, and everything you strike is struck harder.' },
+  whirl: { name: 'Whirlwind', cls: 'guard', kind: 'storm', element: 'force', spin: true, cost: 24, cooldown: 14, damage: [12, 16], radius: 4.5, time: 5, every: 0.4, most: 99, blast: 1.2,
+    says: 'You spin, hammer out, for five seconds, wherever you go: everything within reach is struck, again and again.' },
 };
 
 /**
@@ -101,6 +104,6 @@ export const CLASSES = {
     says: 'Fire. From afar: balls of fire that burst, ground that burns, machines that blow up. Fragile when rushed.' },
   storm: { name: 'Stormcaller', color: 0x6fd3ff, powers: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest', 'rod'], slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
     says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },
-  guard: { name: 'Guardian', color: 0xffd54a, powers: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
+  guard: { name: 'Guardian', color: 0xffd54a, powers: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus', 'whirl'], slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
     says: 'Force. In the thick of it: a hammer, a charge through the pack, a thick shell and a dome that stops shots.' },
 };

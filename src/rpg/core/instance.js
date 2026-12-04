@@ -380,6 +380,13 @@ export class Instance {
         if (!Number.isFinite(px) || !Number.isFinite(pz)) { px = h.x + dx * p.range; pz = h.z + dz * p.range; }
         const d = Math.hypot(px - h.x, pz - h.z);
         if (d > p.range) { px = h.x + ((px - h.x) * p.range) / d; pz = h.z + ((pz - h.z) * p.range) / d; }
+        // (not inside a machine that stands there: beside it, on the side of who plants it — where it is seen)
+        for (const m of this.monsters) {
+          if (m.dead || m.fly || Math.hypot(px - m.x, pz - m.z) >= m.radius + 0.5) continue;
+          const far = Math.hypot(h.x - m.x, h.z - m.z) || 1;
+          px = m.x + ((h.x - m.x) / far) * (m.radius + 1); pz = m.z + ((h.z - m.z) / far) * (m.radius + 1);
+          break;
+        }
         k.id = this.nextId++; k.x = px; k.y = this.ground.heightAt(px, pz, h.y); k.z = pz;
         ev.rod = k.id; ev.px = k.x; ev.py = k.y; ev.pz = k.z;
       }

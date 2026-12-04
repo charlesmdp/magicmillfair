@@ -728,8 +728,32 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
     fresh(both.hero); bi.drain();
     const rod2 = bi.cast(1, 2, { dx: 0, dy: 0, dz: 1, px: x, pz: z + 500 }), again = bi.drain().find((e) => e.e === 'cast'), rods = bi.storms.filter((k) => k.id);
     check('a rod and a tempest go together; a second rod takes the place of the first — no further than the power reaches', overIt.ok && rod1.ok && rod2.ok && two === 2 && bi.storms.length === 2 && rods.length === 1 && rods[0].id === again.rod && rods[0].id !== first && Math.abs(rods[0].z - (z + RD.range)) < 1e-6 && Math.abs(rods[0].x - x) < 1e-6, { two, storms: bi.storms.length, rods: rods.length });
+    // (asked for on a machine: beside it, between it and who plants it)
+    const onOne = stand('storm'), oi = onOne.i, body = dummy(oi, x + 12, z);
+    oi.setBuild(1, rodBuild); body.speedTimes = 0;
+    oi.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: body.x, pz: body.z });
+    const beside = oi.storms.find((k) => k.id);
+    check('…pointed at a machine, the rod is planted beside it — on the side of who plants it —, not inside it', !!beside && Math.abs(Math.hypot(beside.x - body.x, beside.z - body.z) - (body.radius + 1)) < 1e-6 && beside.x < body.x && Math.abs(beside.z - z) < 1e-6, beside && { x: beside.x - x, z: beside.z - z, r: body.radius });
     bi._harm(both.hero, 1e9, 0);
     check('…and both end with who cast them', run(bi, 3).some((e) => e.e === 'still' && e.who === 1) && bi.storms.length === 0);
+  }
+  // a whirlwind: a storm that is the hero itself, turning
+  {
+    const WH = POWERS.whirl, spinner = stand('guard'), si = spinner.i;
+    check('…the Guardian its Whirlwind', CLASSES.guard.powers.includes('whirl') && !CLASSES.guard.slots.includes('whirl') && WH.cls === 'guard' && WH.kind === 'storm' && WH.spin && !WH.plant && !WH.basic && !WH.great);
+    const spinWorn = si.setBuild(1, ['hammer', 'charge', 'whirl', 'aegis', 'quake', 'colossus']);
+    // (three machines within its reach, all round the hero, and one out of it)
+    const close = [[3, 0], [-2.5, 2], [0, -3.5]].map(([ox, oz]) => dummy(si, x + ox, z + oz)), away = dummy(si, x + WH.radius + 4, z);
+    for (const m of [...close, away]) m.speedTimes = 0;
+    si.drain();
+    const spun = si.cast(1, 2, { dx: 1, dy: 0, dz: 0 }), spinCast = si.drain().find((e) => e.e === 'cast'), turns = run(si, 20).filter((e) => e.e === 'bolt');
+    check(`a whirlwind: for ${WH.time} s everything within reach of the hero is struck at every turn (${turns.length} blows in two seconds on three machines) — not what is out of it`, spinWorn.ok && spun.ok && spinCast.power === 'whirl' && spinCast.t === WH.time && spinCast.r === WH.radius && !spinCast.rod
+      && close.every((m) => turns.filter((b) => b.m === m.id).length >= 4 && m.hp < m.hpMax) && !turns.some((b) => b.m === away.id) && away.hp === away.hpMax, { spinWorn, spun, turns: turns.map((b) => b.m) });
+    si.move(1, x + WH.radius + 5, ground.heightAt(x + WH.radius + 5, z, y), z);
+    const carried = run(si, 12).filter((e) => e.e === 'bolt');
+    check('…it goes where the hero goes', carried.length >= 2 && carried.every((b) => b.m === away.id), carried.map((b) => b.m));
+    run(si, Math.ceil(WH.time * 10) - 32 + 2);
+    check('…and is over after its time', si.storms.length === 0 && !run(si, 8).some((e) => e.e === 'bolt' || e.e === 'still'));
   }
 }
 
