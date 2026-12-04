@@ -171,7 +171,9 @@ export class Fight {
 
   /** What the middle of the screen points at: a machine near the line, else the ground, else far ahead. */
   _aim() {
-    const cam = this.engine.camera, a = this.aim, p = this.player.pos, chest = TUNING.hero.chest, data = this.world.data;
+    const cam = this.engine.camera, a = this.aim, p = this.player.pos, chest = TUNING.hero.chest, data = this.world.data, land = this.zone;
+    // (what the line meets: on a land of the machines its own ground — the fair's map knows nothing of it —, else the island or the water)
+    const floor = (x, z) => (land.holds(x, z) ? land.zone.heightAt(x, z) : Math.max(data.heightAt(x, z), data.waterAt(x, z)));
     cam.getWorldDirection(_dir);
     const c = cam.position, own = Math.hypot(p.x - c.x, p.y + chest - c.y, p.z - c.z);
     let best = Infinity, target = null;
@@ -189,9 +191,9 @@ export class Fight {
       let t = own + 1, hit = false;
       for (; t < own + 90; t += 1.5) {
         const gx = c.x + _dir.x * t, gz = c.z + _dir.z * t;
-        if (c.y + _dir.y * t < Math.max(data.heightAt(gx, gz), data.waterAt(gx, gz))) { hit = true; break; }
+        if (c.y + _dir.y * t < floor(gx, gz)) { hit = true; break; }
       }
-      if (hit) { let lo = t - 1.5, hi = t; for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2, gx = c.x + _dir.x * mid, gz = c.z + _dir.z * mid; if (c.y + _dir.y * mid < Math.max(data.heightAt(gx, gz), data.waterAt(gx, gz))) hi = mid; else lo = mid; } t = hi; }
+      if (hit) { let lo = t - 1.5, hi = t; for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2, gx = c.x + _dir.x * mid, gz = c.z + _dir.z * mid; if (c.y + _dir.y * mid < floor(gx, gz)) hi = mid; else lo = mid; } t = hi; }
       else t = own + 60;
       x = c.x + _dir.x * t; y = c.y + _dir.y * t; z = c.z + _dir.z * t;
     }

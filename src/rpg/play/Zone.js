@@ -202,6 +202,7 @@ export class ZoneView {
   update(dt) {
     const { player, rig } = this.app, p = player.pos;
     this.inside = this.holds(p.x, p.z);
+    this.group.visible = this.inside || this.busy > 0; // (from the Oasis nothing of it shows: it is not drawn at all)
     this._said();
     this._air(dt);
     let said = '';

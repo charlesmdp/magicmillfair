@@ -30,7 +30,7 @@ in today's Oasis: the fights go to new zones).
    is in the Oasis. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
 2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (191 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (83
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (84
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
