@@ -11,7 +11,7 @@ the plan. This file is brought up to date at every delivery.
 | M1 `/rpg` exists, alone | **done** |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
-| M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families and a Guardian, a territory, loot, a hero that is kept. Left of M4: modifiers and Elite ranks, a fourth family, the build screen, the Lost Stair |
+| M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families with ranks and modifiers, a Guardian, a territory, loot, a hero that is kept. Left of M4: a fourth family, the build screen, the Lost Stair |
 | M5 The server's word | — |
 | M6 The owner's tools | **begun**: the stress test and the tuning, on the RPG's page, for an administrator (in the browser: the server-wide tuning and the tab in `/admin` come with M5) |
 | M7, M8 | — |
@@ -23,7 +23,7 @@ What is in the code:
 | `rpg.html` | the page `/rpg`: a canvas, the loading card, one script (the door) |
 | `src/rpg/gate.js` | the door: asks `api/status`, lets in if the switch `rpg` is on, or an administrator (the key the fair keeps in this browser, `mmf.admin`), or on a development page; only then fetches the game |
 | `src/rpg/main.js` | the game: `start({ canvas, ui, admin, progress })` composes the fair's engine, world, robot, walker and camera (never the fair's entry), loads the ground, starts the fight; the frame; `window.__rpg` in development and test builds |
-| `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
+| `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
 | `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard`, `character()`, `step()`, `drain()` → events) |
 | `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
 | `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
@@ -43,6 +43,11 @@ West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast,
 (drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
 the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
 Destroyed, the shell starts again at the edge of the territory. Nothing hunts in the town.
+
+Most machines are ordinary; now and then one is **Rare**, **Elite** or **Legendary** — larger, sturdier, and with
+one, two or three **modifiers** drawn from the seed, which combine and show in its name (*Hasted Volatile Skitter*):
+Hasted, Plated (takes less), Mending (its health comes back), Volatile (it bursts where it falls — a ring says
+where first), Splitting (two smaller ones stand where it fell).
 
 **Crushers** (golems: slow and heavy — their slam is drawn on the ground before it lands: leave the ring) walk
 with the packs. The camp furthest from the way in is held by **The Warden**, the Guardian of the territory: it
@@ -207,7 +212,8 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   is an entry in `CLASSES` (its five powers, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
-  and an `enrage`).
+  and an `enrage`). A new modifier is an entry in `tables/modifiers.js` and, if its numbers are of a new sort,
+  the place in `Instance` that reads them.
 - **A camp is one pack**: when one of its machines wakes, all come. A machine is always put inside its
   territory; one that cannot find its way back home is simply put back there after a while (`TUNING.monster.back`).
 - **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
@@ -229,7 +235,7 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   only claim components the tables know: `validItem`). M5 moves the instance and the character to the server.
   **Until then the switch `rpg` must stay off for visitors.**
 - Three classes of five powers each, all worn at once (no choice of build yet); three families and one
-  Guardian; no modifiers, only a few rare machines (the rest of M4).
+  Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian's camp is simply the one furthest from the way in — in a wood, on a slope: an arena of its own,
   on open ground, would be better (a fixed place in `tables/territories.js`).
 - Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
@@ -247,9 +253,9 @@ that seems best (none of it needs the server; the owner may well prefer M5 first
    `dome`), `shock` and `slow`, the choice of class in the town (`Instance.setClass`: refused in a territory).
 2. ~~A heavy family~~ — **done**: the Crusher (`golem`), with the `slam` attack (a ring that warns). Still
    wanted: a *scorpion* (a charge in a straight line: wind-up, then a dash that hits what is in the way).
-3. **Ranks and modifiers** (`tables/modifiers.js`): Elite and Legendary machines; modifiers as data plus a hook
-   each (Regenerating, Volatile — bursts when it falls —, Hasted, Shielded, Splitting, Charged…). The page shows
-   them in the name (the target frame) and by a mark on the body.
+3. ~~Ranks and modifiers~~ — **done** (`tables/modifiers.js`; `TUNING.monster.odds`): five modifiers, each data
+   plus the place in `Instance` that uses it (`spawn`, `_hurt`, `_kill`, `step`). Wanted: more of them (Charged,
+   Shielded, Teleporting…), and a mark on the body for each.
 4. **The Lost Stair** (a second territory, `tables/territories.js`): the stairway up to the Lost Temple. The baked
    map does not link the cells of a stair (`pure` links only): either bake an RPG map with the ways laid
    (`tools/bake-nav.mjs` knows them: `Nav.to`), or let machines stand on the landings only.

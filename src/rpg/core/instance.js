@@ -16,6 +16,7 @@ import { MONSTERS } from '../tables/monsters.js';
 import { SLOTS, DROPS } from '../tables/items.js';
 import { validItem, slotOf, gearTotals, dropsFor, rollItem } from './loot.js';
 import { CORES } from '../tables/territories.js';
+import { MODIFIERS } from '../tables/modifiers.js';
 
 /** What a machine is doing. */
 export const STATE = { idle: 0, chase: 1, windup: 2, recover: 3, home: 4 };
@@ -55,6 +56,8 @@ export class Instance {
     this.drops = []; // components on the ground: { id, item, x, y, z, who, until }
     this.echoes = []; // casts to be made again a moment later (a unique's doing)
     this.domes = []; // places that stop what the machines throw: { id, x, y, z, r, until, by, mend }
+    this.bursts = []; // what is about to burst where a machine fell (a modifier): { at, x, y, z, r, dmg, by }
+    this.mods = tables.MODIFIERS || MODIFIERS;
     this.lootRng = rngOf(hash(this.seed, 0x100f)); // (what falls from the machines)
     this.events = [];
     this.nextId = 1;
@@ -324,6 +327,7 @@ export class Instance {
   _hurt(m, n, by, kind = '', crit = false) {
     if (m.dead) return;
     if (m.shockUntil > this.now) n *= this.T.shock.times; // (shocked: it takes more)
+    if (m.resist) n *= 1 - m.resist; // (plated: it takes less)
     n = Math.max(1, Math.round(n));
     m.hp -= n;
     this.events.push({ e: 'hit', m: m.id, n, k: kind, c: crit ? 1 : 0, by });
@@ -344,6 +348,16 @@ export class Instance {
     const camp = this.camps[m.camp];
     if (camp) camp.alive--;
     this.events.push({ e: 'die', m: m.id, by, x: m.x, y: m.y, z: m.z });
+    // what its modifiers make of its fall: it bursts a moment later — a ring on the ground says where —, or smaller ones stand where it was
+    for (const id of m.mods) {
+      const o = this.mods[id];
+      if (o.burst) {
+        const r = o.burst.radius * m.size;
+        this.bursts.push({ at: this.now + o.burst.delay, x: m.x, y: m.y - m.fly, z: m.z, r, dmg: this.rng.range(o.burst.damage[0], o.burst.damage[1]) * m.dmg, by: m.id });
+        this.events.push({ e: 'wind', m: m.id, t: o.burst.delay, r, x: m.x, y: m.y - m.fly, z: m.z });
+      }
+      if (o.split && m.size >= 1) for (let k = 0; k < o.split; k++) { const child = this.spawn(m.fam, m.x, m.z, { level: m.level, camp: m.camp, spread: 1.6, mods: [], small: 0.72 }); child.target = by || m.target; }
+    }
     // (a unique: a machine that falls while on fire bursts)
     const killer = this.heroes.get(by);
     if (killer && killer.fx.has('detonator') && m.burnUntil > this.now) {
@@ -463,11 +477,20 @@ export class Instance {
 
   // ------------------------------------------------------------------------------------------------ machines
   /** What the page (or the wire) is told of a machine when it appears. */
-  brief(m) { return { id: m.id, fam: m.fam, rank: m.rank, level: m.level, seed: m.seed, x: m.x, y: m.y, z: m.z, yaw: m.yaw, hp: m.hp, hpMax: m.hpMax, size: m.size }; }
+  brief(m) { return { id: m.id, fam: m.fam, rank: m.rank, level: m.level, seed: m.seed, x: m.x, y: m.y, z: m.z, yaw: m.yaw, hp: m.hp, hpMax: m.hpMax, size: m.size, mods: m.mods }; }
 
   /** Puts a machine of family `fam` near (x, z). `rng`: what draws it. → the machine */
-  spawn(fam, x, z, { level = 1, rank = 0, camp = -1, rng = this.rng, spread = 0 } = {}) {
+  spawn(fam, x, z, { level = 1, rank = 0, camp = -1, rng = this.rng, spread = 0, mods = null, small = 1 } = {}) {
     const def = this.families[fam], g = this.ground, M = this.T.monster, R = M.ranks[rank] || M.ranks[0], L = level - 1;
+    // its modifiers: as many as its rank, all different, drawn — unless said (`mods`); a Guardian has none
+    if (!mods) {
+      mods = [];
+      const all = Object.keys(this.mods);
+      for (let tries = 0; mods.length < Math.min(rank, all.length) && !def.boss && tries < 40; tries++) { const id = rng.pick(all); if (!mods.includes(id)) mods.push(id); }
+    }
+    let hpTimes = 1, speedTimes = 1, haste = 1, resist = 0, regen = 0;
+    for (const id of mods) { const o = this.mods[id]; hpTimes *= o.hp || 1; speedTimes *= o.speed || 1; haste *= o.haste || 1; resist = Math.max(resist, o.resist || 0); regen += o.regen || 0; }
+    const size = R.size * small; // (`small`: one of those a larger one split into)
     // (on ground it can stand on — and, where there is a territory, inside it)
     const fits = (px, pz) => !this._out(px, pz, 0) && (def.fly ? g.kindAt(px, pz) !== NONE : g.walkable(g.cellAt(px, pz)));
     let px = x, pz = z;
@@ -477,11 +500,11 @@ export class Instance {
       if (fits(px, pz)) break;
       px = x; pz = z;
     }
-    const m = { id: this.nextId++, fam, def, rank, level, seed: rng.int(0, 0x7fffffff), camp, x: px, y: 0, z: pz, yaw: rng() * TAU, homeX: px, homeZ: pz, size: R.size,
-      hpMax: Math.round(def.hp * (1 + M.perLevel.hp * L) * R.hp), hp: 0, dmg: (1 + M.perLevel.damage * L) * R.damage, xp: Math.round(def.xp * (1 + M.perLevel.xp * L) * R.xp),
-      radius: def.radius * R.size, height: def.height * R.size, fly: def.fly || 0,
+    const m = { id: this.nextId++, fam, def, rank, level, seed: rng.int(0, 0x7fffffff), camp, x: px, y: 0, z: pz, yaw: rng() * TAU, homeX: px, homeZ: pz, size,
+      hpMax: Math.round(def.hp * (1 + M.perLevel.hp * L) * R.hp * hpTimes * (small < 1 ? 0.5 : 1)), hp: 0, dmg: (1 + M.perLevel.damage * L) * R.damage, xp: Math.round(def.xp * (1 + M.perLevel.xp * L) * R.xp),
+      radius: def.radius * size, height: def.height * size, fly: def.fly || 0, mods, speedTimes, resist, regen, haste0: haste,
       state: STATE.idle, until: 0, next: 0, target: 0, dead: false, pushX: 0, pushZ: 0, burnUntil: 0, burnDps: 0, burnBy: 0, burnTick: 0,
-      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste: 1, volleyAt: 0, homeAt: 0 };
+      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste, volleyAt: 0, homeAt: 0 };
     m.hp = m.hpMax;
     m.y = g.heightAt(px, pz, 0) + m.fly;
     this.monsters.push(m);
@@ -513,12 +536,14 @@ export class Instance {
     const far = Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220);
     const level = land.level[0] + Math.round((land.level[1] - land.level[0]) * Math.min(1, far * 0.8 + rng() * 0.35));
     c.state = AWAKE;
-    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rng.chance(M.rare) ? 1 : 0, camp: c.i, rng, spread: 10 });
+    // (most are ordinary; now and then a Rare, an Elite, a Legendary one)
+    const O = M.odds, rank = () => { const r = rng(); return r < O[3] ? 3 : r < O[3] + O[2] ? 2 : r < O[3] + O[2] + O[1] ? 1 : 0; };
+    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rank(), camp: c.i, rng, spread: 10 });
   }
   /** Is a place out of the territory by more than `by` m? (never, on a ground with no territory) */
   _out(x, z, by) { const b = this.land?.box; return !!b && (x < b[0] - by || x > b[2] + by || z < b[1] - by || z > b[3] + by); }
   /** A machine lets go: it walks back to where it was put, whole again. */
-  _release(m) { m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = 1; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
+  _release(m) { m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = m.haste0; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
 
   /** Moves a machine by (sx, sz) if the ground lets it — along one of the two otherwise. → did it move? */
   _shift(m, sx, sz) {
@@ -566,7 +591,7 @@ export class Instance {
     this._paths = 4;
     for (const m of list) {
       if (m.dead) continue;
-      const A = m.atk || m.def.attack, speed = m.def.speed * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1);
+      const A = m.atk || m.def.attack, speed = m.def.speed * m.speedTimes * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1);
       let h = m.target ? this.heroes.get(m.target) : null;
       if (h && h.dead) h = null;
       const fromHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
@@ -823,6 +848,15 @@ export class Instance {
     this._fly();
     this._fall();
     this._loot();
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i];
+      if (now < b.at) continue;
+      this.bursts.splice(i, 1);
+      this.events.push({ e: 'slam', m: b.by, x: b.x, y: b.y, z: b.z, r: b.r });
+      for (const h of this.heroes.values()) if (!h.dead && Math.hypot(h.x - b.x, h.z - b.z) <= b.r && Math.abs(h.y - b.y) < 4) this._harm(h, b.dmg, b.by);
+    }
+    // (mending machines get some of their health back)
+    for (const m of this.monsters) if (m.regen && !m.dead && m.hp < m.hpMax) m.hp = Math.min(m.hpMax, m.hp + m.hpMax * m.regen * dt);
     for (let i = this.domes.length - 1; i >= 0; i--) {
       const d = this.domes[i];
       if (now >= d.until) { this.domes.splice(i, 1); continue; }

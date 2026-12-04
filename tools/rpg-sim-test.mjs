@@ -24,6 +24,9 @@
 //     away and slams who comes near; at shares of its health it calls other machines to it, and rages at the end;
 //     it is not thrown back, and shock does not stop it; left alone it is whole again; fallen, it yields its core
 //     — once — and a Legendary component the first time; the core is kept with the hero;
+//   · ranks and modifiers: a Rare machine has one modifier, an Elite two, a Legendary three, all different, drawn
+//     from the seed; a Guardian has none; each does what it says — faster, plated, mending, bursting when it falls
+//     (a ring says where first), splitting into smaller ones that do not split again;
 //   · sixty machines awake: what a step costs.
 // usage: node tools/rpg-sim-test.mjs
 import fs from 'node:fs';
@@ -39,6 +42,7 @@ import { SLOTS, RARITIES, BASES, AFFIXES, UNIQUES, DROPS } from '../src/rpg/tabl
 import { rollItem, validItem, itemName, itemLines, itemStats, slotOf, gearTotals, dropsFor } from '../src/rpg/core/loot.js';
 import { rngOf } from '../src/rpg/core/rng.js';
 import { applyTuning, diffTuning } from '../src/rpg/core/tune.js';
+import { MODIFIERS } from '../src/rpg/tables/modifiers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -536,6 +540,64 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   second._hurt(second.monsters.find((m) => m.def.boss), 1e9, 1);
   const again = second.drain();
   check('the second time it yields no core — a Rare component at least', !again.some((ev) => ev.e === 'core') && again.filter((ev) => ev.e === 'drop').some((ev) => ev.item.r >= 2), again.filter((ev) => ev.e === 'drop').map((ev) => ev.item.r));
+}
+
+// ---- ranks and modifiers
+{
+  const x = -205, z = -60, y = ground.heightAt(x, z, 0);
+  const inst = new Instance({ ground, seed: 81 }), h = inst.join(1, { x, y, z });
+  const of = (rank) => Array.from({ length: 30 }, () => inst.spawn('spider', x + 20, z, { rank, spread: 8 }));
+  const counts = [0, 1, 2, 3].map((r) => of(r));
+  check('a machine has as many modifiers as its rank — an ordinary one none, a Legendary three —, all different', counts.every((list, r) => list.every((m) => m.mods.length === r && new Set(m.mods).size === r && m.mods.every((id) => MODIFIERS[id]))), counts.map((list) => list[0].mods));
+  check('…not always the same ones', new Set(counts[1].map((m) => m.mods[0])).size >= 3);
+  check('a Guardian has none, whatever its rank', inst.spawn('warden', x + 20, z, { rank: 3 }).mods.length === 0);
+  check('what the page is told of a machine says which', inst.brief(counts[2][0]).mods.length === 2);
+  const packs = make(83);
+  packs.join(1, { x: 0, y: 0, z: 0 });
+  let ranks = [0, 0, 0, 0];
+  for (const c of packs.camps) { if (!c.boss) { packs._fill(c); } }
+  for (const m of packs.monsters) ranks[m.rank]++;
+  check(`in the camps most are ordinary, a few are not (${ranks.join(', ')})`, ranks[0] > (ranks[1] + ranks[2] + ranks[3]) * 4 && ranks[1] + ranks[2] + ranks[3] >= 1, ranks);
+  for (const m of [...inst.monsters]) { m.dead = true; }
+  run(inst, 1);
+
+  const one = (id, extra = {}) => { const m = inst.spawn('spider', x + 12, z, { mods: [id], ...extra }); m.next = 1e9; return m; };
+  const plain = inst.spawn('spider', x + 12, z + 4, { mods: [] });
+  plain.next = 1e9;
+  const hasted = one('hasted'), plated = one('plated'), mending = one('mending');
+  check('Hasted: faster on its legs and between its blows', hasted.speedTimes === MODIFIERS.hasted.speed && hasted.haste === MODIFIERS.hasted.haste && plain.speedTimes === 1 && plain.haste === 1);
+  inst.drain();
+  inst._hurt(plated, 20, 1); inst._hurt(plain, 20, 1);
+  const took = inst.drain().filter((e) => e.e === 'hit');
+  check('Plated: more health, and it takes less from every hit', plated.hpMax === Math.round(plain.hpMax * MODIFIERS.plated.hp) && took[0].n === 15 && took[1].n === 20, took.map((e) => e.n));
+  mending.hp = 10;
+  for (const m of inst.monsters) m.target = 0;
+  h.dead = true; // (nobody to fight: only time goes by)
+  run(inst, 20);
+  check('Mending: its health comes back by itself', mending.hp > 10 + mending.hpMax * MODIFIERS.mending.regen * 1.8 && plain.hp === plain.hpMax - 20, [mending.hp, plain.hp]);
+  h.dead = false;
+  // volatile: it bursts where it fell, a moment later
+  const v = one('volatile'), at = [v.x, v.z];
+  inst.move(1, v.x + 1.5, y, v.z);
+  inst.drain();
+  inst._hurt(v, 1e6, 1);
+  const fell = inst.drain(), ring = fell.find((e) => e.e === 'wind' && e.r);
+  const first = run(inst, 5), then = run(inst, 6);
+  check('Volatile: fallen, a ring says where it will burst — and who stays in it is struck', !!ring && Math.abs(ring.r - MODIFIERS.volatile.burst.radius) < 1e-9 && Math.hypot(ring.x - at[0], ring.z - at[1]) < 1e-9 && !first.some((e) => e.e === 'hurt') && then.some((e) => e.e === 'slam') && then.some((e) => e.e === 'hurt' && e.who === 1), { ring, then: then.map((e) => e.e) });
+  const v2 = one('volatile');
+  inst.move(1, v2.x + 1.5, y, v2.z);
+  inst._hurt(v2, 1e6, 1);
+  inst.move(1, v2.x + 30, y, v2.z);
+  check('…who has left it is not', !run(inst, 12).some((e) => e.e === 'hurt' && e.who === 1));
+  // splitting
+  const s = one('splitting'), before = inst.monsters.filter((m) => !m.dead).length;
+  inst.drain();
+  inst._hurt(s, 1e6, 1);
+  const born = inst.drain().filter((e) => e.e === 'spawn').map((e) => inst.monsters.find((m) => m.id === e.m.id));
+  check('Splitting: fallen, two smaller ones of its family stand where it was', born.length === MODIFIERS.splitting.split && born.every((m) => m.fam === 'spider' && m.size < 1 && m.hpMax < plain.hpMax && m.mods.length === 0 && Math.hypot(m.x - s.x, m.z - s.z) < 4), born.map((m) => [m.fam, m.size, m.hpMax]));
+  inst.drain();
+  for (const m of born) inst._hurt(m, 1e6, 1);
+  check('…which do not split again', !inst.drain().some((e) => e.e === 'spawn'));
 }
 
 // ---- the owner's tuning

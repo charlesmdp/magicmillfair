@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { makeMaterial, GLSL_COMMON, GLSL_SHADOW, GLSL_LIGHTING } from '../../render/globals.js';
 import { recipes } from './shapes.js';
 import { STATE } from '../core/instance.js';
+import { MODIFIERS } from '../tables/modifiers.js';
 
 const MAX = 96; // machines of one family drawn at once
 const FAR = 150; // m: further away a machine is not drawn
@@ -288,7 +289,7 @@ export function viewOf(brief, def) {
   // its plating: a dark alloy of its own shade — bluer and brighter for a rare one, gold for an elite
   const tint = def.boss ? [0.34, 0.16, 0.4] : rank >= 3 ? [0.6, 0.12, 0.1] : rank === 2 ? [0.8, 0.58, 0.2] : rank === 1 ? [0.3, 0.46, 0.78] : [0.2 + a * 0.08, 0.19 + b * 0.07, 0.25 + c * 0.1];
   // (`size`: what its rank makes of it; `draw`: how large the recipe is drawn for it)
-  return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
+  return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, mods: (brief.mods || []).map((id) => MODIFIERS[id]?.name || id), boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
     x: brief.x, y: brief.y, z: brief.z, yaw: brief.yaw, px: brief.x, py: brief.y, pz: brief.z, pyaw: brief.yaw, rx: brief.x, ry: brief.y, rz: brief.z, ryaw: brief.yaw,
     hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, dead: false,
     tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0 };

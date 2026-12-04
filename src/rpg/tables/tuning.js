@@ -31,7 +31,7 @@ export const TUNING = {
       { name: 'Elite', hp: 4.5, damage: 1.6, xp: 8, size: 1.4 },
       { name: 'Legendary', hp: 9, damage: 2, xp: 20, size: 1.65 },
     ],
-    rare: 0.07, // one machine in so many is a rare one
+    odds: [0, 0.07, 0.02, 0.004], // how often a machine of a camp is of each rank (the rest are ordinary); a rank has as many modifiers as its number (tables/modifiers.js)
   },
   shock: { times: 1.15 }, // a machine that is shocked takes so many times what it would
   slow: { times: 0.55 }, // a machine that is slowed goes so many times as fast

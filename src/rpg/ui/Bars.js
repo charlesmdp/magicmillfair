@@ -94,8 +94,9 @@ export class Bars {
     if (target) {
       if (target !== this._target) {
         this._target = target; this._targetHp = -1;
-        this.target.children[0].textContent = `${['', 'Rare ', 'Elite ', 'Legendary '][target.rank] || ''}${target.name}`;
-        this.target.children[1].textContent = `Level ${target.level}`;
+        this.target.children[0].textContent = `${[...(target.mods || []), target.name].join(' ')}`; // (its modifiers, then what it is: "Hasted Volatile Skitter")
+        this.target.children[1].textContent = '';
+        this.target.children[1].textContent = `${['', 'Rare · ', 'Elite · ', 'Legendary · '][target.rank] || ''}Level ${target.level}`;
         this.target.dataset.rank = target.rank;
       }
       if (target.hp !== this._targetHp) { this._targetHp = target.hp; this.target.children[2].firstChild.style.transform = `scaleX(${Math.max(0, target.hp / target.hpMax).toFixed(3)})`; }
