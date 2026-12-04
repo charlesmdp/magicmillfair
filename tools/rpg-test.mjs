@@ -16,7 +16,8 @@
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
 //   · classes (step M4): the panel offers three; chosen in the town, another class wears its own six powers and
-//     is kept; out in a territory the class is not changed; the sixth power of each (the key F): the Pyromancer's
+//     is kept; the six powers worn are chosen there too — a click on one, then on another, and they change places,
+//     on the bar as in the panel, kept for the next visit; out in a territory the class is not changed; the sixth power of each (the key F): the Pyromancer's
 //     rain of meteors falls, the Stormcaller's storm rides over the robot and strikes, the Guardian is drawn a
 //     giant whose every swing is the heavy one — and is its own size again afterwards;
 //   · the Guardian of the territory: come near, it is there, its health across the top of the picture; fallen, its
@@ -216,6 +217,30 @@ try {
         const c1 = await who();
         await v.page.keyboard.press('KeyI');
         check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own six powers — and is kept`, chips === 3 && c1.cls !== c0.cls && c1.slots.length === 6 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
+        // ---- the build: the six powers worn are chosen among those of the class, in the town
+        const build = () => v.page.evaluate(() => {
+          const a = window.__mmf, h = a.rpg.fight.link.hero;
+          // (seen: each tile drawn — nothing above it makes it clear as glass —, the six in a row inside the panel, in the order of the keys)
+          const panel = document.querySelector('.rpg-bag').getBoundingClientRect(), worn = [...document.querySelectorAll('.rpg-build-worn .rpg-power')], at = worn.map((b) => b.getBoundingClientRect());
+          const clear = (e) => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
+          return { slots: h.slots.slice(), bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.title.split(' — ')[0]), tiles: worn.map((b) => b.dataset.power),
+            seen: worn.length === 6 && worn.every((b, i) => clear(b) > 0.9 && at[i].width >= 40 && at[i].left >= panel.left && at[i].right <= panel.right && at[i].top >= panel.top && at[i].bottom <= panel.bottom && Math.abs(at[i].top - at[0].top) < 2 && (!i || at[i].left > at[i - 1].right - 1)),
+            alone: [...document.querySelectorAll('.rpg-power.alone')].map((b) => b.dataset.power), cannot: document.querySelectorAll('.rpg-power.cannot').length, pick: document.querySelectorAll('.rpg-power.pick').length,
+            kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.builds?.[h.cls] || null; } catch { return null; } })() };
+        });
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
+        // (the powers on the keys 1 and 3 change places: those the rest of this test does not cast)
+        const w0 = await build();
+        await v.page.click(`.rpg-power[data-power="${w0.slots[2]}"]`);
+        await frames(2);
+        const w1 = await build();
+        await v.page.click(`.rpg-power[data-power="${w0.slots[4]}"]`);
+        await frames(3);
+        const w2 = await build();
+        await v.page.keyboard.press('KeyI');
+        check('the panel shows the six powers worn, each under what casts it; a click on one, then on another: they change places — on the bar too —, and the choice is kept', w0.seen && w2.seen && w0.tiles.join() === w0.slots.join() && w1.pick === 1 && w1.cannot === 2 && w2.pick === 0 && w2.slots[2] === w0.slots[4] && w2.slots[4] === w0.slots[2] && w2.slots[3] === w0.slots[3] && w2.bar[2] === w0.bar[4] && w2.bar[4] === w0.bar[2] && !!w2.kept && w2.kept.join() === w2.slots.join(), { w0, w1, w2 });
+        check('…the basic power and the greatest stay where they are, while the class knows no other of their kind', w0.alone.join() === [w0.slots[0], w0.slots[5]].join(), w0.alone);
         // to the camp nearest the way in, a sturdy shell for the time of the checks
         await v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, e = f.land.entry, c = [...f.link.camps].sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0], h = f.link.hero;
@@ -379,7 +404,7 @@ try {
         // ---- components
         const loot = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero;
-          return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.cls, h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
+          return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.cls, h.slots, h.builds, h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
             pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
             kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')); } catch { return null; } })(), keys: Object.keys(localStorage).filter((k) => k.startsWith('rpg.')) };
         });
@@ -409,7 +434,7 @@ try {
         await v.page.reload();
         const back = await enter(v).then(() => v.page.waitForFunction(() => window.__mmf && window.__mmf.rpg, null, { timeout: 60000 })).then(() => true, () => false);
         const after = back ? await loot() : null;
-        check('the page loaded again, the hero is as it was left: its class, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
+        check('the page loaded again, the hero is as it was left: its class, the powers it chose, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
         await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps[0]; a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); });
         await frames(5);
         // ---- the Guardian of the territory

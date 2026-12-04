@@ -399,6 +399,36 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   const changed = wild.setClass(1, 'storm');
   check('in the town one does: other powers, the same level, the same components', changed.ok && hw.cls === 'storm' && hw.slots[0] === 'lash' && hw.level === 4 && hw.gear.chassis && wild.drain().some((e) => e.e === 'class' && e.cls === 'storm') && wild.character(1).cls === 'storm' && !wild.setClass(1, 'nothing').ok);
 
+  // the build: the six powers worn are chosen among those of the class — in the town only
+  {
+    const worn = hw.slots.slice(), swapped = [worn[0], worn[2], worn[1], worn[3], worn[4], worn[5]];
+    wild.drain();
+    const built = wild.setBuild(1, swapped);
+    check('in the town a hero chooses the six powers it wears: put in another order, each is cast from where it was put', built.ok && hw.slots.join() === swapped.join() && wild.drain().some((e) => e.e === 'build' && e.who === 1), { built, slots: hw.slots });
+    const bad = {
+      'a power of another class': [worn[0], 'fireball', worn[2], worn[3], worn[4], worn[5]], 'the same power twice': [worn[0], worn[1], worn[1], worn[3], worn[4], worn[5]], 'five powers': worn.slice(0, 5),
+      'its basic power elsewhere than on the first button': [worn[1], worn[0], worn[2], worn[3], worn[4], worn[5]], 'its greatest elsewhere than on F': [worn[0], worn[5], worn[2], worn[3], worn[4], worn[1]],
+      'a power nobody knows': [worn[0], 'nothing', worn[2], worn[3], worn[4], worn[5]], 'no build at all': null, 'something that is not a list': 'lash,arc,ball,thunder,flash,tempest',
+    };
+    const let_in = Object.entries(bad).filter(([, b]) => wild.setBuild(1, b).ok !== false).map(([k]) => k);
+    check(`…a build that may not be is refused (${Object.keys(bad).length} of them), and nothing changes`, let_in.length === 0 && wild.setBuild(1, bad['five powers']).why === 'build' && hw.slots.join() === swapped.join(), let_in);
+    check('the build is kept, each class its own', wild.character(1).builds.storm.join() === swapped.join() && wild.setClass(1, 'pyro').ok && hw.slots[0] === 'ember' && wild.character(1).builds.storm.join() === swapped.join() && wild.setClass(1, 'storm').ok && hw.slots.join() === swapped.join());
+    const next = make(62).join(1, { ...wild.character(1), x: WEST.box[2] + 30, y: 0, z: 0 }), spoilt = make(63).join(1, { cls: 'storm', builds: { storm: bad['the same power twice'], pyro: 'x', wizard: worn }, x: 0, y: 0, z: 0 });
+    check('…and found again at the next visit — unless it is one that may not be: then the class wears its usual six', next.slots.join() === swapped.join() && spoilt.slots.join() === CLASSES.storm.slots.join() && Object.keys(spoilt.builds).length === 0, { next: next.slots, spoilt: spoilt.slots });
+    wild.move(1, WEST.box[0] + 20, 0, 0);
+    const out = wild.setBuild(1, worn);
+    check('out in a territory the build is not changed', out.ok === false && out.why === 'territory' && hw.slots.join() === swapped.join());
+    wild.move(1, WEST.box[2] + 30, 0, 0);
+    const waiting = hw.slots[1];
+    hw.ready[1] = wild.now + 30; // (what is on the second button still has thirty seconds to wait)
+    wild.setBuild(1, worn); // (…and goes to the key 1)
+    check('a power keeps what it still has to wait, wherever it is put', hw.slots[2] === waiting && hw.ready[2] > wild.now + 29 && hw.ready[1] <= wild.now, { slots: hw.slots, ready: hw.ready });
+    wild.setClass(1, 'guard');
+    const guardReady = hw.ready.every((t) => t <= wild.now);
+    wild.setClass(1, 'storm');
+    check('…through a change of class and back too: nothing is made ready by going round', guardReady && hw.ready[hw.slots.indexOf(waiting)] > wild.now + 29, { guardReady, ready: hw.ready });
+  }
+
   // lightning that leaps
   const s = stand('storm'), row = [0, 1, 2, 3, 4, 5].map((k) => dummy(s.i, x + 10 + k * 5, z));
   const lone = dummy(s.i, x + 10, z + 30);
@@ -594,7 +624,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   changer.i.drain();
   check('a hero that changes class leaves its storm behind', changer.i.setClass(1, 'guard').ok && changer.i.storms.length === 0 && changer.i.drain().some((e) => e.e === 'still'));
   // (…and what made it a giant: the page is told of that too, which draws it one)
-  changer.hero.ready.fill(0); changer.hero.energy = changer.hero.energyMax; changer.hero.busyUntil = 0; // (the slot still cools from the storm)
+  changer.hero.ready.fill(0); changer.hero.energy = changer.hero.energyMax; changer.hero.busyUntil = 0; // (it is still busy with the cast before)
   changer.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
   changer.i.drain();
   const wasGiant = changer.hero.surgeUntil > changer.i.now, turnedPyro = changer.i.setClass(1, 'pyro').ok, toldSo = changer.i.drain().some((e) => e.e === 'still');

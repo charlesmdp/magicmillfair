@@ -1,8 +1,12 @@
-// The shell and its bag: what the hero wears in its six slots, what it carries, and what all of it is worth. A
-// panel over the picture (the key I, or the button at the bottom); a click puts a component on or takes it off, a
-// right click — twice — throws it away. It asks (onEquip, onUnequip, onDiscard); the rules do.
+// The shell and its bag: what the hero wears in its six slots, what it carries, and what all of it is worth — and
+// its class, and the six powers it wears among those the class knows. A panel over the picture (the key I, or the
+// button at the bottom); a click puts a component on or takes it off, a right click — twice — throws it away; a
+// click on a power, then on another, and they change places. It asks (onEquip, onUnequip, onDiscard, onClass,
+// onBuild); the rules do.
 import { SLOTS, SLOT_NAMES, RARITIES, STATS, DROPS } from '../tables/items.js';
 import { itemName, itemLines, itemScore, slotOf, gearTotals } from '../core/loot.js';
+import { iconOf } from './Icons.js';
+import { KEY } from './Bars.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
@@ -17,12 +21,16 @@ const ICON = {
 };
 
 export class Bag {
-  /** `classes`: { id: { name, color, says } } — the classes one may be; `onClass(id)`: asked when one is pressed. */
-  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, cores = {}, may = null }) {
-    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, cores, may }); // (`cores`: { id: its name }; `may()`: false while the panel is not to be opened — the visitor has not walked in)
+  /**
+   * `classes`: { id: { name, color, says, powers } } — the classes one may be; `onClass(id)`: asked when one is
+   * pressed. `powers`: the table of the powers; `onBuild(six)`: asked when the powers worn are chosen again.
+   */
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, powers = null, onBuild = null, cores = {}, may = null }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, powers, onBuild, cores, may }); // (`cores`: { id: its name }; `may()`: false while the panel is not to be opened — the visitor has not walked in)
+    this.pick = null; // the power clicked first, of the two that are to change places: { slot } (one that is worn) or { id } (one that is not)
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
-      + '<div class="rpg-classes"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
+      + '<div class="rpg-classes"></div><div class="rpg-build"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
       + '<footer>Click a component to put it on or take it off · Right click twice to throw it away · <b>I</b> closes</footer><div class="rpg-tip"></div>';
     this.who = p.querySelector('.who'); this.worn = p.querySelector('.rpg-worn'); this.totals = p.querySelector('.rpg-totals'); this.carried = p.querySelector('.rpg-carried'); this.tip = p.querySelector('.rpg-tip');
     this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><b></b><i></i>');
@@ -44,6 +52,7 @@ export class Bag {
   toggle(on = !this.open) {
     this.open = on;
     this.panel.classList.toggle('on', on);
+    this.pick = null;
     if (on) { this.fresh = 0; this.button.classList.remove('new'); this.draw(); }
     this.tip.classList.remove('on');
     this.onOpen?.(on);
@@ -76,9 +85,49 @@ export class Bag {
     t.classList.add('on');
   }
 
+  /**
+   * The powers: the six worn — each under what casts it —, then those the class knows besides. One click, then
+   * another, and the two change places (a power that is not worn takes the place of one that is). What may not go
+   * somewhere (the basic power is on the first button, the greatest on F, and nowhere else) is dimmed meanwhile.
+   */
+  _powers(h) {
+    const box = this.panel.querySelector('.rpg-build'), P = this.powers, c = this.classes[h.cls];
+    box.textContent = '';
+    if (!P || !c) return;
+    const known = c.powers || c.slots, spare = known.filter((id) => !h.slots.includes(id)), pick = this.pick && (this.pick.slot >= 0 ? h.slots[this.pick.slot] === this.pick.was : spare.includes(this.pick.id)) ? this.pick : (this.pick = null);
+    const fits = (i, id) => !!P[id] && !!P[id].basic === (i === 0) && !!P[id].great === (i === 5); // (may that power be worn there?)
+    // (may what was clicked first change places with this one?)
+    const pairs = (slot, id) => !pick ? true : pick.slot >= 0 ? (slot >= 0 ? slot !== pick.slot && fits(pick.slot, id) && fits(slot, h.slots[pick.slot]) : fits(pick.slot, id)) : slot >= 0 && fits(slot, pick.id);
+    const tile = (id, slot) => {
+      const p = P[id], mine = pick && (pick.slot >= 0 ? pick.slot === slot : pick.id === id), alone = slot >= 0 && !known.some((k) => k !== id && fits(slot, k));
+      const b = el('button', `rpg-power${slot >= 0 ? ' worn' : ''}${mine ? ' pick' : ''}${alone ? ' alone' : ''}${pick && !mine && !pairs(slot, id) ? ' cannot' : ''}`, `<img alt="" draggable="false" src="${iconOf({ id, ...p })}">${slot >= 0 ? `<kbd>${KEY[slot]}</kbd>` : ''}`);
+      b.type = 'button';
+      b.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.${alone ? ` (The only power of its kind your class knows: it stays on ${KEY[slot]}.)` : ''}`;
+      b.dataset.power = id;
+      if (!alone) b.addEventListener('click', () => {
+        if (mine) this.pick = null;
+        else if (!pick || !pairs(slot, id)) this.pick = slot >= 0 ? { slot, was: id } : { id };
+        else {
+          const six = h.slots.slice();
+          if (pick.slot >= 0) { six[pick.slot] = id; if (slot >= 0) six[slot] = h.slots[pick.slot]; } else six[slot] = pick.id;
+          this.pick = null;
+          this.onBuild?.(six);
+        }
+        this.draw();
+      });
+      return b;
+    };
+    const worn = el('div', 'rpg-build-worn');
+    h.slots.forEach((id, i) => { if (P[id]) worn.append(tile(id, i)); });
+    box.append(worn);
+    if (spare.length) { const more = el('div', 'rpg-build-spare', '<small>Also known</small>'); for (const id of spare) if (P[id]) more.append(tile(id, -1)); box.append(more); }
+    box.append(el('small', 'rpg-build-how', pick ? 'Now click the power it changes places with' : 'Your powers — click one, then another: they change places (in the town)'));
+  }
+
   draw() {
     const h = this.hero;
     if (!h) return;
+    this._powers(h);
     this.who.textContent = `${this.classes[h.cls]?.name || ''} · Level ${h.level}`;
     // the classes: the one worn, and the others — changed in the town
     const row = this.panel.querySelector('.rpg-classes');

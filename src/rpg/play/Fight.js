@@ -49,7 +49,8 @@ export class Fight {
       onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
       onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
       onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
-      classes: CLASSES, cores: CORES, may: () => !!app.ready && app.input.enabled,
+      classes: CLASSES, powers: POWERS, cores: CORES, may: () => !!app.ready && app.input.enabled,
+      onBuild: (slots) => { const r = this.link.setBuild(slots); if (r.ok) audio.play('click', { volume: 0.6 }); else { this.bars.say(r.why === 'territory' ? 'Powers are chosen in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
       onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
     });
     this.bag.show(this.link.hero);
@@ -345,6 +346,14 @@ export class Fight {
         fx.arc(ev.pts, POWERS[ev.power]?.element || 'lightning', ev.s ? 0.5 : 0.75);
         audio.play('squirt', { volume: 0.35 * near(ev.pts[0][0], ev.pts[0][2]), rate: 2.2 });
         break;
+      case 'build': {
+        // (the six powers worn were chosen again: the bar and the panel follow)
+        if (ev.who !== me) break;
+        const h = link.hero;
+        bars.setClass(h.slots.map((id) => (id ? { id, ...POWERS[id] } : null)), CLASSES[h.cls]);
+        this.bag.show(h);
+        break;
+      }
       case 'class': {
         if (ev.who !== me) break;
         const h = link.hero;

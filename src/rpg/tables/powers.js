@@ -39,9 +39,11 @@
 // slow: s — it goes slower. jump: { reach, share } — what it hits passes some of it on to the nearest other machine.
 // pull: (a nova's) 0 to 1 — how much of the way to the hero what is struck is dragged. busy: s — how long before
 // another power may be cast (the usual: TUNING.hero.busy).
+// basic: it costs nothing and is what a class does all the time — worn on the first button, and only there.
+// great: the greatest of a class, which waits the longest — worn on the key F, and only there.
 export const POWERS = {
   // ---- the Pyromancer
-  ember: { name: 'Ember', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 0, cooldown: 0.3, damage: [10, 14], speed: 52, range: 45, radius: 0.45, burn: 0.2, gain: 2,
+  ember: { name: 'Ember', cls: 'pyro', kind: 'bolt', element: 'fire', basic: true, cost: 0, cooldown: 0.3, damage: [10, 14], speed: 52, range: 45, radius: 0.45, burn: 0.2, gain: 2,
     says: 'A dart of fire. Costs nothing; each hit gives a little energy back.' },
   fireball: { name: 'Fireball', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 18, cooldown: 2.5, damage: [32, 42], speed: 32, range: 48, radius: 0.6, blast: 4, burn: 1, push: 3,
     says: 'Bursts where it lands and sets everything there on fire.' },
@@ -51,10 +53,10 @@ export const POWERS = {
     says: 'Falls where you point, a moment later. The ground keeps burning.' },
   combust: { name: 'Combustion', cls: 'pyro', kind: 'detonate', element: 'fire', cost: 20, cooldown: 8, damage: [22, 30], range: 22, rest: 2.5, blast: 3,
     says: 'Every machine on fire near you bursts — the longer it still had to burn, the harder.' },
-  firestorm: { name: 'Firestorm', cls: 'pyro', kind: 'strike', element: 'fire', cost: 50, cooldown: 50, damage: [55, 75], range: 40, blast: 5.5, delay: 1, push: 4, burn: 1, rain: { n: 8, every: 0.22, spread: 9 },
+  firestorm: { name: 'Firestorm', cls: 'pyro', kind: 'strike', element: 'fire', great: true, cost: 50, cooldown: 50, damage: [55, 75], range: 40, blast: 5.5, delay: 1, push: 4, burn: 1, rain: { n: 8, every: 0.22, spread: 9 },
     says: 'A rain of fire where you point: eight meteors, one after the other, on everything that stands there.' },
   // ---- the Stormcaller
-  lash: { name: 'Arc Lash', cls: 'storm', kind: 'beam', element: 'lightning', cost: 0, cooldown: 0.2, busy: 0.1, damage: [5, 7], range: 24, gain: 1, ramp: { step: 0.15, max: 1.2, keep: 0.6 }, jump: { reach: 6, share: 0.5 },
+  lash: { name: 'Arc Lash', cls: 'storm', kind: 'beam', element: 'lightning', basic: true, cost: 0, cooldown: 0.2, busy: 0.1, damage: [5, 7], range: 24, gain: 1, ramp: { step: 0.15, max: 1.2, keep: 0.6 }, jump: { reach: 6, share: 0.5 },
     says: 'Hold it: a lash of lightning on what you aim at — harder the longer it stays on it — that leaps on to a second machine. Costs nothing.' },
   arc: { name: 'Chain Lightning', cls: 'storm', kind: 'chain', element: 'lightning', cost: 16, cooldown: 2.4, damage: [28, 37], range: 30, jumps: 4, reach: 7.5, fade: 0.8, shock: 2.5,
     says: 'Strikes what you aim at, then leaps from machine to machine — and shocks each.' },
@@ -64,10 +66,10 @@ export const POWERS = {
     says: 'Falls where you point, almost at once.' },
   flash: { name: 'Flash Step', cls: 'storm', kind: 'blink', element: 'lightning', cost: 14, cooldown: 6, damage: [22, 30], reach: 12, radius: 3.5, shock: 2,
     says: 'You are somewhere else: twelve metres where you aim. What stood round you is struck.' },
-  tempest: { name: 'Tempest', cls: 'storm', kind: 'storm', element: 'lightning', cost: 50, cooldown: 55, damage: [30, 40], radius: 16, time: 8, every: 0.45, most: 2, blast: 2.6, shock: 1.5,
+  tempest: { name: 'Tempest', cls: 'storm', kind: 'storm', element: 'lightning', great: true, cost: 50, cooldown: 55, damage: [30, 40], radius: 16, time: 8, every: 0.45, most: 2, blast: 2.6, shock: 1.5,
     says: 'A storm rides over you for eight seconds, wherever you go: lightning falls on the machines round you, again and again.' },
   // ---- the Guardian
-  hammer: { name: 'Hammer', cls: 'guard', kind: 'melee', element: 'force', cost: 0, cooldown: 0.42, damage: [21, 28], reach: 3.8, angle: 75, gain: 4, push: 1.5, combo: { keep: 1.4, times: 2, radius: 4.5, push: 7, shock: 1, wave: { reach: 15, width: 1.8, share: 0.7 } },
+  hammer: { name: 'Hammer', cls: 'guard', kind: 'melee', element: 'force', basic: true, cost: 0, cooldown: 0.42, damage: [21, 28], reach: 3.8, angle: 75, gain: 4, push: 1.5, combo: { keep: 1.4, times: 2, radius: 4.5, push: 7, shock: 1, wave: { reach: 15, width: 1.8, share: 0.7 } },
     says: 'A swing at everything in front of you. Every third one comes down on the ground — twice as hard, all round — and sends a wave of force running on ahead. Costs nothing.' },
   charge: { name: 'Shield Charge', cls: 'guard', kind: 'charge', element: 'force', cost: 14, cooldown: 5, damage: [30, 40], reach: 11, radius: 2.2, time: 0.32, push: 9, shock: 2, safe: 0.5,
     says: 'You rush eleven metres where you aim: what stands in the way is struck, shocked and thrown aside. Nothing touches you meanwhile.' },
@@ -77,20 +79,20 @@ export const POWERS = {
     says: 'A dome where you stand: nothing thrown gets in, and shields mend inside.' },
   quake: { name: 'Quake', cls: 'guard', kind: 'nova', element: 'force', cost: 22, cooldown: 9, damage: [34, 44], radius: 9, pull: 1, slow: 3.5,
     says: 'The ground gives way round you: machines are dragged to your feet, struck and slowed.' },
-  colossus: { name: 'Colossus', cls: 'guard', kind: 'surge', element: 'force', cost: 40, cooldown: 60, time: 10, might: 1.25,
+  colossus: { name: 'Colossus', cls: 'guard', kind: 'surge', element: 'force', great: true, cost: 40, cooldown: 60, time: 10, might: 1.25,
     says: 'For ten seconds your shell is a giant: every swing of the hammer comes down on the ground and sends its wave, and everything you strike is struck harder.' },
 };
 
 /**
- * The classes: the six powers a shell of that kind wears (0 and 1 the two buttons of the mouse, 2 to 4 the keys
- * 1 2 3, 5 the key F — its greatest, which waits the longest), and what it is made of (`stats`: so many times the
- * usual integrity, shield, damage, speed).
+ * The classes: the powers a shell of that kind knows (`powers`), the six of them it wears until its owner chooses
+ * others (`slots`: 0 and 1 the two buttons of the mouse, 2 to 4 the keys 1 2 3, 5 the key F — its greatest, which
+ * waits the longest), and what it is made of (`stats`: so many times the usual integrity, shield, damage, speed).
  */
 export const CLASSES = {
-  pyro: { name: 'Pyromancer', color: 0xff7a2e, slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], stats: {},
+  pyro: { name: 'Pyromancer', color: 0xff7a2e, powers: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], stats: {},
     says: 'Fire. From afar: balls of fire that burst, ground that burns, machines that blow up. Fragile when rushed.' },
-  storm: { name: 'Stormcaller', color: 0x6fd3ff, slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
+  storm: { name: 'Stormcaller', color: 0x6fd3ff, powers: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
     says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },
-  guard: { name: 'Guardian', color: 0xffd54a, slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
+  guard: { name: 'Guardian', color: 0xffd54a, powers: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
     says: 'Force. In the thick of it: a hammer, a charge through the pack, a thick shell and a dome that stops shots.' },
 };

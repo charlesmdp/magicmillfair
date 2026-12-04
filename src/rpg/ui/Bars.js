@@ -8,7 +8,7 @@ import { xpFor } from '../tables/tuning.js';
 import { iconOf } from './Icons.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
-const KEY = ['LMB', 'RMB', '1', '2', '3', 'F'];
+export const KEY = ['LMB', 'RMB', '1', '2', '3', 'F']; // (what casts each of the six powers worn)
 export class Bars {
   constructor(root, { powers, cls }) {
     const h = (this.root = el('div', 'rpg-fight'));

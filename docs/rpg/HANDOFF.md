@@ -8,15 +8,16 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 
 **Everything described in this file is in the repository and online** (nothing is left on somebody's machine). The
 last deliveries: the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
-icons; then a sixth power for each class, its greatest, on the key `F`. Both owner's switches are **off**: only an
-administrator sees the RPG, at `/rpg`.
+icons; then a sixth power for each class, its greatest, on the key `F`; then the build — the six powers worn are
+chosen in the town, in the shell's panel. Both owner's switches are **off**: only an administrator sees the RPG, at
+`/rpg`.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
-   always gets the RPG). In the town press `I` to choose a class, then walk west to the marker: the fight begins
-   inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
+   always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
+   fight begins inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (153 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (63
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (160 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (65
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -72,9 +73,9 @@ What is in the code:
 | `src/main.js` (`rpgChoice`) | the one seam in the fair's entry: fetches the layer when it is asked for (see *Seams*) |
 | `vite.config.js` (`rpgPage`) | the build writes `rpg.html`, a copy of `index.html`: `/rpg` is the fair's own page |
 | `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
-| `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard`, `character()`, `step()`, `drain()` → events) |
+| `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard / setClass / setBuild`, `character()`, `step()`, `drain()` → events) |
 | `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Vfx.js` (what the effects are made of: ribbons and shells, two meshes whatever their number — see *What the powers look like*), `Fx.js` (what each thing looks like, put together from those: what is thrown, bursts, lightning, blows, domes, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
-| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers: painted by the page, framed — no image file), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
+| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers: painted by the page, framed — no image file), `Bag.js` (the shell's panel, the key `I`: the class, the powers worn, the components), `rpg.css` |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
@@ -107,6 +108,15 @@ each played its own way (the owner found the first three "too much alike": each 
 The two buttons of the mouse, `1 2 3` and `F` cast; `Shift` dashes — twice. The sixth power (`F`) is the class's
 greatest and waits the longest — close to a minute: its slot is larger, lit in the class's colour when it is
 ready, and counts the seconds left (as every power that waits five seconds or more does).
+
+**The build.** A class *knows* powers (`CLASSES[cls].powers`) and a robot *wears* six of them. The first button of
+the mouse casts a basic power (`basic: true`: it costs nothing and does not wait), `F` a great one (`great: true`),
+and neither sort goes anywhere else. In the town the shell's panel shows the six, each under what casts it; a
+click on one, then on another, and the two change places — a power that is known and not worn takes the place of
+one that is. Each class keeps its own choice, kept with the hero (`builds`). A power keeps what it has left to
+wait wherever it is put, and through a change of class and back (`hero.cool`): changing places is no way round a
+wait. **For now a class knows only the six it wears**: they can change places, and that is all — the powers to
+come are listed under *what is left of M4*.
 
 West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast, they bite) and **Watchers**
 (drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
@@ -193,6 +203,18 @@ machine is hit, falls, gives experience; a power costs and cools; a dash; a comp
 still there after the page is loaded again; the Guardian and its core; the owner's bench; destroyed and up
 again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the
 second. `npm run test:rpg` runs both.
+
+Two things learnt the hard way in the browser test:
+
+- **The camps are drawn afresh at each visit** (a seed drawn by the page). A check that stands "at the camp
+  nearest the way in" stands on the territory's edge two visits in three, and whatever moves the robot from there
+  (a dash, a charge — which goes where the camera looks, and the test's camera looks at the nearest machine,
+  whichever woke) may carry it out, where nothing fights and `F` is the fair's. The parts that put a class on by
+  hand stand at the camp deepest in the territory, the sleeping camps left asleep (`window.__alone` in the test).
+- **A click proves nothing of what is seen.** The build's row was first given the class name of the bar of powers
+  (`.rpg-powers`: clear as glass in the town) — the tiles were there, clicked, and invisible. The test now asks
+  that they be *seen* (`seen`: no ancestor clear as glass, inside the panel, in a row); a new element of the HUD
+  wants a name `rpg.css` does not have yet, and a look at a picture (`tools/preview/rpg/`).
 
 ## Seams (shared files the RPG touches)
 
@@ -312,7 +334,7 @@ a flier beyond ground the scripted player cannot walk round. A person walks roun
 - **The rules decide, the page shows.** `Instance` (core) is told what a hero does and says what happened as plain
   events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'bolt'`, `'still'`, `'zone'`, `'wind'`, `'hurt'`,
   `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`, `'arc'`, `'stun'`,
-  `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
+  `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'build'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
   `'phoenix'`, `'roll'` (where a ball that rolls is, at every step) — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
   changes a number of the game: it calls `link.cast(slot, aim)` and `link.dash()`, and draws what `link.update()`
   returns. The only thing the page owns is where its robot is (`move`) — as the architecture says.
@@ -394,7 +416,8 @@ The owner found the first effects — dots of light — not impressive, and poin
   browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
   instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
   visitors.**
-- Three classes of six powers each, all worn at once (no choice of build yet); three families and one
+- Three classes of six powers each: the build chooses among the powers a class knows, and for now each knows
+  only the six it wears; three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The
   machines' own blows and shots still look much as before (a ball, a burst): they deserve the same care.
@@ -406,6 +429,13 @@ The owner found the first effects — dots of light — not impressive, and poin
 - The fair's regulars (the stand-in robots) walk through the territories as if nothing was there.
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
 - The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
+- **The edge of a territory is two edges.** A machine hunts a hero up to `TUNING.monster.edge` (7 m) out of the
+  box, but the hero's own fight is on inside the box only (`Fight.before`): for a few steps on the way in, and on
+  the way out, one is shot at and cannot answer. And a camp may lie on the very edge (`ground.spots` takes every
+  cell the box touches: over 400 seeds, 874 camps of 5,520 have their middle just outside it; the camp nearest the
+  way in is less than 9 m inside in two visits of three). To be settled one way: the fight on wherever machines
+  hunt (the same margin in `Fight.before` and in what `setClass` and `setBuild` call "in a territory"), or camps
+  kept well inside.
 
 ## Next: what the owner's first look asked for, and where each stands
 
@@ -435,9 +465,17 @@ that seems best (none of it needs the server; the owner may well prefer M5 first
 5. ~~The first Guardian~~ — **done**: The Warden (`warden`: `boss`, `volley`, `phases`, `enrage` in
    `tables/monsters.js`; `boss: { family, level, core }` in the territory; the core kept in the character).
    Wanted next: a fight that scales with the number of heroes; an arena.
-6. **The build screen**: more powers than slots (eight a class), chosen in the town. A first step is done: each
-   class has a sixth power, its greatest, on `F` (Firestorm, Tempest, Colossus — the kinds `storm` and `surge`,
-   the option `rain`).
+6. **The build screen** — the mechanism is **done**: `CLASSES[cls].powers` (what a class knows), `basic` and
+   `great` (what goes on the first button, on `F`, and nowhere else), `Instance.setBuild` (six of them, none
+   twice, refused in a territory — why `'build'` or `'territory'`), a build a class in the character (`builds`),
+   the panel (`ui/Bag.js`: `_powers`). And each class has a sixth power, its greatest (Firestorm, Tempest,
+   Colossus — the kinds `storm` and `surge`, the option `rain`). **Wanted: more powers than slots** — eight a
+   class, one at a time (the rules and their checks, the effect judged on slowed pictures, the painting, the
+   handoff). Proposed, in this order: Pyromancer — *Flame Wall* (a line of burning ground across the way), then
+   *Cinder Volley* (a fan of embers); Stormcaller — *Lightning Rod* (a storm that stays where one points), then
+   *Static Field* (a nova that shocks); Guardian — *Whirlwind* (the kind `storm` with a short reach and a look of
+   its own), then *Leap*. A second basic power and a second great one a class would make the first button and
+   `F` a choice too (today each class has one of each: their tiles do not move).
 7. Tests: each new kind and modifier in `rpg-sim-test`; a boss fight scripted there from a seed; the class panel
    and the boss in `rpg-test`.
 

@@ -80,12 +80,15 @@ export class Instance {
 
   // ------------------------------------------------------------------------------------------------ heroes
   /**
-   * A hero comes in. `slots`: the six powers worn (the class's own unless said). `gear`: { slot: component } — what
-   * it wears —, `bag`: the components it carries: both are looked at, and what the tables do not know is left out.
+   * A hero comes in. `builds`: { class: the six powers it wears as that class } — its own choice among the powers
+   * of the class (see `_build`); the class's usual six unless said. `gear`: { slot: component } — what it wears —,
+   * `bag`: the components it carries. All of it is looked at, and what the tables do not know is left out.
    */
-  join(id, { cls = 'pyro', level = 1, xp = 0, slots = null, gear = null, bag = null, cores = null, x = 0, y = 0, z = 0 } = {}) {
+  join(id, { cls = 'pyro', level = 1, xp = 0, builds = null, gear = null, bag = null, cores = null, x = 0, y = 0, z = 0 } = {}) {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
-    const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: (slots || c.slots).slice(0, 6), ready: [0, 0, 0, 0, 0, 0],
+    const mine = {}; // (the builds that are kept: one a class, each a build that class may wear)
+    for (const k of Object.keys(this.classes)) { const b = this._build(k, builds?.[k]); if (b) mine[k] = b; }
+    const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: mine[cls] || c.slots.slice(0, 6), builds: mine, cool: {}, ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
       gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
@@ -114,7 +117,42 @@ export class Instance {
   /** What is kept of a hero from one visit to the next. */
   character(id) {
     const h = this.heroes.get(id);
-    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores })) : null;
+    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores, builds: h.builds })) : null;
+  }
+  /**
+   * Whether six powers are a build a hero of that class may wear: six of the class's own (its `powers`), all
+   * different — on the first button one that is `basic` (it costs nothing: there is always something to do), on F
+   * one that is `great`, and neither sort anywhere else. → the build (a copy), or null
+   */
+  _build(cls, slots) {
+    const c = this.classes[cls], known = c ? c.powers || c.slots : null;
+    if (!known || !Array.isArray(slots) || slots.length !== 6 || new Set(slots).size !== 6) return null;
+    for (let i = 0; i < 6; i++) {
+      const p = known.includes(slots[i]) ? this.powers[slots[i]] : null;
+      if (!p || !!p.basic !== (i === 0) || !!p.great !== (i === 5)) return null;
+    }
+    return slots.slice();
+  }
+  /** The hero wears these six from now on: each power keeps what it still has to wait, worn or not. */
+  _wear(h, slots) {
+    for (let i = 0; i < 6; i++) if (h.slots[i]) h.cool[h.slots[i]] = h.ready[i];
+    h.slots = slots;
+    for (let i = 0; i < 6; i++) h.ready[i] = h.cool[slots[i]] || 0;
+  }
+  /**
+   * A hero chooses the six powers it wears, among those of its class (`_build` says which builds may be): in the
+   * town only — never in a territory. Kept, a build a class. → { ok }
+   */
+  setBuild(id, slots) {
+    const h = this.heroes.get(id);
+    if (!h || h.dead) return { ok: false, why: h ? 'down' : 'nobody' };
+    if (this.land && !this._out(h.x, h.z, 0)) return { ok: false, why: 'territory' };
+    const build = this._build(h.cls, slots);
+    if (!build) return { ok: false, why: 'build' };
+    this._wear(h, build);
+    h.builds[h.cls] = build.slice();
+    this.events.push({ e: 'build', who: id });
+    return { ok: true };
   }
   /** A hero changes class: in the town only — never in a territory. Its level and what it wears stay. → { ok } */
   setClass(id, cls) {
@@ -122,8 +160,7 @@ export class Instance {
     if (!h || h.dead || !this.classes[cls]) return { ok: false, why: h && !h.dead ? 'none' : 'down' };
     if (this.land && !this._out(h.x, h.z, 0)) return { ok: false, why: 'territory' };
     h.cls = cls;
-    h.slots = this.classes[cls].slots.slice(0, 6);
-    h.ready.fill(0);
+    this._wear(h, h.builds[cls] ? h.builds[cls].slice() : this.classes[cls].slots.slice(0, 6));
     // (what the other class had going is over: the page is told, which shows it)
     if (this.now < h.surgeUntil || this.storms.some((k) => k.by === id)) { this.storms = this.storms.filter((k) => k.by !== id); this.events.push({ e: 'still', who: id }); }
     h.surgeUntil = 0;
