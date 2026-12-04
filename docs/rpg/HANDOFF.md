@@ -1,7 +1,53 @@
 # Atomic Oasis RPG — handoff
 
 Where the work stands, for whoever continues it (a person, or another assistant). Read `ARCHITECTURE.md` first: it is
-the plan. This file is brought up to date at every delivery.
+the plan. This file is brought up to date at every delivery. The rules of the whole project (the owner, what is
+never to be done, how things go online) are in `CLAUDE.md`, at the root.
+
+## Start here
+
+**Everything described in this file is in the repository and online** (nothing is left on somebody's machine). The
+last delivery: the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
+icons. Both owner's switches are **off**: only an administrator sees the RPG, at `/rpg`.
+
+1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
+   always gets the RPG). In the town press `I` to choose a class, then walk west to the marker: the fight begins
+   inside the territory. Left and right buttons of the mouse, `1 2 3`, `Shift`; `F9` is the owner's bench.
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (140 checks). The game
+   with the RPG in a real browser, a quarter of an hour without a graphics card: `node tools/rpg-test.mjs` (56
+   checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
+
+   ```bash
+   git clone -q . /tmp/fresh && ln -s "$PWD/node_modules" /tmp/fresh/node_modules
+   (cd /tmp/fresh && node tools/rpg-sim-test.mjs && node tools/rpg-test.mjs && node tools/smoke.mjs)
+   ```
+
+   A change outside `src/rpg` also wants the fair's own tests (`npm test`, `npm run test:cf`, `node tools/duo.mjs`,
+   `node tools/walk-test.mjs`, `npm run test:update`, `node tools/join-test.mjs`, `node tools/peek-test.mjs`): all
+   passed when the RPG became a layer of the fair, and nothing outside `src/rpg`, `tools/` and `docs/` has changed
+   since.
+3. **Look at it** — `node tools/rpg-look.mjs` writes pictures of every power, slowed down, and of every icon
+   (`--only=meteor,hammer,icons` for a few): the only way to judge an effect of a third of a second. `node
+   tools/rpg-balance.mjs` prints how hard the game is for a scripted player.
+4. **What to do next** is the owner's choice between three things, in the order that seems best:
+   - **Play it and tune it.** Nobody has played by hand yet. The figures say the Guardian is too safe (see *How
+     hard it is*); the tuning needs no code (`F9`, then the tables in `src/rpg/tables/`).
+   - **A glow after the picture is drawn (bloom).** Asked of the owner, not answered yet: the demo they showed owes
+     much of its look to one; this engine has none, and adding a post-processing chain changes the shared
+     renderer — the main game's — so it is theirs to decide. If yes: behind a quality tier, measured with `npm run
+     bench`, and the fair's own tests again.
+   - **M5, the server's word** (see the end of this file): until then each page fights its own machines and the
+     switches must stay off for visitors. Its first step is a decision — the fair's rooms carry the fight (simple),
+     or a territory is a room of its own (instances) — to put to the owner in plain words.
+5. **Traps met on the way** (each cost a failed run):
+   - `.gitignore` ignores folders called `data/`: the RPG's tables are in `src/rpg/tables/` for that reason.
+   - A browser check must not lean on the clock: energy comes back in a second, a machine that falls can raise a
+     level and refill everything, a dash can carry the robot out of the territory (where nothing fights), the
+     machines throw things too. Compare what the rules say happened, not what is left a moment later.
+   - In a development page or a test build the running game is `window.__mmf` (`__mmf.rpg.fight`, `.link.inst` is
+     the rules' instance): that is how the tests and `rpg-look` put machines where they want them.
+   - Colours of effects are light before the tone curve; an effect seen from behind the robot must face the
+     camera (see *What the powers look like*).
 
 ## State
 
@@ -30,6 +76,7 @@ What is in the code:
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
+| `tools/rpg-look.mjs` | pictures of every power, slowed down, and of every icon (`tools/preview/rpg-look/`): how the effects are judged |
 | `tools/rpg-test.mjs` | the game with the layer in a real browser, and the proof that a visitor who did not ask for it gets nothing of it: see below |
 
 As it stands: `/rpg` is the fair — its attractions, settings, chat, visitors — with the RPG over it. In the town
@@ -303,9 +350,9 @@ The owner found the first effects — dots of light — not impressive, and poin
   is a ribbon that faces the eye (as the trail of a blade), not a crescent lying flat.
 - The pools are fixed (96 ribbons, 72 shells): when one is full, `ribbon()` / `shell()` give `null` — every caller
   lives with that. Two draw calls more than before, whatever happens.
-- To look at one: `?shot=1` hides the HUD; in a development page, slowing `performance.now` slows the whole game
-  (the engine's clock), which is how these were judged, frame by frame — **on a machine without a graphics card,
-  never yet on a real one**.
+- To look at one: `node tools/rpg-look.mjs --only=<power>` (it slows `performance.now`, the engine's clock, so the
+  whole game goes slowly, and takes pictures; `?shot=1` hides the HUD). That is how these were judged, frame by
+  frame — **on a machine without a graphics card, never yet on a real one**.
 
 ## Known limits of this first cut (none is hidden work: each is a later step)
 
