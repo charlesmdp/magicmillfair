@@ -665,7 +665,8 @@ try {
         // here as if they had stood on the second land), one is at that land's way in, not in the sea under it
         await v.page.evaluate(() => { const z = window.__mmf.rpg.fight.lands.tables.frost.zone; sessionStorage.setItem('mmf.resume', JSON.stringify({ x: z.at[0] - 40, y: 12, z: z.at[1] + 25, yaw: 0 })); });
         await v.page.reload();
-        const back = await enter(v).then(() => v.page.waitForFunction(() => window.__mmf && window.__mmf.rpg, null, { timeout: 60000 })).then(() => true, () => false);
+        // (no card this time: a page that comes back so walks straight into the world)
+        const back = await v.page.waitForFunction(() => window.__mmf && window.__mmf.ready && window.__mmf.input.enabled && window.__mmf.rpg, null, { timeout: 280000 }).then(() => true, () => false);
         const after = back ? await loot() : null;
         check('the page loaded again, the hero is as it was left: its class, the powers it chose, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
         const resumed = await until(async () => { const s = await where(); return s.onLand && s.on === 'frost' && s.grounded ? s : null; }, 40000);
