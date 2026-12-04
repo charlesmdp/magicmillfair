@@ -43,6 +43,7 @@ import { stubOutside } from './lib/outside.mjs';
 import { freePort, request, sleep } from './lib/net.mjs';
 import { TUNING } from '../src/rpg/tables/tuning.js';
 import { POWERS } from '../src/rpg/tables/powers.js';
+import { MODELS } from '../src/rpg/tables/models.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -419,6 +420,16 @@ try {
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
         check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t5.hero, again);
+        // (the checks of the fight, below, were written for the three first families — a camp that wakes comes at the
+        // robot, is aimed at, falls, gives its experience: on this visit the camps hold those, whatever the seed drew.
+        // The ten others have a check of their own, a little further down.)
+        const classic = () => v.page.evaluate(() => {
+          const inst = window.__mmf.rpg.fight.link.inst;
+          inst.land = { ...inst.land, packs: [[2, [['spider', 3, 5], ['drone', 2, 3]]], [1, [['golem', 1, 2], ['spider', 3, 4]]], [1, [['spider', 4, 6]]]] };
+          for (const m of inst.monsters) { m.dead = true; m.hp = 0; }
+          for (const c of inst.camps) if (!c.boss && c.state === 1) { c.state = 0; c.alive = 0; }
+        });
+        await classic();
         // (its vault, behind its Guardian's ground: sealed for as long as the Guardian stands — then it gives what the
         // land has to give, and the hero keeps it)
         const toVault = () => v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.lands.cur.zone.chests.find((q) => q.kind === 'vault'); f.link.hero.integrityMax = f.link.hero.integrity = 1e6; a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
@@ -438,6 +449,54 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '4-vault.png') });
         check(`…its Guardian's vault is sealed while the Guardian stands ("${shut?.said}"); once it has fallen the vault gives the Spring Legs — said across the picture, shown in the panel, kept`,
           !!shut && shut.abilities === '' && !!given && /Spring Legs/.test(gift.banner) && /Spring Legs/.test(gift.panel) && gift.kept?.join() === 'spring' && given.finds.includes('1'), { shut: shut?.said, gift, given });
+        // ---- the ten machines that fight each their own way (tables/monsters.js): put round the robot by hand, on open
+        // ground away from every camp — each is drawn with its own model, and what it is about to do is told before it
+        // does it: a lane on the ground, rings where shells will come down, a leap seen in the air, a mending, plating
+        // that turns a blow aside. (How each fights is the rules test's: here, that the page shows it.)
+        const TEN = ['sentry', 'bombard', 'fabricator', 'roller', 'ripper', 'crawler', 'stinger', 'pouncer', 'mender', 'thumper'];
+        const ten = await v.page.evaluate(async (TEN) => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, z = f.lands.cur.zone, g = z.ground, b = f.land.box, fx = f.fx;
+          h.integrityMax = h.integrity = 1e6;
+          await Promise.all(TEN.map((fam) => f.monsters.want(inst.families[fam].shape)));
+          // (open ground: one walks there and all round it, on the floor of the land, no camp near enough to wake)
+          const open = (x, q) => { const c = g.cellAt(x, q); return c >= 0 && g.walkable(c) && z.reach[c] === 1 && z.lift[c * 4] === 0; };
+          let spot = null;
+          for (let x = b[2] - 40; x > b[0] + 40 && !spot; x -= 6) for (let q = b[1] + 40; q < b[3] - 40 && !spot; q += 6) {
+            if (inst.camps.some((c) => Math.hypot(c.x - x, c.z - q) < 52)) continue;
+            let ok = open(x, q);
+            for (let k = 0; k < 12 && ok; k++) ok = open(x + Math.cos(k * 0.5236) * 12, q + Math.sin(k * 0.5236) * 12) && open(x + Math.cos(k * 0.5236) * 6, q + Math.sin(k * 0.5236) * 6);
+            if (ok) spot = [x, q];
+          }
+          if (!spot) return { spot };
+          a.player.teleport(spot[0], spot[1], 0); a.rig.snap(a.player.pos, Math.PI / 2);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const round = ['sentry', 'fabricator', 'roller', 'ripper', 'thumper', 'crawler', 'mender', 'pouncer', 'stinger', 'bombard']; // (the Mender next to the Crawler it is to mend)
+          const made = TEN.map((fam) => { const far = fam === 'bombard' ? 20 : 12, ang = Math.PI + (round.indexOf(fam) - 4.5) * 0.5; return inst.spawn(fam, spot[0] + Math.cos(ang) * far, spot[1] + Math.sin(ang) * far, { level: 1, spread: 2, mods: [] }); });
+          for (const m of made) m.hp = m.hpMax = m.def.attack.kind === 'blast' ? m.hpMax : 1e6; // (they last the time of the look — but for the one that is to burst)
+          const crawler = made[TEN.indexOf('crawler')], out = { spot, lane: false, rings: 0, air: 0, mended: false, turned: false, plated: false, burst: false, brood: 0, posed: Object.fromEntries(TEN.map((k) => [k, 0])), shapes: Object.keys(f.monsters.rigs).length };
+          const t0 = inst.t;
+          await new Promise((done) => {
+            const tick = () => {
+              if (inst.t - t0 > 1.5 && !crawler.dead && crawler.state === 1 && inst.t - (out.struck || 0) > 1.2) { out.struck = inst.t; crawler.hp = Math.round(crawler.hpMax * 0.5); inst._hurt(crawler, 50, 1); } // (a blow on its plating — and something for the Mender to mend)
+              out.lane ||= fx.marks.some((k) => k.kind === 3);
+              out.rings = Math.max(out.rings, fx.marks.filter((k) => k.kind === 0).length);
+              for (const view of f.link.monsters.values()) if (view.leaps && !view.dead) out.air = Math.max(out.air, view.ry - z.heightAt(view.rx, view.rz));
+              for (const el of document.querySelectorAll('.rpg-numbers b')) { if (el.style.display === 'none') continue; if (el.className === 'mend') out.mended = true; if (el.className === 'turned') out.turned = true; if (el.textContent === 'plated in front') out.plated = true; }
+              for (const fam of TEN) out.posed[fam] = Math.max(out.posed[fam], f.monsters.rigs[inst.families[fam].shape]?.mesh.count || 0);
+              out.burst ||= made[TEN.indexOf('roller')].dead;
+              out.brood = Math.max(out.brood, inst.monsters.filter((m) => !m.dead && m.maker).length);
+              if (inst.t - t0 > 13) done(); else requestAnimationFrame(tick);
+            };
+            tick();
+          });
+          return out;
+        }, TEN);
+        await v.page.screenshot({ path: path.join(OUT, '4-ten.png') });
+        // (put away again: what follows was written for the three first families)
+        await v.page.evaluate(() => { const inst = window.__mmf.rpg.fight.link.inst; for (const m of inst.monsters) { m.dead = true; m.hp = 0; } inst.shots.length = 0; inst.bursts.length = 0; });
+        await frames(8);
+        check(`ten more machines, each drawn with its own model (${Object.entries(ten.posed || {}).filter(([, n]) => n > 0).length} of ten seen), and what each is about to do is told: a lane on the ground before a charge or a ray, rings where shells will come down (${ten.rings}), a leap seen in the air (${(ten.air || 0).toFixed(1)} m up), a mending, plating that turns a blow aside`,
+          !!ten.spot && TEN.every((fam) => ten.posed[fam] >= 1) && ten.lane && ten.rings >= 3 && ten.air > 1.5 && ten.mended && ten.turned && ten.plated && ten.burst && ten.brood >= 2, ten);
         // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
         // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
         const stood = async (out) => {
@@ -463,12 +522,12 @@ try {
           await f.monsters.loading;
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const alive = [...f.link.monsters.values()].filter((m) => !m.dead), shapes = [...new Set(alive.map((m) => m.shape))];
-          return { models: Object.keys(f.monsters.rigs).sort().join(), shapes, posed: shapes.map((s) => f.monsters.rigs[s]?.mesh.count || 0), solids: shapes.map((s) => Object.values(f.monsters.kinds[s]).reduce((n, p) => n + p.mesh.count, 0)),
+          return { models: Object.keys(f.monsters.rigs).sort().join(), shapes, posed: shapes.map((s) => f.monsters.rigs[s]?.mesh.count || 0), solids: shapes.map((s) => Object.values(f.monsters.kinds[s] || {}).reduce((n, p) => n + p.mesh.count, 0)),
             rows: alive.slice(0, 4).map((m) => m.row), frames: shapes.map((s) => f.monsters.rigs[s]?.rig.frames || 0) };
         });
         const glbs = [...new Set(v.fetched.filter((u) => /\/assets\/rpg\/machines\/[a-z]+\.glb$/.test(u)))];
         // (every land has been visited by now: the models of the later lands' families have come too — a file a family)
-        check(`the machines wear their models (${bodies.models}), fetched with the RPG: one mesh a family, each machine a pose of it, none left in solids`, ['drone', 'golem', 'spider'].every((m) => bodies.models.split(',').includes(m)) && glbs.length === bodies.models.split(',').length && bodies.shapes.length >= 1 && bodies.posed.every((n) => n >= 1) && bodies.solids.every((n) => n === 0) && bodies.frames.every((n) => n > 30), { bodies, glbs });
+        check(`the machines wear their models (${bodies.models}), fetched with the RPG: one mesh a family, each machine a pose of it, none left in solids`, Object.keys(MODELS).every((m) => bodies.models.split(',').includes(m)) && glbs.length === bodies.models.split(',').length && bodies.shapes.length >= 1 && bodies.posed.every((n) => n >= 1) && bodies.solids.every((n) => n === 0) && bodies.frames.every((n) => n > 30), { bodies, glbs });
         const refused = await v.page.evaluate(() => { const f = window.__mmf.rpg.fight, was = f.link.hero.cls, r = f.link.setClass(was === 'pyro' ? 'guard' : 'pyro'); return { ok: r.ok, why: r.why, same: f.link.hero.cls === was }; });
         check('out in a territory the class is not changed', refused.ok === false && refused.why === 'territory' && refused.same, refused);
         await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });
@@ -745,6 +804,7 @@ try {
         await goHome();
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
+        await classic(); // (a new visit: its camps hold the three first families again, as the checks below expect)
         // (to a camp of it — the camera with the robot: a machine the camera is far from is not drawn)
         await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps[0]; a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
         await frames(5);

@@ -218,14 +218,14 @@ class Rigged {
 
 /**
  * Which pose of its model a machine is in (`v.row`, `v.rowB`, `v.mix`): standing, moving — its steps follow the
- * ground it covers —, winding up its blow so that it lands when the rules say it does, falling. When what it does
+ * ground it covers —, winding up its blow so that it lands when the rules say it does, carried, falling. When what it does
  * changes, it goes from the pose it was in to the new one in a moment, not at once.
  */
 function animate(v, rig, dt, time) {
   const C = rig.clips;
-  const want = v.dead ? C.fall : v.state === STATE.windup || v.struck > 0 ? C.strike : v.stride > 0.45 ? C.move : C.idle;
+  const want = v.dead ? C.fall : v.state === STATE.rush && C.rush ? C.rush : v.state === STATE.windup || v.struck > 0 ? C.strike : v.stride > 0.45 ? C.move : C.idle;
   if (want !== v.clip) { v.rowFrom = v.row; v.blend = v.clip ? 1 : 0; v.clip = want; v.clipT = 0; }
-  if (v.dead) v.clipT = Math.min(want.secs, v.clipT + dt); // (once, and it stays down)
+  if (v.dead || want === C.rush) v.clipT = Math.min(want.secs, v.clipT + dt); // (once, and it stays down — or holds the end of its leap)
   else if (want === C.strike) {
     // (wound up to the moment the blow lands, then the rest of it)
     if (v.state === STATE.windup) { v.clipT = Math.min(1, v.wind / v.windT) * rig.strikeAt * want.secs; v.struck = 0.5; }
@@ -357,8 +357,8 @@ export class Monsters {
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       const moved = Math.hypot(x - v.rx, z - v.rz);
       v.rx = x; v.rz = z;
-      const ground = col.groundAt(x, z, y - v.fly + 1.3);
-      v.ry = Number.isFinite(ground) && Math.abs(ground - (y - v.fly)) < 2.5 ? ground + v.fly : y;
+      const ground = col.groundAt(x, z, y - v.fly + 1.3), air = v.leaps && v.state === STATE.rush; // (in the air: the rules say how high)
+      v.ry = !air && Number.isFinite(ground) && Math.abs(ground - (y - v.fly)) < 2.5 ? ground + v.fly : y;
       v.ryaw = v.pyaw + dy * alpha;
       // what it is doing, eased for the eye
       v.flash = Math.max(0, v.flash - dt * 7);
@@ -379,8 +379,16 @@ export class Monsters {
       const k = v.draw * (0.92 + v.vary[0] * 0.16) * (v.dead ? 1 + v.gone * 0.25 : 1);
       _e.set(0, v.ryaw, 0);
       if (rigged) {
-        // (what flies bobs where it hangs)
-        _b.compose(_p.set(x, v.ry + (v.fly && !v.dead ? Math.sin(time * 2.1 + v.vary[0] * 6.28) * 0.12 : 0), z), _q.setFromEuler(_e), _s.set(k, k, k));
+        // (what flies bobs where it hangs; a ball, a blade on its edge: its middle is that high over the ground)
+        const spec = MODELS[v.shape];
+        _b.compose(_p.set(x, v.ry + (spec.rise || 0) * k + (v.fly && !v.dead ? Math.sin(time * 2.1 + v.vary[0] * 6.28) * 0.12 : 0), z), _q.setFromEuler(_e), _s.set(k, k, k));
+        if (spec.spin) {
+          // (one piece: it rolls as far as it goes — or turns round itself, faster as it winds up, faster still when it goes)
+          if (!v.dead) v.turns += spec.spin === 'roll' ? moved / Math.max(0.1, (spec.rise || 0.5) * k) : dt * spec.rate * (v.state === STATE.rush ? 3.2 : v.state === STATE.windup ? 2 : 1);
+          if (spec.lay !== undefined) _b.multiply(_l.makeRotationX(spec.lay)); // (a blade laid flat, leaning the way it goes)
+          _b.multiply(spec.spin === 'y' ? _l.makeRotationY(v.turns) : _l.makeRotationX(v.turns));
+          if (spec.lay !== undefined) _b.multiply(_l.makeRotationX(Math.PI / 2));
+        }
         animate(v, rigged.rig, dt, time);
         rigged.add(_b, v);
       } else {
@@ -389,7 +397,7 @@ export class Monsters {
       }
       if (blobs < MAX * 2 && !v.dead) {
         const w = v.radius * (v.fly ? 2.0 : 3.1);
-        _m.makeScale(w, 1, w).setPosition(x, v.ry - v.fly + 0.06, z);
+        _m.makeScale(w, 1, w).setPosition(x, (air && Number.isFinite(ground) ? ground : v.ry - v.fly) + 0.06, z);
         _m.toArray(this.blobs.instanceMatrix.array, blobs * 16);
         this.blobA[blobs++] = (v.fly ? 0.28 : 0.42) * (1 - v.gone);
       }
@@ -424,7 +432,7 @@ export function viewOf(brief, def, land = null) {
   return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, mods: (brief.mods || []).map((id) => MODIFIERS[id]?.name || id), boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
     x: brief.x, y: brief.y, z: brief.z, yaw: brief.yaw, px: brief.x, py: brief.y, pz: brief.z, pyaw: brief.yaw, rx: brief.x, ry: brief.y, rz: brief.z, ryaw: brief.yaw,
     hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, dead: false,
-    tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0,
+    tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0, turns: a * 6, leaps: def.attack?.kind === 'leap',
     // (for a family drawn with a model — see animate(): the model keeps its own colours, a little of its own shade on
     // each machine; a rare one is blue with it, an elite gold, a legendary red, a Guardian violet)
     livery: def.boss ? def.livery || [0.85, 0.6, 1.15] : rank >= 3 ? [1.35, 0.42, 0.36] : rank === 2 ? [1.3, 1.02, 0.42] : rank === 1 ? [0.55, 0.78, 1.3] : [(0.9 + a * 0.2) * (land?.[0] ?? 1), (0.9 + b * 0.2) * (land?.[1] ?? 1), (0.9 + c * 0.2) * (land?.[2] ?? 1)],

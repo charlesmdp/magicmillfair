@@ -14,7 +14,8 @@ components made plain, the machines drawn with models — and no machine in the 
 own, each reached through its rift — five of them: the Ash Flats, the Shattered Peaks, the Frost Hollow, the
 Overgrowth, the Silent City —, and, the last step made, the beginning of an adventure: rifts that open with the
 cores of the Guardians rather than by level, ground one climbs, chests, a vault, and an ability to win in one land
-that opens the heights of another (see *The adventure*). Both owner's switches are **off**: only
+that opens the heights of another (see *The adventure*) — and ten more families of machines, each with a way to
+fight of its own (see *Ten machines that fight each their own way*). Both owner's switches are **off**: only
 an administrator sees the RPG, at `/rpg`.
 
 **The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
@@ -36,8 +37,8 @@ third look asked for*, just below it: it comes before everything else in this fi
    ledges only the Spring Legs take. To judge without playing it all: `F9`, *Fit my hero for this land* and *Open
    every rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons
    of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (205 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (96
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (215 checks). The game
+   with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (97
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -425,7 +426,7 @@ powers a class wears as delivered: this player knows no seventh.)
   events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'bolt'`, `'still'`, `'zone'`, `'wind'`, `'hurt'`,
   `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`, `'arc'`, `'stun'`,
   `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'build'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
-  `'phoenix'`, `'roll'` (where a ball that rolls is, at every step) — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
+  `'phoenix'`, `'roll'` (where a ball that rolls is, at every step), `'lob'`, `'ray'`, `'mend'`, `'rush'`, `'leap'`, `'crash'`, `'chest'`, `'vault'`, `'sealed'` — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
   changes a number of the game: it calls `link.cast(slot, aim)` and `link.dash()`, and draws what `link.update()`
   returns. The only thing the page owns is where its robot is (`move`) — as the architecture says.
 - **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
@@ -449,8 +450,9 @@ powers a class wears as delivered: this player knows no seventh.)
   is an entry in `CLASSES` (its six powers — the last on `F`, its greatest —, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js` and a body: a model (a line in `tables/models.js` — see *The machines' bodies*) or, without
   one, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
-  is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
-  and an `enrage`). A new modifier is an entry in `tables/modifiers.js` and, if its numbers are of a new sort,
+  is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`, and the seven of *Ten machines that fight
+  each their own way*: `blast`, `mortar`, `charge`, `leap`, `beam`, `mend`, `spawn`; a Guardian also has a
+  `volley`, `phases` and an `enrage`). A new modifier is an entry in `tables/modifiers.js` and, if its numbers are of a new sort,
   the place in `Instance` that reads them.
 - **A camp is one pack**: when one of its machines wakes, all come. A machine is always put inside its
   territory; one that cannot find its way back home is simply put back there after a while (`TUNING.monster.back`).
@@ -636,6 +638,69 @@ through the rift that stands on the land. The five are made:
   whether the rifts open one after the other (a land's core opening the next) or all at once as now: the owner's
   to say.
 
+## Ten machines that fight each their own way (read this before adding one)
+
+The owner's third look: *"Can you not put in ten new types of monster? I feel I see the same three on a loop, and
+there is nothing to do but kill the next wave."* Five families existed, and three ways to fight (a bite, a shot, a
+slam). There are fifteen families now, and ten ways — what a new family asks of whoever meets it is what makes
+it new, not its plating:
+
+| Family | Its body (all CC0, by Quaternius) | How it fights (`attack.kind`) | What it asks of the player | Lands |
+|---|---|---|---|---|
+| **Sentry** | a gun turret (*Cyberpunk Game Kit*) | `shot`, `fixed`: it stands, and shoots fast from its gun's height | break its line of sight, or bring it down | Ash Flats, Silent City |
+| **Bombard** | a cannon turret (same kit) | `mortar`, `fixed`: three shells high over anything, rings where they come down | keep moving; go and find it | Shattered Peaks, Silent City |
+| **Fabricator** | a teleporter pad (same kit) | `spawn`, `fixed`: it makes Skitters — smaller, plain —, four at the most | kill it first: its brood falls with it | Overgrowth, Silent City |
+| **Roller** | a spiked ball (*Platformer Game Kit*) | `blast`: it rolls in, a ring, it bursts — and is no more | shoot it first, or be elsewhere | Ash Flats, Shattered Peaks |
+| **Ripper** | a saw blade (same kit) | `charge`: a lane on the ground, then it runs it, striking once whoever is in it | step out of the lane; strike it while it is dazed (a rock, a wall stops it short) | Shattered Peaks, Frost Hollow, Silent City |
+| **Crawler** | a tank (*Animated Tanks Pack*) | `beam` + `guard` + `turn`: plated in front, slow to turn; a line, then a ray down it | get round it, or strike while it fires; leave the line | Frost Hollow, Silent City |
+| **Stinger** | a wasp (*Easy Enemy Pack*) | `bite`, flying, in swarms | nowhere is out of their reach: a shelf is no shelter | Ash Flats, Frost Hollow, Overgrowth |
+| **Pouncer** | a spider on eight legs (same pack) | `leap`: a ring where it comes down — on a shelf as well as anywhere | watch the ring; no ledge keeps it off | Shattered Peaks, Overgrowth |
+| **Mender** | a cage with a green cross (*Cyberpunk Game Kit*) | `mend`: it fights nobody, keeps away, gives the worst hurt machine near it 30 % of its health back | kill it first | Frost Hollow, Overgrowth, Silent City |
+| **Thumper** | a spiked block (*Platformer Game Kit*) | `leap` with `hop`: it only gets about by short heavy hops, each landing with a blow | keep out of its rings; it cannot follow up a tall ledge | Ash Flats, Overgrowth |
+
+- **The rules** (`core/instance.js`; the table's head, `tables/monsters.js`, says every field). A machine's `state`
+  has one more value, `rush`: it is *carried* — a charge along the line it chose, a leap through the air — and
+  nothing else happens to it until that is over (`_launch`, `_rush`). What is told before a blow is always in the
+  `wind` event: a ring (`r`, `x y z`: a slam, a burst, where a leap comes down), a lane (`line`, `w`, `y`, `y1`: a
+  charge, a ray) — `lob` tells each shell of a mortar (it comes down through `bursts`, as a machine that bursts
+  when it falls does). `fixed`: nothing moves it (`_go`, `_push`, and the pass that keeps two machines apart).
+  `turn`: it faces where it wants to only so fast (`veer`). `guard`: in `_hurt` — what comes from in front is
+  worth `takes`, except while it winds up or recovers, while it is shocked, and what burns it already (the event
+  says `g: 1`). What a Fabricator makes has `maker` set: it falls with its maker and leaves nothing — neither does
+  a Roller that burst by itself (`spent`): **nothing can be farmed off a machine that makes machines**.
+- **Who cannot get at its target gives up, whole again** — the old rule (a walker stopped by a ledge), kept for the
+  new ones: a leaper with nowhere to come down where its target is (the Thumper under a tall ledge: `climb`), a
+  charge stopped short of where its target stood twice running (`short`: a Ripper under a shelf). The Stinger
+  flies up, the Pouncer leaps up (6 m: every ledge of the lands), what shoots shoots up: a shelf is a place to
+  fight from, never a place to shoot from for free.
+- **Drawn** (`play/Rigs.js`, `play/Monsters.js`, `tables/models.js`). Seven of the ten are *one piece* — no
+  skeleton: `loadRig` reads such a model as hanging on a single joint that does not move, so the same shader and
+  the same instanced mesh draw it; what moves it is where the machine is put: `spin` (`roll`: the ball rolls as far
+  as it goes; `y`: the blade and the cage turn round themselves, faster in a wind-up, faster still when carried),
+  `rise` (how high its middle is over the ground), `lay` (a blade that stands on its edge in the file is laid
+  flat, leaning the way it goes). The three others have their own animations (`clips`; `rush` is the one a machine
+  is carried in — the spider's jump). `paint` gives a material of a model, by its name, another colour — or makes
+  it an `eye`: it glows with the corruption's light (the turrets' sockets, the ball's rings, the spider's eyes, the
+  wasp's sting). A leaper in the air is drawn where the rules say (`leaps`), its shadow left on the ground.
+- **Told** (`play/Fx.js`, `Fight._heard`): `lane()` — a sheet on the ground from one end to the other, following
+  the slope between them, a front running down it as the moment comes (the fourth kind of mark: `iKind.x = 3`);
+  `lob()` — a shell on a high arc; `ray()` — a straight bolt; a mending is a green ray and a green number; a blow
+  the plating turned aside is small and grey, rings, and says *plated in front* now and then; a charge that met
+  something says *dazed*.
+- **Where they are**: `packs` in `tables/territories.js` — every land has four to six of the ten and none has them
+  all, and the old packs weigh a little less: a land's camps are no longer three families on a loop.
+- **Tested**: ten checks of `rpg-sim-test` (each on the open ice of the Frost Hollow alone with a hero — and, at
+  the foot of a table rock of the Ash Flats with the hero on top of it, who gets up there and who gives up), one of
+  `rpg-test` (all ten put round the robot: each drawn with its model, a lane, rings, a leap in the air, a mending,
+  plating). The checks of the fight written before them want the first three families: `classic()` in `rpg-test`
+  gives that visit's camps those, whatever the seed drew.
+- **To look at them**: `node tools/rpg-look.mjs --only=machines --fams=ripper,pouncer` (any of the families).
+- **Not done**: `tools/rpg-balance.mjs` plays a simple player that knows a slam's ring only — it does not step out
+  of a lane or a shell's ring, so its figures for a land that has these are too dark, and the numbers of the ten
+  (their health, what they deal, how many a camp holds) are a first guess that nobody has played by hand. A Guardian
+  uses none of the new ways yet (a charge, a leap, a mortar would suit them). The Sentry's and the Bombard's bases
+  turn with their guns. No machine of the ten has a sound of its own.
+
 ## The machines' bodies (read this before touching them)
 
 The owner found the first machines — balls, boxes and tubes put together by a recipe — not pretty, and asked for
@@ -652,15 +717,19 @@ The files are in `public/assets/rpg/machines/`, as their author made them, and c
   names the licence of each (all CC0-1.0 when this was written — look again before taking another: his newer
   packs are under a licence that does not allow handing the files on). A sandbox reads it through git:
   `git clone --depth 1 --filter=blob:none --no-checkout https://github.com/trebeljahr/quaternius-showcase`, then
-  `git sparse-checkout set '/public/glb/cyberpunk_pack/Enemy_*'` and `git checkout`. Still there, not used yet:
-  four turrets (`Turret_*`: they have no skeleton — the reader wants one — and the rules have no machine that
-  stands still), a spider on eight legs (the *Easy Enemy Pack*), and the *Animated Mech Pack* (four mechs with
-  twenty animations each — textured, 2 to 3 MB: bodies for the Guardians, once the reader takes a model's picture
-  as well as its flat colours).
+  `git sparse-checkout set '/public/glb/cyberpunk_pack/Enemy_*'` and `git checkout`. The ten later families came
+  from there too (three more packs: the table of *Ten machines…*, above). Still there, not used yet: a turret with
+  two guns (`Turret_GunDouble`), three more tanks, a spring pad (`platformer_game_pack/Bouncer` — something to
+  stand on that throws one up: a thing for the lands, not a machine), and the *Animated Mech Pack* (four mechs
+  with twenty animations each — textured, 2 to 3 MB: bodies for the Guardians, once the reader takes a model's
+  picture as well as its flat colours). The *Ultimate Space Kit*'s robots are compressed (Draco) and painted from
+  a picture: neither is read yet.
 - **How one is drawn** (`play/Rigs.js`). A model is read once (`loadRig`): its meshes become ONE geometry — each
   vertex where it is in the model's own space, its colour (the models are painted in flat colours: what is red is
   an eye, and glows with the corruption's light; what is orange is the livery, which `main` in the table may
-  change), the joints it hangs on — and every pose of every animation it needs is worked out then and there, 30 a
+  change — or the table says, material by material: `paint`), the joints it hangs on (a mesh that is one rigid
+  piece — a whole model with no skeleton, or the turret on a tank whose tracks alone are skinned — hangs on one
+  joint of its own: where that mesh is) — and every pose of every animation it needs is worked out then and there, 30 a
   second, and kept as a row of a texture: three texels a joint, the twelve numbers of where that joint puts what
   hangs on it (`uBones`; its size and which way it faces are folded in). Drawing is then one instanced mesh a
   family (`Rigged` in `play/Monsters.js`): each machine gives two rows and how far between them (`iAnim`), and the
@@ -677,7 +746,8 @@ The files are in `public/assets/rpg/machines/`, as their author made them, and c
   for every family of that land, its Guardian's and what it calls) — and until one has come its machines are drawn
   with the solids of the family it is `like`.
 - **To look at them**: `node tools/rpg-look.mjs --only=machines` — each family comes at the robot, strikes, falls: a
-  plain one and one of each rank.
+  plain one and one of each rank (`--fams=crawler,mender` for a few of them). In the game: `F9`, *Machines*, any
+  family, one to a hundred and sixty of it round the robot.
 
 ## What the powers look like (read this before touching the effects)
 
@@ -750,7 +820,7 @@ The owner played the five lands online and said (in their words, translated):
 |---|---|---|
 | "The other zones must be more fun: it is flat, there is nothing to do but kill monsters" — "more fun, more complicated, more of an adventure" | ground one climbs, things to find, ways that open: an adventure, not a row of camps | **begun**: see *The adventure* — ledges, ramps, table rocks and a mountain of terraces, chests, a vault. Done on the Ash Flats and the Shattered Peaks; the three other lands are still open ground |
 | "It must not be by level: some zones are not reachable until others are finished, because some zones give legs that jump further, which let one finish the ascent of the mountain" | no level on a rift; lands sealed until others are finished; abilities won in one land that open something in another | **done for the first of them**: rifts open with cores (`needs`), no level is shown; the Ash Flats' vault gives the Spring Legs, and the upper half of the Peaks cannot be climbed without them. More abilities are to make, one a land |
-| "Can you not put in ten new types of monster? I feel I see the same three on a loop, and there is nothing to do but kill the next wave" | ten new families: other bodies, and above all other ways to fight (a charge, a leap, a mortar, a turret, one that bursts, one that mends the others, a nest…) | **not begun** (five families exist: the first three, the Stalker and the Raider) |
+| "Can you not put in ten new types of monster? I feel I see the same three on a loop, and there is nothing to do but kill the next wave" | ten new families: other bodies, and above all other ways to fight (a charge, a leap, a mortar, a turret, one that bursts, one that mends the others, a nest…) | **done**: fifteen families, ten ways to fight — see *Ten machines that fight each their own way*. Their numbers are a first guess: nobody has played them by hand |
 | "Make other classes of robot" | the classes of the brief that are not made (a Cryomancer, a Voidwalker, a Necrobot…) | **not begun** (three exist) |
 
 ## Next: what the owner's second look asked for (2026-12-04), in this order
@@ -783,8 +853,8 @@ that seems best (none of it needs the server; the owner may well prefer M5 first
 
 1. ~~Two more classes~~ — **done**: Stormcaller and Guardian, their kinds (`chain`, `nova`, `blink`, `ward`,
    `dome`), `shock` and `slow`, the choice of class in the town (`Instance.setClass`: refused in a territory).
-2. ~~A heavy family~~ — **done**: the Crusher (`golem`), with the `slam` attack (a ring that warns). Still
-   wanted: a *scorpion* (a charge in a straight line: wind-up, then a dash that hits what is in the way).
+2. ~~A heavy family~~ — **done**: the Crusher (`golem`), with the `slam` attack (a ring that warns). ~~Still
+   wanted: a charge in a straight line~~ — **done** too: the Ripper, with nine others (*Ten machines…*).
 3. ~~Ranks and modifiers~~ — **done** (`tables/modifiers.js`; `TUNING.monster.odds`): five modifiers, each data
    plus the place in `Instance` that uses it (`spawn`, `_hurt`, `_kill`, `step`). Wanted: more of them (Charged,
    Shielded, Teleporting…), and a mark on the body for each.

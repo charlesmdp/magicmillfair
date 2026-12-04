@@ -19,11 +19,13 @@ import { CORES, ABILITIES } from '../tables/territories.js';
 import { MODIFIERS } from '../tables/modifiers.js';
 
 /** What a machine is doing. */
-export const STATE = { idle: 0, chase: 1, windup: 2, recover: 3, home: 4 };
+export const STATE = { idle: 0, chase: 1, windup: 2, recover: 3, home: 4, rush: 5 };
 const ASLEEP = 0, AWAKE = 1, CLEARED = 2; // a camp
 // (the direction, as the ground counts them, of a neighbour cell from how far it is in x and z: [(dz + 1) * 3 + dx + 1])
 const DIR = [7, 3, 5, 1, -1, 0, 6, 2, 4];
 const TAU = Math.PI * 2;
+/** An angle turned from one towards another, by `most` at the most. */
+const veer = (from, to, most) => { let d = (to - from) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return Math.abs(d) <= most ? to : from + Math.sign(d) * most; };
 
 /**
  * How far along the stretch a → b (0 to 1) something of radius `r` centred on c is first touched; 2: not at all.
@@ -472,7 +474,7 @@ export class Instance {
     if (!s || m.dead) return;
     const now = this.now;
     m.shockUntil = Math.max(m.shockUntil, now + s);
-    if (m.state === STATE.windup && !m.def.boss) { m.state = STATE.recover; m.until = now + 0.6; m.next = now + 0.6 + m.def.attack.every * 0.5; this.events.push({ e: 'stun', m: m.id }); }
+    if (m.state === STATE.windup && !m.def.boss) { m.state = STATE.recover; m.until = now + 0.6; m.next = now + 0.6 + m.def.attack.every * 0.5; m.aim = null; this.events.push({ e: 'stun', m: m.id }); }
   }
 
   /** A hero dashes: nothing hits it for a moment. (The move itself is its page's.) → { ok } */
@@ -513,9 +515,17 @@ export class Instance {
     if (m.dead) return;
     if (m.shockUntil > this.now) n *= this.T.shock.times; // (shocked: it takes more)
     if (m.resist) n *= 1 - m.resist; // (plated: it takes less)
+    // (a shell in front: what comes from where it faces is turned aside — but not while it strikes or is shocked:
+    // then it is open; and what burns it already burns on)
+    const G = m.def.guard, from = G && kind !== 'burn' && m.state !== STATE.windup && m.state !== STATE.recover && !(m.shockUntil > this.now) ? this.heroes.get(by) : null;
+    let turned = 0;
+    if (from) {
+      const dx = from.x - m.x, dz = from.z - m.z, d = Math.hypot(dx, dz) || 1;
+      if ((dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw)) / d > G.cos) { n *= G.takes; turned = 1; }
+    }
     n = Math.max(1, Math.round(n));
     m.hp -= n;
-    this.events.push({ e: 'hit', m: m.id, n, k: kind, c: crit ? 1 : 0, by });
+    this.events.push(turned ? { e: 'hit', m: m.id, n, k: kind, c: crit ? 1 : 0, by, g: 1 } : { e: 'hit', m: m.id, n, k: kind, c: crit ? 1 : 0, by });
     if (!m.target && by && m.state !== STATE.home) m.target = by; // (hit from afar: it comes)
     if (m.hp <= 0) { this._kill(m, by); return; }
     const def = m.def;
@@ -543,6 +553,10 @@ export class Instance {
       }
       if (o.split && m.size >= 1) for (let k = 0; k < o.split; k++) { const child = this.spawn(m.fam, m.x, m.z, { level: m.level, camp: m.camp, spread: 1.6, mods: [], small: 0.72 }); child.target = by || m.target; }
     }
+    // (what a maker made falls with it)
+    if (m.def.attack.kind === 'spawn') for (const o of this.monsters) if (!o.dead && o.maker === m.id) this._kill(o, 0);
+    // (one that burst by itself, and one that was made on the spot, leave nothing: no experience, no component)
+    if (m.spent || m.maker) return;
     // (a unique: a machine that falls while on fire bursts)
     const killer = this.heroes.get(by);
     if (killer && killer.fx.has('detonator') && m.burnUntil > this.now) {
@@ -584,7 +598,7 @@ export class Instance {
     m.burnUntil = now + B.time; m.burnDps = Math.max(m.burnDps, B.dps * h.power * h.mod.fire * h.mod.burn); m.burnBy = h.id;
   }
   _push(m, fromX, fromZ, force) {
-    if (m.def.boss) return;
+    if (m.def.boss || m.def.fixed) return;
     const dx = m.x - fromX, dz = m.z - fromZ, d = Math.hypot(dx, dz) || 1;
     m.pushX += (dx / d) * force; m.pushZ += (dz / d) * force;
   }
@@ -698,7 +712,8 @@ export class Instance {
       hpMax: Math.round(def.hp * (1 + M.perLevel.hp * L) * R.hp * hpTimes * (small < 1 ? 0.5 : 1)), hp: 0, dmg: (1 + M.perLevel.damage * L) * R.damage, xp: Math.round(def.xp * (1 + M.perLevel.xp * L) * R.xp),
       radius: def.radius * size, height: def.height * size, fly: def.fly || 0, mods, speedTimes, resist, regen, haste0: haste,
       state: STATE.idle, until: 0, next: 0, target: 0, dead: false, pushX: 0, pushZ: 0, burnUntil: 0, burnDps: 0, burnBy: 0, burnTick: 0,
-      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste, volleyAt: 0, homeAt: 0 };
+      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste, volleyAt: 0, homeAt: 0,
+      aim: null, rush: null, maker: 0, mendTo: 0, spent: false, short: 0 };
     m.hp = m.hpMax;
     m.y = g.heightAt(px, pz, 0) + m.fly;
     this.monsters.push(m);
@@ -783,10 +798,14 @@ export class Instance {
    */
   _town(x, z) { return this._out(x, z, this.T.monster.edge); }
   /** A machine lets go: it walks back to where it was put, whole again. */
-  _release(m) { m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = m.haste0; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
+  _release(m) {
+    if (m.rush && m.rush.t1) { m.x = m.rush.x1; m.z = m.rush.z1; m.y = m.rush.y1; } // (in the air: it comes down where it was going)
+    m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = m.haste0; m.atk = null; m.aim = null; m.rush = null; m.short = 0;
+    this.events.push({ e: 'calm', m: m.id, hp: m.hp });
+  }
 
-  /** Moves a machine by (sx, sz) if the ground lets it — along one of the two otherwise. → did it move? */
-  _shift(m, sx, sz) {
+  /** Moves a machine by (sx, sz) if the ground lets it — along one of the two otherwise (unless `strict`). → did it move? */
+  _shift(m, sx, sz, strict = false) {
     const g = this.ground;
     const from = g.cellAt(m.x, m.z);
     const ok = (x, z) => {
@@ -798,6 +817,7 @@ export class Instance {
       return Math.abs(ddx) <= 1 && Math.abs(ddz) <= 1 && g.linked(from, DIR[(ddz + 1) * 3 + ddx + 1]);
     };
     if (ok(m.x + sx, m.z + sz)) { m.x += sx; m.z += sz; }
+    else if (strict) return false;
     else if (sx && ok(m.x + sx, m.z)) m.x += sx;
     else if (sz && ok(m.x, m.z + sz)) m.z += sz;
     else return false;
@@ -806,6 +826,7 @@ export class Instance {
   }
   /** A machine goes towards (tx, tz) at `speed`: straight where the map lets a walker through, else along a way. → did it move? */
   _go(m, tx, tz, speed) {
+    if (m.def.fixed) return false; // (it stands where it was put)
     const g = this.ground, now = this.t;
     let gx = tx, gz = tz;
     if (!m.fly) {
@@ -831,7 +852,9 @@ export class Instance {
     this._paths = 4;
     for (const m of list) {
       if (m.dead) continue;
-      const A = m.atk || m.def.attack, speed = m.def.speed * m.speedTimes * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1);
+      // (carried — a charge, a leap —: nothing else happens to it until that is over)
+      if (m.state === STATE.rush) { this._rush(m, m.def.attack); m.pushX = m.pushZ = 0; continue; }
+      const A = m.atk || m.def.attack, speed = m.def.speed * m.speedTimes * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1), yaw0 = m.yaw;
       let h = m.target ? this.heroes.get(m.target) : null;
       if (h && h.dead) h = null;
       const fromHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
@@ -860,17 +883,19 @@ export class Instance {
           }
         }
         m.target = h ? h.id : 0;
-        if (!h) m.state = STATE.idle;
+        if (!h) { m.state = STATE.idle; m.aim = null; }
         else {
           const dx = h.x - m.x, dz = h.z - m.z, d = Math.hypot(dx, dz);
           if (m.state === STATE.windup) {
-            m.yaw = Math.atan2(dx, dz);
+            if (!m.aim) m.yaw = Math.atan2(dx, dz); // (a charge, a ray: its line is chosen, and it holds it)
             if (now >= m.until) {
-              this._strike(m, h, A);
-              m.state = STATE.recover; m.until = now + 0.35;
+              const carried = A.kind === 'charge' || A.kind === 'leap';
+              if (carried) this._launch(m, A); else this._strike(m, h, A);
+              if (m.dead) continue; // (it burst)
+              if (!carried) { m.state = STATE.recover; m.until = now + (A.rest || 0.35); }
               const every = (A.every * (0.85 + this.rng() * 0.35)) / m.haste;
               if (A.kind === 'volley') { m.volleyAt = now + every; m.next = Math.max(m.next, now + 1.2); } else m.next = now + every;
-              m.atk = null;
+              m.atk = null; m.aim = null;
             }
           } else if (m.state === STATE.recover) {
             if (now >= m.until) m.state = STATE.chase;
@@ -881,20 +906,69 @@ export class Instance {
               // (a Guardian throws a volley at who keeps away)
               m.atk = V; m.state = STATE.windup; m.until = now + V.windup / m.haste; m.yaw = Math.atan2(dx, dz);
               this.events.push({ e: 'wind', m: m.id, t: V.windup / m.haste });
-            } else if (A.kind === 'bite' || A.kind === 'slam') {
+            } else if (A.kind === 'bite' || A.kind === 'slam' || A.kind === 'blast') {
               if (d <= A.reach + m.radius - m.def.radius) {
                 m.yaw = Math.atan2(dx, dz);
                 if (now >= m.next && (m.def.boss || !(m.shockUntil > now))) {
                   m.state = STATE.windup; m.until = now + A.windup / m.haste;
-                  // (a slam is seen coming: where it will land is told)
-                  this.events.push(A.kind === 'slam' ? { e: 'wind', m: m.id, t: A.windup / m.haste, r: A.radius * m.size, x: m.x, y: m.y, z: m.z } : { e: 'wind', m: m.id, t: A.windup });
+                  // (a slam is seen coming: where it will land is told — and so is one that is about to burst)
+                  this.events.push(A.kind !== 'bite' ? { e: 'wind', m: m.id, t: A.windup / m.haste, r: A.radius * m.size, x: m.x, y: m.y - m.fly, z: m.z } : { e: 'wind', m: m.id, t: A.windup });
                 }
                 m.stuck = 0;
               } else if (this._go(m, h.x, h.z, speed)) m.stuck = 0;
               else if ((m.stuck += this.dt) > M.stuck) this._release(m); // (it cannot get there: a ledge, water — it gives up)
+            } else if (A.kind === 'charge' || A.kind === 'leap') {
+              // it wants its run: its target in sight and near enough, it sets itself — and where it will go is told
+              // (a lane for a charge, a ring where a leap comes down); between two it keeps a little way off
+              const sees = g.sees(m.x, m.y + m.height * 0.5, m.z, h.x, h.y + chest, h.z), ready = now >= m.next && !(m.shockUntil > now);
+              m.yaw = Math.atan2(dx, dz);
+              if (d > A.max || !sees) { if (this._go(m, h.x, h.z, speed)) m.stuck = 0; else if ((m.stuck += this.dt) > M.stuck) this._release(m); }
+              else if (ready && (A.kind === 'charge' ? d > 0.5 : this._lands(m, h, A, dx, dz, d))) {
+                const t = A.windup / m.haste;
+                m.state = STATE.windup; m.until = now + t; m.stuck = 0;
+                if (A.kind === 'charge') { m.aim = { ux: dx / d, uz: dz / d, need: d }; this.events.push(this._lane(m, t, dx / d, dz / d, A.length, A.width)); }
+                else this.events.push({ e: 'wind', m: m.id, t: t + A.air, r: A.radius * m.size, x: m.aim.x, y: m.aim.y, z: m.aim.z });
+              } else if (ready && A.kind === 'leap' && (m.stuck += this.dt) > M.stuck) this._release(m); // (nowhere to come down where its target is: it gives up)
+              else if (d < A.keep) {
+                // (too near for its run: it backs off — from right on top of its target, the way it faces)
+                const k = d > 0.5 ? 4 / d : 0;
+                this._go(m, m.x - (k ? dx * k : Math.sin(m.yaw) * 4), m.z - (k ? dz * k : Math.cos(m.yaw) * 4), speed * 0.6);
+                if (k) m.yaw = Math.atan2(dx, dz);
+              } else {
+                if (now >= m.turn) { m.turn = now + 1.5 + this.rng() * 2.5; if (this.rng.chance(0.4)) m.side = -m.side; }
+                this._go(m, m.x - dz * m.side, m.z + dx * m.side, speed * 0.5);
+                if (d > 0.5) m.yaw = Math.atan2(dx, dz);
+              }
+            } else if (A.kind === 'mend') {
+              // it keeps out of the fight, and now and then mends the worst hurt of the machines near it
+              if (d < A.min) this._go(m, m.x - dx, m.z - dz, speed);
+              else if (d > A.max) this._go(m, h.x, h.z, speed * 0.8);
+              else {
+                if (now >= m.turn) { m.turn = now + 1.5 + this.rng() * 2.5; if (this.rng.chance(0.4)) m.side = -m.side; }
+                this._go(m, m.x - dz * m.side, m.z + dx * m.side, speed * 0.4);
+              }
+              if (now >= m.next && !(m.shockUntil > now)) {
+                let worst = null, share = 0.97;
+                for (const o of list) {
+                  if (o === m || o.dead || o.def.attack.kind === 'mend' || Math.hypot(o.x - m.x, o.z - m.z) > A.range) continue;
+                  const s = o.hp / o.hpMax;
+                  if (s < share) { share = s; worst = o; }
+                }
+                if (worst) { m.state = STATE.windup; m.until = now + A.windup; m.mendTo = worst.id; m.yaw = Math.atan2(worst.x - m.x, worst.z - m.z); m.aim = { hold: true }; this.events.push({ e: 'wind', m: m.id, t: A.windup, to: worst.id }); }
+                else m.next = now + 0.5;
+              }
+            } else if (A.kind === 'spawn') {
+              // it stands where it is and makes others, for as long as fewer than `most` of its own are about
+              m.yaw = Math.atan2(dx, dz);
+              if (now >= m.next) {
+                let mine = 0;
+                for (const o of list) if (!o.dead && o.maker === m.id) mine++;
+                if (mine < A.most) { m.state = STATE.windup; m.until = now + A.windup; this.events.push({ e: 'wind', m: m.id, t: A.windup }); }
+                else m.next = now + 1;
+              }
             } else {
-              // keeps its distance, and throws when it sees its target
-              const sees = g.sees(m.x, m.y, m.z, h.x, h.y + chest, h.z);
+              // keeps its distance, and throws when it sees its target (a mortar throws over what is in the way)
+              const sees = A.kind === 'mortar' || g.sees(m.x, m.y + (A.from ? m.height * A.from : 0), m.z, h.x, h.y + chest, h.z);
               if (d > A.max || !sees) this._go(m, h.x, h.z, speed);
               else if (d < A.min) this._go(m, m.x - dx, m.z - dz, speed * 0.8);
               else {
@@ -902,7 +976,12 @@ export class Instance {
                 this._go(m, m.x - dz * m.side, m.z + dx * m.side, speed * 0.45);
               }
               m.yaw = Math.atan2(dx, dz);
-              if (sees && d <= A.max + 2 && now >= m.next && !(m.shockUntil > now)) { m.state = STATE.windup; m.until = now + A.windup; this.events.push({ e: 'wind', m: m.id, t: A.windup }); }
+              if (sees && d <= A.max + 2 && now >= m.next && !(m.shockUntil > now)) {
+                m.state = STATE.windup; m.until = now + A.windup;
+                // (a ray: its line is chosen now, and shown — who steps off it is not struck)
+                if (A.kind === 'beam' && d > 0.5) { m.aim = { ux: dx / d, uz: dz / d }; this.events.push(this._lane(m, A.windup, dx / d, dz / d, A.range, A.width)); }
+                else this.events.push({ e: 'wind', m: m.id, t: A.windup });
+              }
             }
           }
         }
@@ -913,8 +992,10 @@ export class Instance {
         m.pushX *= 0.55; m.pushZ *= 0.55;
         if (Math.abs(m.pushX) + Math.abs(m.pushZ) < 0.3) m.pushX = m.pushZ = 0;
       }
+      // (one that is slow to turn: it faces where it wants to only little by little — one can get round it)
+      if (m.def.turn) m.yaw = veer(yaw0, m.yaw, m.def.turn * this.dt);
     }
-    // two machines are never in the same place
+    // two machines are never in the same place (one that stands fast, or is carried, is not the one that gives way)
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       if (a.dead) continue;
@@ -925,27 +1006,131 @@ export class Instance {
         if (Math.abs(dx) > min || Math.abs(dz) > min) continue;
         const d = Math.hypot(dx, dz);
         if (d >= min) continue;
-        const k = ((min - d) * 0.5) / (d || 1), ux = d ? dx : 1, uz = d ? dz : 0;
-        this._shift(a, -ux * k, -uz * k); this._shift(b, ux * k, uz * k);
+        const fa = a.def.fixed || a.state === STATE.rush, fb = b.def.fixed || b.state === STATE.rush;
+        if (fa && fb) continue;
+        const k = ((min - d) * (fa || fb ? 1 : 0.5)) / (d || 1), ux = d ? dx : 1, uz = d ? dz : 0;
+        if (!fa) this._shift(a, -ux * k, -uz * k);
+        if (!fb) this._shift(b, ux * k, uz * k);
       }
     }
   }
+  /** What is told of a wind-up whose blow will go along a line: from the machine, `len` m along (ux, uz), `w` m either side — and how high the ground is at both ends. */
+  _lane(m, t, ux, uz, len, w) {
+    const x1 = m.x + ux * len, z1 = m.z + uz * len, y = m.y - m.fly;
+    return { e: 'wind', m: m.id, t, line: [m.x, m.z, x1, z1], w, y, y1: this.ground.heightAt(x1, z1, y) };
+  }
+  /**
+   * Where a leap at hero `h` would come down: its place — or, for one that only hops so far (`hop` m), that far
+   * towards it. → true, and `m.aim` is that place, if it is ground one can stand on, on the territory, and no more
+   * than `climb` m higher or lower than where the machine stands.
+   */
+  _lands(m, h, A, dx, dz, d) {
+    const g = this.ground, k = A.hop && d > A.hop ? A.hop / d : 1, x = m.x + dx * k, z = m.z + dz * k;
+    if (!g.walkable(g.cellAt(x, z)) || this._out(x, z, 0)) return false;
+    const y = g.heightAt(x, z, h.y);
+    if (Math.abs(y - (m.y - m.fly)) > (A.climb ?? 6)) return false;
+    m.aim = { x, y, z };
+    return true;
+  }
+  /** A charge or a leap begins: the machine is carried — along the line it chose, or through the air to where its target stood. */
+  _launch(m, A) {
+    const now = this.t;
+    m.state = STATE.rush;
+    if (A.kind === 'charge') {
+      m.rush = { ux: m.aim.ux, uz: m.aim.uz, left: A.length, hit: [], need: m.aim.need };
+      m.yaw = Math.atan2(m.aim.ux, m.aim.uz);
+      this.events.push({ e: 'rush', m: m.id });
+      return;
+    }
+    const x1 = m.aim.x, z1 = m.aim.z;
+    m.rush = { x0: m.x, z0: m.z, y0: m.y, x1, z1, y1: m.aim.y + m.fly, t0: now, t1: now + A.air };
+    if (Math.hypot(x1 - m.x, z1 - m.z) > 0.1) m.yaw = Math.atan2(x1 - m.x, z1 - m.z);
+    this.events.push({ e: 'leap', m: m.id, t: A.air });
+  }
+  /**
+   * A machine that is carried. A charge strikes who is in its lane, once each, and ends at the end of its line — or
+   * where the ground stops it (what stops a walker stops it: a rock, a ledge, water), and then it is dazed for a
+   * moment: that is when to strike it. A leap comes down where it was aimed, and strikes all round.
+   */
+  _rush(m, A) {
+    const R = m.rush, now = this.t;
+    const over = (rest) => { m.state = STATE.recover; m.until = now + rest; m.rush = null; };
+    if (A.kind === 'charge') {
+      const step = Math.min(R.left, A.speed * this.dt), x = m.x, z = m.z, went = this._shift(m, R.ux * step, R.uz * step, true);
+      if (went) R.left -= step;
+      for (const o of this.heroes.values()) {
+        if (o.dead || R.hit.includes(o.id) || Math.abs(o.y - (m.y - m.fly)) > 2.6 || this._off(o.x, o.z, x, z, m.x, m.z) > A.width + this.T.hero.radius) continue;
+        R.hit.push(o.id);
+        this._harm(o, this.rng.range(A.damage[0], A.damage[1]) * m.dmg, m.id);
+      }
+      if (!went) {
+        this.events.push({ e: 'crash', m: m.id, x: m.x, y: m.y, z: m.z, t: A.dazed || 1.2 });
+        // (stopped short of where its target stood, twice running: there is no getting at it — a shelf, a wall —, it gives up)
+        const short = !R.hit.length && A.length - R.left < R.need - 0.5;
+        over(A.dazed || 1.2);
+        m.short = short ? m.short + 1 : 0;
+        if (m.short >= 2) this._release(m);
+      } else if (R.left <= 1e-6) { m.short = 0; over(A.rest || 0.5); }
+      return;
+    }
+    const t = Math.min(1, (now - R.t0) / (R.t1 - R.t0));
+    m.x = R.x0 + (R.x1 - R.x0) * t; m.z = R.z0 + (R.z1 - R.z0) * t; m.y = R.y0 + (R.y1 - R.y0) * t + 4 * A.high * t * (1 - t);
+    if (t < 1) return;
+    const r = A.radius * m.size;
+    this.events.push({ e: 'slam', m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r });
+    for (const o of this.heroes.values()) if (!o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r && Math.abs(o.y - m.y) < 3) this._harm(o, this.rng.range(A.damage[0], A.damage[1]) * m.dmg, m.id);
+    over(A.rest || 0.6);
+  }
   /** The end of a wind-up: the blow lands — if its target is still there — or the shot leaves. */
   _strike(m, h, A) {
-    const amount = this.rng.range(A.damage[0], A.damage[1]) * m.dmg;
+    const amount = A.damage ? this.rng.range(A.damage[0], A.damage[1]) * m.dmg : 0;
     if (A.kind === 'bite') {
       if (Math.hypot(h.x - m.x, h.z - m.z) <= A.reach + m.radius - m.def.radius + 1.2 && Math.abs(h.y - m.y) < 3) this._harm(h, amount, m.id);
       else this.events.push({ e: 'miss', m: m.id });
       return;
     }
-    if (A.kind === 'slam') {
-      // everybody still within its ring is struck
+    if (A.kind === 'slam' || A.kind === 'blast') {
+      // everybody still within its ring is struck (one that bursts is no more — and leaves nothing)
       const r = A.radius * m.size;
-      this.events.push({ e: 'slam', m: m.id, x: m.x, y: m.y, z: m.z, r });
+      this.events.push({ e: 'slam', m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r });
       for (const o of this.heroes.values()) if (!o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r && Math.abs(o.y - m.y) < 4) this._harm(o, this.rng.range(A.damage[0], A.damage[1]) * m.dmg, m.id);
+      if (A.kind === 'blast') { m.spent = true; this._kill(m, 0); }
       return;
     }
-    const oy = m.y + (A.kind === 'volley' ? m.height * 0.6 : 0.2), tx = h.x - m.x, ty = h.y + this.T.hero.chest * 0.8 - oy, tz = h.z - m.z, l = Math.hypot(tx, ty, tz) || 1;
+    if (A.kind === 'mortar') {
+      // what it throws comes down a moment later where its target stands now — and round there: rings say where
+      for (let k = 0; k < (A.n || 1); k++) {
+        const a = this.rng() * TAU, off = k ? A.scatter * (0.5 + 0.5 * this.rng()) : 0, x = h.x + Math.cos(a) * off, z = h.z + Math.sin(a) * off;
+        const y = this.ground.heightAt(x, z, h.y), t = A.delay + k * 0.25;
+        this.bursts.push({ at: this.t + t, x, y, z, r: A.radius, dmg: k ? this.rng.range(A.damage[0], A.damage[1]) * m.dmg : amount, by: m.id });
+        this.events.push({ e: 'lob', m: m.id, x, y, z, r: A.radius, t });
+      }
+      return;
+    }
+    if (A.kind === 'beam') {
+      // a ray along the line it chose: who still stands in it — and in its sight — is struck
+      const x1 = m.x + m.aim.ux * A.range, z1 = m.z + m.aim.uz * A.range, oy = m.y + m.height * 0.6;
+      this.events.push({ e: 'ray', m: m.id, x: m.x, y: oy, z: m.z, x1, z1 });
+      for (const o of this.heroes.values()) {
+        if (o.dead || this._off(o.x, o.z, m.x, m.z, x1, z1) > A.width + this.T.hero.radius || !this.ground.sees(m.x, oy, m.z, o.x, o.y + this.T.hero.chest, o.z)) continue;
+        this._harm(o, amount, m.id);
+      }
+      return;
+    }
+    if (A.kind === 'mend') {
+      const o = this.monsters.find((k) => k.id === m.mendTo && !k.dead);
+      if (o) { const n = Math.min(o.hpMax - o.hp, Math.round(o.hpMax * A.heal)); o.hp += n; this.events.push({ e: 'mend', m: m.id, to: o.id, n, hp: o.hp }); }
+      return;
+    }
+    if (A.kind === 'spawn') {
+      // (what it makes is small, plain, and its own: it falls with its maker)
+      for (let n = A.n || 1; n > 0; n--) {
+        const c = this.spawn(A.family, m.x, m.z, { level: m.level, camp: m.camp, spread: 3.5, mods: [], small: A.small || 1 });
+        c.maker = m.id; c.target = h.id; c.next = this.t + 0.6;
+      }
+      return;
+    }
+    const oy = m.y + (A.kind === 'volley' ? m.height * 0.6 : A.from ? m.height * A.from : 0.2), tx = h.x - m.x, ty = h.y + this.T.hero.chest * 0.8 - oy, tz = h.z - m.z, l = Math.hypot(tx, ty, tz) || 1;
     // (one shot — or several, in a fan)
     const n = A.kind === 'volley' ? A.n : 1;
     for (let k = 0; k < n; k++) {

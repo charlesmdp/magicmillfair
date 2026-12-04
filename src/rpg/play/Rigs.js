@@ -13,18 +13,24 @@ const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _n = new THREE.Vector3
  * Reads a model and makes of it what ./Monsters.js draws. `spec` (../tables/models.js): `clips` — which of its
  * animations is the idle one, the one it moves with, its blow, its fall (their names, after any 'Armature|') —,
  * `tall` (m: how high it stands, drawn at scale 1), `afloat` (it is hung by its middle, not stood on its feet),
- * `turn` (radians: which way the model faces), `main` ([r, g, b]: its livery, in place of the model's own).
+ * `turn` (radians: which way the model faces), `main` ([r, g, b]: its livery, in place of the model's own), `paint`
+ * (a material of the model by its name → [r, g, b] in place of its own colour, or 'eye': it glows).
+ * A mesh that is one rigid piece — a model with no skeleton at all (a turret, a blade), or the turret that sits on a
+ * tank whose tracks alone are skinned — is read as hanging on one joint of its own: where that mesh is. So every
+ * model is drawn by the same shader; what moves one with no skeleton is where the machine is put (./Monsters.js
+ * turns and rolls it).
  * → { geometry, bones (the texture of the poses), joints, frames, clips: { idle: { from, n, secs }, … }, strikeAt }
  */
 export async function loadRig(url, spec) {
   const gltf = await new GLTFLoader().loadAsync(url), root = gltf.scene;
   root.updateMatrixWorld(true);
   const meshes = [];
-  root.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
-  if (!meshes.length) throw new Error(`${url}: nothing in it is skinned`);
-  // the joints of every mesh, one after the other (two meshes on one skeleton are still each bound to it their own way)
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  if (!meshes.length) throw new Error(`${url}: nothing in it to draw`);
+  // the joints of every mesh, one after the other (two meshes on one skeleton are still each bound to it their own
+  // way; a rigid mesh has one joint: itself)
   let joints = 0;
-  const base = meshes.map((m) => { const b = joints; joints += m.skeleton.bones.length; return b; });
+  const base = meshes.map((m) => { const b = joints; joints += m.isSkinnedMesh ? m.skeleton.bones.length : 1; return b; });
 
   // ---- one geometry: where each vertex is in the model's own space, its colour, how much it glows, what it hangs on
   let count = 0, corners = 0;
@@ -34,16 +40,20 @@ export async function loadRig(url, spec) {
   let at = 0, it = 0;
   meshes.forEach((m, k) => {
     const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight, c = m.material.color || { r: 0.6, g: 0.6, b: 0.6 };
-    // (these models are painted in flat colours: what is red is an eye — it glows —, what is orange is the livery)
-    const eye = c.r > 0.3 && c.g < c.r * 0.25 && c.b < c.r * 0.25, livery = !eye && c.r > 0.3 && c.g > c.r * 0.25 && c.g < c.r * 0.75 && c.b < c.r * 0.35;
-    const paint = eye ? [1, 1, 1] : livery && spec.main ? spec.main : [c.r, c.g, c.b], upright = new THREE.Matrix3().getNormalMatrix(m.bindMatrix);
+    // (these models are painted in flat colours: what is red is an eye — it glows —, what is orange is the livery;
+    // or the table says, material by material, what each is to be)
+    const how = spec.paint?.[m.material.name];
+    const eye = how ? how === 'eye' : c.r > 0.3 && c.g < c.r * 0.25 && c.b < c.r * 0.25, livery = !how && !eye && c.r > 0.3 && c.g > c.r * 0.25 && c.g < c.r * 0.75 && c.b < c.r * 0.35;
+    const paint = eye ? [1, 1, 1] : Array.isArray(how) ? how : livery && spec.main ? spec.main : [c.r, c.g, c.b], rigid = !m.isSkinnedMesh;
+    const bind = rigid ? new THREE.Matrix4() : m.bindMatrix, upright = new THREE.Matrix3().getNormalMatrix(bind);
     for (let i = 0; i < P.count; i++) {
       const o = at + i;
-      _v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix);
+      _v.fromBufferAttribute(P, i).applyMatrix4(bind);
       pos[o * 3] = _v.x; pos[o * 3 + 1] = _v.y; pos[o * 3 + 2] = _v.z;
       if (N) { _n.fromBufferAttribute(N, i).applyMatrix3(upright).normalize(); nor[o * 3] = _n.x; nor[o * 3 + 1] = _n.y; nor[o * 3 + 2] = _n.z; } else nor[o * 3 + 1] = 1;
       col[o * 3] = paint[0]; col[o * 3 + 1] = paint[1]; col[o * 3 + 2] = paint[2];
       glow[o] = eye ? 1 : 0;
+      if (rigid) { si[o * 4] = base[k]; sw[o * 4] = 1; continue; }
       let sum = 0;
       for (let q = 0; q < 4; q++) { const w = W.getComponent(i, q); si[o * 4 + q] = base[k] + J.getComponent(i, q); sw[o * 4 + q] = w; sum += w; }
       if (sum > 0) for (let q = 0; q < 4; q++) sw[o * 4 + q] /= sum; else sw[o * 4] = 1;
@@ -59,13 +69,16 @@ export async function loadRig(url, spec) {
   const pose = () => {
     const row = new Float32Array(joints * 12);
     root.updateMatrixWorld(true);
-    meshes.forEach((m, k) => m.skeleton.bones.forEach((bone, j) => {
-      _m.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse).multiply(bone.matrixWorld).multiply(m.skeleton.boneInverses[j]);
-      const e = _m.elements, o = (base[k] + j) * 12;
+    const put = (e, joint) => {
+      const o = joint * 12;
       row[o] = e[0]; row[o + 1] = e[4]; row[o + 2] = e[8]; row[o + 3] = e[12];
       row[o + 4] = e[1]; row[o + 5] = e[5]; row[o + 6] = e[9]; row[o + 7] = e[13];
       row[o + 8] = e[2]; row[o + 9] = e[6]; row[o + 10] = e[10]; row[o + 11] = e[14];
-    }));
+    };
+    meshes.forEach((m, k) => {
+      if (!m.isSkinnedMesh) { put(m.matrixWorld.elements, base[k]); return; } // (a rigid piece: where it is)
+      m.skeleton.bones.forEach((bone, j) => put(_m.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse).multiply(bone.matrixWorld).multiply(m.skeleton.boneInverses[j]).elements, base[k] + j));
+    });
     return row;
   };
   const done = new Map(); // (an animation asked for twice is kept once)

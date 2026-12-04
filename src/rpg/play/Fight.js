@@ -465,9 +465,11 @@ export class Fight {
         const v = views.get(ev.m);
         if (!v) break;
         const burn = ev.k === 'burn';
-        v.flash = Math.max(v.flash, burn ? 0.12 : 1);
-        fx.number(String(ev.n), v.rx, v.ry + (v.fly ? 0.6 : v.height * v.size + 0.3), v.rz, burn ? 'burn' : ev.c ? 'crit' : 'hit');
-        if (!burn) audio.play('hit', { volume: (ev.c ? 0.7 : 0.4) * near(v.rx, v.rz), rate: ev.c ? 0.8 : 1 + Math.random() * 0.3 });
+        v.flash = Math.max(v.flash, burn ? 0.12 : ev.g ? 0.3 : 1);
+        // (what its plating turned aside is small and grey — and rings on it: one is told to strike it elsewhere, or when it fires)
+        fx.number(String(ev.n), v.rx, v.ry + (v.fly ? 0.6 : v.height * v.size + 0.3), v.rz, burn ? 'burn' : ev.g ? 'turned' : ev.c ? 'crit' : 'hit');
+        if (ev.g) { audio.play('tick', { volume: 0.5 * near(v.rx, v.rz), rate: 1.7 }); if (fx.time - (this._toldPlating ?? -99) > 6) { this._toldPlating = fx.time; fx.number('plated in front', v.rx, v.ry + v.height * v.size + 0.9, v.rz, 'found'); } }
+        else if (!burn) audio.play('hit', { volume: (ev.c ? 0.7 : 0.4) * near(v.rx, v.rz), rate: ev.c ? 0.8 : 1 + Math.random() * 0.3 });
         break;
       }
       case 'die': {
@@ -481,6 +483,37 @@ export class Fight {
         if (v) { v.wind = 0; v.state = 2; if (v.fly) audio.play('tick', { volume: 0.4 * near(v.rx, v.rz), rate: 0.6 }); }
         // (a slam: where it will land is drawn on the ground, closing in as the moment comes)
         if (ev.r) { fx.mark(0, ev.x, ev.y, ev.z, ev.r, ev.t, fx.colors('corrupt').edge); audio.play('tick', { volume: 0.6 * near(ev.x, ev.z), rate: 0.4 }); }
+        // (a charge, a ray: the lane it will come down)
+        if (ev.line) { fx.lane(ev.line[0], ev.y, ev.line[1], ev.line[2], ev.y1, ev.line[3], ev.w, ev.t, fx.colors('corrupt').edge); audio.play('tick', { volume: 0.7 * near(ev.line[0], ev.line[1]), rate: 0.5 }); }
+        break;
+      }
+      case 'lob': {
+        // (a shell thrown high: it is seen coming, and a ring says where it comes down)
+        const v = views.get(ev.m);
+        if (v) fx.lob(v.rx, v.ry + v.height * v.size, v.rz, ev.x, ev.y, ev.z, ev.t);
+        fx.mark(0, ev.x, ev.y, ev.z, ev.r, ev.t, fx.colors('corrupt').edge);
+        audio.play('rocket', { volume: 0.45 * near(ev.x, ev.z), rate: 0.7 });
+        break;
+      }
+      case 'ray': fx.ray([ev.x, ev.y, ev.z], [ev.x1, ev.y, ev.z1]); fx.shake = Math.max(fx.shake, 0.3 * near(ev.x, ev.z)); audio.play('bang', { volume: 0.8 * near(ev.x, ev.z), rate: 1.5 }); break;
+      case 'mend': {
+        // (a machine mends another: a green light from the one to the other, and what it gave back)
+        const a = views.get(ev.m), b = views.get(ev.to);
+        if (!a || !b) break;
+        fx.ray([a.rx, a.ry, a.rz], [b.rx, b.ry + (b.fly ? 0 : b.height * b.size * 0.5), b.rz], 'mend', 0.6);
+        fx.rise(b.rx, b.ry - b.fly, b.rz, 'mend', b.height * b.size + 0.6);
+        if (ev.n) fx.number(`+${ev.n}`, b.rx, b.ry + (b.fly ? 0.6 : b.height * b.size + 0.3), b.rz, 'mend');
+        audio.play('boost', { volume: 0.5 * near(b.rx, b.rz), rate: 1.4 });
+        break;
+      }
+      case 'rush': { const v = views.get(ev.m); if (v) audio.play('jet', { volume: 0.7 * near(v.rx, v.rz), rate: 1.3 }); break; }
+      case 'leap': { const v = views.get(ev.m); if (v) audio.play('jet', { volume: 0.5 * near(v.rx, v.rz), rate: 0.8 }); break; }
+      case 'crash': {
+        // (a charge that met something: it is dazed — that is when to strike it)
+        fx.chip(ev.x, ev.y + 0.6, ev.z, 'force', 12);
+        fx.number('dazed', ev.x, ev.y + 2, ev.z, 'found');
+        fx.shake = Math.max(fx.shake, 0.3 * near(ev.x, ev.z));
+        audio.play('whack', { volume: 0.8 * near(ev.x, ev.z), rate: 0.6 });
         break;
       }
       case 'slam': {

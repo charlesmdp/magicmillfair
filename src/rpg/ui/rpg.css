@@ -113,6 +113,8 @@ html.rpg-zone .minimap { visibility: hidden; }
 .rpg-numbers .shielded { color: #7fd6ff; }
 .rpg-numbers .dodge { color: #b9f3ff; font-size: 15px; font-style: italic; }
 .rpg-numbers .cleared { color: #c9a2ff; font-size: 22px; }
+.rpg-numbers .turned { font-size: 13px; color: #aab3c2; }
+.rpg-numbers .mend { color: #7dff8a; }
 @media (max-width: 700px) { .rpg-slot { width: 46px; height: 46px; } .rpg-slot.great { width: 52px; height: 52px; margin-left: 3px; } .rpg-slot .left { font-size: 15px; } .rpg-vitals { bottom: 80px; } }
 
 /* ---- the shell and its bag (ui/Bag.js) */

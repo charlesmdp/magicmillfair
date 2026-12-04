@@ -132,10 +132,11 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   const quiet = first.monsters.every((m) => !m.target) && first._town(h.x, h.z);
   const sx = camp.x + 12, sz = camp.z, sy = g.heightAt(sx, sz, e.y);
   first.move(1, sx, sy, sz);
-  const born = run(first, 2).filter((ev) => ev.e === 'spawn').length, d0 = Math.min(...first.monsters.map((m) => Math.hypot(m.x - sx, m.z - sz)));
-  run(first, 25);
-  const d1 = Math.min(...first.monsters.filter((m) => !m.dead).map((m) => Math.hypot(m.x - sx, m.z - sz)));
-  check(`…by the gate nothing hunts; near a camp its pack wakes (${born} machines) and comes over that ground`, quiet && born >= 2 && first.monsters.some((m) => m.target === 1) && d1 < d0 - 2 && !first._town(sx, sz), { quiet, born, d0, d1 });
+  const born = run(first, 2).filter((ev) => ev.e === 'spawn').length, d0 = Math.min(...first.monsters.map((m) => Math.hypot(m.x - sx, m.z - sz))), hunts = first.monsters.some((m) => m.target === 1);
+  // (how near they come — at any moment: some machines are no more once they have come)
+  let d1 = d0;
+  for (let k = 0; k < 25; k++) { run(first, 1); for (const m of first.monsters) if (!m.dead) d1 = Math.min(d1, Math.hypot(m.x - sx, m.z - sz)); }
+  check(`…by the gate nothing hunts; near a camp its pack wakes (${born} machines) and comes over that ground`, quiet && born >= 2 && hunts && d1 < d0 - 2 && !first._town(sx, sz), { quiet, born, d0, d1 });
 }
 
 // ---- the lands: one after the other in the table, each its own place, its own shape, its own machines
@@ -254,6 +255,196 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
     check(`the later lands have machines of their own: the Stalker walks and shoots (${st.shots} shots in nine seconds, from ${st.apart.toFixed(0)} m), the Raider flies and shoots faster (${ra.shots})`,
       st.fly === 0 && st.hunts && st.shots >= 2 && st.lost > 0 && st.apart > st.min - 3 && st.apart < st.max + 6 && ra.fly > 0 && ra.hunts && ra.shots > st.shots && ra.lost > 0
       && TERRITORIES.ash.packs.every(([, pack]) => pack.every(([fam]) => fam !== 'gunner' && fam !== 'raider')) && keys.slice(1).every((k) => TERRITORIES[k].packs.some(([, pack]) => pack.some(([fam]) => fam === 'gunner' || fam === 'raider'))), { st, ra });
+  }
+  // ---- ten machines that fight each its own way (tables/monsters.js): alone with a hero on the open ice — and at
+  // the foot of a table rock of the Ash Flats, the hero on top of it
+  {
+    const land = { ...F, box: z.box, entry: z.entry }, T = TUNING.hero;
+    /** A machine of family `fam`, `far` m west of a hero that stands on the ice (nothing else on the land). */
+    const arena = (fam, far = 14, opts = {}) => {
+      const inst = new Instance({ ground: g, seed: 21, territory: land });
+      inst.camps.splice(0);
+      const hx = lake.x + far / 2 + 1, hz = lake.z, h = inst.join(1, { cls: 'pyro', level: 4, x: hx, y: g.heightAt(hx, hz, 12), z: hz });
+      const m = inst.spawn(fam, hx - far, hz, { level: 4, ...opts });
+      return { inst, h, m, A: m.def.attack, x0: m.x, z0: m.z, full: h.shield + h.integrity };
+    };
+    const lost = (a) => a.full - (a.h.shield + a.h.integrity), of = (log, e, id) => log.filter((ev) => ev.e === e && (id === undefined || ev.m === id));
+    const NEW = ['sentry', 'bombard', 'fabricator', 'roller', 'ripper', 'crawler', 'stinger', 'pouncer', 'mender', 'thumper'];
+    const kinds = new Set(['bite', 'shot', 'slam', 'blast', 'mortar', 'charge', 'leap', 'beam', 'mend', 'spawn']);
+    check(`ten more families (${NEW.map((k) => MONSTERS[k]?.name).join(', ')}): each has a way to fight the rules know, a body of its own, and a land — every land has four of them or more, and none has them all`,
+      NEW.every((k) => MONSTERS[k] && kinds.has(MONSTERS[k].attack.kind) && MONSTERS[k].shape === k && !MONSTERS[k].boss && keys.some((t) => TERRITORIES[t].packs.some(([, pack]) => pack.some(([fam]) => fam === k))))
+      && keys.every((t) => { const n = NEW.filter((k) => TERRITORIES[t].packs.some(([, pack]) => pack.some(([fam]) => fam === k))).length; return n >= 4 && n < NEW.length; })
+      && new Set(Object.values(MONSTERS).filter((d) => !d.boss).map((d) => d.attack.kind)).size >= 9,
+      keys.map((t) => [t, NEW.filter((k) => TERRITORIES[t].packs.some(([, pack]) => pack.some(([fam]) => fam === k))).join()]));
+
+    // the Sentry: it stands, and shoots fast from its gun's height
+    {
+      const a = arena('sentry'), log = run(a.inst, 60), shots = of(log, 'shot', a.m.id);
+      a.inst._push(a.m, a.m.x + 1, a.m.z, 40);
+      run(a.inst, 5);
+      check(`the Sentry stands where it was put — nothing moves it — and shoots fast (${shots.length} shots in six seconds), from the height of its gun`,
+        a.m.def.fixed && a.m.x === a.x0 && a.m.z === a.z0 && shots.length >= 5 && lost(a) > 0 && shots.every((s) => Math.abs(s.y - (a.m.y + a.m.height * a.A.from)) < 1e-6), { shots: shots.length, lost: lost(a), at: [a.m.x - a.x0, a.m.z - a.z0] });
+    }
+    // the Bombard: shells over anything, rings where they come down — who has left them is not struck
+    {
+      const a = arena('bombard', 24);
+      const log = [];
+      while (!of(log, 'lob').length && a.inst.t < 12) run(a.inst, 1, log);
+      const lobs = of(log, 'lob', a.m.id), t0 = a.inst.t;
+      a.inst.move(1, a.h.x + 14, g.heightAt(a.h.x + 14, a.h.z, a.h.y), a.h.z); // (the hero runs out of the rings)
+      const away = run(a.inst, 24), struck = of(away, 'hurt').length, fell = of(away, 'slam').length;
+      const stay = run(a.inst, 70), later = of(stay, 'hurt').length; // (and stands still for the next volley)
+      check(`the Bombard throws its shells high over whatever is in the way: ${lobs.length} rings say where they will come down ${a.A.delay} s later — who has left them by then is not struck (${fell} bursts, ${struck} hits), who stands still is (${later})`,
+        a.m.def.fixed && lobs.length === a.A.n && lobs.every((l) => l.r === a.A.radius && l.t >= a.A.delay && Math.hypot(l.x - (a.h.x - 14), l.z - a.h.z) <= a.A.scatter + 1e-6) && lobs[0].t === a.A.delay && Math.hypot(lobs[0].x - (a.h.x - 14), lobs[0].z - a.h.z) < 1e-6
+        && fell === a.A.n && struck === 0 && later >= 1 && a.m.x === a.x0, { lobs, t0, struck, fell, later });
+    }
+    // the Fabricator: it makes Skitters, never more than so many; they are its own
+    {
+      const a = arena('fabricator', 16);
+      a.h.integrityMax = a.h.integrity = 1e6; // (it is bitten for thirty seconds)
+      const log = run(a.inst, 300);
+      const brood = () => a.inst.monsters.filter((o) => !o.dead && o.maker === a.m.id), made = of(log, 'spawn').filter((ev) => ev.m.fam === a.A.family).length, most = brood().length, small = brood().every((o) => o.size < 1 && o.mods.length === 0);
+      const before = of(log, 'xp').length;
+      a.inst._hurt(brood()[0], 1e9, 1);
+      const one = a.inst.drain();
+      a.inst._hurt(a.m, 1e9, 1);
+      const end = a.inst.drain();
+      check(`the Fabricator stands and makes Skitters — smaller, plain — for as long as it stands: ${made} in thirty seconds, never more than ${a.A.most} at a time; they are its own: one that falls leaves nothing, and all of them fall with it`,
+        a.m.def.fixed && made >= a.A.most && most === a.A.most && small && before === 0 && of(one, 'die').length === 1 && !of(one, 'xp').length && !of(one, 'drop').length
+        && of(end, 'die').length === a.A.most && of(end, 'xp').length === 1 && a.inst.monsters.every((o) => o.dead), { made, most, small, one: one.map((ev) => ev.e), end: end.map((ev) => ev.e) });
+    }
+    // the Roller: it comes, a ring says it is about to burst, it bursts — and leaves nothing; brought down first, it does
+    {
+      const a = arena('roller'), log = run(a.inst, 60), wind = of(log, 'wind', a.m.id)[0], slam = of(log, 'slam', a.m.id)[0];
+      const b = arena('roller');
+      run(b.inst, 5);
+      b.inst._hurt(b.m, 1e9, 1);
+      const shot = b.inst.drain();
+      check(`the Roller rolls at who it hunts and bursts: a ring ${wind?.r} m wide says so ${a.A.windup} s before; it is no more, and leaves nothing — brought down before, it is worth its experience`,
+        !!wind && wind.r === a.A.radius && !!slam && slam.r === a.A.radius && a.m.dead && of(log, 'die', a.m.id).length === 1 && lost(a) > 0 && !of(log, 'xp').length && !of(log, 'drop').length && of(shot, 'xp').length === 1, { wind, slam, lost: lost(a), log: log.map((ev) => ev.e).join() });
+    }
+    // the Ripper: a lane says where it will go; it strikes once who is in it; who steps out is not struck; a rock stops it short and dazes it
+    {
+      const a = arena('ripper'), log = [];
+      while (!of(log, 'wind').length && a.inst.t < 12) run(a.inst, 1, log);
+      const lane = of(log, 'wind', a.m.id)[0];
+      while (!of(log, 'rush').length && a.inst.t < 14) run(a.inst, 1, log);
+      let n0 = 0;
+      while (a.m.state === STATE.rush && n0++ < 40) run(a.inst, 1, log);
+      const hits = of(log, 'hurt').length, rushes = of(log, 'rush', a.m.id).length, ran = Math.hypot(a.m.x - lane.line[0], a.m.z - lane.line[1]);
+      const b = arena('ripper'), log2 = [];
+      while (!of(log2, 'wind').length && b.inst.t < 12) run(b.inst, 1, log2);
+      b.inst.move(1, b.h.x, b.h.y, b.h.z + 5); // (a step aside, out of the lane)
+      while (!of(log2, 'rush').length && b.inst.t < 14) run(b.inst, 1, log2);
+      let n = 0;
+      while (b.m.state === STATE.rush && n++ < 40) run(b.inst, 1, log2);
+      // (a rock on the way: the hero between it and the blade)
+      let rock = null;
+      for (const r of z.rocks) {
+        const hx = r.x - r.r - 3.5, mx = hx - 9;
+        if (g.walks(mx, r.z, hx, r.z) && g.cellAt(r.x, r.z) >= 0 && !g.walkable(g.cellAt(r.x, r.z)) && Math.abs(g.heightAt(mx, r.z, 0) - g.heightAt(hx, r.z, 0)) < 1) { rock = { r, hx, mx }; break; }
+      }
+      const c = new Instance({ ground: g, seed: 22, territory: land });
+      c.camps.splice(0);
+      const ch = c.join(1, { cls: 'pyro', level: 4, x: rock.hx, y: g.heightAt(rock.hx, rock.r.z, 12), z: rock.r.z }), cm = c.spawn('ripper', rock.mx, rock.r.z, { level: 4 }), log3 = [];
+      while (!of(log3, 'crash').length && c.t < 14) run(c, 1, log3);
+      const crash = of(log3, 'crash', cm.id)[0], dazedAt = c.t, stopped = Math.hypot(cm.x - rock.r.x, cm.z - rock.r.z);
+      let dazed = 0;
+      while (cm.state === STATE.recover && dazed < 60) { run(c, 1); dazed++; }
+      check(`the Ripper sets itself — a lane ${a.A.length} m long says where it will go — then goes: who stands in the lane is struck once (${hits} for ${rushes} run), who steps out of it is not (${of(log2, 'hurt').length}); a rock stops it short, and it is dazed for ${(dazed / 10).toFixed(1)} s`,
+        !!lane && lane.w === a.A.width && Math.abs(Math.hypot(lane.line[2] - lane.line[0], lane.line[3] - lane.line[1]) - a.A.length) < 1e-6 && rushes === 1 && hits === 1 && ran > a.A.length - 0.5 && ran < a.A.length + 0.5
+        && of(log2, 'rush').length === 1 && of(log2, 'hurt').length === 0 && !!crash && stopped < rock.r.r + 4 && Math.abs(dazed / 10 - a.A.dazed) < 0.25 && of(log3, 'hurt').length === 1,
+        { lane, hits, rushes, ran, aside: of(log2, 'hurt').length, crash, dazed, dazedAt, stopped, rock: { x: rock.r.x, z: rock.r.z, r: rock.r.r, hx: rock.hx, mx: rock.mx }, hurt3: of(log3, 'hurt').length });
+    }
+    // the Crawler: plated in front — unless it is firing, or shocked —, slow to turn; its ray goes down a line it shows first
+    {
+      const a = arena('crawler', 16);
+      run(a.inst, 3);
+      const hit = (kind = '') => { a.m.hp = a.m.hpMax; a.inst._hurt(a.m, 100, 1, kind); return a.m.hpMax - a.m.hp; };
+      a.m.state = STATE.chase; a.m.yaw = Math.atan2(a.h.x - a.m.x, a.h.z - a.m.z);
+      const front = hit(), flagged = a.inst.drain().some((ev) => ev.e === 'hit' && ev.g === 1), fire = hit('burn');
+      a.m.state = STATE.windup; const firing = hit();
+      a.m.state = STATE.chase; a.m.shockUntil = a.inst.t + 1; const shocked = hit(); a.m.shockUntil = 0;
+      a.m.yaw += Math.PI; const behind = hit(); a.m.yaw -= Math.PI;
+      // (the hero is suddenly behind it: it comes round only so fast)
+      a.inst.drain();
+      a.inst.move(1, a.m.x - 8, a.h.y, a.m.z);
+      const y0 = a.m.yaw;
+      run(a.inst, 1);
+      const turned = Math.abs(Math.atan2(Math.sin(a.m.yaw - y0), Math.cos(a.m.yaw - y0)));
+      let steps = 0;
+      while (Math.abs(Math.atan2(Math.sin(a.m.yaw - (y0 + Math.PI)), Math.cos(a.m.yaw - (y0 + Math.PI)))) > 0.3 && steps < 80) { run(a.inst, 1); steps++; }
+      // its ray
+      const b = arena('crawler', 16), log = [];
+      while (!of(log, 'wind').length && b.inst.t < 12) run(b.inst, 1, log);
+      const lane = of(log, 'wind', b.m.id)[0];
+      run(b.inst, 16, log);
+      const c = arena('crawler', 16), log2 = [];
+      while (!of(log2, 'wind').length && c.inst.t < 12) run(c.inst, 1, log2);
+      c.inst.move(1, c.h.x, c.h.y, c.h.z + 4);
+      run(c.inst, 16, log2);
+      check(`the Crawler is plated in front: of a hundred, ${front} get through from there — all of it from behind (${behind}), while it fires (${firing}), when it is shocked (${shocked}), and fire burns on (${fire}); it is slow to turn (${(steps / 10).toFixed(1)} s to face about); its gun draws a line ${b.A.range} m long, then fires down it: who stayed is struck, who stepped out is not`,
+        front === Math.round(100 * a.m.def.guard.takes) && flagged && behind === 100 && firing === 100 && fire === 100 && shocked === Math.round(100 * TUNING.shock.times)
+        && turned <= a.m.def.turn * 0.1 + 1e-6 && turned > 0.05 && steps >= Math.floor(Math.PI / a.m.def.turn * 10) - 4 && steps < 80
+        && !!lane && lane.w === b.A.width && of(log, 'ray', b.m.id).length === 1 && of(log, 'hurt').length === 1 && of(log2, 'ray', c.m.id).length === 1 && of(log2, 'hurt').length === 0, { front, behind, firing, fire, shocked, turned, steps, lane });
+    }
+    // the Mender: it fights nobody, keeps away, and gives the worst hurt machine near it some of its health back
+    {
+      const a = arena('mender'), hurt = a.inst.spawn('golem', a.m.x + 3, a.m.z + 3, { level: 4 }), whole = a.inst.spawn('spider', a.m.x + 3, a.m.z - 3, { level: 4 });
+      hurt.hp = Math.round(hurt.hpMax * 0.2); hurt.target = whole.target = 0; hurt.def = { ...hurt.def, aggro: 0 }; whole.def = { ...whole.def, aggro: 0 };
+      const log = run(a.inst, 70), mends = of(log, 'mend', a.m.id), apart = Math.hypot(a.m.x - a.h.x, a.m.z - a.h.z);
+      const alone = arena('mender'), log2 = run(alone.inst, 80);
+      check(`the Mender fights nobody (a hero alone with it loses nothing) and keeps away (${apart.toFixed(0)} m); it mends the worst hurt machine near it: ${mends.length} times in seven seconds, ${Math.round(a.A.heal * 100)} % of its health each`,
+        a.m.fly > 0 && mends.length >= 2 && mends.every((ev) => ev.to === hurt.id) && mends[0].n === Math.round(hurt.hpMax * a.A.heal) && hurt.hp > hurt.hpMax * 0.7 && apart >= a.A.min - 3 && lost(alone) === 0 && !of(log2, 'mend').length && !of(log2, 'hurt').length, { mends, hp: [hurt.hp, hurt.hpMax], apart });
+    }
+    // on a table rock of the Ash Flats, where a walker cannot come: the Stinger flies up, the Pouncer leaps up; the
+    // Thumper — it only hops — and the Skitter give up, whole again; the Ripper too, its lane stopped short by the wall
+    {
+      const Z = zones[0], G = Z.ground, ash = { ...TERRITORIES.ash, box: Z.box, entry: Z.entry };
+      // (a height that wants the Spring Legs: the hero by its rim — and, at its foot, ground one walks to, in sight)
+      const liftAt = (x, q) => { const cell = G.cellAt(x, q); return cell >= 0 ? Z.lift[cell * 4] : -1; };
+      let spot = null;
+      for (const c of Z.chests.filter((q) => q.kind === 'chest' && q.needs === 3)) {
+        const top = liftAt(c.x, c.z);
+        for (let k = 0; k < 16 && !spot; k++) {
+          const ux = Math.cos((k / 16) * Math.PI * 2), uz = Math.sin((k / 16) * Math.PI * 2);
+          let rim = 0;
+          while (rim < 44 && liftAt(c.x + ux * (rim + 0.5), c.z + uz * (rim + 0.5)) > top - 0.1) rim += 0.5; // (how far the top goes that way)
+          const hx = c.x + ux * (rim - 1.5), hz = c.z + uz * (rim - 1.5), hy = G.heightAt(hx, hz, -99);
+          for (let d = rim + 1.5; d <= rim + 7 && !spot; d += 0.5) {
+            const x = c.x + ux * d, q = c.z + uz * d, cell = G.cellAt(x, q), y = G.heightAt(x, q, -99);
+            if (rim >= 2 && cell >= 0 && G.walkable(cell) && Z.reach[cell] === 1 && liftAt(x, q) < 0.1 && hy - y > 3.5 && G.walkable(G.cellAt(hx, hz)) && G.sees(x, y + 0.45, q, hx, hy + T.chest, hz)) spot = { c: { x: hx, y: hy, z: hz }, x, z: q };
+          }
+        }
+        if (spot) break;
+      }
+      const up = (fam, steps = 100) => {
+        const inst = new Instance({ ground: G, seed: 23, territory: ash });
+        inst.camps.splice(0);
+        const h = inst.join(1, { cls: 'pyro', level: 4, x: spot.c.x, y: spot.c.y, z: spot.c.z }), m = inst.spawn(fam, spot.x, spot.z, { level: 4 }), full = h.shield + h.integrity;
+        const log = [], y0 = G.heightAt(spot.x, spot.z, 0);
+        let rose = 0;
+        for (let k = 0; k < steps; k++) { run(inst, 1, log); rose = Math.max(rose, m.y - y0); }
+        return { hurt: of(log, 'hurt').length, calm: of(log, 'calm', m.id).length, rose, whole: m.hp === m.hpMax, lost: full - (h.shield + h.integrity), near: Math.hypot(m.x - h.x, m.z - h.z), crash: of(log, 'crash').length };
+      };
+      const st = up('stinger'), po = up('pouncer'), th = up('thumper'), sk = up('spider'), ri = up('ripper', 140);
+      check(`on a table rock a walker cannot climb (${(spot.c.y - G.heightAt(spot.x, spot.z, 0)).toFixed(1)} m up): the Stinger flies up and stings (${st.hurt}), the Pouncer leaps up and strikes (${po.hurt}); the Thumper only hops: like the Skitter it gives up and is whole again — and so does the Ripper, its lane stopped short by the wall (${ri.crash} times)`,
+        !!spot && st.hurt >= 3 && st.rose > 4 && po.hurt >= 1 && po.rose > 4 && th.hurt === 0 && th.calm >= 1 && th.whole && sk.hurt === 0 && sk.calm >= 1 && ri.hurt === 0 && ri.calm >= 1 && ri.crash >= 2 && ri.whole, { st, po, th, sk, ri });
+    }
+    // the Pouncer and the Thumper on open ground: where they come down is told, and how they get there
+    {
+      const a = arena('pouncer', 12), log = [];
+      while (!of(log, 'leap').length && a.inst.t < 12) run(a.inst, 1, log);
+      const ring = of(log, 'wind', a.m.id).pop(), at = { x: a.h.x, z: a.h.z };
+      let top = 0, n = 0;
+      while (a.m.state === STATE.rush && n++ < 30) { run(a.inst, 1, log); top = Math.max(top, a.m.y - g.heightAt(a.m.x, a.m.z, a.m.y)); }
+      const slam = of(log, 'slam', a.m.id)[0];
+      const b = arena('thumper', 24), log2 = run(b.inst, 100), hops = of(log2, 'wind', b.m.id), from = [b.x0, b.z0];
+      const lens = hops.map((w) => { const l = Math.hypot(w.x - from[0], w.z - from[1]); from[0] = w.x; from[1] = w.z; return l; });
+      check(`the Pouncer leaps: a ring says where it will come down — where its target stood —, it is ${top.toFixed(1)} m up on the way and strikes all round as it lands; the Thumper only gets about by hops of ${b.A.hop} m at the most (${lens.map((l) => l.toFixed(1)).join(', ')}), each landing with a blow`,
+        !!ring && ring.r === a.A.radius && Math.hypot(ring.x - at.x, ring.z - at.z) < 1e-6 && Math.abs(top - a.A.high) < 0.4 && !!slam && Math.hypot(slam.x - at.x, slam.z - at.z) < 1e-6 && lost(a) > 0
+        && hops.length >= 4 && lens.every((l) => l <= b.A.hop + 0.3) && lens[0] > b.A.hop - 1e-6 && of(log2, 'slam', b.m.id).length >= 3 && lost(b) > 0, { ring, top, slam, lens, lost: [lost(a), lost(b)] });
+    }
   }
   // from a land to another: the hero as it is, the machines of the land it comes to
   const A = { ...ASH, box: zones[0].box, entry: zones[0].entry }, B = { ...F, box: z.box, entry: z.entry };

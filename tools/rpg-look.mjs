@@ -4,7 +4,7 @@
 // page's clock slowed down. (The engine's clock is performance.now: slowed, everything is — the rules, the effects,
 // the world. It is the only way to judge something that lasts a third of a second, above all on a machine without a
 // graphics card, where the game makes ten pictures a second.)
-// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons,parts,machines] [--size=960x600] [--q=low]
+// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons,parts,machines] [--fams=sentry,ripper] [--size=960x600] [--q=low]
 // Output: tools/preview/rpg-look/<power>-<n>.png, icons.png (every icon, large and at the size of the bar) and
 // parts.png (the pictures of the components: every place of the shell in every rarity), machines-<family>-<n>.png
 // (each family of machines coming at the robot, striking, falling: a plain one and one of each rank)
@@ -178,7 +178,10 @@ if (ok) {
   }
   // the machines themselves: each family, a plain one and one of each rank, come at the robot, strike it, and fall
   if (want('machines')) {
-    for (const [fam, far, back] of [['spider', 8, 0], ['drone', 11, 1], ['golem', 9, 2], ['warden', 14, 6], ['gunner', 12, 0], ['raider', 13, 1], ['icebreaker', 15, 6]]) {
+    const fams = (opt.fams || '').split(',').filter(Boolean);
+    for (const [fam, far, back] of [['spider', 8, 0], ['drone', 11, 1], ['golem', 9, 2], ['warden', 14, 6], ['gunner', 12, 0], ['raider', 13, 1], ['icebreaker', 15, 6],
+      ['sentry', 12, 1], ['bombard', 16, 3], ['fabricator', 12, 2], ['roller', 12, 0], ['ripper', 13, 2], ['crawler', 14, 3], ['stinger', 10, 0], ['pouncer', 12, 1], ['mender', 12, 1], ['thumper', 13, 1]]) {
+      if (fams.length && !fams.includes(fam)) continue;
       await stand('guard', 0, 0, back);
       await slow(1); await frames(4);
       await ev(async (fam) => { const f = window.__mmf.rpg.fight; await f.monsters.loading; await f.monsters.want(f.link.inst.families[fam].shape); }, fam); // (a later land's family: its model is asked for)

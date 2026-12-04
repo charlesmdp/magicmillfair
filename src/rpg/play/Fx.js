@@ -19,13 +19,14 @@ const ELEMENT = {
   corrupt: { core: [1.5, 0.5, 1.7], edge: [0.5, 0.03, 1.25], dark: [0.09, 0.0, 0.24] },
   lightning: { core: [0.8, 1.2, 1.8], edge: [0.04, 0.24, 1.6], dark: [0.02, 0.05, 0.45] },
   force: { core: [1.7, 1.3, 0.45], edge: [1.3, 0.45, 0.02], dark: [0.3, 0.1, 0.01] },
+  mend: { core: [0.7, 1.7, 0.6], edge: [0.06, 1.1, 0.16], dark: [0.0, 0.22, 0.04] },
 };
 export const WHIRL = 13; // how fast who turns on itself turns, radians a second (its blades of light, and the robot: see Fight)
 const CLOUD = { edge: [0.008, 0.01, 0.02], heart: [0.042, 0.05, 0.088] }; // a storm cloud: slate, nearly black where it is torn (light before the tone curve, like every colour here)
 
 const RING_VERT = /* glsl */ `
 in vec4 iRing; // rgb, and how visible
-in vec2 iKind; // x: 0 a ring that closes in (what is about to fall), 1 ground that burns, 2 a wave going out; y: its progress (0 to 1)
+in vec2 iKind; // x: 0 a ring that closes in (what is about to fall), 1 ground that burns, 2 a wave going out, 3 a lane something will come down; y: its progress (0 to 1)
 out vec2 vUv;
 out vec4 vRing;
 out vec2 vKind;
@@ -43,8 +44,13 @@ in vec4 vRing;
 in vec2 vKind;
 void main() {
   float d = length(vUv), a = 0.0;
-  if (d > 1.0) discard;
-  if (vKind.x < 0.5) {
+  if (vKind.x > 2.5) {
+    // a lane: its two sides, its far end, and a front that runs down it as the moment comes
+    vec2 q = abs(vUv);
+    float along = vUv.y * 0.5 + 0.5;
+    a = smoothstep(0.8, 0.95, q.x) * 0.85 + smoothstep(0.97, 0.995, along) * 0.8 + smoothstep(0.035, 0.0, abs(along - vKind.y)) * 0.9 + 0.1 + 0.14 * step(along, vKind.y);
+  } else if (d > 1.0) discard;
+  else if (vKind.x < 0.5) {
     // the edge of where it will fall, and a second ring closing in on it as the moment comes
     float inner = 1.0 - vKind.y;
     a = smoothstep(0.9, 0.96, d) + smoothstep(0.05, 0.0, abs(d - inner)) * 0.9 + 0.12;
@@ -641,6 +647,34 @@ export class Fx {
   }
 
   // ------------------------------------------------------------------------------------------------ marks, numbers
+  /**
+   * A lane on the ground, from (x0, y0, z0) to (x1, y1, z1), `w` m either side: something will come down it in `T` s
+   * (a charge, a ray) — a front runs along it as the moment comes.
+   */
+  lane(x0, y0, z0, x1, y1, z1, w, T, col = ELEMENT.corrupt.edge) { if (this.marks.length < MAX_RINGS) this.marks.push({ kind: 3, x: x0, y: y0, z: z0, x1, y1, z1, r: w, t: 0, T, col }); }
+  /** Something is lobbed from one place to another, in `T` s, high over what is between. (Where it comes down, the rules say: a ring, then a burst.) */
+  lob(x0, y0, z0, x1, y1, z1, T, el = 'corrupt') {
+    const c = ELEMENT[el] || ELEMENT.corrupt, v = this.vfx, high = Math.max(5, Math.hypot(x1 - x0, z1 - z0) * 0.3);
+    const head = v.shell({ x: x0, y: y0, z: z0, r0: 0.5, r1: 0.5, kind: 0, colA: c.edge, colB: c.core, held: true });
+    if (!head) return;
+    const glow = v.shell({ x: x0, y: y0, z: z0, r0: 1.6, r1: 1.6, kind: 3, colA: c.edge, colB: c.core, held: true, alpha: 0.5 });
+    const tail = v.ribbon({ n: 16, width: 1.1, taper: [0.9, 0.04], kind: 0, colA: c.edge, colB: c.core, held: true });
+    head.step = (s) => {
+      const k = Math.min(1, s.t / T);
+      s.x = x0 + (x1 - x0) * k; s.y = y0 + (y1 - y0) * k + 4 * high * k * (1 - k); s.z = z0 + (z1 - z0) * k;
+      if (glow) { glow.x = s.x; glow.y = s.y; glow.z = s.z; }
+      if (tail) trail(tail, s.x, s.y, s.z, 0.7);
+      if (k >= 1) { s.dead = true; if (glow) glow.dead = true; v.release(tail, 0.3); }
+    };
+  }
+  /** A ray from one point to another (`a`, `b`: [x, y, z]): straight, thick, gone in a moment. */
+  ray(a, b, el = 'corrupt', width = 1.2) {
+    const c = ELEMENT[el] || ELEMENT.corrupt, v = this.vfx;
+    this._bolt(a, b, width, 0.05, c, 0.34);
+    v.shell({ x: a[0], y: a[1], z: a[2], r0: 0.5, r1: 1.4, kind: 0, colA: c.dark, colB: c.core, life: 0.3, ease: 0.5 });
+    v.shell({ x: b[0], y: b[1], z: b[2], r0: 0.4, r1: 1.2, kind: 0, colA: c.dark, colB: c.core, life: 0.3, ease: 0.5 });
+    this.chip(b[0], b[1], b[2], el, 5);
+  }
   /** A mark on the ground. kind 0: where something will fall in `T` s; 1: ground that burns for `T` s; 2: a wave going out. */
   mark(kind, x, y, z, r, T, col = ELEMENT.fire.edge) { if (this.marks.length < MAX_RINGS) this.marks.push({ kind, x, y, z, r, t: 0, T, col }); }
 
@@ -704,7 +738,11 @@ export class Fx {
       k.t += dt;
       if (k.t >= k.T) { this.marks.splice(i, 1); continue; }
       const d = k.r * 2;
-      _m.makeScale(d, 1, d).setPosition(k.x, k.y + 0.12, k.z);
+      if (k.kind === 3) {
+        // (a lane: a sheet laid from its near end to its far end — it follows the slope between the two)
+        const ux = k.x1 - k.x, uy = k.y1 - k.y, uz = k.z1 - k.z, l = Math.hypot(ux, uz) || 1;
+        _m.set((uz / l) * d, 0, ux, (k.x + k.x1) / 2, 0, 1, uy, (k.y + k.y1) / 2 + 0.14, -(ux / l) * d, 0, uz, (k.z + k.z1) / 2, 0, 0, 0, 1);
+      } else _m.makeScale(d, 1, d).setPosition(k.x, k.y + 0.12, k.z);
       _m.toArray(this.rings.instanceMatrix.array, n * 16);
       this.ringCol.set([k.col[0], k.col[1], k.col[2], k.kind === 0 ? 1 : 0.9], n * 4);
       this.ringKind.set([k.kind, k.t / k.T], n * 2);
