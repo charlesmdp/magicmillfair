@@ -349,6 +349,29 @@ points from one run to the next):
 (These are on the Ash Flats. The Warden is beaten more often there than it was on the island's far shore — 63 %
 and 96 % for the first two: its camp stands on open ground, with nothing in the way of who shoots from afar.)
 
+**The four other lands: a first guess, measured once** (`--land=frost --fit --runs=24`, and so on: a hero of the
+land's first level — of its Guardian's level against the Guardian —, fitted as the owner's bench fits it: a rare
+component of its level in every place; 24 camps and 8 fights a class):
+
+| | Pyromancer | Stormcaller | Guardian |
+|---|---|---|---|
+| The Frost Hollow: a camp (5 machines), level 3 | 3.6 s, 0 % | 2.5 s, 0 % | 3.2 s, 0 % |
+| …the Icebreaker, hero of level 6 | wins 88 %, 37 s | wins 100 %, 27 s | wins 100 %, 42 s |
+| The Overgrowth: a camp (7 machines), level 5 | 4.1 s, 2 % | 2.6 s, 0 % | 3.1 s, 0 % |
+| …the Gardener, hero of level 8 | wins 38 %, 99 s | wins 100 %, 46 s | wins 100 %, 44 s |
+| The Shattered Peaks: a camp (5 machines), level 7 | 4.0 s, 0 % | 2.9 s, 0 % | 3.7 s, 0 % |
+| …the Quarrymaster, hero of level 10 | wins 88 %, 148 s | wins 100 %, 45 s | wins 100 %, 60 s |
+| The Silent City: a camp (8 machines), level 9 | 5.0 s, 6 % | 4.1 s, 0 % | 4.4 s, 0 % |
+| …the Overseer, hero of level 13 | wins 38 %, 75 s | wins 75 %, 68 s | wins 100 %, 96 s |
+
+Read: **a land is not harder than the one before for a hero of its level** — the machines and the hero grow at the
+same pace, and a camp stays easy for who opens with its strongest power. What changes from land to land is the
+Guardian: the Gardener's swarms and the Overseer's wide fans are hard on the Pyromancer (this player stands still
+under fire), and the Quarrymaster's fight is long. Whether the later lands should bite harder — more machines a
+camp, more of the rare ones, modifiers that only they have — is the tuning still to do, with the owner. A level
+asks six to nine camps from the third on, and a land (sixteen to twenty camps and its Guardian) gives two or
+three: what the steps between the lands are.
+
 The sixth power: the tool starts every camp with every power ready, so it opens each one with it — a person, who
 waits close to a minute for it, has it for one camp in three or so. Read its line as the most it can do: a camp
 a third shorter and more, the Warden's fight up to a third shorter and won somewhat more often.
@@ -513,16 +536,16 @@ through the rift that stands on the land. The five are made, harder one after th
   the order of the rifts and of how hard they are; the rules test checks every entry: its seed, its way in, its
   camps, a way to each, its machines, its Guardian, its core), its models in `public/assets/rpg/lands/`, and — to
   be worth it — something of its own in `core/zone.js`.
-- **The tools follow**: `rpg-look` stands the robot on the flattest open ground of the land one is on;
-  `rpg-balance` plays on the Ash Flats (its figures are below); `rpg-sim-test` makes every land and plays the
-  rules on them — and still tests them on the island's map, which is a harder ground.
+- **The tools follow**: `rpg-look` stands the robot on the flattest open ground of the land one is on; `rpg-balance`
+  plays the land it is given (`--land`: the Ash Flats unless said — the figures are below); `rpg-sim-test` makes
+  every land and plays the rules on them — and still tests them on the island's map, which is a harder ground.
 - **The owner's shortcut** (`F9`, *Fit my hero for this land*): the hero gets the level of the land it is on — never
   a lower one than it has — and a rare component of that level in every place where it wears nothing better: to
   judge a land without playing the ones before it. (It writes in this page's own instance; once the server keeps
   the game — M5 — it is an administrator's request to it.)
 - **Not done**: **the balance of the lands after the first** — their packs, their Guardians' numbers and their
-  levels are a first guess, written to be different from one another, not measured (`rpg-balance` plays the Ash
-  Flats only: give it a land and a hero's level, then tune the tables); new families of machines (the same three
+  levels are a first guess, written to be different from one another (`rpg-balance --land=… --fit` measures them:
+  the figures are in *How hard it is* — nobody has tuned from them yet); new families of machines (the same three
   are everywhere, plated in each land's colours — see *The machines' bodies*: the kit has more models) and bodies
   of their own for the Guardians (all five are the Crusher's, larger); a map of the land (a marker points at the
   nearest camp the machines still hold, then at the Guardian, then at the rift home); what another visitor sees of

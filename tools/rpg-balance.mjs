@@ -4,8 +4,10 @@
 // the territory, then against its Guardian, by the game's own rules (src/rpg/core) on the real ground. Printed:
 // how long a camp takes (and how many it could not end in 150 s), what it costs the hero, how often the hero falls,
 // how fast it gains levels, how the Guardian's fight goes. It plays worse than a person who aims and dodges well: read the figures as a floor.
-// usage: node tools/rpg-balance.mjs [--runs=24] [--level=1] [--slots=6]
-// (--slots=5: the player leaves its sixth power alone — what that power changes is the difference between the two)
+// usage: node tools/rpg-balance.mjs [--land=ash] [--runs=24] [--level=…] [--slots=6] [--fit]
+// (--land: which land of the table — its first level is the hero's unless --level says; --fit: the hero wears a rare
+// component of its level in every place, as the owner's bench fits it — bare otherwise; --slots=5: the player leaves
+// its sixth power alone — what that power changes is the difference between the two)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,13 +16,23 @@ import { Instance, STATE } from '../src/rpg/core/instance.js';
 import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING } from '../src/rpg/tables/tuning.js';
 import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
+import { SLOTS as PLACES } from '../src/rpg/tables/items.js';
+import { rollItem, slotOf } from '../src/rpg/core/loot.js';
+import { rngOf } from '../src/rpg/core/rng.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
-const RUNS = +(opt.runs || 24), LEVEL = +(opt.level || 1), SLOTS = +(opt.slots || 6);
-// (the land of the first territory, made from its seed as the page makes it)
-const ZONE = makeZone(TERRITORIES.ash.zone), ground = ZONE.ground;
-const LAND = { ...TERRITORIES.ash, box: ZONE.box, entry: ZONE.entry }, RUN = 8.2;
+const KEY = opt.land || 'ash', RUNS = +(opt.runs || 24), LEVEL = +(opt.level || TERRITORIES[KEY].level[0]), SLOTS = +(opt.slots || 6), FIT = !!opt.fit;
+// (the land of that territory, made from its seed as the page makes it)
+const ZONE = makeZone(TERRITORIES[KEY].zone), ground = ZONE.ground;
+const LAND = { ...TERRITORIES[KEY], box: ZONE.box, entry: ZONE.entry }, RUN = 8.2;
+/** What a fitted hero wears: a rare component of its level in every place (the bench's shortcut: ui/Bench.js). */
+const gearFor = (level, seed) => {
+  if (!FIT) return null;
+  const rng = rngOf(seed), gear = {};
+  for (let tries = 0; tries < 400 && Object.keys(gear).length < PLACES.length; tries++) { const item = rollItem(rng, level, 0, 1); gear[slotOf(item)] ||= item; }
+  return gear;
+};
 
 /** One step of the simple player. → nothing (it moves and casts through the rules, like a page). */
 function play(inst, h, mine, state) {
@@ -76,7 +88,7 @@ function camps(cls, level) {
     // (it comes from the east, the gate's side — or from the nearest side it can stand on)
     let x = Math.min(camp.x + 14, LAND.box[2] - 1), z = camp.z;
     for (let k = 0; k < 12 && !ground.walkable(ground.cellAt(x, z)); k++) { const a = Math.ceil((k + 1) / 2) * (k % 2 ? -1 : 1) * (Math.PI / 6); x = Math.min(camp.x + Math.cos(a) * 14, LAND.box[2] - 1); z = camp.z + Math.sin(a) * 14; }
-    const h = inst.join(1, { cls, level, x, y: 0, z });
+    const h = inst.join(1, { cls, level, gear: gearFor(level, 700 + run), x, y: 0, z });
     h.y = ground.heightAt(h.x, h.z, 0);
     inst.step();
     const mine = () => inst.monsters.filter((m) => m.camp === camp.i), state = { dashAt: 0, boost: 0 }, xp0 = h.xp + 0, pack = mine().length;
@@ -99,7 +111,7 @@ function guardian(cls, level) {
   const out = { wins: 0, time: 0, n: 0, lost: 0 };
   for (let run = 0; run < Math.max(6, RUNS / 3); run++) {
     const inst = new Instance({ ground, seed: 5000 + run, territory: LAND }), camp = inst.camps.find((c) => c.boss);
-    const h = inst.join(1, { cls, level, x: camp.x + 10, y: 0, z: camp.z });
+    const h = inst.join(1, { cls, level, gear: gearFor(level, 900 + run), x: camp.x + 10, y: 0, z: camp.z });
     h.y = ground.heightAt(h.x, h.z, 0);
     inst.step();
     const mine = () => inst.monsters.filter((m) => m.camp === camp.i), state = { dashAt: 0, boost: 0 };
@@ -110,16 +122,17 @@ function guardian(cls, level) {
   return out;
 }
 
-console.log(`The RPG in figures — a simple player, ${RUNS} camps a class (it plays worse than a person: a floor)\n`);
+const WEARS = FIT ? 'fitted (a rare component of its level in every place)' : 'bare (no component)', B = LAND.boss.level;
+console.log(`${LAND.name} in figures — a simple player, ${RUNS} camps a class (it plays worse than a person: a floor)\n`);
 for (const level of [LEVEL, LEVEL + 2]) {
-  console.log(`At level ${level}, bare (no component):`);
+  console.log(`At level ${level}, ${WEARS}:`);
   for (const cls of Object.keys(CLASSES)) {
     const c = camps(cls, level);
     console.log(`  ${CLASSES[cls].name.padEnd(12)} a camp (${(c.kills / c.n).toFixed(1)} machines): ${(c.time / Math.max(1, c.n - c.left)).toFixed(1)} s (worst ${c.worst.toFixed(0)} s${c.left ? `, and ${c.left} it could not end` : ''}) · integrity lost ${(100 * c.lost / c.n).toFixed(0)} % · falls ${(100 * c.falls / c.n).toFixed(0)} % · levels gained in ${c.n} camps: ${c.levels}`);
   }
 }
-console.log(`\nThe Guardian (level ${LAND.boss.level}), a hero of level 4 and of level 6, bare:`);
-for (const level of [4, 6]) for (const cls of Object.keys(CLASSES)) {
+console.log(`\nIts Guardian (level ${B}), a hero of level ${B} and of level ${B + 2}, ${WEARS}:`);
+for (const level of [B, B + 2]) for (const cls of Object.keys(CLASSES)) {
   const g = guardian(cls, level);
   console.log(`  ${CLASSES[cls].name.padEnd(12)} level ${level}: wins ${(100 * g.wins / g.n).toFixed(0)} % · the fight lasts ${(g.time / g.n).toFixed(0)} s`);
 }
