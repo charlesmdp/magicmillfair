@@ -21,16 +21,18 @@ commit (the rules, the browser, the fair's smoke test) and a look at the deploy'
 the RPG's own steps (`src/rpg`, `tools/`, `docs/`); what changes the main game, what is sold, and turning a
 switch on are still asked first.
 
-**The owner has played it, and what they said is the work to do**: see *Next: what the owner's second look asked
-for* below — it comes before everything else in this file, and it overrules one decision of the plan (no machine
-in today's Oasis: the fights go to new zones).
+**The owner has played it twice, and what they said the second time is answered**: see *Next: what the owner's
+second look asked for* below — five remarks, each with where it stands; the last overruled one decision of the
+plan (no machine in today's Oasis: the fights go to new zones). **What comes next is theirs to choose**: what was
+put to them is in point 4 below.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
    rifts stand there in a row, each with its land's name and its levels over it. Stand in one: a moment later the
    robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Silent City** (9 to 12) the last; no
-   machine is in the Oasis. To judge a land without playing the ones before it: `F9`, *Fit my hero for this land*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
-   owner's bench.
+   machine is in the Oasis. To judge a land without playing the ones before it: `F9`, *Fit my hero for this land*.
+   The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse,
+   `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
 2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (200 checks). The game
    with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (89
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
@@ -47,8 +49,20 @@ in today's Oasis: the fights go to new zones).
 3. **Look at it** — `node tools/rpg-look.mjs` writes pictures of every power, slowed down, and of every icon
    (`--only=meteor,hammer,icons` for a few): the only way to judge an effect of a third of a second. `node
    tools/rpg-balance.mjs` prints how hard the game is for a scripted player.
-4. **What to do next** is *what the owner's second look asked for* (below). Still open beside it, the owner's
-   choice:
+4. **What to do next** — the owner's second look is answered; this is what was put to them afterwards
+   (2026-12-04), theirs to choose and to order:
+   - **More machines, and the Guardians' own bodies.** Five families now (two of them for the later lands); the
+     kit has turrets (no skeleton: the reader wants one, and the rules have no machine that stands still), and
+     the *Animated Mech Pack* has four mechs for the Guardians — textured: `play/Rigs.js` must learn to take a
+     model's picture as well as its flat colours.
+   - **The classes of the brief that are not made** (a Cryomancer, a Voidwalker, a Necrobot — three are: the
+     Pyromancer, the Stormcaller, the Guardian).
+   - **Loot with more depth**: legendary and mythic components with effects of their own, and components that
+     change the robot's look.
+   - **What the five cores open**: the heart of the machine — a last land, the final antagonist of the brief.
+   - **A map of the land one is on**, and whether the rifts open one after the other.
+   - **The tuning of the later lands** (measured once: *How hard it is*).
+   Still open beside these, from before:
    - **Play it and tune it.** Nobody has played by hand yet. The figures say the Guardian is too safe (see *How
      hard it is*); the tuning needs no code (`F9`, then the tables in `src/rpg/tables/`).
    - **A glow after the picture is drawn (bloom).** Asked of the owner, not answered yet: the demo they showed owes
