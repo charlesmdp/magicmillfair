@@ -32,7 +32,7 @@ const [W, H] = (opt.size || '960x600').split('x').map(Number);
 // powers cast after, each [slot, slow, shots, each] and pictured too (what a power that lasts does to the others).
 // `back`: the camera stands that much further behind (what is tall, or wide). `power`: one the class knows and does
 // not wear as delivered — it is put in that slot.
-const SPOT = [-208, -63.5]; // open ground in the West Wilds: a meadow, nothing in the way of the camera
+let SPOT = [0, 0]; // where the robot stands: open ground on the land of the machines, nothing in the way of the camera (found once the game is there)
 const LOOKS = [
   { cls: 'pyro', slot: 0, far: 9, n: 3, slow: 0.12, again: 3, shots: 1, each: 2 },
   { cls: 'pyro', slot: 1, far: 9, n: 3, slow: 0.1, shots: 6, each: 2 },
@@ -73,6 +73,19 @@ const ok = await page.waitForFunction(() => window.__mmf && window.__mmf.ready &
 if (!ok) console.log('the game did not load');
 
 const ev = (fn, arg) => page.evaluate(fn, arg);
+// (the flattest place of the land's middle that is furthest from its rocks — looking west from it, the way the camera does)
+if (ok) SPOT = await ev(() => {
+  const z = window.__mmf.rpg.fight.zone.zone;
+  let best = [z.cx, z.cz], most = -1e9;
+  for (let x = z.cx - 60; x <= z.cx + 80; x += 10) for (let q = z.cz - 80; q <= z.cz + 80; q += 10) {
+    const rock = Math.min(...z.rocks.map((r) => Math.hypot(r.x - x - -14, r.z - q) - r.r)), h = z.heightAt(x, q);
+    let rough = 0;
+    for (let d = 4; d <= 24; d += 4) rough = Math.max(rough, Math.abs(z.heightAt(x - d, q) - h), Math.abs(z.heightAt(x, q + d * 0.5) - h), Math.abs(z.heightAt(x, q - d * 0.5) - h), Math.abs(z.heightAt(x + d * 0.4, q) - h));
+    const score = Math.min(rock, 30) - rough * 9;
+    if (score > most) { most = score; best = [x, q]; }
+  }
+  return best;
+});
 const frames = (n) => ev((n) => { const app = window.__mmf, target = app.frames + n; return new Promise((res) => { const tick = () => (app.frames >= target ? res() : requestAnimationFrame(tick)); tick(); }); }, n);
 const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${name}.png`) }); };
 const slow = (k) => ev((k) => { window.__k = k; }, k);

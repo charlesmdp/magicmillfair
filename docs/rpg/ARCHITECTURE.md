@@ -131,6 +131,11 @@ exist in that room alone, simulated by the server for those players. Why instanc
 shared town rooms: the town stays a town; difficulty scales with the party; the server only simulates where
 somebody fights; nobody's boss is stolen.
 
+> **Overruled by the owner (2026-12-04): there is no Act I on the island.** No machine in today's Oasis — the
+> whole island is the town; the territories are the lands of Act II, of which the first is made (`HANDOFF.md`, *The
+> lands*: how one is made from a seed and laid far out over the sea, without a baked map). The table below is kept
+> for its ideas — its Guardians, its families.
+
 **Act I — the island as it is** (no new map, no download; the relief that exists gives the fights their shape):
 
 | Territory | Existing places | Flavour, families | Guardian (core) |

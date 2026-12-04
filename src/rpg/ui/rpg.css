@@ -10,6 +10,12 @@ html:not(.rpg-fighting) .rpg-slot { pointer-events: none; }
 .rpg-cross { opacity: 0; }
 html.rpg-aiming .rpg-cross { opacity: 1; }
 
+/* ---- a land of the machines (play/Zone.js): the picture goes dark the time of a crossing; on that land the fair's
+   own map — of the island — is put away */
+.rpg-veil { position: absolute; inset: 0; background: #07040d; opacity: 0; transition: opacity 0.28s; pointer-events: none; }
+.rpg-veil.on { opacity: 1; }
+html.rpg-zone .minimap { visibility: hidden; }
+
 /* ---- the fight (ui/Bars.js, play/Fx.js) */
 .rpg-fight { position: absolute; inset: 0; pointer-events: none; --class: #ff7a2e; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); }
 .rpg-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); transition: transform 0.12s, border-color 0.12s, opacity 0.2s; }
@@ -264,7 +270,7 @@ html:not(.rpg-fighting) .rpg-bag { max-height: calc(100vh - 100px); }
 .rpg-bench header .x { border: 0; background: none; color: var(--ink); font-size: 20px; cursor: pointer; opacity: 0.7; }
 .rpg-bench-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .rpg-bench select, .rpg-bench button:not(.x) { padding: 4px 8px; border-radius: 7px; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--ink); font: inherit; cursor: pointer; }
-.rpg-bench button.go { background: #7a3fd0; font-weight: 600; }
+.rpg-bench button.put { background: #7a3fd0; font-weight: 600; }
 .rpg-bench pre.out { margin: 8px 0; padding: 8px; min-height: 76px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
 .rpg-bench textarea { width: 100%; box-sizing: border-box; border-radius: 8px; border: 0; padding: 6px; background: rgba(0, 0, 0, 0.35); color: var(--ink); font: 10.500px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
 .rpg-bench .note { display: block; margin-top: 6px; opacity: 0.6; font-size: 10.500px; }

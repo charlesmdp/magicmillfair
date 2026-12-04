@@ -35,7 +35,7 @@ export class Bench {
     p.innerHTML = '<header><b>Stress test</b><small>administrator</small><button class="x" type="button">×</button></header>'
       + '<div class="rpg-bench-row"><label>Machines <select class="n"><option>20</option><option selected>40</option><option>80</option><option>160</option></select></label>'
       + '<label>Of <select class="of"><option value="mix">every family</option><option value="spider">Skitters</option><option value="drone">Watchers</option><option value="golem">Crushers</option></select></label></div>'
-      + '<div class="rpg-bench-row"><button class="go" type="button">Put them round me</button><button class="clear" type="button">Clear</button></div>'
+      + '<div class="rpg-bench-row"><button class="put" type="button">Put them round me</button><button class="clear" type="button">Clear</button></div>'
       + '<div class="rpg-bench-row"><label><input type="checkbox" class="auto" /> The robot fights by itself, and cannot fall</label></div>'
       + '<pre class="out"></pre><div class="rpg-bench-row"><button class="rec" type="button">Measure ten seconds</button></div><textarea class="kept" readonly rows="3" placeholder="A measure kept: one line, to copy and compare."></textarea>'
       + '<small class="note">Not readable from a page: the time the graphics card takes. Network: none yet — the fight runs in this page.</small>'
@@ -48,7 +48,7 @@ export class Bench {
     this.button.type = 'button';
     this.button.addEventListener('click', () => this.toggle());
     p.querySelector('.x').addEventListener('click', () => this.toggle(false));
-    p.querySelector('.go').addEventListener('click', () => this.spawn(+p.querySelector('.n').value, p.querySelector('.of').value));
+    p.querySelector('.put').addEventListener('click', () => this.spawn(+p.querySelector('.n').value, p.querySelector('.of').value));
     p.querySelector('.clear').addEventListener('click', () => this.clear());
     p.querySelector('.auto').addEventListener('change', (e) => { this.auto = e.target.checked; });
     p.querySelector('.rec').addEventListener('click', () => this.record(10));

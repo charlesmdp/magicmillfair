@@ -37,7 +37,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readGround, LAND } from '../src/rpg/core/ground.js';
+import { readGround, LAND, NONE } from '../src/rpg/core/ground.js';
+import { makeZone } from '../src/rpg/core/zone.js';
 import { Instance, STATE } from '../src/rpg/core/instance.js';
 import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING, xpFor } from '../src/rpg/tables/tuning.js';
@@ -55,7 +56,10 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail !== '' && !ok ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); };
 
 const ground = await readGround(new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/assets/world/nav.bin'))));
-const WEST = TERRITORIES.west;
+// (the island's far shore: the ground the rules were first made on — kept here to test them on a real map, with its
+// walls, its water and its slopes. No machine is there in the game: the territories are lands of their own — below.)
+const ASH = TERRITORIES.ash;
+const WEST = { name: 'The West Wilds', level: [1, 3], box: [-252, -165, -186, 165], entry: { x: -176, z: -52, yaw: 1.57 }, camps: { apart: 36, max: 14, inside: 6 }, packs: ASH.packs, boss: ASH.boss };
 
 // ---- the ground
 {
@@ -87,6 +91,51 @@ const make = (seed, tables) => new Instance({ ground, seed, territory: WEST, tab
 
 /** Steps an instance `n` times, keeping what happened. */
 const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); log.push(...inst.drain()); } return log; };
+
+// ---- a land of its own: where the machines are in the game — none is in the Oasis
+{
+  const zone = makeZone(ASH.zone), again = makeZone(ASH.zone), other = makeZone({ ...ASH.zone, seed: ASH.zone.seed + 1 }), g = zone.ground, N = zone.N;
+  check('a territory is a land of its own, far from the island, made from its seed: the same seed, the same land — another seed, another',
+    zone.heights.every((v, i) => v === again.heights[i]) && g.type.every((v, i) => v === again.ground.type[i]) && g.link.every((v, i) => v === again.ground.link[i]) && JSON.stringify(zone.rocks) === JSON.stringify(again.rocks)
+    && other.heights.some((v, i) => v !== zone.heights[i]) && Math.hypot(...ASH.zone.at) > 3000);
+  let land = 0, lo = 1e9, hi = -1e9, rim = true, peaks = 1e9;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i, edge = i === 0 || j === 0 || i === N - 1 || j === N - 1;
+    if (g.type[c] === LAND) { land++; lo = Math.min(lo, g.hgt[c]); hi = Math.max(hi, g.hgt[c]); if (edge) rim = false; }
+    if (edge) peaks = Math.min(peaks, g.hgt[c]);
+  }
+  const floor = ASH.zone.floor;
+  check(`…a hollow one walks in (${(100 * land / g.N).toFixed(0)} % of it: from ${lo.toFixed(1)} to ${hi.toFixed(1)} m high), ringed by mountains (${peaks.toFixed(0)} m at the lowest): nobody walks out`,
+    land > g.N * 0.35 && land < g.N * 0.75 && rim && peaks > hi + 15 && lo > floor - 6 && hi < floor + 20 && zone.outline.every(([x, z]) => zone.inside(x, z)), { land: land / g.N, lo, hi, peaks });
+  const e = zone.entry, b = zone.box;
+  check('…one comes in by its east side, on land — the territory stops short of the way in: the gate\'s own ground is not the machines\'',
+    g.kindAt(e.x, e.z) === LAND && zone.inside(e.x + 7.5, e.z, 2) && e.x > b[2] + TUNING.monster.edge + 8 && e.x > zone.cx + 100 && Math.abs(e.y - zone.heightAt(e.x, e.z)) < 1e-6, { e, b });
+  check('…rocks stand on it in clusters: nobody walks through one, and none is on the way in',
+    zone.rocks.length >= 30 && zone.rocks.every((r) => g.kindAt(r.x, r.z) === NONE && zone.inside(r.x, r.z, r.r) && Math.hypot(r.x - e.x, r.z - e.z) >= 22), zone.rocks.length);
+  // (what the page stands the robot on is what the rules stand the machines on: the same height, to the centimetre)
+  let off = 0;
+  for (let c = 0; c < g.N; c += 37) if (g.type[c] === LAND) off = Math.max(off, Math.abs(g.hgt[c] - zone.heightAt(g.cx(c), g.cz(c))));
+  check('…and the land the page draws is the ground the rules know: the same height at every cell', off < 0.01, off);
+  // the rules on it: camps, the Guardian's the furthest from the way in; a way from the gate to each of them
+  const territory = { ...ASH, box: zone.box, entry: zone.entry }, mk = (seed) => new Instance({ ground: g, seed, territory });
+  const many = Array.from({ length: 40 }, (_, k) => mk(((k + 3) * 2654435761) >>> 1)), first = many[0];
+  const least = Math.min(...many.map((i) => i.camps.length)), start = g.cellAt(e.x - 26, e.z);
+  const reach = many.slice(0, 6).every((i) => i.camps.every((c) => { const w = g.path(start, g.cellAt(c.x, c.z), 30000); return w && w.length > 0; }));
+  const bossFar = many.every((i) => { const boss = i.camps.filter((c) => c.boss); return boss.length === 1 && i.camps.every((c) => Math.hypot(c.x - e.x, c.z - e.z) <= Math.hypot(boss[0].x - e.x, boss[0].z - e.z) + 1e-6); });
+  check(`…whatever the seed of the visit it has camps enough (at least ${least}), on land, in its box; its Guardian holds the one furthest from the way in; and there is a way from the gate to every camp`,
+    least >= 10 && many.every((i) => i.camps.every((c) => g.type[c.cell] === LAND && c.x >= b[0] && c.x <= b[2] && c.z >= b[1] && c.z <= b[3])) && bossFar && reach, { least, bossFar, reach });
+  // …and a fight: a hero by the gate is in no danger; near a camp, the pack wakes and comes
+  const camp = first.camps.filter((c) => !c.boss).sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0];
+  const h = first.join(1, { x: e.x, y: e.y, z: e.z });
+  run(first, 30);
+  const quiet = first.monsters.every((m) => !m.target) && first._town(h.x, h.z);
+  const sx = camp.x + 12, sz = camp.z, sy = g.heightAt(sx, sz, e.y);
+  first.move(1, sx, sy, sz);
+  const born = run(first, 2).filter((ev) => ev.e === 'spawn').length, d0 = Math.min(...first.monsters.map((m) => Math.hypot(m.x - sx, m.z - sz)));
+  run(first, 25);
+  const d1 = Math.min(...first.monsters.filter((m) => !m.dead).map((m) => Math.hypot(m.x - sx, m.z - sz)));
+  check(`…by the gate nothing hunts; near a camp its pack wakes (${born} machines) and comes over that ground`, quiet && born >= 2 && first.monsters.some((m) => m.target === 1) && d1 < d0 - 2 && !first._town(sx, sz), { quiet, born, d0, d1 });
+}
 const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 - (h.y + T.hero.chest), dz: m.z - h.z });
 
 // ---- a pack wakes, comes, hurts

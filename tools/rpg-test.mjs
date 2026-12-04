@@ -11,11 +11,12 @@
 //     keys are the fair's (a click and "2" cast nothing), the camera follows as the visitor set it, the games are
 //     there; then, in the wild land:
 //   · the fight (step M2 — the rules themselves have a test of their own, without a browser: rpg-sim-test.mjs):
-//     nothing hunts in the town; the fight is on from the few steps round a territory where its machines already
-//     hunt; west of the valley a camp wakes when one comes near, its machines drawn in a
-//     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
+//     nothing hunts in the town — no machine is in the Oasis: their land is one of its own, far from the island,
+//     drawn, walked on, reached through a rift in the town and left through its own; the fight is on from the few
+//     steps round a territory where its machines already hunt; a camp wakes when one comes near, its machines —
+//     each a pose of its family's model — drawn in a handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
-//     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
+//     energy and cools; Shift dashes; destroyed, the shell starts again by the rift of that land, whole;
 //   · classes (step M4): the panel offers three; chosen in the town, another class wears its own six powers and
 //     is kept; the six powers worn are chosen there too — a click on one, then on another, and they change places,
 //     on the bar as in the panel, kept for the next visit; out in a territory the class is not changed; the sixth power of each (the key F): the Pyromancer's
@@ -191,7 +192,7 @@ try {
         return { camps: f.link.camps.length, monsters: ms.length, alive: ms.filter((m) => !m.dead).length, hurt: ms.filter((m) => m.hp < m.hpMax).length, drawn: f.monsters.drawn,
           hero: { integrity: h.integrity, shield: h.shield, energy: h.energy, xp: h.xp, level: h.level, dashes: h.dashes, dead: h.dead }, aim: f.aim.target ? f.aim.target.id : 0, inside: f.inside, quiet: f.quiet(),
           slots: [...document.querySelectorAll('.rpg-slot:not(.empty) .rpg-icon')].filter((i) => i.complete && i.naturalWidth >= 96).length, beams: f.fx.beams.size, drawn2: f.fx.vfx.ribbons.length + f.fx.vfx.shells.length, flying: f.link.inst.shots.filter((k) => k.team === 0).length, swings: h.swings, ready: h.ready.map((t) => t > f.link.now), cooling: [...document.querySelectorAll('.rpg-slot')].map((s) => s.classList.contains('cooling')), bars: document.querySelectorAll('.rpg-bar').length,
-          meshes: a.engine.scene.children.filter((o) => /^rpg-/.test(o.name) && o.visible).length, numbers: [...document.querySelectorAll('.rpg-numbers b')].filter((e) => e.style.display !== 'none').length,
+          meshes: a.engine.scene.children.filter((o) => /^rpg-(?!zone|gate)/.test(o.name) && o.visible).length, // (what the machines and the fight are drawn with: the land and its rift are counted apart) numbers: [...document.querySelectorAll('.rpg-numbers b')].filter((e) => e.style.display !== 'none').length,
           down: !!a.player.dead, at: [a.player.pos.x, a.player.pos.z], calls: a.engine.perf.calls, script: a.engine.perf.cpuMs };
       });
       /** Turns the camera so that the middle of the picture is on the nearest machine. → its id (0: none) */
@@ -285,6 +286,36 @@ try {
         check('the panel shows the six powers worn, each under what casts it; a click on one, then on another: they change places — on the bar too —, and the choice is kept', w0.seen && w2.seen && w0.tiles.join() === w0.slots.join() && w1.pick === 1 && w1.cannot === 2 && w2.pick === 0 && w2.slots[2] === w0.slots[4] && w2.slots[4] === w0.slots[2] && w2.slots[3] === w0.slots[3] && w2.bar[2] === w0.bar[4] && w2.bar[4] === w0.bar[2] && !!w2.kept && w2.kept.join() === w2.slots.join(), { w0, w1, w2 });
         check('…the basic power and the greatest stay where they are, while the class knows no other of their kind', w0.alone.join() === [w0.slots[0], w0.slots[5]].join(), w0.alone);
         check('…and another class has its own to choose from: the Stormcaller puts its Lightning Rod on a key', w3.seen && w3.slots[4] === 'rod' && w3.slots.filter((id, i) => i !== 4).join() === w2.slots.filter((id, i) => i !== 4).join() && w3.bar[4] === 'Lightning Rod' && w3.kept?.[4] === 'rod', { w2: w2.slots, w3 });
+        // ---- the machines are not in the Oasis: their land is one of its own, far from the island, reached through a rift
+        const where = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, z = f.zone, p = a.player.pos;
+          return { x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), onLand: z.inside, inside: f.inside, quiet: f.quiet(), mark: document.documentElement.classList.contains('rpg-zone'), map: getComputedStyle(document.querySelector('.minimap')).visibility,
+            ground: +a.world.collision.groundAt(p.x, p.z, p.y + 0.3).toFixed(2), grounded: a.player.grounded, swimming: a.player.swimming, island: a.world.data.half, camps: f.link.camps.length, far: Math.min(...f.link.camps.map((c) => Math.hypot(c.x, c.z))),
+            gates: z.gates.map((g) => ({ x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent })), entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)),
+            land: !!a.engine.scene.getObjectByName('rpg-land'), rocks: a.engine.scene.getObjectByName('rpg-rocks')?.count || 0 };
+        });
+        const t0 = await where();
+        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island — its ground and its rocks are drawn, its rift stands in the town`,
+          t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.gates.length === 2 && t0.gates[0].seen && Math.hypot(t0.gates[0].x, t0.gates[0].z) < t0.island, t0);
+        // (standing in the rift: a moment later the robot is on that land, at its way in)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.zone.gates[0].at; a.player.teleport(g.x, g.z, 0); });
+        const there = await until(async () => { const s = await where(); return s.onLand && s.grounded && s.mark ? s : null; }, 30000);
+        await frames(12);
+        const t1 = await where();
+        check('standing in the rift, the robot is on that land a moment later — at its way in, on its ground, where nothing hunts; the fair\'s map of the island is put away there',
+          !!there && t1.onLand && t1.mark && t1.map === 'hidden' && Math.hypot(t1.x - t1.entry[0], t1.z - t1.entry[1]) < 3 && t1.grounded && !t1.swimming && Math.abs(t1.y - t1.ground) < 0.3 && !t1.inside && t1.quiet === 'town', { there, t1 });
+        await v.page.screenshot({ path: path.join(OUT, '4-land.png') });
+        // (one walks on it as on the island: west, towards the territory — until a few steps are made, however fast the computer)
+        await v.page.keyboard.down('KeyW');
+        const walked = await until(async () => { const s = await where(); return s.x < t1.x - 4 ? s : null; }, 30000);
+        await v.page.keyboard.up('KeyW');
+        check('…one walks on it as on the island: the ground of that land under the feet', !!walked && walked.onLand && walked.grounded && Math.abs(walked.y - walked.ground) < 0.3, { t1, walked });
+        // (and back: the rift that stands on the land leads home)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.zone.gates[1].at; a.player.teleport(g.x, g.z, 0); });
+        const home = await until(async () => { const s = await where(); return !s.onLand && !s.mark ? s : null; }, 30000);
+        await frames(12);
+        const t3 = await where(), fromGate = Math.hypot(t3.x - t3.gates[0].x, t3.z - t3.gates[0].z);
+        check('…and its own rift leads home: the robot stands by the rift of the Oasis again, a few steps from it, the map back', !!home && !t3.onLand && !t3.mark && t3.map === 'visible' && fromGate > 2.5 && fromGate < 9 && t3.quiet === 'town', { t3, fromGate });
         // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
         // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
         const stood = async (out) => {
@@ -302,7 +333,7 @@ try {
           a.rig.snap(a.player.pos, Math.PI / 2);
         });
         const woke = await until(async () => { const s = await state(); return s.alive >= 2 && s.drawn >= 2 ? s : null; }, 30000);
-        check(`west of the valley a camp wakes when one comes near (${woke?.alive} machines)`, !!woke, woke);
+        check(`on that land a camp wakes when one comes near (${woke?.alive} machines)`, !!woke, woke);
         check(`…drawn in a handful of draw calls whatever their number (${woke?.meshes} meshes of the RPG in the picture)`, !!woke && woke.meshes >= 2 && woke.meshes <= 8, woke?.meshes);
         // their bodies are models (tables/models.js), fetched with the RPG: a family is one mesh, a machine a pose of it
         const bodies = await v.page.evaluate(async () => {
@@ -534,9 +565,9 @@ try {
             pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), leaf: document.querySelector('.rpg-leaf.on')?.dataset.tab || '', cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
             kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')); } catch { return null; } })(), keys: Object.keys(localStorage).filter((k) => k.startsWith('rpg.')) };
         });
-        // (back in the town, where nothing hunts, the shell as the rules make it; a rare machine is put beside the
-        // robot and brought down: it always leaves something)
-        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero; a.player.teleport(-121.8, -60, 0); inst.move(1, a.player.pos.x, a.player.pos.y, a.player.pos.z, 0); inst._stats(h); h.integrity = h.integrityMax; });
+        // (deep in the territory, its camps put away — nothing hunts —, the shell as the rules make it; a rare machine
+        // is put beside the robot and brought down: it always leaves something)
+        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero; window.__alone(); inst.move(1, a.player.pos.x, a.player.pos.y, a.player.pos.z, 0); inst._stats(h); h.integrity = h.integrityMax; });
         await frames(3);
         await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, p = a.player.pos, m = inst.spawn('spider', p.x + 4, p.z, { rank: 1, mods: [] }); inst._hurt(m, 1e6, 1); });
         const dropped = await until(async () => { const s = await loot(); return s.drops >= 1 && s.gems ? s : null; }, 15000);
@@ -598,7 +629,7 @@ try {
         await frames(2);
         const opened0 = await bench();
         await v.page.selectOption('.rpg-bench .n', '20');
-        await v.page.click('.rpg-bench .go');
+        await v.page.click('.rpg-bench .put');
         const crowd = await until(async () => { const s = await bench(); return s.machines >= 20 && /pictures a second[\s\S]*draw calls/.test(s.out) ? s : null; }, 30000);
         check(`the administrator's bench (F9): twenty machines put round the robot, and what they cost is read`, opened0.panel && opened0.button && !!crowd, crowd || (await bench()));
         if (crowd) console.log(`      (${crowd.out.replace(/\n/g, ' | ')})`);
@@ -621,7 +652,7 @@ try {
         const down = await until(async () => ((await state()).down ? true : null), 10000);
         const up = await until(async () => { const s = await state(); return !s.hero.dead && !s.down ? s : null; }, 30000);
         const entry = await v.page.evaluate(() => window.__mmf.rpg.fight.land.entry);
-        check('destroyed, the shell says so — and starts again at the edge of the territory, whole', !!down && !!up && up.hero.integrity > 0 && up.hero.shield > 0 && Math.hypot(up.at[0] - entry.x, up.at[1] - entry.z) < 12, up);
+        check('destroyed, the shell says so — and starts again by the rift of that land, whole', !!down && !!up && up.hero.integrity > 0 && up.hero.shield > 0 && Math.hypot(up.at[0] - entry.x, up.at[1] - entry.z) < 12, up);
       }
     }
     await v.context.close();

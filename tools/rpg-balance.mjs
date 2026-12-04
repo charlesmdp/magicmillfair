@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readGround } from '../src/rpg/core/ground.js';
+import { makeZone } from '../src/rpg/core/zone.js';
 import { Instance, STATE } from '../src/rpg/core/instance.js';
 import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING } from '../src/rpg/tables/tuning.js';
@@ -18,8 +18,9 @@ import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const RUNS = +(opt.runs || 24), LEVEL = +(opt.level || 1), SLOTS = +(opt.slots || 6);
-const ground = await readGround(new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/assets/world/nav.bin'))));
-const LAND = TERRITORIES.west, RUN = 8.2;
+// (the land of the first territory, made from its seed as the page makes it)
+const ZONE = makeZone(TERRITORIES.ash.zone), ground = ZONE.ground;
+const LAND = { ...TERRITORIES.ash, box: ZONE.box, entry: ZONE.entry }, RUN = 8.2;
 
 /** One step of the simple player. → nothing (it moves and casts through the rules, like a page). */
 function play(inst, h, mine, state) {
@@ -72,7 +73,7 @@ function camps(cls, level) {
   const out = { time: 0, lost: 0, falls: 0, kills: 0, xp: 0, n: 0, worst: 0, left: 0 };
   for (let run = 0; run < RUNS; run++) {
     const inst = new Instance({ ground, seed: 1000 + run, territory: LAND }), camp = inst.camps.filter((c) => !c.boss)[run % (inst.camps.length - 1)];
-    // (it comes from the east, the town's side — or from the nearest side it can stand on: a camp by the pond has water to its east)
+    // (it comes from the east, the gate's side — or from the nearest side it can stand on)
     let x = Math.min(camp.x + 14, LAND.box[2] - 1), z = camp.z;
     for (let k = 0; k < 12 && !ground.walkable(ground.cellAt(x, z)); k++) { const a = Math.ceil((k + 1) / 2) * (k % 2 ? -1 : 1) * (Math.PI / 6); x = Math.min(camp.x + Math.cos(a) * 14, LAND.box[2] - 1); z = camp.z + Math.sin(a) * 14; }
     const h = inst.join(1, { cls, level, x, y: 0, z });

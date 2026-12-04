@@ -16,7 +16,8 @@ import { RARITIES } from '../tables/items.js';
 import { itemName, itemScore, slotOf } from '../core/loot.js';
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
-import { TERRITORIES, CORES } from '../tables/territories.js';
+import { CORES } from '../tables/territories.js';
+import { ZoneView } from './Zone.js';
 
 const RUN = 8.2; // m/s: how fast the robot runs (player/PlayerController.js)
 const KEYS = { Digit1: 2, Digit2: 3, Digit3: 4, KeyF: 5 }; // (the two buttons of the mouse are 0 and 1)
@@ -24,11 +25,12 @@ const _dir = new THREE.Vector3(), _v = new THREE.Vector3(), _t = new THREE.Vecto
 
 export class Fight {
   /** @param app the running game (what it exposes: engine, world, input, player, rig, me, audio, hud…) @param layer where the RPG puts what it shows over the picture */
-  constructor(app, { ground, layer }) {
+  constructor(app, { ground, layer, zone, land }) {
     const { engine, world, input, player, rig, me, audio } = app, ui = layer, canvas = engine.renderer.domElement;
     Object.assign(this, { app, engine, world, input, player, rig, me, audio, ground });
     const scene = engine.scene, p = player.pos;
-    this.land = TERRITORIES.west;
+    this.land = land; // the territory: its name, its levels, its box and its way in (on its own land: `zone`)
+    this.zone = new ZoneView(app, zone, { ...land.look, name: land.name }, layer);
     this.link = new LocalLink({ ground, seed: (Math.random() * 0x7fffffff) | 0, territory: this.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
     this.monsters = new Monsters(scene, world);
     this.fx = new Fx({ scene, world, ui, camera: engine.camera, engine });
@@ -73,7 +75,7 @@ export class Fight {
     // (what the game already does with its walker is kept, and added to: no jetpack in a territory — one runs, jumps
     // and dashes —; a hero that fell stands again where the game puts its robot)
     const mayFly = player.canFly, up = player.onRespawn;
-    player.canFly = (pos) => !this.inside && mayFly(pos);
+    player.canFly = (pos) => !this.inside && !this.zone.inside && mayFly(pos);
     player.onRespawn = (x, z, yaw) => { up?.(x, z, yaw); if (this.link.hero.dead) this.link.revive(player.pos.x, player.pos.y, player.pos.z); };
 
     // the hands: the two buttons of the mouse, 1 2 3, F, Shift — while the fight is on only (out of it they are the fair's)
@@ -202,7 +204,7 @@ export class Fight {
   update(dt) {
     const { link, fx, bars, player, me, audio } = this, h = link.hero, p = player.pos, time = this.engine.time;
     if (!this.app.ready || !this.input.enabled && !this._told) return; // (the visitor has not walked in yet)
-    if (!this._told) { this._told = true; this.app.hud.note('Corrupted machines hold the wild land to the west — follow the marker.  I: your shell, its class, its bag', 11000); }
+    if (!this._told) { this._told = true; this.app.hud.note('Corrupted machines hold the lands beyond the rift — follow the marker to it.  I: your shell, its class, its bag', 11000); }
     if (h.level !== this._level) { this._level = h.level; this.bag.show(h); }
     if (this.on) this._aim(); else this.aim.target = null;
     // the casts: what is held is cast as soon as it may be (the strongest first)
@@ -269,8 +271,13 @@ export class Fight {
     // (a burst near by shakes the picture a little)
     if (fx.shake > 0.01) { const c = this.engine.camera, s = fx.shake * 0.35; c.position.x += (Math.random() - 0.5) * s; c.position.y += (Math.random() - 0.5) * s; c.position.z += (Math.random() - 0.5) * s; }
 
-    // the territory: said when one walks in or out; where it is, shown until one has been
-    if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : 'The Oasis', this.inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (this.inside) this.been = true; }
+    // the land of the machines: its gates, its own air — and what is said on the way through one
+    if (this.zone.update(dt) === 'crossed') {
+      audio.play('teleport', { volume: 0.6 });
+      bars.banner(this.zone.inside ? this.land.name : 'The Oasis', this.zone.inside ? 'The rift behind you leads home — nothing hunts on its ground' : 'Nothing hunts here');
+    }
+    // the territory: said when one walks in or out; where its rift is, shown until one has been
+    if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : this.zone.inside ? 'The rift' : 'The Oasis', this.inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (this.inside) this.been = true; }
     // (the bars of the fight show in a territory — and for as long as the hero is not whole)
     const show = this.inside || h.integrity < h.integrityMax || h.shield < h.shieldMax - 0.5;
     if (show !== this._shown) { this._shown = show; document.documentElement.classList.toggle('rpg-fighting', show); }
@@ -281,8 +288,17 @@ export class Fight {
     bars.boss(guardian);
     if ((this._slow += dt) > 0.2) {
       this._slow = 0;
-      const e = this.land.entry;
-      bars.way(this.been ? null : { name: this.land.name, x: e.x, y: p.y + 1.5, z: e.z, far: Math.hypot(e.x - p.x, e.z - p.z) }, this.engine.camera, this.engine.width, this.engine.height);
+      // (which way: in the Oasis, the rift that leads to the land — until one has been; on the land, the nearest camp
+      // the machines still hold — the Guardian's last —, then the rift home)
+      let to = null;
+      if (this.zone.inside) {
+        let near = Infinity;
+        for (const c of link.camps) { if (c.state !== 0) continue; const d = Math.hypot(c.x - p.x, c.z - p.z) + (c.boss ? 1e5 : 0); if (d < near) { near = d; to = { name: c.boss ? 'The Guardian' : 'Machines', x: c.x, y: c.y + 2, z: c.z, far: Math.hypot(c.x - p.x, c.z - p.z) }; } }
+        if (!to && !link.camps.some((c) => c.state === 1)) { const g = this.zone.gates[1].at; to = { name: 'The Oasis', x: g.x, y: g.y + 2, z: g.z, far: Math.hypot(g.x - p.x, g.z - p.z) }; }
+        if (to && to.far < 22) to = null; // (once there, it is in the way)
+      } else if (!this.been) { const e = this.zone.gates[0].at; to = { name: this.land.name, x: e.x, y: p.y + 1.5, z: e.z, far: Math.hypot(e.x - p.x, e.z - p.z) }; }
+      if (to?.name !== this._to) { this._to = to?.name; bars.way(null, this.engine.camera, this.engine.width, this.engine.height); } // (another name: the marker is made again)
+      bars.way(to, this.engine.camera, this.engine.width, this.engine.height);
     }
   }
 
@@ -454,7 +470,7 @@ export class Fight {
       case 'dodge': if (ev.who === me) fx.number('dodged', p.x, p.y + 2.1, p.z, 'dodge'); break;
       case 'down':
         if (ev.who !== me) break;
-        player.die('Shell destroyed', [this.land.entry.x + 6, this.land.entry.z, this.land.entry.yaw]); // (the game says so, and puts the robot back: its own way)
+        player.die('Shell destroyed', [this.land.entry.x - 3, this.land.entry.z, this.land.entry.yaw]); // (the game says so, and puts the robot back — by the rift, where nothing hunts: its own way)
         break;
       case 'xp': if (ev.who === me) bars.gain(ev.n); break;
       case 'level':
