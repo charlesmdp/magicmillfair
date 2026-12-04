@@ -81,6 +81,7 @@ const stand = async (cls, far, n, back = 0, slot = 0, power = null) => {
     inst.camps.splice(0); // (the territory's own camps are put away: nothing else comes)
     for (const m of inst.monsters) m.dead = true;
     inst.shots.length = 0; inst.zones.length = 0; inst.strikes.length = 0; inst.domes.length = 0;
+    for (const held of f.fx.auras) held.until = 0; // (and what a power that lasts still draws: the next one is pictured alone)
     a.player.teleport(spot[0], spot[1], 0);
     const land = inst.land; inst.land = null; inst.setClass(1, cls); inst.land = land; // (out here the rules would refuse: by hand)
     if (power) h.slots[slot] = power;
