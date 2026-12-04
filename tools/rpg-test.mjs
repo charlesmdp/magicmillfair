@@ -500,7 +500,11 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '6h-whirlwind.png') });
         const stopped = await until(async () => { const s = await spinning(); return s.riding === 0 && s.blades === 0 && !s.spin ? s : null; }, 120000);
         check('…and it stands still again when that is over', !!stopped, await spinning());
-        // out here too a power says what it is: the pointer on its slot of the bar, its card stands over it
+        // out here too a power says what it is. In a fight the pointer is the camera's (the first cast took it): the
+        // panel gives it back — and then, on a power of the bar, its card stands over it
+        await v.page.keyboard.press('KeyI');
+        await frames(3);
+        const free = await v.page.evaluate(() => ({ locked: !!document.pointerLockElement, panel: document.querySelector('.rpg-bag').classList.contains('on'), leaf: document.querySelector('.rpg-leaf.on')?.dataset.tab }));
         const at = await v.page.evaluate(() => { const r = document.querySelectorAll('.rpg-slot')[2].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
         await v.page.mouse.move(at[0], at[1]);
         await frames(3);
@@ -508,7 +512,9 @@ try {
         await v.page.mouse.move(480, 300);
         await frames(2);
         const off = await card('.rpg-slot-card');
-        check('…in a territory, the pointer on a power of the bar: its card stands over it — and goes when the pointer does', over.on && says(over, 'whirl') && over.text.includes('on 1') && !off.on, { over, off: off.on });
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
+        check('…in a territory the panel opens too, and frees the pointer: on a power of the bar, its card stands over it — and goes when the pointer does', free.panel && !free.locked && over.on && says(over, 'whirl') && over.text.includes('on 1') && !off.on, { free, over, off: off.on });
         await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {
