@@ -312,7 +312,7 @@ try {
         check('…one walks on it as on the island: the ground of that land under the feet', !!walked && walked.onLand && walked.grounded && Math.abs(walked.y - walked.ground) < 0.3, { t1, walked });
         // (what the middle of the picture points at, no machine near: the ground of that land — the fair's map knows
         // nothing of it. The camera is put above the robot, looking down ahead of it, for the time of the question)
-        const aimed = await v.page.evaluate(() => {
+        const pointed = await v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, cam = a.engine.camera, p = a.player.pos, was = [cam.position.clone(), cam.quaternion.clone()];
           cam.position.set(p.x + 6, p.y + 5, p.z); cam.lookAt(p.x - 14, p.y, p.z); cam.updateMatrixWorld(true);
           f._aim();
@@ -320,7 +320,7 @@ try {
           cam.position.copy(was[0]); cam.quaternion.copy(was[1]); cam.updateMatrixWorld(true);
           return out;
         });
-        check('…and what the middle of the picture points at there is the ground of that land: where a power called down from the sky will fall', !aimed.target && Math.abs(aimed.y - aimed.ground) < 0.6 && aimed.far > 4 && aimed.far < 40, aimed);
+        check('…and what the middle of the picture points at there is the ground of that land: where a power called down from the sky will fall', !pointed.target && Math.abs(pointed.y - pointed.ground) < 0.6 && pointed.far > 4 && pointed.far < 40, pointed);
         // (and back: the rift that stands on the land leads home)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.zone.gates[1].at; a.player.teleport(g.x, g.z, 0); });
         const home = await until(async () => { const s = await where(); return !s.onLand && !s.mark ? s : null; }, 30000);
