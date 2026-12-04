@@ -37,10 +37,12 @@ As it stands: on `/rpg` the robot is one of **three classes**, chosen in the tow
 the **Pyromancer** (fire: Ember, Fireball, Flame Wave, Meteor, Combustion), the **Stormcaller** (lightning: Spark
 that leaps on, Chain Lightning, Static Surge, Thunderbolt, Flash Step — shocked machines lose the blow they were
 winding up) and the **Guardian** (force: Pulse, Shield Bash, Bulwark, Aegis Dome that stops shots, Quake that
-slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice. West of the valley, in **The West Wilds**, camps of
-**Skitters** (spiders: fast, they bite) and **Watchers** (drones: they keep their distance and shoot) wake when one
-comes near; packs are drawn from a seed, never twice the same; a cleared camp fills again when left alone. Shield
-over integrity, energy, experience and levels. Destroyed, the shell starts again at the edge of the territory.
+slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice.
+
+West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast, they bite) and **Watchers**
+(drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
+the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
+Destroyed, the shell starts again at the edge of the territory. Nothing hunts in the town.
 
 **Crushers** (golems: slow and heavy — their slam is drawn on the ground before it lands: leave the ring) walk
 with the packs. The camp furthest from the way in is held by **The Warden**, the Guardian of the territory: it
@@ -102,12 +104,13 @@ ways; camps from a seed; a pack that wakes, comes and hurts; every kind of power
 time of a gesture, no aim); falling, experience, levels; **the same seed and the same doings give the same fight,
 event for event**; what a step costs (sixty machines awake: about a quarter of a millisecond).
 
-`tools/rpg-test.mjs` (about eight minutes) holds the RPG to its promise: the RPG's build adds its own files and
+`tools/rpg-test.mjs` (about a quarter of an hour on a machine without a graphics card) holds the RPG to its promise: the RPG's build adds its own files and
 writes none of the fair's (every file compared, byte for byte); no file of the fair holds or names anything of the
 RPG; the fair's page fetches nothing of it; `/rpg` is served by the Node server and by Cloudflare's local runtime;
 the switch gates it; the administrator's robot stands, runs and is drawn; then the fight, with the real mouse and
-keys (a camp wakes, a machine is hit, falls, gives experience; a power costs and cools; a dash; destroyed and up
-again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the second.
+keys (the classes; a camp wakes, a machine is hit, falls, gives experience; a power costs and cools; a dash; a
+component dropped, picked up, put on, still there after the page is loaded again; the Guardian and its core; the
+owner's bench; destroyed and up again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the second.
 `npm run test:rpg` runs both.
 
 ## Seams (shared files the RPG touches)
@@ -190,7 +193,9 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
 
 - **The rules decide, the page shows.** `Instance` (core) is told what a hero does and says what happened as plain
   events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'zone'`, `'wind'`, `'hurt'`,
-  `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`). The page never
+  `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`, `'arc'`, `'stun'`,
+  `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
+  `'phoenix'` — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
   changes a number of the game: it calls `link.cast(slot, aim)` and `link.dash()`, and draws what `link.update()`
   returns. The only thing the page owns is where its robot is (`move`) — as the architecture says.
 - **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
@@ -232,10 +237,11 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
 - The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
 
-## Next: M4 — the slice complete
+## Next: what is left of M4
 
-What the owner asked for as the first playable version: three classes, a few powers each, several families of
-machines, a territory, loot, a progress that is kept, a first boss. Loot and progress are there; what is left:
+What the owner asked for as the first playable version — three classes, a few powers each, several families of
+machines, a territory, loot, a progress that is kept, a first boss — is there. What M4 still wants, in the order
+that seems best (none of it needs the server; the owner may well prefer M5 first — see below):
 
 1. ~~Two more classes~~ — **done**: Stormcaller and Guardian, their kinds (`chain`, `nova`, `blink`, `ward`,
    `dome`), `shock` and `slow`, the choice of class in the town (`Instance.setClass`: refused in a territory).
