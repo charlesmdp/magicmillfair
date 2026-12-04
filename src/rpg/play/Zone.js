@@ -395,6 +395,12 @@ export class Lands {
     return L;
   }
 
+  /** The land a place is over — made yet or not —, by its name in the table; null over none. */
+  over(x, z) {
+    for (const key of this.keys) { const d = this.tables[key].zone, half = (d.size || 400) / 2; if (Math.abs(x - d.at[0]) <= half && Math.abs(z - d.at[1]) <= half) return key; }
+    return null;
+  }
+
   /** How high the ground of the land one is on lies at a place — null out of it. */
   floorAt(x, z) { const v = this.cur.view; return v.holds(x, z) ? v.zone.heightAt(x, z) : null; }
 

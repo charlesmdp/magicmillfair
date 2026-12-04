@@ -34,7 +34,7 @@ put to them is in point 4 below.
    The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse,
    `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
 2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (200 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (89
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (90
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -517,6 +517,10 @@ through the rift that stands on the land. The five are made, harder one after th
   → `join`: what is kept from one visit to the next). Falling does not change instance (one stands again by the
   land's rift, what was destroyed stays destroyed); leaving by the rift and coming back does. In the Oasis the
   last instance stays the link's: the hero is "in the town" to it (class and build may be changed).
+- **A page that comes back over a land.** The fair puts a visitor back where they stood when it loads itself
+  again (a new version published, a change of quality: `mmf.resume`, in `src/main.js`) — and no land is there yet
+  at that moment: the robot would be left in the sea under it. `Fight.update` looks once, as the visitor walks in:
+  a robot over a land (`Lands.over`) goes through that land's rift again, to its way in.
 - **Drawn and walked on** (`ZoneView`). One mesh for the ground (a corner of a cell a vertex: its colour from how
   high and how steep it is, darker round the rocks, the ice of a lake; the world's light, shadows and fog; veins of
   the corruption's light on the flat) and one instanced mesh for the rocks (cut in facets, with what lies on top

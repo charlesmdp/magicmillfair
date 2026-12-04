@@ -659,12 +659,23 @@ try {
         check('a click puts it on: the shell is worth what it gives, the robot shows it — and its place in the panel holds it, and says a click takes it off', wore.worn === opened.worn + 1 && wore.worth !== opened.worth && wore.pieces === wore.worn && lf2.tip && /Click: take it off/.test(lf2.said) && lf2.empty.length === lf0.empty.length - 1, { before: opened, after: wore, said: lf2.said });
         await v.page.screenshot({ path: path.join(OUT, '8-shell.png') });
         await v.page.keyboard.press('KeyI');
-        // the page loaded again: the hero is as it was left
+        // the page loaded again: the hero is as it was left — and, loaded again while its robot stood on a land (the
+        // game does so by itself when a new version of it is published, and puts its visitor back where they stood:
+        // here as if they had stood on the second land), one is at that land's way in, not in the sea under it
+        await v.page.evaluate(() => { const z = window.__mmf.rpg.fight.lands.tables.frost.zone; sessionStorage.setItem('mmf.resume', JSON.stringify({ x: z.at[0] - 40, y: 12, z: z.at[1] + 25, yaw: 0 })); });
         await v.page.reload();
         const back = await enter(v).then(() => v.page.waitForFunction(() => window.__mmf && window.__mmf.rpg, null, { timeout: 60000 })).then(() => true, () => false);
         const after = back ? await loot() : null;
         check('the page loaded again, the hero is as it was left: its class, the powers it chose, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
-        // (to the land again — the camera with the robot: it is six kilometres away, and a machine the camera is far from is not drawn)
+        const resumed = await until(async () => { const s = await where(); return s.onLand && s.on === 'frost' && s.grounded ? s : null; }, 40000);
+        await frames(10);
+        const rs = await where();
+        check('…and a page that comes back with its robot where a land is puts it at that land\'s way in: on its ground, its machines there', !!resumed && rs.on === 'frost' && rs.made.includes('frost') && Math.hypot(rs.x - rs.entry[0], rs.z - rs.entry[1]) < 3 && Math.abs(rs.y - rs.ground) < 0.3 && !rs.swimming && rs.camps >= 10 && rs.campsOn === rs.camps && rs.mark, rs);
+        // (home, and through the first rift: what follows is played on the first land)
+        await goHome();
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
+        await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
+        // (to a camp of it — the camera with the robot: a machine the camera is far from is not drawn)
         await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps[0]; a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
         await frames(5);
         // ---- the Guardian of the territory

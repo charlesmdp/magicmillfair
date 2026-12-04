@@ -229,7 +229,14 @@ export class Fight {
   update(dt) {
     const { link, fx, bars, player, me, audio } = this, h = link.hero, p = player.pos, time = this.engine.time;
     if (!this.app.ready || !this.input.enabled && !this._told) return; // (the visitor has not walked in yet)
-    if (!this._told) { this._told = true; this.app.hud.note('Corrupted machines hold the lands beyond the rifts — follow the marker to them.  I: your shell, its class, its bag', 11000); }
+    if (!this._told) {
+      this._told = true;
+      this.app.hud.note('Corrupted machines hold the lands beyond the rifts — follow the marker to them.  I: your shell, its class, its bag', 11000);
+      // (a page that comes back with its robot where a land is — the game puts a visitor back where they stood when
+      // it loads a new version of itself, and no land is there yet: through that land's rift again, to its way in)
+      const back = this.lands.over(p.x, p.z);
+      if (back) this.lands.cross(back);
+    }
     if (h.level !== this._level) { this._level = h.level; this.bag.show(h); }
     if (this.on) this._aim(); else this.aim.target = null;
     // the casts: what is held is cast as soon as it may be (the strongest first)
