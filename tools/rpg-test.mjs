@@ -399,7 +399,8 @@ try {
             rows: alive.slice(0, 4).map((m) => m.row), frames: shapes.map((s) => f.monsters.rigs[s]?.rig.frames || 0) };
         });
         const glbs = [...new Set(v.fetched.filter((u) => /\/assets\/rpg\/machines\/[a-z]+\.glb$/.test(u)))];
-        check(`the machines wear their models (${bodies.models}), fetched with the RPG: one mesh a family, each machine a pose of it, none left in solids`, bodies.models === 'drone,golem,spider' && glbs.length === 3 && bodies.shapes.length >= 1 && bodies.posed.every((n) => n >= 1) && bodies.solids.every((n) => n === 0) && bodies.frames.every((n) => n > 30), { bodies, glbs });
+        // (every land has been visited by now: the models of the later lands' families have come too — a file a family)
+        check(`the machines wear their models (${bodies.models}), fetched with the RPG: one mesh a family, each machine a pose of it, none left in solids`, ['drone', 'golem', 'spider'].every((m) => bodies.models.split(',').includes(m)) && glbs.length === bodies.models.split(',').length && bodies.shapes.length >= 1 && bodies.posed.every((n) => n >= 1) && bodies.solids.every((n) => n === 0) && bodies.frames.every((n) => n > 30), { bodies, glbs });
         const refused = await v.page.evaluate(() => { const f = window.__mmf.rpg.fight, was = f.link.hero.cls, r = f.link.setClass(was === 'pyro' ? 'guard' : 'pyro'); return { ok: r.ok, why: r.why, same: f.link.hero.cls === was }; });
         check('out in a territory the class is not changed', refused.ok === false && refused.why === 'territory' && refused.same, refused);
         await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });
