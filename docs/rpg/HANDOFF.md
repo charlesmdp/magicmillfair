@@ -6,18 +6,22 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 
 ## Start here
 
-**Everything described in this file is in the repository and online** (nothing is left on somebody's machine). The
-last deliveries: the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
-icons; then a sixth power for each class, its greatest, on the key `F`; then the build — the six powers worn are
-chosen in the town, in the shell's panel. Both owner's switches are **off**: only an administrator sees the RPG, at
-`/rpg`.
+**Everything described in this file is in the repository** (nothing is left on somebody's machine) — **but not all
+of it is online yet.** Online (the production branch, at `3ce99d7`): the RPG laid over the fair, three classes
+that play three ways, powers drawn as surfaces, painted icons. **Waiting for the owner's word** on the branch
+`claude/optimistic-ritchie-xi2mys`, each tested there on a fresh clone (the rules, the browser, the fair's smoke
+test): a sixth power for each class, its greatest, on the key `F`; the build — the six powers worn are chosen in
+the town, in the shell's panel; one line for where a territory ends. They change nothing outside `src/rpg`,
+`tools/` and `docs/`; a session may not push them to production by itself (the project's rule, and the session's
+own guard refuses it): ask the owner, then fast-forward production to that branch and look at the deploy's
+outcome. Both owner's switches are **off**: only an administrator sees the RPG, at `/rpg`.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
    fight begins inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (160 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (65
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (163 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (66
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -123,6 +127,16 @@ West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast,
 the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
 Destroyed, the shell goes down as it does in the fair (the same screen) and stands again at the edge of the
 territory. Nothing hunts in the town.
+
+**Where the territory ends.** A territory is its box (`tables/territories.js`) and the `TUNING.monster.edge` m
+round it — 7 m. That one line is everybody's: short of it the machines hunt (they take a hero for target, and
+go that far themselves) and the hero fights (`Fight.before`: the bars, the hands, no jetpack; the class and the
+build are not changed there); beyond it is the town — nothing wakes for who stands there, **what hunted them lets
+go** (even a Watcher that could still reach them from where it stands), and the fight's keys are the fair's
+again. (`Instance._town` in the rules; the page draws the same line from the same tables.) It used to be two
+lines — machines hunted 7 m out of the box, the hero fought inside it only: for a few steps one was shot at and
+could not answer, and a Watcher went on shooting at who had walked back into the town. Camps keep
+`camps.inside` m (6) from the edge of the box, whatever the seed: there are 10 to 14 of them a visit.
 
 Most machines are ordinary; now and then one is **Rare**, **Elite** or **Legendary** — larger, sturdier, and with
 one, two or three **modifiers** drawn from the seed, which combine and show in its name (*Hasted Volatile Skitter*):
@@ -429,13 +443,10 @@ The owner found the first effects — dots of light — not impressive, and poin
 - The fair's regulars (the stand-in robots) walk through the territories as if nothing was there.
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
 - The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
-- **The edge of a territory is two edges.** A machine hunts a hero up to `TUNING.monster.edge` (7 m) out of the
-  box, but the hero's own fight is on inside the box only (`Fight.before`): for a few steps on the way in, and on
-  the way out, one is shot at and cannot answer. And a camp may lie on the very edge (`ground.spots` takes every
-  cell the box touches: over 400 seeds, 874 camps of 5,520 have their middle just outside it; the camp nearest the
-  way in is less than 9 m inside in two visits of three). To be settled one way: the fight on wherever machines
-  hunt (the same margin in `Fight.before` and in what `setClass` and `setBuild` call "in a territory"), or camps
-  kept well inside.
+- **The first fight is often a few steps from the town.** A territory is its box and `TUNING.monster.edge` (7 m)
+  round it (see *As it stands*); camps keep `camps.inside` (6 m) from the edge of the box, but a machine sees a
+  hero from 22 to 30 m: the pack nearest the way in wakes as one walks in, and a step back over the line lets it
+  go — whole again. A gate, a line drawn on the ground, or a first camp further in would say where the line is.
 
 ## Next: what the owner's first look asked for, and where each stands
 

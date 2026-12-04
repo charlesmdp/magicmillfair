@@ -64,7 +64,7 @@ export class Instance {
     this.nextId = 1;
     this.rng = rngOf(hash(this.seed, 0x51)); // (what a fight draws: how hard a hit, a critical one, a fire)
     this.camps = territory
-      ? ground.spots(territory.box, territory.camps.apart, hash(this.seed, 0xca), { max: territory.camps.max }).map((s, i) => ({ ...s, i, visit: 0, state: ASLEEP, alive: 0, quiet: 0 }))
+      ? ground.spots(territory.box, territory.camps.apart, hash(this.seed, 0xca), { max: territory.camps.max, ok: (x, z) => !this._out(x, z, -(territory.camps.inside || 0)) }).map((s, i) => ({ ...s, i, visit: 0, state: ASLEEP, alive: 0, quiet: 0 }))
       : [];
     if (territory?.boss && this.camps.length) {
       const e = territory.entry, far = this.camps.reduce((a, b) => (Math.hypot(b.x - e.x, b.z - e.z) > Math.hypot(a.x - e.x, a.z - e.z) ? b : a));
@@ -146,7 +146,7 @@ export class Instance {
   setBuild(id, slots) {
     const h = this.heroes.get(id);
     if (!h || h.dead) return { ok: false, why: h ? 'down' : 'nobody' };
-    if (this.land && !this._out(h.x, h.z, 0)) return { ok: false, why: 'territory' };
+    if (this.land && !this._town(h.x, h.z)) return { ok: false, why: 'territory' };
     const build = this._build(h.cls, slots);
     if (!build) return { ok: false, why: 'build' };
     this._wear(h, build);
@@ -158,7 +158,7 @@ export class Instance {
   setClass(id, cls) {
     const h = this.heroes.get(id);
     if (!h || h.dead || !this.classes[cls]) return { ok: false, why: h && !h.dead ? 'none' : 'down' };
-    if (this.land && !this._out(h.x, h.z, 0)) return { ok: false, why: 'territory' };
+    if (this.land && !this._town(h.x, h.z)) return { ok: false, why: 'territory' };
     h.cls = cls;
     this._wear(h, h.builds[cls] ? h.builds[cls].slice() : this.classes[cls].slots.slice(0, 6));
     // (what the other class had going is over: the page is told, which shows it)
@@ -695,6 +695,13 @@ export class Instance {
   }
   /** Is a place out of the territory by more than `by` m? (never, on a ground with no territory) */
   _out(x, z, by) { const b = this.land?.box; return !!b && (x < b[0] - by || x > b[2] + by || z < b[1] - by || z > b[3] + by); }
+  /**
+   * Is a place the town: out of the territory's box by more than `edge` m? (never, on a ground with no territory)
+   * Short of that line the territory's machines hunt and a hero fights — one line for both (the page draws the
+   * same one: Fight.before), or there is a strip where one is shot at and cannot answer. Beyond it nothing wakes
+   * for who stands there, what hunted them lets go, and a hero changes class and build.
+   */
+  _town(x, z) { return this._out(x, z, this.T.monster.edge); }
   /** A machine lets go: it walks back to where it was put, whole again. */
   _release(m) { m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = m.haste0; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
 
@@ -748,8 +755,9 @@ export class Instance {
       let h = m.target ? this.heroes.get(m.target) : null;
       if (h && h.dead) h = null;
       const fromHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
-      // it lets go: too far from where it was put, its target lost — or out of its territory (the town is safe)
-      if (h && (fromHome > M.leash || Math.hypot(h.x - m.x, h.z - m.z) > M.lose || this._out(m.x, m.z, M.edge))) { this._release(m); h = null; }
+      // it lets go: too far from where it was put, its target lost or gone into the town — and it goes no further
+      // out of its territory itself (the town is safe: nothing is thrown at who stands there, from however near)
+      if (h && (fromHome > M.leash || Math.hypot(h.x - m.x, h.z - m.z) > M.lose || this._town(m.x, m.z) || this._town(h.x, h.z))) { this._release(m); h = null; }
       if (m.state === STATE.home) {
         if (fromHome < 1.6) m.state = STATE.idle;
         else if (now - m.homeAt > M.back) {
@@ -763,7 +771,7 @@ export class Instance {
           for (const o of this.heroes.values()) {
             if (o.dead) continue;
             const d = Math.hypot(o.x - m.x, o.z - m.z);
-            if (d < best && Math.abs(o.y - m.y) < 14 && !this._out(o.x, o.z, M.edge)) { best = d; h = o; }
+            if (d < best && Math.abs(o.y - m.y) < 14 && !this._town(o.x, o.z)) { best = d; h = o; }
           }
           if (h && !m.target) {
             m.next = now + 0.3 + this.rng() * 0.9; // (it does not strike the moment it wakes)

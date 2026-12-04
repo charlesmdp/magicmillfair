@@ -11,7 +11,8 @@
 //     keys are the fair's (a click and "2" cast nothing), the camera follows as the visitor set it, the games are
 //     there; then, in the wild land:
 //   · the fight (step M2 — the rules themselves have a test of their own, without a browser: rpg-sim-test.mjs):
-//     nothing hunts in the town; west of the valley a camp wakes when one comes near, its machines drawn in a
+//     nothing hunts in the town; the fight is on from the few steps round a territory where its machines already
+//     hunt; west of the valley a camp wakes when one comes near, its machines drawn in a
 //     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
@@ -39,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { freePort, request, sleep } from './lib/net.mjs';
+import { TUNING } from '../src/rpg/tables/tuning.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -241,6 +243,15 @@ try {
         await v.page.keyboard.press('KeyI');
         check('the panel shows the six powers worn, each under what casts it; a click on one, then on another: they change places — on the bar too —, and the choice is kept', w0.seen && w2.seen && w0.tiles.join() === w0.slots.join() && w1.pick === 1 && w1.cannot === 2 && w2.pick === 0 && w2.slots[2] === w0.slots[4] && w2.slots[4] === w0.slots[2] && w2.slots[3] === w0.slots[3] && w2.bar[2] === w0.bar[4] && w2.bar[4] === w0.bar[2] && !!w2.kept && w2.kept.join() === w2.slots.join(), { w0, w1, w2 });
         check('…the basic power and the greatest stay where they are, while the class knows no other of their kind', w0.alone.join() === [w0.slots[0], w0.slots[5]].join(), w0.alone);
+        // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
+        // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
+        const stood = async (out) => {
+          await v.page.evaluate((out) => { const a = window.__mmf, f = a.rpg.fight; f.link.hero.integrityMax = f.link.hero.integrity = 1e6; a.player.teleport(f.land.box[2] + out, f.land.entry.z, 0); }, out);
+          await frames(4);
+          return v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight; return { out: +(a.player.pos.x - f.land.box[2]).toFixed(1), inside: f.inside, on: f.on, quiet: f.quiet(), bars: document.documentElement.classList.contains('rpg-fighting') }; });
+        };
+        const lastSteps = await stood(TUNING.monster.edge - 2), pastThem = await stood(TUNING.monster.edge + 2);
+        check('a few steps short of the territory, where its machines already hunt, the fight is on — the bars, the hands; a few steps further out it is the town', lastSteps.inside && lastSteps.on && lastSteps.quiet === '' && lastSteps.bars && !pastThem.inside && !pastThem.on && pastThem.quiet === 'town', { lastSteps, pastThem });
         // to the camp nearest the way in, a sturdy shell for the time of the checks
         await v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, e = f.land.entry, c = [...f.link.camps].sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0], h = f.link.hero;

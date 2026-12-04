@@ -20,7 +20,7 @@ export const TUNING = {
     perLevel: { hp: 0.14, damage: 0.08, xp: 0.12 }, // more of each at every level (shares)
     leash: 58, // m from where it was put: further, it lets go and walks back, whole again
     lose: 62, // m: a target further away than that is lost
-    edge: 7, // m: a machine goes no further than that out of its territory, and wakes for nobody who is further out — the town is safe
+    edge: 7, // m: a territory is its box and that much round it — there its machines hunt and a hero fights; further out is the town: no machine goes there, wakes for who is there, or keeps after them
     stuck: 3, // s without being able to come any nearer its target: it gives up (and is whole again)
     back: 12, // s walking back to where it was put: after that it is simply put back there
     wake: 30, // m: a camp wakes when somebody comes that near

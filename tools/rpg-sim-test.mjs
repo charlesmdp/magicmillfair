@@ -78,6 +78,10 @@ const make = (seed, tables) => new Instance({ ground, seed, territory: WEST, tab
   check(`a territory has its camps (${a.camps.length}), inside its box, on land, apart`, a.camps.length >= 8 && a.camps.every((s) => s.x >= box[0] && s.x <= box[2] && s.z >= box[1] && s.z <= box[3] && ground.type[s.cell] === LAND)
     && a.camps.every((s, i) => a.camps.every((o, j) => i === j || Math.hypot(s.x - o.x, s.z - o.z) >= WEST.camps.apart)), a.camps.length);
   check('the same seed gives the same camps; another seed, others', JSON.stringify(a.camps) === JSON.stringify(b.camps) && JSON.stringify(a.camps) !== JSON.stringify(c.camps));
+  // (whatever the seed — a page draws one at each visit: a fight on the very edge of a territory has no room behind it)
+  const far = WEST.camps.inside, many = Array.from({ length: 120 }, (_, k) => make(((k + 1) * 2654435761) >>> 1).camps);
+  const least = Math.min(...many.map((cs) => cs.length)), edge = Math.min(...many.flatMap((cs) => cs.map((s) => Math.min(s.x - box[0], box[2] - s.x, s.z - box[1], box[3] - s.z))));
+  check(`whatever the seed, a territory has camps enough (at least ${least}), none nearer than ${far} m to its edge (${edge.toFixed(1)} m)`, least >= 8 && edge >= far, { least, edge });
 }
 
 /** Steps an instance `n` times, keeping what happened. */
@@ -129,6 +133,20 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   inst.move(1, box[2] + edge + 4, ground.heightAt(box[2] + edge + 4, camp.z, 0), camp.z);
   run(inst, 40);
   check('…and nothing wakes for somebody who stands in the town, however near', inst.monsters.every((m) => m.target === 0), inst.monsters.map((m) => m.target));
+  // a machine that shoots from afar: it need not leave its territory to reach who has left it — it lets go all the same
+  const far = make(7), z = camp.z, at = (x) => [x, ground.heightAt(x, z, 0), z];
+  const hf = far.join(1, { x: box[2] - 2, y: at(box[2] - 2)[1], z });
+  far.camps.splice(0); // (this is about one machine: the camps are put away)
+  const drone = far.spawn('drone', box[2] - 14, z, {});
+  run(far, 12);
+  const hunted = drone.target === 1;
+  far.move(1, ...at(box[2] + edge - 1)); // (the last steps of the territory: its edge and `edge` m round it)
+  run(far, 12);
+  const still = drone.target === 1;
+  far.move(1, ...at(box[2] + edge + 1));
+  const log = run(far, 6);
+  check('a machine that shoots hunts a hero to the last step of its territory, and lets go the moment the hero is in the town — though still within its reach', hunted && still && drone.target === 0 && log.some((e) => e.e === 'calm' && e.m === drone.id) && Math.hypot(hf.x - drone.x, hf.z - drone.z) < drone.def.attack.range,
+    { hunted, still, target: drone.target, apart: Math.hypot(hf.x - drone.x, hf.z - drone.z) });
 }
 
 // ---- powers
@@ -395,6 +413,14 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   // changing class: in the town only
   const wild = make(61), hw = wild.join(1, { x: WEST.box[0] + 20, y: 0, z: 0, level: 4, gear: { chassis: { b: 'plate', l: 2, r: 0, a: [] } } });
   check('in a territory one does not change class', wild.setClass(1, 'storm').ok === false && hw.cls === 'pyro');
+  // (a territory is its box and the few steps round it where its machines still hunt: one line for everything)
+  wild.move(1, WEST.box[2] + TUNING.monster.edge - 1, 0, 0);
+  const lastStep = wild.setClass(1, 'storm');
+  wild.move(1, WEST.box[2] + TUNING.monster.edge + 1, 0, 0);
+  const pastIt = wild.setClass(1, 'storm');
+  check('…nor in the last steps round it, where its machines still hunt; one step further is the town', lastStep.ok === false && lastStep.why === 'territory' && pastIt.ok === true && hw.cls === 'storm', { lastStep, pastIt });
+  wild.setClass(1, 'pyro');
+  wild.drain();
   wild.move(1, WEST.box[2] + 30, 0, 0);
   const changed = wild.setClass(1, 'storm');
   check('in the town one does: other powers, the same level, the same components', changed.ok && hw.cls === 'storm' && hw.slots[0] === 'lash' && hw.level === 4 && hw.gear.chassis && wild.drain().some((e) => e.e === 'class' && e.cls === 'storm') && wild.character(1).cls === 'storm' && !wild.setClass(1, 'nothing').ok);

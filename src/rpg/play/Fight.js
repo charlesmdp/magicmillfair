@@ -119,8 +119,9 @@ export class Fight {
 
   /** Before the robot moves (`control`: the keys are the walker's just now): in a fight one always runs; a dash carries it for a moment. */
   before(dt, control = true) {
-    const input = this.input, player = this.player, D = TUNING.dash, p = player.pos, b = this.land.box;
-    this.inside = p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
+    const input = this.input, player = this.player, D = TUNING.dash, p = player.pos, b = this.land.box, E = TUNING.monster.edge;
+    // (a territory is its box and `edge` m round it: where its machines hunt, the fight is on — the rules' own line, Instance._town)
+    this.inside = p.x >= b[0] - E && p.x <= b[2] + E && p.z >= b[1] - E && p.z <= b[3] + E;
     const on = control && !this.quiet();
     if (on !== this.on) { this.on = on; document.documentElement.classList.toggle('rpg-aiming', on); if (!on) { this.held.fill(false); this.fresh.fill(false); this.wantDash = false; this.dashT = 0; this.rushing = false; } }
     this.shift += ((on ? 1 : 0) - this.shift) * Math.min(1, dt * 5);
