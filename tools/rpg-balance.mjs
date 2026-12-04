@@ -2,8 +2,8 @@
 // casts what is ready, backs away from what bites — or walks up to it, when its class fights hand to hand —, dashes
 // out of a slam's ring) plays each class through camps of
 // the territory, then against its Guardian, by the game's own rules (src/rpg/core) on the real ground. Printed:
-// how long a camp takes, what it costs the hero, how often the hero falls, how fast it gains levels, how the
-// Guardian's fight goes. It plays worse than a person who aims and dodges well: read the figures as a floor.
+// how long a camp takes (and how many it could not end in 150 s), what it costs the hero, how often the hero falls,
+// how fast it gains levels, how the Guardian's fight goes. It plays worse than a person who aims and dodges well: read the figures as a floor.
 // usage: node tools/rpg-balance.mjs [--runs=24] [--level=1] [--slots=6]
 // (--slots=5: the player leaves its sixth power alone — what that power changes is the difference between the two)
 import fs from 'node:fs';
@@ -69,10 +69,13 @@ function play(inst, h, mine, state) {
 }
 
 function camps(cls, level) {
-  const out = { time: 0, lost: 0, falls: 0, kills: 0, xp: 0, n: 0, worst: 0 };
+  const out = { time: 0, lost: 0, falls: 0, kills: 0, xp: 0, n: 0, worst: 0, left: 0 };
   for (let run = 0; run < RUNS; run++) {
     const inst = new Instance({ ground, seed: 1000 + run, territory: LAND }), camp = inst.camps.filter((c) => !c.boss)[run % (inst.camps.length - 1)];
-    const x = camp.x + 14, z = camp.z, h = inst.join(1, { cls, level, x: Math.min(x, LAND.box[2] - 1), y: 0, z });
+    // (it comes from the east, the town's side — or from the nearest side it can stand on: a camp by the pond has water to its east)
+    let x = Math.min(camp.x + 14, LAND.box[2] - 1), z = camp.z;
+    for (let k = 0; k < 12 && !ground.walkable(ground.cellAt(x, z)); k++) { const a = Math.ceil((k + 1) / 2) * (k % 2 ? -1 : 1) * (Math.PI / 6); x = Math.min(camp.x + Math.cos(a) * 14, LAND.box[2] - 1); z = camp.z + Math.sin(a) * 14; }
+    const h = inst.join(1, { cls, level, x, y: 0, z });
     h.y = ground.heightAt(h.x, h.z, 0);
     inst.step();
     const mine = () => inst.monsters.filter((m) => m.camp === camp.i), state = { dashAt: 0, boost: 0 }, xp0 = h.xp + 0, pack = mine().length;
@@ -82,7 +85,9 @@ function camps(cls, level) {
       inst.step();
       for (const e of inst.drain()) if (e.e === 'hurt') lost += e.n - e.s;
     }
-    out.n++; out.time += t; out.lost += lost / h.integrityMax; out.falls += h.dead ? 1 : 0; out.kills += pack; out.worst = Math.max(out.worst, t);
+    out.n++; out.lost += lost / h.integrityMax; out.falls += h.dead ? 1 : 0; out.kills += pack;
+    // (a camp this player cannot end in that time — it has no map of the ways — is counted apart, not in the mean)
+    if (t >= 150) out.left++; else { out.time += t; out.worst = Math.max(out.worst, t); }
     out.xp += (h.level - level) * 1000 + h.xp - xp0; // (levels gained count for a great deal: only told apart below)
     out.levels = (out.levels || 0) + (h.level - level);
   }
@@ -109,7 +114,7 @@ for (const level of [LEVEL, LEVEL + 2]) {
   console.log(`At level ${level}, bare (no component):`);
   for (const cls of Object.keys(CLASSES)) {
     const c = camps(cls, level);
-    console.log(`  ${CLASSES[cls].name.padEnd(12)} a camp (${(c.kills / c.n).toFixed(1)} machines): ${(c.time / c.n).toFixed(1)} s (worst ${c.worst.toFixed(0)} s) · integrity lost ${(100 * c.lost / c.n).toFixed(0)} % · falls ${(100 * c.falls / c.n).toFixed(0)} % · levels gained in ${c.n} camps: ${c.levels}`);
+    console.log(`  ${CLASSES[cls].name.padEnd(12)} a camp (${(c.kills / c.n).toFixed(1)} machines): ${(c.time / Math.max(1, c.n - c.left)).toFixed(1)} s (worst ${c.worst.toFixed(0)} s${c.left ? `, and ${c.left} it could not end` : ''}) · integrity lost ${(100 * c.lost / c.n).toFixed(0)} % · falls ${(100 * c.falls / c.n).toFixed(0)} % · levels gained in ${c.n} camps: ${c.levels}`);
   }
 }
 console.log(`\nThe Guardian (level ${LAND.boss.level}), a hero of level 4 and of level 6, bare:`);

@@ -314,24 +314,28 @@ points from one run to the next):
 
 | | Pyromancer | Stormcaller | Guardian |
 |---|---|---|---|
-| A camp (six machines on average), level 1 | 3.2 s, 1 % of integrity lost | 2.1 s, 0 % | 3.1 s, 0 % |
-| …the same without the sixth power (`--slots=5`) | 4.7 s, 2 % | 3.7 s, 1 % | 5.3 s, 0 % |
-| The Warden, hero of level 4 | wins 46 %, 39 s | wins 75 %, 28 s | wins 100 %, 47 s |
-| …without the sixth power | wins 46 %, 41 s | wins 75 %, 36 s | wins 96 %, 57 s |
-| The Warden, hero of level 6 | wins 71 %, 37 s | wins 88 %, 26 s | wins 100 %, 42 s |
-| …without the sixth power | wins 67 %, 41 s | wins 92 %, 32 s | wins 100 %, 50 s |
+| A camp (five machines on average), level 1 | 2.8 s, 0 % of integrity lost | 2.0 s, 0 % | 2.5 s, 0 % |
+| …the same without the sixth power (`--slots=5`) | 3.9 s, 0 % | 3.2 s, 0 % | 4.2 s, 0 % |
+| The Warden, hero of level 4 | wins 63 %, 36 s | wins 96 %, 29 s | wins 100 %, 51 s |
+| …without the sixth power | wins 50 %, 39 s | wins 67 %, 34 s | wins 100 %, 60 s |
+| The Warden, hero of level 6 | wins 75 %, 36 s | wins 100 %, 26 s | wins 100 %, 45 s |
+| …without the sixth power | wins 67 %, 37 s | wins 92 %, 31 s | wins 100 %, 55 s |
 
 The sixth power: the tool starts every camp with every power ready, so it opens each one with it — a person, who
 waits close to a minute for it, has it for one camp in three or so. Read its line as the most it can do: a camp
-a third shorter, the Warden's fight a tenth to a fifth shorter, and who wins is not changed.
+a third shorter, the Warden's fight a tenth to a fifth shorter and won somewhat more often (the Stormcaller at
+level 4: 96 % against 67 % — more than the twenty points one run and the next differ by).
 
 Read: **ordinary camps are easy** for who opens with its strongest power on a sleeping camp (a person will be
 slower: it has to aim). The Stormcaller is no longer frail against one large target (its lash bites harder the
 longer it is held). **The Guardian looks too safe**: nothing gets through its shell in a camp, and the Warden never
 beats it — the scripted player steps out of every slam, which a person will not; still, its shield, its ward and
 its dome together may want less. None of this replaces an afternoon of play: the owner's tuning (F9) is there for
-that, and the tool tells at once what a change does. (One camp in the tool never ends for the Guardian at level 3:
-a flier beyond ground the scripted player cannot walk round. A person walks round.)
+that, and the tool tells at once what a change does. (The scripted player comes at a camp from the east, the town's
+side — or from the nearest side it can stand on: a camp by the pond has water to its east, and it has no map of the
+ways. A camp it could not end in 150 s is counted apart and said, not hidden in the mean: none as these figures
+were taken. They were taken again after the camps were moved inward and a seventh power was added to each class —
+which this player does not wear.)
 
 ## The owner's bench (`F9` with the RPG on, for an administrator)
 
