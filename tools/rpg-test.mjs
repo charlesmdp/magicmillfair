@@ -71,7 +71,7 @@ const rpgFiles = assets.filter((f) => RPG_MARKS.some((m) => text(f).includes(m))
   check('…which the page does not name, and which what it names does not hold: they are fetched when asked for only', named.length >= 2 && !named.some((f) => rpgFiles.includes(f)) && !named.some((f) => RPG_MARKS.some((m) => text(f).includes(m))) && !RPG_MARKS.some((m) => page.includes(m)), named);
   console.log(`      (the RPG: ${rpgFiles.map((f) => `${f} ${(fs.statSync(path.join(DIST, f)).size / 1024).toFixed(0)} kB`).join(', ')})`);
 }
-const isRpg = (u) => rpgFiles.some((f) => u.endsWith(`/${f}`));
+const isRpg = (u) => rpgFiles.some((f) => u.endsWith(`/${f}`)) || /\/assets\/rpg\//.test(u); // (its code, and what it draws with: the models of the machines)
 
 // ------------------------------------------------------------------------------------------------ the server
 const PORT = await freePort(), BASE = `http://127.0.0.1:${PORT}`;
@@ -304,6 +304,17 @@ try {
         const woke = await until(async () => { const s = await state(); return s.alive >= 2 && s.drawn >= 2 ? s : null; }, 30000);
         check(`west of the valley a camp wakes when one comes near (${woke?.alive} machines)`, !!woke, woke);
         check(`…drawn in a handful of draw calls whatever their number (${woke?.meshes} meshes of the RPG in the picture)`, !!woke && woke.meshes >= 2 && woke.meshes <= 8, woke?.meshes);
+        // their bodies are models (tables/models.js), fetched with the RPG: a family is one mesh, a machine a pose of it
+        const bodies = await v.page.evaluate(async () => {
+          const f = window.__mmf.rpg.fight;
+          await f.monsters.loading;
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const alive = [...f.link.monsters.values()].filter((m) => !m.dead), shapes = [...new Set(alive.map((m) => m.shape))];
+          return { models: Object.keys(f.monsters.rigs).sort().join(), shapes, posed: shapes.map((s) => f.monsters.rigs[s]?.mesh.count || 0), solids: shapes.map((s) => Object.values(f.monsters.kinds[s]).reduce((n, p) => n + p.mesh.count, 0)),
+            rows: alive.slice(0, 4).map((m) => m.row), frames: shapes.map((s) => f.monsters.rigs[s]?.rig.frames || 0) };
+        });
+        const glbs = [...new Set(v.fetched.filter((u) => /\/assets\/rpg\/machines\/[a-z]+\.glb$/.test(u)))];
+        check(`the machines wear their models (${bodies.models}), fetched with the RPG: one mesh a family, each machine a pose of it, none left in solids`, bodies.models === 'drone,golem,spider' && glbs.length === 3 && bodies.shapes.length >= 1 && bodies.posed.every((n) => n >= 1) && bodies.solids.every((n) => n === 0) && bodies.frames.every((n) => n > 30), { bodies, glbs });
         const refused = await v.page.evaluate(() => { const f = window.__mmf.rpg.fight, was = f.link.hero.cls, r = f.link.setClass(was === 'pyro' ? 'guard' : 'pyro'); return { ok: r.ok, why: r.why, same: f.link.hero.cls === was }; });
         check('out in a territory the class is not changed', refused.ok === false && refused.why === 'territory' && refused.same, refused);
         await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });

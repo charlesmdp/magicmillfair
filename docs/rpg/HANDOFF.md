@@ -26,7 +26,7 @@ in today's Oasis: the fights go to new zones).
    fight begins inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
 2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (184 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (78
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (79
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -84,7 +84,7 @@ What is in the code:
 | `vite.config.js` (`rpgPage`) | the build writes `rpg.html`, a copy of `index.html`: `/rpg` is the fair's own page |
 | `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
 | `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard / setClass / setBuild`, `character()`, `step()`, `drain()` → events) |
-| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Vfx.js` (what the effects are made of: ribbons and shells, two meshes whatever their number — see *What the powers look like*), `Fx.js` (what each thing looks like, put together from those: what is thrown, bursts, lightning, blows, domes, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
+| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` (the machines, instanced: a family that has a model is one mesh, posed on the graphics card — `Rigs.js` reads the model and works out its poses —, a family that has none is assembled from solids: `shapes.js`), `Vfx.js` (what the effects are made of: ribbons and shells, two meshes whatever their number — see *What the powers look like*), `Fx.js` (what each thing looks like, put together from those: what is thrown, bursts, lightning, blows, domes, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
 | `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers and of the components: painted by the page, framed — no image file; a component is painted by its place on the shell, in the colour of its rarity: `partIconOf`), `Bag.js` (the shell's panel, the key `I`, in two leaves: the powers — the class, the six worn, the others known, and the card of the one pointed at — and the components: the six places of the shell, each saying what goes there while it is empty, what the shell is worth, the bag with what the colours of rarity mean, and for the component pointed at its card — what it gives, how much more or less than what is worn in its place, what a click does), `facts.js` (the card of a power: what it does, its energy, its wait, its figures, written from the powers' table by the names the rules know, with this hero's level and components — no page needed, the rules' test reads it), `rpg.css` |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
@@ -386,7 +386,8 @@ which this player does not wear.)
   what it looks like in `Fight._heard` (made of what `Fx.js` has), and a painting in `ui/Icons.js` (`PAINT`, by the
   power's name or by its kind). A new class
   is an entry in `CLASSES` (its six powers — the last on `F`, its greatest —, what it is made of) — the panel and the bar follow. A new family is an entry in
-  `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
+  `tables/monsters.js` and a body: a model (a line in `tables/models.js` — see *The machines' bodies*) or, without
+  one, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
   and an `enrage`). A new modifier is an entry in `tables/modifiers.js` and, if its numbers are of a new sort,
   the place in `Instance` that reads them.
@@ -408,6 +409,41 @@ which this player does not wear.)
   (destroyed in a fight, the robot goes down with the fair's own screen), `Input.run` (written by the fight just
   before the walker reads it), `CameraRig.update` (given a point a little to the right of the robot), `hud.note`,
   the sounds of `audio/Effects.js` by name.
+
+## The machines' bodies (read this before touching them)
+
+The owner found the first machines — balls, boxes and tubes put together by a recipe — not pretty, and asked for
+existing models, "as for the main robot". The robot is *RobotExpressive* by Quaternius (Tomás Laulhé); the
+machines are now from his *Cyberpunk Game Kit*, public domain (CC0) like it: a walker on two legs (the Skitter), a
+flying eye with two claws (the Watcher), a large one (the Crusher — and, drawn larger, the Warden). The files are in
+`public/assets/rpg/machines/`, as their author made them, and credited in the README.
+
+- **Where they were found.** The author's own site cannot be reached from a sandbox. The public repository
+  `trebeljahr/quaternius-showcase` holds his free packs as `.glb` (`public/glb/<pack>/`), and its `LICENSES.md`
+  names the licence of each (all CC0-1.0 when this was written — look again before taking another: his newer
+  packs are under a licence that does not allow handing the files on). A sandbox reads it through git:
+  `git clone --depth 1 --filter=blob:none --no-checkout https://github.com/trebeljahr/quaternius-showcase`, then
+  `git sparse-checkout set '/public/glb/cyberpunk_pack/Enemy_*'` and `git checkout`. Still there, not used yet: the
+  same three with a gun (`Enemy_*_Gun`), four turrets (`Turret_*`), and the *Animated Mech Pack* (four mechs with
+  twenty animations each — textured, 2 to 3 MB: for the Guardians, once their pictures are made lighter).
+- **How one is drawn** (`play/Rigs.js`). A model is read once (`loadRig`): its meshes become ONE geometry — each
+  vertex where it is in the model's own space, its colour (the models are painted in flat colours: what is red is
+  an eye, and glows with the corruption's light; what is orange is the livery, which `main` in the table may
+  change), the joints it hangs on — and every pose of every animation it needs is worked out then and there, 30 a
+  second, and kept as a row of a texture: three texels a joint, the twelve numbers of where that joint puts what
+  hangs on it (`uBones`; its size and which way it faces are folded in). Drawing is then one instanced mesh a
+  family (`Rigged` in `play/Monsters.js`): each machine gives two rows and how far between them (`iAnim`), and the
+  vertex shader does the rest (`GLSL_RIG`). No skeleton and no mixer a machine: forty cost one draw call.
+- **Which pose** (`animate` in `play/Monsters.js`): standing; moving — its steps follow the ground it covers (`gait`),
+  what flies follows the clock —; winding up its blow, spread so that the animation reaches `strikeAt` exactly
+  when the rules strike, then the rest of it; falling, once — and only then is it taken apart (`gone`). A change
+  goes from the pose it was in to the new one in a sixth of a second.
+- **Its table** (`tables/models.js`, by the `shape` of a family): the file, how tall it stands for a machine whose
+  `scale` is 1, whether it is hung by its middle (`afloat`), which animation is which, `strikeAt`. A family without
+  a line there, or whose model has not come (it is told once in the console), is drawn from solids as before:
+  nothing waits for a model.
+- **To look at them**: `node tools/rpg-look.mjs --only=machines` — each family comes at the robot, strikes, falls: a
+  plain one and one of each rank.
 
 ## What the powers look like (read this before touching the effects)
 
@@ -482,7 +518,7 @@ The owner played the version online at `3ce99d7` as an administrator, then gave 
 | "No place to see what a spell is for, what it costs in mana, and so on" | a card for every power — what it does, its energy, how long it takes to come back, its figures — on the bar and in the panel | done: the panel opens on a leaf *Powers* where the power pointed at has its card (`ui/facts.js`), and a power of the bar pointed at has the same card over it. In a fight the pointer is the camera's (the first cast takes it): `I` opens the panel there too and gives it back. Still wanted: a way to read a power without leaving the fight (a key held that shows the six cards' first lines) |
 | "One understands nothing of the components, and it is not pretty enough" | the shell's panel made again: the six places named and drawn, painted tiles, rarity one can read, what a component changes in plain words and against what is worn, what the shell is worth in all | done: the panel's leaf *Components* (`ui/Bag.js`, the paintings in `ui/Icons.js`: `node tools/rpg-look.mjs --only=parts` shows them all). Still wanted: the owner's word on whether it is now understood; what a component does to the robot's look is small (`Gear` in `play/Loot.js`) and could be made more of |
 | "I cannot use the greatest power: F puts me in the free view" | it was not online yet | online since `687acc4`: in a fight `F` is the fight's key |
-| "The monsters are not very pretty — can you not find existing things online, as you did for the main robot?" | free models by the robot's own author (Quaternius, CC0): the *Cyberpunk Game Kit* (a walker on two legs, a flying one, a large one, turrets, each also with a gun) for the families, the *Animated Mech Pack* (four mechs) for the Guardians. Found in the public repository `trebeljahr/quaternius-showcase` (`public/glb/`; its `LICENSES.md` names every pack CC0-1.0), which a sandbox reaches through git — the author's own site is not reachable from one. To be drawn as the machines are today — one instanced mesh a family — skinned on the graphics card from a texture of baked bone matrices; credited in the README | the models are chosen and shown to the owner; open |
+| "The monsters are not very pretty — can you not find existing things online, as you did for the main robot?" | free models by the robot's own author (Quaternius, CC0): the *Cyberpunk Game Kit* (a walker on two legs, a flying one, a large one, turrets, each also with a gun) for the families, the *Animated Mech Pack* (four mechs) for the Guardians. Found in the public repository `trebeljahr/quaternius-showcase` (`public/glb/`; its `LICENSES.md` names every pack CC0-1.0), which a sandbox reaches through git — the author's own site is not reachable from one. To be drawn as the machines are today — one instanced mesh a family — skinned on the graphics card from a texture of baked bone matrices; credited in the README | done for the three families (the Warden is the large one, drawn larger): see *The machines' bodies*. Still wanted: the owner's word on them; a mech of the *Animated Mech Pack* for each Guardian; the gun-bearing ones and the turrets as families of their own |
 | "I do not want the monsters where the Oasis is today: only in the new zones we are going to make" (the brief: at least five new zones — more arid, more frozen, more mountain, more jungle, an abandoned city…) | **overrules decision 5 of ARCHITECTURE §13**: no Act I on the island. The whole island is the town; every territory is a new zone, generated from a seed, reached through a gate in the town, fetched with the RPG only | open — the largest piece; until it is done the West Wilds stay where they are, for administrators only |
 
 ## Next: what the owner's first look asked for, and where each stands

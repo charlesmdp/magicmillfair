@@ -7,8 +7,10 @@
 import * as THREE from 'three';
 import { makeMaterial, GLSL_COMMON, GLSL_SHADOW, GLSL_LIGHTING } from '../../render/globals.js';
 import { recipes } from './shapes.js';
+import { loadRig, GLSL_RIG } from './Rigs.js';
 import { STATE } from '../core/instance.js';
 import { MODIFIERS } from '../tables/modifiers.js';
+import { MODELS } from '../tables/models.js';
 
 const MAX = 96; // machines of one family drawn at once
 const FAR = 150; // m: further away a machine is not drawn
@@ -28,6 +30,37 @@ out vec4 vFx;
 void main() {
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vec3 N = normalize(mat3(instanceMatrix) * normal);
+  vLight = uSunColor * max(dot(N, uSunDir), 0.0) * sunShadow(wp.xyz, vec3(0.0, 1.0, 0.0)) + hemiAmbient(N) * 1.05;
+  vCol = color * instanceColor;
+  vGlow = aGlow;
+  vFx = iFx;
+  vec3 f0 = applyFog(vec3(0.0), wp.xyz, cameraPosition), f1 = applyFog(vec3(1.0), wp.xyz, cameraPosition);
+  vFog = 1.0 - (f1.r - f0.r);
+  vFogCol = f0 / max(vFog, 1e-3);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+// A family that has a model (./Rigs.js): the same, each vertex first put where its pose puts it — between two
+// poses, `iAnim.z` of the way from the first to the second.
+const RIG_VERT = /* glsl */ `
+${GLSL_COMMON}
+${GLSL_SHADOW}
+${GLSL_LIGHTING}
+${GLSL_RIG}
+in float aGlow;
+in vec4 iFx;
+in vec3 iAnim;
+out vec3 vCol;
+out vec3 vLight;
+out float vFog;
+out vec3 vFogCol;
+out float vGlow;
+out vec4 vFx;
+void main() {
+  mat4 pose = poseAt(iAnim.x);
+  if (iAnim.z > 0.001) pose = pose * (1.0 - iAnim.z) + poseAt(iAnim.y) * iAnim.z;
+  vec4 wp = modelMatrix * instanceMatrix * vec4((pose * vec4(position, 1.0)).xyz, 1.0);
+  vec3 N = normalize(mat3(instanceMatrix) * (mat3(pose) * normal));
   vLight = uSunColor * max(dot(N, uSunDir), 0.0) * sunShadow(wp.xyz, vec3(0.0, 1.0, 0.0)) + hemiAmbient(N) * 1.05;
   vCol = color * instanceColor;
   vGlow = aGlow;
@@ -147,6 +180,65 @@ class Part {
   }
 }
 
+/** A family that has a model: one instanced mesh, each machine a pose of it (two rows of the model's texture, and how far between them). */
+class Rigged {
+  constructor(rig, material, max, scene, name) {
+    const g = rig.geometry;
+    this.rig = rig;
+    this.fx = new Float32Array(max * 4); this.anim = new Float32Array(max * 3);
+    g.setAttribute('iFx', new THREE.InstancedBufferAttribute(this.fx, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('iAnim', new THREE.InstancedBufferAttribute(this.anim, 3).setUsage(THREE.DynamicDrawUsage));
+    const mesh = (this.mesh = new THREE.InstancedMesh(g, material, max));
+    mesh.name = name; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.setColorAt(0, _c.setRGB(1, 1, 1));
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    this.max = max; this.n = 0;
+    scene.add(mesh);
+  }
+  add(matrix, v) {
+    if (this.n >= this.max) return;
+    const i = this.n++;
+    matrix.toArray(this.mesh.instanceMatrix.array, i * 16);
+    const col = this.mesh.instanceColor.array;
+    col[i * 3] = v.livery[0]; col[i * 3 + 1] = v.livery[1]; col[i * 3 + 2] = v.livery[2];
+    const fx = this.fx, a = this.anim;
+    fx[i * 4] = v.flash; fx[i * 4 + 1] = v.glow; fx[i * 4 + 2] = v.gone; fx[i * 4 + 3] = v.burning ? 1 : 0;
+    a[i * 3] = v.row; a[i * 3 + 1] = v.rowB; a[i * 3 + 2] = v.mix;
+  }
+  end() {
+    const mesh = this.mesh;
+    mesh.count = this.n;
+    mesh.visible = this.n > 0;
+    if (this.n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.geometry.attributes.iFx.needsUpdate = true; mesh.geometry.attributes.iAnim.needsUpdate = true; }
+    this.n = 0;
+  }
+}
+
+/**
+ * Which pose of its model a machine is in (`v.row`, `v.rowB`, `v.mix`): standing, moving — its steps follow the
+ * ground it covers —, winding up its blow so that it lands when the rules say it does, falling. When what it does
+ * changes, it goes from the pose it was in to the new one in a moment, not at once.
+ */
+function animate(v, rig, dt, time) {
+  const C = rig.clips;
+  const want = v.dead ? C.fall : v.state === STATE.windup || v.struck > 0 ? C.strike : v.stride > 0.45 ? C.move : C.idle;
+  if (want !== v.clip) { v.rowFrom = v.row; v.blend = v.clip ? 1 : 0; v.clip = want; v.clipT = 0; }
+  if (v.dead) v.clipT = Math.min(want.secs, v.clipT + dt); // (once, and it stays down)
+  else if (want === C.strike) {
+    // (wound up to the moment the blow lands, then the rest of it)
+    if (v.state === STATE.windup) { v.clipT = Math.min(1, v.wind / v.windT) * rig.strikeAt * want.secs; v.struck = 0.5; }
+    else { v.clipT = Math.min(want.secs, Math.max(v.clipT, rig.strikeAt * want.secs) + dt); v.struck = v.clipT >= want.secs ? 0 : v.struck - dt; }
+  } else if (want === C.move && !v.fly) v.clipT = (((v.gait / (Math.PI * 2)) % 1) + 1) % 1 * want.secs;
+  else v.clipT = (time * (want === C.move ? 1.3 : 1) + v.vary[0] * 7) % want.secs;
+  const f = Math.min(want.n - 1.001, (v.clipT / want.secs) * (want.n - 1)), f0 = Math.floor(f);
+  if (v.blend > 0) {
+    v.blend = Math.max(0, v.blend - dt / 0.16);
+    v.row = want.from + f0; v.rowB = v.rowFrom; v.mix = v.blend;
+  } else { v.row = want.from + f0; v.rowB = want.from + f0 + 1; v.mix = f - f0; }
+}
+
 /**
  * How each family is put together and moves: (view, parts, body matrix, time). `_b` is the machine itself — where it
  * is, which way it faces, its size —; each part is placed in it.
@@ -207,6 +299,10 @@ export class Monsters {
       for (const [name, geo] of Object.entries(r.parts)) parts[name] = new Part(geo, this.material, MAX * r.count[name], scene, `rpg-${shape}-${name}`);
       this.kinds[shape] = parts;
     }
+    // the families that have a model: each is drawn with it from the moment it has come (and with its solids until then)
+    this.rigs = {};
+    this.scene = scene;
+    this.loading = this.load();
     // the shadows
     const blob = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.blobA = new Float32Array(MAX * 2);
@@ -224,6 +320,18 @@ export class Monsters {
     this.bars.name = 'rpg-bars'; this.bars.frustumCulled = false; this.bars.matrixAutoUpdate = false; this.bars.renderOrder = 20; this.bars.count = 0;
     scene.add(this.bars);
     this.drawn = 0;
+  }
+
+  /** Fetches the models of the families (../tables/models.js). One that does not come is told once, and its family stays as it was. */
+  async load() {
+    await Promise.all(Object.entries(MODELS).map(async ([shape, spec]) => {
+      try {
+        const rig = await loadRig(`${import.meta.env.BASE_URL}assets/rpg/machines/${spec.file}`, spec);
+        const material = makeMaterial({ uniforms: { uGlowColor: this.material.uniforms.uGlowColor, uBones: { value: rig.bones } }, vertexShader: RIG_VERT, fragmentShader: FRAG, vertexColors: true });
+        material.name = `rpg-model-${shape}`;
+        this.rigs[shape] = new Rigged(rig, material, MAX, this.scene, `rpg-${shape}`);
+      } catch (e) { console.warn(`the model of the ${shape} did not come (${e?.message || e}): it is drawn from solids`); }
+    }));
   }
 
   /**
@@ -250,15 +358,24 @@ export class Monsters {
       v.gait += moved * (v.fly ? 0 : 3.4 / v.draw);
       if (v.state === STATE.windup) v.wind += dt; else v.wind = 0;
       v.glow += ((v.state === STATE.windup ? 2.6 : v.rank || v.boss ? 0.9 : 0.25) + 0.25 * Math.sin(time * 5 + v.vary[0] * 9) - v.glow) * Math.min(1, dt * 9);
-      if (v.dead) v.gone = Math.min(1, v.gone + dt * 2.6);
+      const rigged = this.rigs[v.shape];
+      // (a machine that has a model falls first — most of its fall is seen — and then is no more)
+      if (v.dead) { v.deadFor += dt; if (!rigged || v.deadFor > rigged.rig.clips.fall.secs * 0.7) v.gone = Math.min(1, v.gone + dt * 2.6); }
       else if (v.born < 1) { v.born = Math.min(1, v.born + dt * 2.2); v.gone = 1 - v.born; } // (it comes out of nothing, the other way round)
       const dist = Math.hypot(x - cam.x, v.ry - cam.y, z - cam.z);
       if (dist > FAR || v.gone >= 1) continue;
       drawn++;
       const k = v.draw * (0.92 + v.vary[0] * 0.16) * (v.dead ? 1 + v.gone * 0.25 : 1);
       _e.set(0, v.ryaw, 0);
-      _b.compose(_p.set(x, v.ry, z), _q.setFromEuler(_e), _s.set(k, k, k));
-      POSES[v.shape](v, this.kinds[v.shape], time);
+      if (rigged) {
+        // (what flies bobs where it hangs)
+        _b.compose(_p.set(x, v.ry + (v.fly && !v.dead ? Math.sin(time * 2.1 + v.vary[0] * 6.28) * 0.12 : 0), z), _q.setFromEuler(_e), _s.set(k, k, k));
+        animate(v, rigged.rig, dt, time);
+        rigged.add(_b, v);
+      } else {
+        _b.compose(_p.set(x, v.ry, z), _q.setFromEuler(_e), _s.set(k, k, k));
+        POSES[v.shape](v, this.kinds[v.shape], time);
+      }
       if (blobs < MAX * 2 && !v.dead) {
         const w = v.radius * (v.fly ? 2.0 : 3.1);
         _m.makeScale(w, 1, w).setPosition(x, v.ry - v.fly + 0.06, z);
@@ -275,6 +392,7 @@ export class Monsters {
       }
     }
     for (const parts of Object.values(this.kinds)) for (const part of Object.values(parts)) part.end();
+    for (const rig of Object.values(this.rigs)) rig.end();
     this.blobs.count = blobs; this.blobs.visible = blobs > 0;
     if (blobs) { this.blobs.instanceMatrix.needsUpdate = true; this.blobs.geometry.attributes.iA.needsUpdate = true; }
     this.bars.count = bars; this.bars.visible = bars > 0;
@@ -292,5 +410,9 @@ export function viewOf(brief, def) {
   return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, mods: (brief.mods || []).map((id) => MODIFIERS[id]?.name || id), boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
     x: brief.x, y: brief.y, z: brief.z, yaw: brief.yaw, px: brief.x, py: brief.y, pz: brief.z, pyaw: brief.yaw, rx: brief.x, ry: brief.y, rz: brief.z, ryaw: brief.yaw,
     hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, dead: false,
-    tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0 };
+    tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0,
+    // (for a family drawn with a model — see animate(): the model keeps its own colours, a little of its own shade on
+    // each machine; a rare one is blue with it, an elite gold, a legendary red, a Guardian violet)
+    livery: def.boss ? [0.85, 0.6, 1.15] : rank >= 3 ? [1.35, 0.42, 0.36] : rank === 2 ? [1.3, 1.02, 0.42] : rank === 1 ? [0.55, 0.78, 1.3] : [0.9 + a * 0.2, 0.9 + b * 0.2, 0.9 + c * 0.2],
+    windT: def.attack?.windup || 0.6, clip: null, clipT: 0, row: 0, rowB: 0, rowFrom: 0, mix: 0, blend: 0, struck: 0, deadFor: 0 };
 }

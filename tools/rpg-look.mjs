@@ -4,9 +4,10 @@
 // page's clock slowed down. (The engine's clock is performance.now: slowed, everything is — the rules, the effects,
 // the world. It is the only way to judge something that lasts a third of a second, above all on a machine without a
 // graphics card, where the game makes ten pictures a second.)
-// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons,parts] [--size=960x600] [--q=low]
+// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons,parts,machines] [--size=960x600] [--q=low]
 // Output: tools/preview/rpg-look/<power>-<n>.png, icons.png (every icon, large and at the size of the bar) and
-// parts.png (the pictures of the components: every place of the shell in every rarity)
+// parts.png (the pictures of the components: every place of the shell in every rarity), machines-<family>-<n>.png
+// (each family of machines coming at the robot, striking, falling: a plain one and one of each rank)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,6 +162,30 @@ if (ok) {
     await ev(() => document.getElementById('parts-sheet').remove());
     if (tall > H) { await page.setViewportSize({ width: W, height: H }); await frames(2); }
     console.log(`parts: ${n} of them → parts.png`);
+  }
+  // the machines themselves: each family, a plain one and one of each rank, come at the robot, strike it, and fall
+  if (want('machines')) {
+    for (const [fam, far, back] of [['spider', 8, 0], ['drone', 11, 1], ['golem', 9, 2], ['warden', 14, 6]]) {
+      await stand('guard', 0, 0, back);
+      await slow(1); await frames(4);
+      await ev(async () => { await window.__mmf.rpg.fight.monsters.loading; });
+      const put = await ev(([fam, far]) => {
+        const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, p = a.player.pos, d = a.engine.camera.getWorldDirection(a.engine.camera.position.clone());
+        const l = Math.hypot(d.x, d.z), fx = d.x / l, fz = d.z / l, n = fam === 'warden' ? 1 : 4;
+        for (let k = 0; k < n; k++) {
+          const side = (k - (n - 1) / 2) * 3.2, m = inst.spawn(fam, p.x + fx * far - fz * side, p.z + fz * far + fx * side, n > 1 ? { rank: k, mods: [] } : {});
+          m.hp = m.hpMax = 1e6;
+        }
+        return { rigs: Object.keys(f.monsters.rigs).join(), n };
+      }, [fam, far]);
+      await slow(0.3);
+      let k = 0;
+      for (let n = 0; n < 12; n++) { await frames(4); await shot(`machines-${fam}-${k++}`); }
+      await ev(() => { const inst = window.__mmf.rpg.fight.link.inst; for (const m of inst.monsters) if (!m.dead) inst._hurt(m, 1e9, 1); });
+      for (let n = 0; n < 5; n++) { await frames(2); await shot(`machines-${fam}-${k++}`); }
+      await slow(1);
+      console.log(`machines, ${fam}: ${k} pictures (models: ${put.rigs || 'none'})`);
+    }
   }
   // (which power is which is read in the game's own tables: this follows them when they change)
   const kits = await ev(async () => { const { CLASSES } = await import('/src/rpg/tables/powers.js'); return Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.slots])); });

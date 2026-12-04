@@ -2552,6 +2552,10 @@ Privacy
 - [three.js](https://threejs.org) (MIT licence).
 - Avatar: "RobotExpressive" by Tomás Laulhé, modified by Don McCurdy, public domain (CC0), from the three.js
   examples.
+- The corrupted machines of the RPG (`public/assets/rpg/machines/`): "Enemy 2Legs", "Enemy Flying" and "Enemy
+  Large" from the *Cyberpunk Game Kit* by Quaternius — the same Tomás Laulhé — public domain (CC0). The files are
+  as their author made them; the game reads their animations and lights their eyes with the corruption's own
+  colour (`src/rpg/play/Rigs.js`).
 - Weather, for the visitors who switch on *The weather where you are*: data from
   [MET Norway](https://www.met.no/en) (the Locationforecast of api.met.no), under the Norwegian Licence for Open
   Government Data (NLOD) 2.0 and Creative Commons 4.0 BY.
