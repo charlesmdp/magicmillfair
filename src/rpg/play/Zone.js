@@ -149,17 +149,22 @@ export class Rifts {
       name.textContent = L.name; level.textContent = `level ${L.level[0]} to ${L.level[1]}`;
       label.append(name, level);
       layer.append(label);
-      return { key: L.key, name: L.name, at, mesh, label, shown: false };
+      return { key: L.key, name: L.name, level: L.level, at, mesh, label, shown: false, hard: false };
     });
   }
   /** The rift of a land. */
   of(key) { return this.list.find((r) => r.key === key); }
   /** The rift within `r` m of a place (the robot's feet), or null. */
   near(p, r) { for (const g of this.list) if (Math.hypot(g.at.x - p.x, g.at.z - p.z) < r && Math.abs(p.y - g.at.y) < 3) return g; return null; }
-  /** Once a frame: the names over the rifts that are near and in the picture (`on`: the robot is in the Oasis). */
-  update(on) {
+  /**
+   * Once a frame: the names over the rifts that are near and in the picture (`on`: the robot is in the Oasis). The
+   * levels of a land read as a warning for a hero (`level`) that is more than a level short of its first.
+   */
+  update(on, level = 99) {
     const { engine, player } = this.app, cam = engine.camera, w = engine.width, h = engine.height, p = player.pos;
     for (const g of this.list) {
+      const hard = level < g.level[0] - 1;
+      if (hard !== g.hard) { g.hard = hard; g.label.classList.toggle('hard', hard); }
       let show = false;
       if (on && Math.hypot(g.at.x - p.x, g.at.z - p.z) < 60) {
         _p.set(g.at.x, g.at.y + 5.3, g.at.z).project(cam);
@@ -373,6 +378,7 @@ export class Lands {
     this.going = null; // where a crossing leads: { key } — a land —, or { key: null } — home
     this.mood = 0; // how much of the land's own air is in the picture (0: the Oasis's, 1: its own)
     this.onEnter = null;
+    this.level = 99; // the hero's level (the fight says): a rift warns who is too weak for its land
     this.veil = document.createElement('div');
     this.veil.className = 'rpg-veil';
     layer.append(this.veil);
@@ -398,7 +404,7 @@ export class Lands {
     this.inside = this.cur.view.holds(p.x, p.z);
     for (const L of this.made.values()) L.view.group.visible = L === this.cur && (this.inside || this.busy > 0); // (from anywhere else nothing of a land shows: it is not drawn at all)
     if (this.inside) this.cur.view.update(engine.camera);
-    this.rifts.update(!this.inside);
+    this.rifts.update(!this.inside, this.level);
     this._said();
     this._air(dt);
     let said = '';

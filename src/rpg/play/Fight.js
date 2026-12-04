@@ -294,6 +294,7 @@ export class Fight {
 
     // the lands of the machines: their rifts, their own air — and what is said on the way through one
     const lands = this.lands;
+    lands.level = h.level;
     if (lands.update(dt) === 'crossed') {
       audio.play('teleport', { volume: 0.6 });
       bars.banner(lands.inside ? this.land.name : 'The Oasis', lands.inside ? 'The rift behind you leads home — nothing hunts on its ground' : 'Nothing hunts here');

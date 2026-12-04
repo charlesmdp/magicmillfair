@@ -293,15 +293,15 @@ try {
           return { x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), onLand: L.inside, on: L.cur.key, made: [...L.made.keys()], name: f.land.name, level: f.land.level, inside: f.inside, quiet: f.quiet(),
             mark: document.documentElement.classList.contains('rpg-zone'), map: getComputedStyle(document.querySelector('.minimap')).visibility, pill: a.hud.root.querySelector('.pill.zone')?.textContent,
             ground: +a.world.collision.groundAt(p.x, p.z, p.y + 0.3).toFixed(2), grounded: a.player.grounded, swimming: a.player.swimming, island: a.world.data.half, camps: f.link.camps.length, far: Math.min(...f.link.camps.map((c) => Math.hypot(c.x, c.z))),
-            campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent })),
+            campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent, hard: g.label.classList.contains('hard') })),
             entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)), shown: [...L.made.values()].filter((m) => m.view.group.visible).map((m) => m.key),
             land: !!view.group.getObjectByName('rpg-land'), rocks: view.group.getObjectByName('rpg-rocks')?.count || 0, trees: view.zone.trees.length, standing: view.props.reduce((n, P) => n + (P.near?.count || 0) + P.rest.count, 0), lake: !!view.zone.lake,
             hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length, h.cores]) };
         });
         const t0 = await where();
-        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name over it`,
+        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name and levels over it — as a warning where they are beyond the hero's`,
           t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.shown.length === 0 && t0.rifts.length >= 2 && t0.rifts.every((r) => r.seen && Math.hypot(r.x, r.z) < t0.island && /level \d+ to \d+$/.test(r.says))
-          && t0.rifts[0].says.startsWith('The Ash Flats') && new Set(t0.rifts.map((r) => r.says)).size === t0.rifts.length && t0.rifts.every((r, i) => !i || Math.hypot(r.x - t0.rifts[i - 1].x, r.z - t0.rifts[i - 1].z) > 6), t0);
+          && t0.rifts[0].says.startsWith('The Ash Flats') && !t0.rifts[0].hard && t0.rifts[t0.rifts.length - 1].hard && new Set(t0.rifts.map((r) => r.says)).size === t0.rifts.length && t0.rifts.every((r, i) => !i || Math.hypot(r.x - t0.rifts[i - 1].x, r.z - t0.rifts[i - 1].z) > 6), t0);
         // (standing in the first rift: a moment later the robot is on that land, at its way in)
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const there = await until(async () => { const s = await where(); return s.onLand && s.grounded && s.mark ? s : null; }, 30000);

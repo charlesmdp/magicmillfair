@@ -87,6 +87,8 @@ html.rpg-zone .minimap { visibility: hidden; }
 .rpg-rift.on { opacity: 1; }
 .rpg-rift b { display: block; font-size: 13px; font-weight: 600; }
 .rpg-rift span { font-size: 11px; opacity: 0.72; }
+.rpg-rift.hard span { color: #ff9c8a; opacity: 1; }
+.rpg-rift.hard span::after { content: ' — beyond your level'; }
 
 .rpg-note { position: absolute; right: 14px; bottom: 22px; display: grid; gap: 3px; justify-items: end; font-size: 12px; text-shadow: 0 1px 3px #000; }
 .rpg-note div { animation: rpg-note 2.2s both; }

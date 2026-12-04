@@ -526,7 +526,8 @@ through the rift that stands on the land. The five are made, harder one after th
   frame with its machines — the jungle up to 400 000 —; the Oasis costs 300 000 to 530 000.
 - **The rifts** (`Rifts`): one for each land, in a row west of the mill (`look.gate` — ten metres apart, on ground
   checked free and level), each of its land's light (`look.vein`), with the land's name and its levels over it when
-  one is near. Standing in one for a third of a second: the picture goes dark, the robot is elsewhere
+  one is near. The levels read as a warning ("beyond your level") for a hero more than a level short of the
+  land's first. Standing in one for a third of a second: the picture goes dark, the robot is elsewhere
   (`player.teleport`), the picture comes back. `lands.cross(key)` does it by hand (`null`: home). Coming home, one
   stands by the rift of the land one comes from.
 - **Its table** (`tables/territories.js`): `zone` (seed, size, place, shape and what stands on it), `look` (the
