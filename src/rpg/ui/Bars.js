@@ -6,6 +6,7 @@
 // the page is only written to when what it shows has changed.
 import { xpFor } from '../tables/tuning.js';
 import { iconOf } from './Icons.js';
+import { powerCard } from './facts.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 export const KEY = ['LMB', 'RMB', '1', '2', '3', 'F']; // (what casts each of the six powers worn)
@@ -26,7 +27,8 @@ export class Bars {
     this.xp = el('div', 'rpg-xp', '<i></i><b></b>');
     this.vignette = el('div', 'rpg-vignette');
     this.note = el('div', 'rpg-note');
-    h.append(this.vignette, this.cross, this.target, this.bossEl, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp);
+    this.card = el('div', 'rpg-card rpg-slot-card'); // (the card of the power the pointer is on: see ./facts.js)
+    h.append(this.vignette, this.cross, this.target, this.bossEl, this.bannerEl, this.wayEl, this.note, vitals, row, this.card, this.xp);
     root.append(h);
     this._target = null; this._targetHp = -1; this._dashes = -1; this._level = 0; this._xp = -1; this._aimed = false;
   }
@@ -38,15 +40,28 @@ export class Bars {
     this.slots = powers.map((p, i) => {
       // (the sixth is the class's greatest: its slot says so; a power that waits long says how long it still has to)
       const s = el('div', `rpg-slot${p ? '' : ' empty'}${i === 5 ? ' great' : ''}`, `${p ? `<img class="rpg-icon" alt="" draggable="false" src="${iconOf(p)}">` : ''}<i class="cool"></i><b class="left"></b><kbd>${KEY[i]}</kbd>${p && p.cost ? `<small>${p.cost}</small>` : ''}`);
-      if (p) s.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.`;
+      if (p) {
+        s.dataset.name = p.name;
+        // (what it does, what it costs, how long it waits: read by pointing at it — the pointer is free when one does not aim)
+        s.addEventListener('mouseenter', () => {
+          this.card.innerHTML = powerCard(p, this.hero, { on: KEY[i], cls: cls.name });
+          const r = s.getBoundingClientRect(), all = this.root.getBoundingClientRect();
+          this.card.style.left = `${Math.max(8, Math.min(all.width - 318, r.left - all.left + r.width / 2 - 155))}px`;
+          this.card.style.bottom = `${all.bottom - r.top + 10}px`;
+          this.card.classList.add('on');
+        });
+        s.addEventListener('mouseleave', () => this.card.classList.remove('on'));
+      }
       this.row.append(s);
       return { el: s, cool: s.querySelector('.cool'), left: s.querySelector('.left'), power: p, was: -1, secs: 0, state: '' };
     });
     this.row.append(this.dashes);
+    this.card?.classList.remove('on');
   }
 
   /** Each frame: the hero as the rules have it, the time of the rules, the machine aimed at (or none). */
   set(hero, now, target) {
+    this.hero = hero;
     for (const k of ['shield', 'integrity', 'energy']) {
       const b = this.bar[k], v = Math.round(hero[k]), max = hero[`${k}Max`];
       if (v === b.was && max === b.max) continue;

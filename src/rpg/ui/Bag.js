@@ -1,12 +1,14 @@
 // The shell and its bag: what the hero wears in its six slots, what it carries, and what all of it is worth — and
 // its class, and the six powers it wears among those the class knows. A panel over the picture (the key I, or the
-// button at the bottom); a click puts a component on or takes it off, a right click — twice — throws it away; a
-// click on a power, then on another, and they change places. It asks (onEquip, onUnequip, onDiscard, onClass,
-// onBuild); the rules do.
+// button at the bottom), in two leaves: the powers — each with its card: what it does, what it costs, how long it
+// takes to come back, its figures — and the components. A click puts a component on or takes it off, a right
+// click — twice — throws it away; a click on a power, then on another, and they change places. It asks (onEquip,
+// onUnequip, onDiscard, onClass, onBuild); the rules do.
 import { SLOTS, SLOT_NAMES, RARITIES, STATS, DROPS } from '../tables/items.js';
 import { itemName, itemLines, itemScore, slotOf, gearTotals } from '../core/loot.js';
 import { iconOf } from './Icons.js';
 import { KEY } from './Bars.js';
+import { powerCard } from './facts.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
@@ -30,8 +32,14 @@ export class Bag {
     this.pick = null; // the power clicked first, of the two that are to change places: { slot } (one that is worn) or { id } (one that is not)
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
-      + '<div class="rpg-classes"></div><div class="rpg-build"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
-      + '<footer>Click a component to put it on or take it off · Right click twice to throw it away · <b>I</b> closes</footer><div class="rpg-tip"></div>';
+      + '<nav class="rpg-tabs"><button type="button" data-tab="powers">Powers</button><button type="button" data-tab="items">Components<i></i></button></nav>'
+      + '<section class="rpg-leaf" data-tab="powers"><div class="rpg-classes"></div><p class="rpg-class-says"></p><div class="rpg-build"></div><div class="rpg-card"></div></section>'
+      + '<section class="rpg-leaf" data-tab="items"><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
+      + '<footer>Click a component to put it on or take it off · Right click twice to throw it away</footer></section><div class="rpg-tip"></div>';
+    this.card = p.querySelector('.rpg-card');
+    this.tab = 'powers'; // the leaf that shows: 'powers' | 'items'
+    this.shown = null; // the power whose card is read: the one under the pointer, or the last that was
+    for (const b of p.querySelectorAll('.rpg-tabs button')) b.addEventListener('click', () => this.leaf(b.dataset.tab));
     this.who = p.querySelector('.who'); this.worn = p.querySelector('.rpg-worn'); this.totals = p.querySelector('.rpg-totals'); this.carried = p.querySelector('.rpg-carried'); this.tip = p.querySelector('.rpg-tip');
     this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><b></b><i></i>');
     this.button.type = 'button';
@@ -49,18 +57,27 @@ export class Bag {
     }, true);
   }
 
+  /** Shows one of the two leaves: 'powers' or 'items' (the components). */
+  leaf(tab) {
+    this.tab = tab;
+    for (const e of this.panel.querySelectorAll('.rpg-tabs button, .rpg-leaf')) e.classList.toggle('on', e.dataset.tab === tab);
+    if (tab === 'items') { this.fresh = 0; this.button.classList.remove('new'); this.panel.querySelector('.rpg-tabs i').textContent = ''; }
+    this.pick = null; this.tip.classList.remove('on');
+    if (this.open) this.draw();
+  }
   toggle(on = !this.open) {
     this.open = on;
     this.panel.classList.toggle('on', on);
     this.pick = null;
-    if (on) { this.fresh = 0; this.button.classList.remove('new'); this.draw(); }
+    // (something new in the bag: it opens on the components)
+    if (on) this.leaf(this.fresh ? 'items' : this.tab);
     this.tip.classList.remove('on');
     this.onOpen?.(on);
   }
   /** The hero as the rules have it (its gear, its bag, what it is worth): shown again when it has changed. */
   show(hero) { this.hero = hero; this.button.querySelector('b').textContent = hero.level; if (this.open) this.draw(); }
   /** Something new is in the bag: the button says so until the panel is opened. */
-  found() { if (!this.open) { this.fresh++; this.button.classList.add('new'); } }
+  found() { if (!this.open || this.tab !== 'items') { this.fresh++; this.button.classList.add('new'); this.panel.querySelector('.rpg-tabs i').textContent = this.fresh; } }
 
   _cell(item, label) {
     const c = el('div', `rpg-item${item ? '' : ' none'}`);
@@ -102,9 +119,14 @@ export class Bag {
       const p = P[id], mine = pick && (pick.slot >= 0 ? pick.slot === slot : pick.id === id), alone = slot >= 0 && !known.some((k) => k !== id && fits(slot, k));
       const b = el('button', `rpg-power${slot >= 0 ? ' worn' : ''}${mine ? ' pick' : ''}${alone ? ' alone' : ''}${pick && !mine && !pairs(slot, id) ? ' cannot' : ''}`, `<img alt="" draggable="false" src="${iconOf({ id, ...p })}">${slot >= 0 ? `<kbd>${KEY[slot]}</kbd>` : ''}`);
       b.type = 'button';
-      b.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.${alone ? ` (The only power of its kind your class knows: it stays on ${KEY[slot]}.)` : ''}`;
-      b.dataset.power = id;
-      if (!alone) b.addEventListener('click', () => {
+      b.setAttribute('aria-label', p.name);
+      b.dataset.power = id; b.dataset.name = p.name;
+      // (its card is read while the pointer is on it — and stays once it has left; on a screen one touches, a tap does it)
+      b.addEventListener('mouseenter', () => { this.shown = id; this._card(h); });
+      b.addEventListener('focus', () => { this.shown = id; this._card(h); });
+      if (alone) b.addEventListener('click', () => { this.shown = id; this._card(h); });
+      else b.addEventListener('click', () => {
+        this.shown = id;
         if (mine) this.pick = null;
         else if (!pick || !pairs(slot, id)) this.pick = slot >= 0 ? { slot, was: id } : { id };
         else {
@@ -121,7 +143,19 @@ export class Bag {
     h.slots.forEach((id, i) => { if (P[id]) worn.append(tile(id, i)); });
     box.append(worn);
     if (spare.length) { const more = el('div', 'rpg-build-spare', '<small>Also known</small>'); for (const id of spare) if (P[id]) more.append(tile(id, -1)); box.append(more); }
-    box.append(el('small', 'rpg-build-how', pick ? 'Now click the power it changes places with' : 'Your powers — click one, then another: they change places (in the town)'));
+    box.append(el('small', 'rpg-build-how', pick ? 'Now click the power it changes places with' : 'Point at a power to read it · Click one, then another: they change places (in the town)'));
+    this._card(h);
+  }
+  /** The card of the power that is read: what it does, what it costs, how long it waits, its figures — with this hero's level and components. */
+  _card(h) {
+    const P = this.powers, c = this.classes[h.cls], known = c?.powers || c?.slots || [];
+    if (!P || !c) return;
+    if (!known.includes(this.shown)) this.shown = h.slots.find((id) => P[id]) || known[0];
+    const id = this.shown, slot = h.slots.indexOf(id);
+    if (!P[id]) { this.card.textContent = ''; return; }
+    this.card.dataset.power = id;
+    this.card.innerHTML = powerCard({ id, ...P[id] }, h, { on: slot >= 0 ? KEY[slot] : '', cls: c.name });
+    for (const b of this.panel.querySelectorAll('.rpg-build .rpg-power')) b.classList.toggle('read', b.dataset.power === id);
   }
 
   draw() {
@@ -134,11 +168,12 @@ export class Bag {
     row.textContent = '';
     for (const [id, c] of Object.entries(this.classes)) {
       const b = el('button', `rpg-class${id === h.cls ? ' on' : ''}`, `<i></i>${c.name}`);
-      b.type = 'button'; b.title = `${c.says}${id === h.cls ? '' : ' (Changed in the town.)'}`;
+      b.type = 'button'; b.title = id === h.cls ? 'Your class' : 'Changed in the town';
       b.style.setProperty('--class', hex(c.color));
       if (id !== h.cls) b.addEventListener('click', () => this.onClass?.(id));
       row.append(b);
     }
+    this.panel.querySelector('.rpg-class-says').textContent = this.classes[h.cls]?.says || '';
     this.worn.textContent = ''; this.carried.textContent = '';
     for (const slot of SLOTS) {
       const item = h.gear[slot], row = el('div', 'rpg-worn-row'), cell = this._cell(item, '');

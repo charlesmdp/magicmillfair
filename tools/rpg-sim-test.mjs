@@ -48,6 +48,7 @@ import { rollItem, validItem, itemName, itemLines, itemStats, slotOf, gearTotals
 import { rngOf } from '../src/rpg/core/rng.js';
 import { applyTuning, diffTuning } from '../src/rpg/core/tune.js';
 import { MODIFIERS } from '../src/rpg/tables/modifiers.js';
+import { powerFacts } from '../src/rpg/ui/facts.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
@@ -407,7 +408,21 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   const dummy = (i, px, pz, hp = 1e6) => { const m = i.spawn('spider', px, pz, {}); m.hp = m.hpMax = hp; m.target = 0; m.next = 1e9; return m; };
   const fresh = (hero) => { hero.ready.fill(0); hero.busyUntil = 0; hero.energy = hero.energyMax; };
   const pyro = stand('pyro').hero, storm = stand('storm').hero, guard = stand('guard').hero;
-  check('each class wears its own six powers — the sixth its greatest: the one that waits the longest', [pyro, storm, guard].every((h) => h.slots.filter(Boolean).length === 6 && h.slots.every((id) => POWERS[id].cls === h.cls) && POWERS[h.slots[5]].cooldown === Math.max(...h.slots.map((id) => POWERS[id].cooldown))) && new Set([...pyro.slots, ...storm.slots, ...guard.slots]).size === 18);
+  // what a power is worth is written out for its card (ui/facts.js) from the same table the rules read
+  {
+    const all = Object.entries(POWERS).map(([id, p]) => ({ id, p, f: powerFacts({ id, ...p }) }));
+    const said = (f) => JSON.stringify(f);
+    check('every power has its card: what it costs, how long it waits, and at least one figure — none left blank', all.every(({ p, f }) => f.energy === (p.cost ? `${p.cost}` : 'free') && (p.cooldown < 0.5 ? f.wait === 'no wait' : f.wait === `${p.cooldown} s`) && f.rows.length >= 1 && !/undefined|NaN|null/.test(said(f))),
+      all.filter(({ f }) => !f.rows.length || /undefined|NaN|null/.test(said(f))).map(({ id, f }) => [id, f]));
+    const one = stand('pyro').hero, bare = powerFacts({ id: 'fireball', ...POWERS.fireball }, one);
+    const up = stand('pyro'); up.hero.level = 6; up.i._stats(up.hero);
+    const more = powerFacts({ id: 'fireball', ...POWERS.fireball }, up.hero);
+    const thrifty = powerFacts({ id: 'fireball', ...POWERS.fireball }, { ...one, mod: { ...one.mod, thrift: 0.5, haste: 0.5 } });
+    const dmg = (f) => +f.rows.find((r) => r[0] === 'Damage')[1].split('–')[0];
+    check('…and the card is this hero\'s: a higher level strikes harder, components that spare energy and time show in it', bare.energy === `${POWERS.fireball.cost}` && dmg(bare) === Math.round(POWERS.fireball.damage[0] * one.power) && dmg(more) > dmg(bare) && thrifty.energy === `${POWERS.fireball.cost / 2}` && thrifty.wait === `${POWERS.fireball.cooldown / 2} s`,
+      { bare, more: dmg(more), thrifty });
+  }
+  check('each class wears its own six powers — the sixth its greatest: the one that waits the longest',[pyro, storm, guard].every((h) => h.slots.filter(Boolean).length === 6 && h.slots.every((id) => POWERS[id].cls === h.cls) && POWERS[h.slots[5]].cooldown === Math.max(...h.slots.map((id) => POWERS[id].cooldown))) && new Set([...pyro.slots, ...storm.slots, ...guard.slots]).size === 18);
   check('…and is made its own way: the Guardian thicker and weaker of arm, the Stormcaller faster', guard.integrityMax > pyro.integrityMax * 1.25 && guard.shieldMax > pyro.shieldMax * 1.4 && guard.power < pyro.power && storm.mod.speed > pyro.mod.speed && storm.integrityMax < pyro.integrityMax, { guard: [guard.integrityMax, guard.shieldMax, guard.power], storm: [storm.integrityMax, storm.mod.speed] });
   check('a class the tables do not know is the first one', stand('wizard').hero.cls === 'pyro');
   // changing class: in the town only

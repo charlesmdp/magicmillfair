@@ -25,8 +25,8 @@ in today's Oasis: the fights go to new zones).
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
    fight begins inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (181 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (74
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (183 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (76
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -85,7 +85,7 @@ What is in the code:
 | `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
 | `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard / setClass / setBuild`, `character()`, `step()`, `drain()` → events) |
 | `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Vfx.js` (what the effects are made of: ribbons and shells, two meshes whatever their number — see *What the powers look like*), `Fx.js` (what each thing looks like, put together from those: what is thrown, bursts, lightning, blows, domes, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
-| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers: painted by the page, framed — no image file), `Bag.js` (the shell's panel, the key `I`: the class, the powers worn, the components), `rpg.css` |
+| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers: painted by the page, framed — no image file), `Bag.js` (the shell's panel, the key `I`, in two leaves: the powers — the class, the six worn, the others known, and the card of the one pointed at — and the components), `facts.js` (the card of a power: what it does, its energy, its wait, its figures, written from the powers' table by the names the rules know, with this hero's level and components — no page needed, the rules' test reads it), `rpg.css` |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
@@ -124,7 +124,9 @@ ready, and counts the seconds left (as every power that waits five seconds or mo
 
 **The build.** A class *knows* powers (`CLASSES[cls].powers`) and a robot *wears* six of them. The first button of
 the mouse casts a basic power (`basic: true`: it costs nothing and does not wait), `F` a great one (`great: true`),
-and neither sort goes anywhere else. In the town the shell's panel shows the six, each under what casts it; a
+and neither sort goes anywhere else. In the town the shell's panel shows the six, each under what casts it —
+and, for the one the pointer is on, its card (`ui/facts.js`; the same card stands over a power of the bar pointed at
+in a territory); a
 click on one, then on another, and the two change places — a power that is known and not worn takes the place of
 one that is. Each class keeps its own choice, kept with the hero (`builds`). A power keeps what it has left to
 wait wherever it is put, and through a change of class and back (`hero.cool`): changing places is no way round a
@@ -477,7 +479,7 @@ The owner played the version online at `3ce99d7` as an administrator, then gave 
 
 | What was said | What it asks for | Where it stands |
 |---|---|---|
-| "No place to see what a spell is for, what it costs in mana, and so on" | a card for every power — what it does, its energy, how long it takes to come back, its figures — on the bar and in the panel | open |
+| "No place to see what a spell is for, what it costs in mana, and so on" | a card for every power — what it does, its energy, how long it takes to come back, its figures — on the bar and in the panel | done: the panel opens on a leaf *Powers* where the power pointed at has its card (`ui/facts.js`), and a power of the bar pointed at has the same card over it. Still wanted: a way to read them while aiming (the pointer is not free then) |
 | "One understands nothing of the components, and it is not pretty enough" | the shell's panel made again: the six places named and drawn, painted tiles, rarity one can read, what a component changes in plain words and against what is worn, what the shell is worth in all | open |
 | "I cannot use the greatest power: F puts me in the free view" | it was not online yet | online since `687acc4`: in a fight `F` is the fight's key |
 | "The monsters are not very pretty — can you not find existing things online, as you did for the main robot?" | free models by the robot's own author (Quaternius, CC0): the *Cyberpunk Game Kit* (a walker on two legs, a flying one, a large one, turrets, each also with a gun) for the families, the *Animated Mech Pack* (four mechs) for the Guardians. Found in the public repository `trebeljahr/quaternius-showcase` (`public/glb/`; its `LICENSES.md` names every pack CC0-1.0), which a sandbox reaches through git — the author's own site is not reachable from one. To be drawn as the machines are today — one instanced mesh a family — skinned on the graphics card from a texture of baked bone matrices; credited in the README | the models are chosen and shown to the owner; open |

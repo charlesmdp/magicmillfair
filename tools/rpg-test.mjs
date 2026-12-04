@@ -210,7 +210,7 @@ try {
       check('nothing hunts in the town', !!f0 && f0.monsters === 0 && !f0.inside, f0);
       if (f0) {
         // ---- classes: chosen in the town
-        const who = () => v.page.evaluate(() => { const h = window.__mmf.rpg.fight.link.hero; return { cls: h.cls, slots: h.slots.filter(Boolean), titles: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.title.split(' — ')[0]), chips: document.querySelectorAll('.rpg-class').length, kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.cls; } catch { return null; } })() }; });
+        const who = () => v.page.evaluate(() => { const h = window.__mmf.rpg.fight.link.hero; return { cls: h.cls, slots: h.slots.filter(Boolean), titles: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.dataset.name), chips: document.querySelectorAll('.rpg-class').length, kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.cls; } catch { return null; } })() }; });
         const c0 = await who();
         await v.page.keyboard.press('KeyI');
         await frames(2);
@@ -220,11 +220,27 @@ try {
         const spare = () => v.page.evaluate(() => {
           const h = window.__mmf.rpg.fight.link.hero, panel = document.querySelector('.rpg-bag').getBoundingClientRect(), tiles = [...document.querySelectorAll('.rpg-build-spare .rpg-power')];
           const clear = (e) => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
-          return { cls: h.cls, slots: h.slots.slice(), spare: tiles.map((t) => t.dataset.power), names: tiles.map((t) => t.title.split(' — ')[0]),
+          return { cls: h.cls, slots: h.slots.slice(), spare: tiles.map((t) => t.dataset.power), names: tiles.map((t) => t.dataset.name),
             seen: tiles.length > 0 && tiles.every((t) => { const r = t.getBoundingClientRect(); return clear(t) > 0.9 && r.width >= 40 && r.left >= panel.left && r.right <= panel.right && r.top >= panel.top && r.bottom <= panel.bottom; }),
-            bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((e) => e.title.split(' — ')[0]), kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.builds?.[h.cls] || null; } catch { return null; } })() };
+            bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((e) => e.dataset.name), kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.builds?.[h.cls] || null; } catch { return null; } })() };
         });
         const s0 = await spare();
+        // ---- every power has its card: what it does, what it costs, how long it waits — read by pointing at it
+        const card = (sel = '.rpg-bag .rpg-card') => v.page.evaluate((sel) => {
+          const c = document.querySelector(sel), r = c.getBoundingClientRect(), panel = document.querySelector('.rpg-bag').getBoundingClientRect(), h = window.__mmf.rpg.fight.link.hero;
+          return { leaf: document.querySelector('.rpg-leaf.on')?.dataset.tab, tabs: [...document.querySelectorAll('.rpg-tabs button')].map((b) => b.dataset.tab).join(), power: c.dataset.power || '', text: c.innerText, on: c.classList.contains('on'),
+            seen: r.height > 60 && r.left >= panel.left && r.right <= panel.right && r.bottom <= panel.bottom + 1, thrift: h.mod.thrift, haste: h.mod.haste };
+        }, sel);
+        // (as the rules have them for this hero: what it costs and how long it waits, written the way the card writes them)
+        const says = (k, id) => k.text.includes(POWERS[id].name) && k.text.includes(POWERS[id].says) && new RegExp(`Energy\\s*${Math.round(POWERS[id].cost * k.thrift)}\\b`).test(k.text) && k.text.includes(`in ${+(POWERS[id].cooldown * k.haste).toFixed(2)} s`);
+        await v.page.hover(`.rpg-build-worn .rpg-power[data-power="${s0.slots[3]}"]`);
+        await frames(2);
+        const k1 = await card();
+        await v.page.hover('.rpg-build-spare .rpg-power[data-power="flamewall"]');
+        await frames(2);
+        const k2 = await card();
+        check('the panel has two leaves, the powers first; a power pointed at has its card — what it does, its energy and its wait as the rules have them, the key it is on — and one that is not worn says so',
+          k1.leaf === 'powers' && k1.tabs === 'powers,items' && k1.seen && k1.power === s0.slots[3] && says(k1, s0.slots[3]) && k1.text.includes('on 2') && k2.power === 'flamewall' && says(k2, 'flamewall') && k2.text.includes('not worn'), { k1, k2 });
         await v.page.click(`.rpg-build-worn .rpg-power[data-power="${s0.slots[3]}"]`);
         await frames(2);
         await v.page.click('.rpg-build-spare .rpg-power[data-power="flamewall"]', { timeout: 5000 }).catch(() => {});
@@ -242,7 +258,7 @@ try {
           // (seen: each tile drawn — nothing above it makes it clear as glass —, the six in a row inside the panel, in the order of the keys)
           const panel = document.querySelector('.rpg-bag').getBoundingClientRect(), worn = [...document.querySelectorAll('.rpg-build-worn .rpg-power')], at = worn.map((b) => b.getBoundingClientRect());
           const clear = (e) => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
-          return { slots: h.slots.slice(), bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.title.split(' — ')[0]), tiles: worn.map((b) => b.dataset.power),
+          return { slots: h.slots.slice(), bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.dataset.name), tiles: worn.map((b) => b.dataset.power),
             seen: worn.length === 6 && worn.every((b, i) => clear(b) > 0.9 && at[i].width >= 40 && at[i].left >= panel.left && at[i].right <= panel.right && at[i].top >= panel.top && at[i].bottom <= panel.bottom && Math.abs(at[i].top - at[0].top) < 2 && (!i || at[i].left > at[i - 1].right - 1)),
             alone: [...document.querySelectorAll('.rpg-power.alone')].map((b) => b.dataset.power), cannot: document.querySelectorAll('.rpg-power.cannot').length, pick: document.querySelectorAll('.rpg-power.pick').length,
             kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char'))?.builds?.[h.cls] || null; } catch { return null; } })() };
@@ -442,7 +458,7 @@ try {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, m = window.__dummy, slot = document.querySelectorAll('.rpg-slot')[3];
           const cast = window.__heard.casts.find((c) => c.power === 'flamewall'), w = cast?.wall, long = w ? Math.hypot(w[2] - w[0], w[3] - w[1]) : 0;
           // (off: how far the machine stands from the line of the wall)
-          return { power: h.slots[3], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: !!cast, long: +long.toFixed(1), off: w ? +(Math.abs((w[2] - w[0]) * (m.z - w[1]) - (w[3] - w[1]) * (m.x - w[0])) / long).toFixed(2) : -1,
+          return { power: h.slots[3], key: slot.querySelector('kbd').textContent, title: slot.dataset.name, cast: !!cast, long: +long.toFixed(1), off: w ? +(Math.abs((w[2] - w[0]) * (m.z - w[1]) - (w[3] - w[1]) * (m.x - w[0])) / long).toFixed(2) : -1,
             zones: inst.zones.filter((z) => z.wall).length, fire: f.fx.vfx.ribbons.filter((r) => r.kind === 4 && r.held).length, burning: m.burnUntil > inst.now, hp: m.hp };
         });
         await v.page.keyboard.press('Digit2');
@@ -457,7 +473,7 @@ try {
         const rodded = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, m = window.__dummy, slot = document.querySelectorAll('.rpg-slot')[4], H = window.__heard;
           const cast = H.casts.find((c) => c.power === 'rod'), k = inst.storms.find((q) => q.id);
-          return { power: h.slots[4], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: !!cast, rod: cast?.rod || 0, planted: inst.storms.filter((q) => q.id).length, far: k ? +Math.hypot(k.x - m.x, k.z - m.z).toFixed(1) : -1,
+          return { power: h.slots[4], key: slot.querySelector('kbd').textContent, title: slot.dataset.name, cast: !!cast, rod: cast?.rod || 0, planted: inst.storms.filter((q) => q.id).length, far: k ? +Math.hypot(k.x - m.x, k.z - m.z).toFixed(1) : -1,
             drawn: f.fx.rods.size, bolts: H.bolts, clouds: f.fx.storms.size, hp: m.hp };
         });
         await v.page.keyboard.press('Digit3');
@@ -472,7 +488,7 @@ try {
         await frames(4); await look(); await frames(2);
         const spinning = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, slot = document.querySelectorAll('.rpg-slot')[2], H = window.__heard;
-          return { power: h.slots[2], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: H.casts.some((c) => c.power === 'whirl'), riding: inst.storms.length, blades: f.fx.whirls.size, spin: !!f.spin, rot: a.me.root.rotation.y,
+          return { power: h.slots[2], key: slot.querySelector('kbd').textContent, title: slot.dataset.name, cast: H.casts.some((c) => c.power === 'whirl'), riding: inst.storms.length, blades: f.fx.whirls.size, spin: !!f.spin, rot: a.me.root.rotation.y,
             bolts: H.bolts, clouds: f.fx.storms.size, hp: window.__dummy.hp };
         });
         await v.page.keyboard.press('Digit1');
@@ -482,12 +498,21 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '6h-whirlwind.png') });
         const stopped = await until(async () => { const s = await spinning(); return s.riding === 0 && s.blades === 0 && !s.spin ? s : null; }, 120000);
         check('…and it stands still again when that is over', !!stopped, await spinning());
+        // out here too a power says what it is: the pointer on its slot of the bar, its card stands over it
+        const at = await v.page.evaluate(() => { const r = document.querySelectorAll('.rpg-slot')[2].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+        await v.page.mouse.move(at[0], at[1]);
+        await frames(3);
+        const over = await card('.rpg-slot-card');
+        await v.page.mouse.move(480, 300);
+        await frames(2);
+        const off = await card('.rpg-slot-card');
+        check('…in a territory, the pointer on a power of the bar: its card stands over it — and goes when the pointer does', over.on && says(over, 'whirl') && over.text.includes('on 1') && !off.on, { over, off: off.on });
         await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero;
           return { drops: f.link.drops.size, gems: !!a.engine.scene.children.find((o) => o.name === 'rpg-gems' && o.visible), bag: h.bag.length, worn: Object.values(h.gear).filter(Boolean).length, worth: JSON.stringify([h.cls, h.slots, h.builds, h.integrityMax, h.shieldMax, h.energyMax, h.power, h.mod]), level: h.level, xp: Math.round(h.xp),
-            pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
+            pieces: Object.values(f.gear.meshes).filter(Boolean).length, panel: document.querySelector('.rpg-bag').classList.contains('on'), leaf: document.querySelector('.rpg-leaf.on')?.dataset.tab || '', cells: document.querySelectorAll('.rpg-carried .rpg-item:not(.none)').length,
             kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')); } catch { return null; } })(), keys: Object.keys(localStorage).filter((k) => k.startsWith('rpg.')) };
         });
         // (back in the town, where nothing hunts, the shell as the rules make it; a rare machine is put beside the
@@ -505,7 +530,7 @@ try {
         await v.page.keyboard.press('KeyI');
         await frames(2);
         const opened = await loot();
-        check('the key I opens the shell and its bag: the component is there', opened.panel && opened.cells === opened.bag, opened);
+        check('the key I opens the shell — on its components, since there is a new one: it is there', opened.panel && opened.leaf === 'items' && opened.cells === opened.bag, opened);
         await v.page.click('.rpg-carried .rpg-item:not(.none)');
         await frames(2);
         const wore = await loot();
