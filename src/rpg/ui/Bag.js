@@ -224,7 +224,9 @@ export class Bag {
     const cores = (h.cores || []).map((c) => this.cores?.[c] || c);
     // (what the vaults of the lands gave: kept for good, whatever is worn)
     const gifts = (h.abilities || []).map((a) => this.abilities?.[a]).filter(Boolean).map((A) => `<small class="gift"><b>▲ ${A.name}</b> ${A.says}</small>`).join('');
-    this.totals.innerHTML = `<small class="head">What your shell is worth</small>${cores.length ? `<small class="cores">◆ ${cores.join(' · ')}</small>` : ''}${gifts}`
+    // (…and the survivors it freed, on whatever land: gone home to the Oasis)
+    const home = (h.rescued || []).length ? `<small class="cores home">● ${h.rescued.length} survivor${h.rescued.length > 1 ? 's' : ''} brought home</small>` : '';
+    this.totals.innerHTML = `<small class="head">What your shell is worth</small>${cores.length ? `<small class="cores">◆ ${cores.join(' · ')}</small>` : ''}${home}${gifts}`
       + `<div class="rpg-vital"><span class="integrity"><b>${h.integrityMax}</b>Integrity</span><span class="shield"><b>${h.shieldMax}</b>Shield</span><span class="energy"><b>${h.energyMax}</b>Energy</span></div>`
       + `<ul>${lines.join('') || '<li class="none">Nothing more yet: its components will add to it.</li>'}</ul>${fx.size ? `<small class="fx">${fx.size} unique effect${fx.size > 1 ? 's' : ''} at work</small>` : ''}`;
     // the bag: how full, and what the colours mean

@@ -62,6 +62,7 @@ export class Instance {
     this.storms = []; // the storms that ride over heroes: { by, power, p, r, until, next } — and those planted somewhere: with { id, x, y, z }
     this.mods = tables.MODIFIERS || MODIFIERS;
     this.lootRng = rngOf(hash(this.seed, 0x100f)); // (what falls from the machines)
+    this.weak = 0; // the share of its health the land's Guardian has lost to the roots of the corruption destroyed on this visit
     this.events = [];
     this.nextId = 1;
     this.rng = rngOf(hash(this.seed, 0x51)); // (what a fight draws: how hard a hit, a critical one, a fire)
@@ -80,8 +81,17 @@ export class Instance {
         far.boss = true;
       }
     }
-    // what is found on the land (../core/zone.js): chests, and a vault where the land has something to give —
-    // each opened once a visit by who comes to it
+    // the places of the land (../core/zone.js, `sites`): one that is held — an outpost — has a camp of its own, its
+    // garrison, where the place is; none of the land's own camps stands on a place, nor near one that is held
+    this.sites = (territory?.sites || []).map((o) => ({ ...o }));
+    for (const o of this.sites) {
+      this.camps = this.camps.filter((k) => k.boss || Math.hypot(k.x - o.x, k.z - o.z) >= o.r + (o.camp ? 12 : 0));
+      const cell = o.camp ? ground.cellAt(o.camp.x, o.camp.z) : -1;
+      if (cell >= 0 && ground.walkable(cell)) this.camps.push({ x: ground.cx(cell), z: ground.cz(cell), y: ground.hgt[cell], cell, visit: 0, state: ASLEEP, alive: 0, quiet: 0, site: o.id });
+    }
+    this.camps.forEach((k, i) => { k.i = i; });
+    // what is found on the land: chests, a vault where the land has something to give, the caches of its places,
+    // the tops of its beacons — each opened (or lit) once a visit by who comes to it
     this.chests = (territory?.chests || []).map((c, i) => ({ ...c, i, open: false, told: -99 }));
     this._paths = 0;
   }
@@ -97,18 +107,23 @@ export class Instance {
    * of the class (see `_build`); the class's usual six unless said. `gear`: { slot: component } — what it wears —,
    * `bag`: the components it carries. All of it is looked at, and what the tables do not know is left out.
    */
-  join(id, { cls = 'pyro', level = 1, xp = 0, builds = null, gear = null, bag = null, cores = null, abilities = null, x = 0, y = 0, z = 0 } = {}) {
+  join(id, { cls = 'pyro', level = 1, xp = 0, builds = null, gear = null, bag = null, cores = null, abilities = null, lit = null, rescued = null, x = 0, y = 0, z = 0 } = {}) {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const mine = {}; // (the builds that are kept: one a class, each a build that class may wear)
     for (const k of Object.keys(this.classes)) { const b = this._build(k, builds?.[k]); if (b) mine[k] = b; }
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: mine[cls] || c.slots.slice(0, 6), builds: mine, cool: {}, ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
-      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], abilities: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], abilities: [], lit: [], rescued: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
     for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
     for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
     for (const core of Array.isArray(cores) ? cores : []) if (CORES[core] && !h.cores.includes(core)) h.cores.push(core);
     for (const a of Array.isArray(abilities) ? abilities : []) if (ABILITIES[a] && !h.abilities.includes(a)) h.abilities.push(a);
+    // (the beacons it has lit, on whatever land: "land:place" — those of this land are alight for it)
+    // (…and the survivors it has freed: their cages stand empty for it)
+    const placed = (list, into) => { for (const k of Array.isArray(list) ? list.slice(0, 80) : []) if (typeof k === 'string' && /^[a-z]{1,12}:\d{1,3}$/.test(k) && !into.includes(k)) into.push(k); };
+    placed(lit, h.lit); placed(rescued, h.rescued);
+    for (const c of this.chests) if ((c.kind === 'beacon' && h.lit.includes(`${this.land.key}:${c.site}`)) || (c.kind === 'survivor' && h.rescued.includes(`${this.land.key}:${c.site}`))) c.open = true;
     this._stats(h);
     h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
     this.heroes.set(id, h);
@@ -131,7 +146,7 @@ export class Instance {
   /** What is kept of a hero from one visit to the next. */
   character(id) {
     const h = this.heroes.get(id);
-    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores, abilities: h.abilities, builds: h.builds })) : null;
+    return h ? JSON.parse(JSON.stringify({ cls: h.cls, level: h.level, xp: Math.round(h.xp), gear: h.gear, bag: h.bag, cores: h.cores, abilities: h.abilities, lit: h.lit, rescued: h.rescued, builds: h.builds })) : null;
   }
   /**
    * Whether six powers are a build a hero of that class may wear: six of the class's own (its `powers`), all
@@ -579,6 +594,14 @@ export class Instance {
     }
     // (what a maker made falls with it)
     if (m.def.attack.kind === 'spawn') for (const o of this.monsters) if (!o.dead && o.maker === m.id) this._kill(o, 0);
+    // (a root of the corruption: the land's Guardian is the weaker for its fall — the one that stands, and the one to come)
+    if (m.def.node) {
+      const o = camp && this.sites.find((s) => s.id === camp.site);
+      if (o) o.gone = true;
+      this.weak = Math.min(this.T.node.most, this.weak + this.T.node.weak);
+      for (const b of this.monsters) if (b.def.boss && !b.dead && b.hpFull) { const max = Math.round(b.hpFull * (1 - this.weak)); b.hp = Math.min(b.hp, max); b.hpMax = max; }
+      this.events.push({ e: 'node', m: m.id, site: o ? o.id : -1, weak: this.weak, x: m.x, y: m.y, z: m.z });
+    }
     // (one that burst by itself, and one that was made on the spot, leave nothing: no experience, no component)
     if (m.spent || m.maker) return;
     // (a unique: a machine that falls while on fire bursts)
@@ -602,16 +625,20 @@ export class Instance {
         this.drops.push(d);
         this.events.push({ e: 'drop', d: d.id, who: h.id, item, x: d.x, y: d.y, z: d.z });
       }
-      const gain = Math.round(m.xp * h.mod.xp);
-      h.xp += gain;
-      this.events.push({ e: 'xp', who: h.id, n: gain });
-      while (h.level < 50 && h.xp >= xpFor(h.level, this.T)) {
-        h.xp -= xpFor(h.level, this.T);
-        h.level++;
-        this._stats(h);
-        h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
-        this.events.push({ e: 'level', who: h.id, level: h.level });
-      }
+      this._gain(h, m.xp);
+    }
+  }
+  /** A hero gains experience — and, with enough of it, levels: whole again each time. */
+  _gain(h, xp) {
+    const gain = Math.round(xp * h.mod.xp);
+    h.xp += gain;
+    this.events.push({ e: 'xp', who: h.id, n: gain });
+    while (h.level < 50 && h.xp >= xpFor(h.level, this.T)) {
+      h.xp -= xpFor(h.level, this.T);
+      h.level++;
+      this._stats(h);
+      h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
+      this.events.push({ e: 'level', who: h.id, level: h.level });
     }
   }
   /** A power that burns may set a machine on fire. */
@@ -755,7 +782,9 @@ export class Instance {
       if (c.state === ASLEEP) { if (near < M.wake) this._fill(c); }
       else if (c.state === AWAKE) { if (c.alive <= 0) { c.state = CLEARED; c.quiet = 0; this.events.push({ e: 'cleared', camp: c.i, x: c.x, y: c.y, z: c.z }); } }
       else {
-        // cleared: filled again — with another pack — once it has been left alone long enough
+        // cleared: filled again — with another pack — once it has been left alone long enough. Not the camp of a
+        // place: an outpost taken, a cage's guards fallen, a root destroyed stay so for as long as the visit lasts
+        if (c.site !== undefined) continue;
         c.quiet = near > M.sleep ? c.quiet + this.dt : 0;
         if (c.quiet >= M.respawn * (c.boss ? 6 : 1)) { c.state = ASLEEP; c.visit++; }
       }
@@ -770,16 +799,48 @@ export class Instance {
     for (const c of this.chests) {
       if (c.open) continue;
       for (const h of this.heroes.values()) {
-        if (h.dead || Math.hypot(h.x - c.x, h.z - c.z) > 2 || Math.abs(h.y - c.y) > 2.2) continue;
+        // (beside it — or, where the find says how `wide` its place is, anywhere on that square: the top of a beacon)
+        if (h.dead || Math.abs(h.y - c.y) > 2.2 || (c.wide ? Math.max(Math.abs(h.x - c.x), Math.abs(h.z - c.z)) > c.wide : Math.hypot(h.x - c.x, h.z - c.z) > 2)) continue;
         const vault = c.kind === 'vault';
-        if (vault) {
-          const guard = this.camps.find((k) => k.boss);
-          if (guard && guard.state !== CLEARED && !h.cores.includes(this.land.boss.core)) {
+        if (vault || c.sealed) {
+          // (sealed: a vault while its Guardian stands — unless its core is the hero's already —, the cache of an
+          // outpost while its garrison does)
+          const guard = this.camps.find((k) => (vault ? k.boss : k.site === c.site));
+          if (guard && guard.state !== CLEARED && !(vault && h.cores.includes(this.land.boss.core))) {
             if (this.t - c.told > 4) { c.told = this.t; this.events.push({ e: 'sealed', who: h.id, chest: c.i }); }
             continue;
           }
         }
         c.open = true;
+        if (c.kind === 'survivor') {
+          // a survivor is freed by who opens its cage: it goes home — kept with the hero, and thanked for once
+          const key = `${this.land.key}:${c.site}`, first = !h.rescued.includes(key);
+          if (first) h.rescued.push(key);
+          this.events.push({ e: 'freed', who: h.id, chest: c.i, site: c.site, first: first ? 1 : 0 });
+          if (first) {
+            this._gain(h, xpFor(h.level, this.T) * this.T.rescue.xp);
+            for (let n = 0; n < 2; n++) {
+              const item = rollItem(this.lootRng, (this.land?.level?.[0] || 1) + 1, h.mod.luck + 140, 1), a = this.lootRng() * TAU, d = { id: this.nextId++, item, x: c.x + Math.cos(a) * 1.6, y: c.y, z: c.z + Math.sin(a) * 1.6, who: h.id, until: this.now + DROPS.lasts, told: false };
+              this.drops.push(d);
+              this.events.push({ e: 'drop', d: d.id, who: h.id, item, x: d.x, y: d.y, z: d.z });
+            }
+          }
+          break;
+        }
+        if (c.kind === 'beacon') {
+          // a beacon is lit by who stands at its top: kept with the hero — the first time is worth something
+          const key = `${this.land.key}:${c.site}`, first = !h.lit.includes(key);
+          if (first) h.lit.push(key);
+          this.events.push({ e: 'beacon', who: h.id, chest: c.i, site: c.site, first: first ? 1 : 0 });
+          if (first) {
+            this._gain(h, xpFor(h.level, this.T) * this.T.beacon.xp);
+            const item = rollItem(this.lootRng, (this.land?.level?.[0] || 1) + 1, h.mod.luck + 120, 1);
+            const d = { id: this.nextId++, item, x: c.x + 1.2, y: c.y, z: c.z, who: h.id, until: this.now + DROPS.lasts, told: false };
+            this.drops.push(d);
+            this.events.push({ e: 'drop', d: d.id, who: h.id, item, x: d.x, y: d.y, z: d.z });
+          }
+          break;
+        }
         const fresh = vault && c.gift && ABILITIES[c.gift] && !h.abilities.includes(c.gift);
         if (fresh) h.abilities.push(c.gift);
         this.events.push({ e: vault ? 'vault' : 'chest', who: h.id, chest: c.i, ...(vault && { gift: fresh ? c.gift : null }) });
@@ -798,15 +859,26 @@ export class Instance {
   /** The pack of a camp, drawn from the seed of the instance, the camp and how many times it was filled. */
   _fill(c) {
     const land = this.land, M = this.T.monster, rng = rngOf(hash(this.seed, 0x9ac, c.i, c.visit));
-    if (c.boss) { c.state = AWAKE; this.spawn(land.boss.family, c.x, c.z, { level: land.boss.level, camp: c.i, rng }); return; } // (the Guardian, alone)
-    const pack = rng.weighted(land.packs.map(([w, of]) => [of, w]));
+    if (c.boss) {
+      // (the Guardian, alone — weaker by what the roots of the corruption destroyed on this visit took from it)
+      c.state = AWAKE;
+      const b = this.spawn(land.boss.family, c.x, c.z, { level: land.boss.level, camp: c.i, rng });
+      b.hpFull = b.hpMax;
+      if (this.weak) { b.hpMax = Math.round(b.hpFull * (1 - this.weak)); b.hp = b.hpMax; }
+      return;
+    }
+    // (a place that is held — an outpost: its garrison, as the land's table has it; a root of the corruption: the
+    // root itself, and one of the land's packs round it — else one of the land's packs)
+    const site = c.site !== undefined ? this.sites.find((o) => o.id === c.site) : null, drawn = rng.weighted(land.packs.map(([w, of]) => [of, w]));
+    const pack = site?.kind === 'outpost' && land.garrison ? land.garrison : drawn;
     // (further into the territory, higher levels)
     const far = land.depth ? Math.min(1, land.depth(c.x, c.z)) : Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220); // (a land of terraces says: the higher, the deeper)
     const level = land.level[0] + Math.round((land.level[1] - land.level[0]) * Math.min(1, far * 0.8 + rng() * 0.35));
     c.state = AWAKE;
     // (most are ordinary; now and then a Rare, an Elite, a Legendary one)
     const O = M.odds, rank = () => { const r = rng(); return r < O[3] ? 3 : r < O[3] + O[2] ? 2 : r < O[3] + O[2] + O[1] ? 1 : 0; };
-    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rank(), camp: c.i, rng, spread: 10 });
+    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rank(), camp: c.i, rng, spread: site ? 6 : 10 });
+    if (site?.kind === 'node') this.spawn('node', c.x, c.z, { level, camp: c.i, rng, mods: [] });
   }
   /** How far a place is from the stretch between two others (on the map: heights are left out). */
   _off(x, z, ax, az, bx, bz) {

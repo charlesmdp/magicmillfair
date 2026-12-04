@@ -21,9 +21,10 @@ export const HOP = 0.8, SPRING = 2.4;
 
 /**
  * The territory the rules are given for a land: its table (../tables/territories.js), and what the land made from
- * it says — its box, its way in, its Guardian's own ground, how deep a place is, what is to be found there.
+ * it says — its box, its way in, its Guardian's own ground, how deep a place is, what is to be found there, its
+ * places (`sites`).
  */
-export const landOf = (T, zone, key = '') => ({ ...T, key, box: zone.box, entry: zone.entry, bossAt: zone.bossAt, depth: zone.depth, chests: zone.chests });
+export const landOf = (T, zone, key = '') => ({ ...T, key, box: zone.box, entry: zone.entry, bossAt: zone.bossAt, depth: zone.depth, chests: zone.chests, sites: zone.sites });
 
 /**
  * Makes the land of a territory. `def` (../tables/territories.js, `zone`): `seed`, `size` (m: its side), `at`
@@ -95,14 +96,15 @@ export function makeZone(def) {
   };
   /**
    * A way up a ledge of `rise` m that stands at cell (i, j) — the first cell below it — going out along (di, dj):
-   * a ramp, or shelves — each a hop over the one below, or each a spring. `base`: how high the ground below is.
+   * a ramp, or shelves — each a hop over the one below, or each a spring. `base`: how high the ground below is;
+   * `deep`: how many cells a shelf is deep.
    */
-  const way = (kind, i, j, di, dj, base, rise) => {
+  const way = (kind, i, j, di, dj, base, rise, deep = 2, told = true) => {
     const wide = 3;
     if (kind === 'ramp') { const len = Math.ceil(rise / 0.8); run(i, j, di, dj, len, wide, base + rise, base); ways.push({ kind, i, j, di, dj, len }); return len; }
-    const each = kind === 'hop' ? HOP : SPRING, n = Math.round(rise / each) - 1, deep = 2;
+    const each = kind === 'hop' ? HOP : SPRING, n = Math.round(rise / each) - 1;
     for (let s = 0; s < n; s++) run(i + di * s * deep, j + dj * s * deep, di, dj, deep, wide, base + rise - each * (s + 1), base + rise - each * (s + 1));
-    ways.push({ kind, i, j, di, dj, len: n * deep });
+    if (told) ways.push({ kind, i, j, di, dj, len: n * deep }); // (`ways`: the ways up the land's own relief — the steps of a tower are the tower's)
     return n * deep;
   };
   const FOUR = [[1, 0], [0, -1], [-1, 0], [0, 1]]; // east (the way in is there), north, west, south
@@ -111,7 +113,7 @@ export function makeZone(def) {
   if (V?.kind === 'peak') {
     // a mountain of terraces, one inside the other, each `rise` m over the one below: its edge a little ragged,
     // and one way up each — a ramp first, facing the way in, then round the mountain, harder and harder
-    const pi = Math.floor(N / 2), pj = Math.floor(N / 2), px = x0 + (pi + 0.5) * CELL, pz = z0 + (pj + 0.5) * CELL;
+    const pi = Math.floor(N / 2 + (V.at?.[0] || 0) / CELL), pj = Math.floor(N / 2 + (V.at?.[1] || 0) / CELL), px = x0 + (pi + 0.5) * CELL, pz = z0 + (pj + 0.5) * CELL; // (in the middle of the land — or `at` m from it)
     V.radii.forEach((r, k) => {
       for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
         const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL, a = Math.atan2(z - pz, x - px);
@@ -120,8 +122,9 @@ export function makeZone(def) {
     });
     V.radii.forEach((r, k) => {
       const [di, dj] = FOUR[k % 4], top = (k + 1) * V.rise, base = k * V.rise, reach = Math.round(r / CELL);
-      // (the ledge is cut straight where the way stands: five cells across, as far in as the terrace is sure to be)
-      for (let t = -2; t <= 2; t++) for (let s = reach - 5; s < reach + LONG[V.ways[k]] + 2; s++) flat(pi + di * s + (dj ? t : 0), pj + dj * s + (di ? t : 0), s < reach ? top : base);
+      // (the ledge is cut straight where the way stands: five cells across, as far in as the terrace is sure to be —
+      // and four cells of level ground at its foot, where one comes to it: on a narrow terrace they stand out from it)
+      for (let t = -2; t <= 2; t++) for (let s = reach - 5; s < reach + LONG[V.ways[k]] + 4; s++) flat(pi + di * s + (dj ? t : 0), pj + dj * s + (di ? t : 0), s < reach ? top : base);
       way(V.ways[k], pi + di * reach, pj + dj * reach, di, dj, base, V.rise);
       tops.push({ i: pi - di * (reach - 6), j: pj - dj * (reach - 6), k: k + 1 }); // (a place on that terrace, across the mountain from its way up)
     });
@@ -147,7 +150,116 @@ export function makeZone(def) {
       }
     }
   }
-  const tiered = !!V;
+  // ---- places: named sites, each with its own ground and something to do there (the table says which: `sites`).
+  // An outpost is a walled yard with one gate — a garrison holds it, and its cache opens once the garrison has
+  // fallen; a beacon is a stepped tower one hops up, round and round, to be lit at its top; a ruin is what is left
+  // of walls, with a cache among them; a cage holds a survivor, freed once its guards have fallen; a node is a root
+  // of the corruption — a machine that stands there, to be destroyed. Each stands on level ground a hero walks or
+  // hops to, well away from the others and from the way in. Numbers of their own: a land without any is the land it was.
+  const sites = [], walls = [], built = new Set(), finds = [], spot = rngOf((def.seed | 0) ^ 0x517e5);
+  {
+    // (a site may stand on the floor of the land — or, on a mountain, on a terrace reached without stronger legs)
+    const free = V?.kind === 'peak' ? (V.ways.indexOf('spring') < 0 ? V.ways.length : V.ways.indexOf('spring')) * V.rise : 0;
+    const HALF = { outpost: 5, beacon: 5, ruin: 5, cage: 3, node: 3 }; // (cells from its middle to its edge)
+    /** The lift of a cell when its four corners agree — NaN on a ramp. */
+    const levelCell = (i, j) => { const o = (j * N + i) * 4; return lift[o] === lift[o + 1] && lift[o] === lift[o + 2] && lift[o] === lift[o + 3] ? lift[o] : NaN; };
+    /** Is the square of cells round (si, sj), `half` cells each way, level ground of the land — all at one height it may stand at, off the ice? → that height, or NaN */
+    const plain = (si, sj, half) => {
+      const lv = levelCell(si, sj);
+      if (!(lv <= free + 1e-6)) return NaN;
+      for (let j = sj - half; j <= sj + half; j++) for (let i = si - half; i <= si + half; i++) {
+        if (i < 2 || j < 2 || i > N - 3 || j > N - 3 || levelCell(i, j) !== lv) return NaN;
+        const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
+        if (!inside(x, z, 9) || onLake(x, z, 3)) return NaN;
+      }
+      return lv;
+    };
+    /** The ground that rolls is pressed flat under a site, and eased back to itself round it. */
+    const flatten = (si, sj, half) => {
+      let sum = 0, n = 0;
+      for (let j = sj - half; j <= sj + half + 1; j++) for (let i = si - half; i <= si + half + 1; i++) { sum += heights[j * (N + 1) + i]; n++; }
+      const mean = sum / n, ease = 5;
+      for (let j = sj - half - ease; j <= sj + half + 1 + ease; j++) for (let i = si - half - ease; i <= si + half + 1 + ease; i++) {
+        if (i < 0 || j < 0 || i > N || j > N) continue;
+        const d = Math.max(sj - half - j, j - (sj + half + 1), si - half - i, i - (si + half + 1), 0), t = Math.min(1, d / ease), o = j * (N + 1) + i;
+        heights[o] = mean + (heights[o] - mean) * t * t * (3 - 2 * t);
+      }
+    };
+    /** A run of wall: `len` cells from (i0, j0) along (di, dj), `h` m tall. Its cells are nobody's. */
+    const wallRun = (i0, j0, di, dj, len, h, v) => {
+      if (len <= 0) return;
+      for (let s = 0; s < len; s++) built.add((j0 + dj * s) * N + i0 + di * s);
+      const i1 = i0 + di * (len - 1), j1 = j0 + dj * (len - 1);
+      walls.push({ x: x0 + ((i0 + i1) / 2 + 0.5) * CELL, z: z0 + ((j0 + j1) / 2 + 0.5) * CELL, hw: ((Math.abs(i1 - i0) + 1) * CELL) / 2, hl: ((Math.abs(j1 - j0) + 1) * CELL) / 2, h, v, wall: 1 });
+    };
+    (def.sites || []).forEach((want, id) => {
+      const half = HALF[want.kind] || 5, span = (half + 0.5) * CELL;
+      for (let tries = 0; tries < 700; tries++) {
+        const a = spot() * TAU, d = (0.16 + spot() * 0.7) * R, turn = Math.floor(spot() * 4), sx = cx + Math.cos(a) * d, sz = cz + Math.sin(a) * d;
+        const si = Math.floor((sx - x0) / CELL), sj = Math.floor((sz - z0) / CELL), x = x0 + (si + 0.5) * CELL, z = z0 + (sj + 0.5) * CELL;
+        if (Math.hypot(x - entryX, z - cz) < span + 58 || sites.some((o) => Math.hypot(o.x - x, o.z - z) < o.span + span + 32)) continue;
+        const lv = plain(si, sj, half + 3);
+        if (Number.isNaN(lv)) continue;
+        flatten(si, sj, half);
+        const site = { id, kind: want.kind, name: want.name || '', x, z, i: si, j: sj, half, span, r: span * 1.2, level: lv };
+        if (want.kind === 'outpost') {
+          // its walls: the edge of the square, but for a gate three cells wide in the middle of the side that looks
+          // at the middle of the land; a taller block at each corner
+          const g = Math.abs(cx - x) > Math.abs(cz - z) ? (cx > x ? 0 : 2) : (cz > z ? 3 : 1), tall = 2.6;
+          FOUR.forEach(([di, dj], f) => {
+            // (the side that looks along (di, dj): its cells run across that)
+            const ax = dj ? 1 : 0, az = di ? 1 : 0, bi = si + di * half, bj = sj + dj * half;
+            if (f === g) { wallRun(bi - ax * (half - 1), bj - az * (half - 1), ax, az, half - 2, tall, 0); wallRun(bi + ax * 2, bj + az * 2, ax, az, half - 2, tall, 0); }
+            else wallRun(bi - ax * (half - 1), bj - az * (half - 1), ax, az, half * 2 - 1, tall, 0);
+          });
+          for (const [ci, cj] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) wallRun(si + ci * half, sj + cj * half, 1, 0, 1, tall + 1.6, 1);
+          const [gi, gj] = FOUR[g];
+          site.gate = { x: x + gi * (half + 2) * CELL, z: z + gj * (half + 2) * CELL, f: g };
+          site.camp = { x, z };
+          finds.push({ kind: 'chest', site: id, sealed: 1, i: si, j: sj });
+        } else if (want.kind === 'beacon') {
+          // five steps of rock, each a ledge too tall to hop but for one shelf — on a side of its own: one goes
+          // round the tower as one climbs it
+          const rise = HOP * 2, steps = [5, 4, 3, 2, 1];
+          steps.forEach((hf, k) => { for (let j = sj - hf; j <= sj + hf; j++) for (let i = si - hf; i <= si + hf; i++) flat(i, j, lv + (k + 1) * rise); });
+          steps.forEach((hf, k) => { const [di, dj] = FOUR[(turn + k) % 4]; way('hop', si + di * (hf + 1), sj + dj * (hf + 1), di, dj, lv + k * rise, rise, 1, false); });
+          const [di, dj] = FOUR[turn % 4];
+          site.gate = { x: x + di * (half + 2) * CELL, z: z + dj * (half + 2) * CELL, f: turn % 4 }; // (at the foot of its first shelf)
+          site.top = lv + steps.length * rise;
+          finds.push({ kind: 'beacon', site: id, i: si, j: sj, wide: 1.5 * CELL - 0.15 }); // (lit from anywhere on its top: three cells by three)
+        } else if (want.kind === 'cage' || want.kind === 'node') {
+          // a small place machines hold: a survivor in its cage, to be freed once they have fallen — or a root of
+          // the corruption, a machine that stands there and is to be destroyed. Their camp is on the side one comes from
+          const side = cx > x ? 1 : -1;
+          site.gate = { x: x + side * (half + 2) * CELL, z, f: side > 0 ? 0 : 2 };
+          site.camp = { x: x + side * (want.kind === 'cage' ? 2 : 0) * CELL, z };
+          if (want.kind === 'cage') finds.push({ kind: 'survivor', site: id, sealed: 1, i: si, j: sj });
+        } else {
+          // what is left of two or three rooms: runs of wall of all heights, gaps between them — and a way in
+          for (let room = 0, rooms = 2 + Math.floor(spot() * 2); room < rooms; room++) {
+            const w = 2 + Math.floor(spot() * 3), l = 2 + Math.floor(spot() * 3), oi = si + Math.round((spot() - 0.5) * (half * 2 - w * 2)), oj = sj + Math.round((spot() - 0.5) * (half * 2 - l * 2)), door = Math.floor(spot() * 4);
+            FOUR.forEach(([di, dj], f) => {
+              const ax = dj ? 1 : 0, az = di ? 1 : 0, reach = di ? w : l, across = di ? l : w, bi = oi + di * reach, bj = oj + dj * reach;
+              let from = -across, len = 0;
+              for (let t = -across; t <= across + 1; t++) {
+                // (a gap: by chance, at its door — and nothing stands on the row and the column of the middle of the place: one walks in from four sides)
+                const gap = t > across || spot() < 0.3 || (f === door && Math.abs(t) < 1) || bi + ax * t === si || bj + az * t === sj;
+                if (!gap) { if (!len) from = t; len++; continue; }
+                if (len) wallRun(bi + ax * from, bj + az * from, ax, az, len, 1.1 + spot() * 2.6, 2 + Math.floor(spot() * 2));
+                len = 0;
+              }
+            });
+          }
+          site.gate = { x, z, f: 0 };
+          finds.push({ kind: 'chest', site: id, i: si, j: sj });
+        }
+        sites.push(site);
+        break;
+      }
+    });
+  }
+  const inSite = (x, z, by = 0) => sites.some((o) => Math.abs(x - o.x) < o.span + by && Math.abs(z - o.z) < o.span + by);
+  const tiered = !!V || sites.some((o) => o.kind === 'beacon');
   const liftAt = (x, z) => {
     const u = Math.min(N - 1e-6, Math.max(0, (x - x0) / CELL)), v = Math.min(N - 1e-6, Math.max(0, (z - z0) / CELL)), i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, o = (j * N + i) * 4;
     return (lift[o] + (lift[o + 1] - lift[o]) * fx) * (1 - fz) + (lift[o + 2] + (lift[o + 3] - lift[o + 2]) * fx) * fz;
@@ -183,7 +295,7 @@ export function makeZone(def) {
     const a = rng() * TAU, d = Math.sqrt(rng()) * (R - 16), mx = cx + Math.cos(a) * d, mz = cz + Math.sin(a) * d, many = 2 + Math.floor(rng() * 5);
     for (let q = 0; q < many; q++) {
       const r = 1.1 + rng() * rng() * 2.6, x = mx + (rng() - 0.5) * 13, z = mz + (rng() - 0.5) * 13;
-      if (!inside(x, z, r + 4) || Math.hypot(x - entry.x, z - entry.z) < 22 || onLake(x, z, r + 2) || edgyAt(x, z, r + 1.5) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 0.8)) continue;
+      if (!inside(x, z, r + 4) || Math.hypot(x - entry.x, z - entry.z) < 22 || onLake(x, z, r + 2) || edgyAt(x, z, r + 1.5) || inSite(x, z, r + 2.5) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 0.8)) continue;
       rocks.push({ x, y: heightAt(x, z), z, r, h: r * (1 + rng() * 0.9), turn: rng() * TAU, kind: rng() < 0.22 ? 1 : 0 });
     }
   }
@@ -196,14 +308,14 @@ export function makeZone(def) {
       const v = Math.floor(rng() * T.kinds), s = 0.78 + rng() * 0.5, turn = rng() * TAU;
       // (never two side by side: a row of trunks would be a wall to the machines)
       const beside = [-1, 0, 1].some((dj) => [-1, 0, 1].some((di) => trunks.has((j + dj) * N + i + di)));
-      if (i < 1 || j < 1 || i > N - 2 || j > N - 2 || beside || !inside(x, z, 7) || Math.hypot(x - entry.x, z - entry.z) < 20 || onLake(x, z, 2) || edgy(i, j) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) continue;
+      if (i < 1 || j < 1 || i > N - 2 || j > N - 2 || beside || !inside(x, z, 7) || Math.hypot(x - entry.x, z - entry.z) < 20 || onLake(x, z, 2) || edgy(i, j) || inSite(x, z, 2.5) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) continue;
       trunks.add(j * N + i);
       trees.push({ x, y: heightAt(x, z), z, r: 0.5, v, s, turn });
     }
   }
   // ---- a city: streets in a grid — one runs along the middle, from the way in —, a block between four of them,
   // and on most blocks a building, or two side by side: boxes, each on whole cells that are nobody's
-  const houses = [], built = new Set(), C = def.city;
+  const houses = [], C = def.city;
   if (C) {
     const block = C.block || 6, street = C.street || 4, pitch = block + street, mid = Math.floor(N / 2), from = (mid + Math.ceil(street / 2)) % pitch, tall = C.high || [8, 30];
     const put = (i0, j0, w, l, h, v) => {
@@ -217,20 +329,22 @@ export function makeZone(def) {
       const lot = rng(), split = rng(), a = rng(), b = rng(), va = Math.floor(rng() * 4), vb = Math.floor(rng() * 4);
       if (i0 < 1 || j0 < 1) continue;
       const x = x0 + (i0 + block / 2) * CELL, z = z0 + (j0 + block / 2) * CELL, half = (block * CELL) / 2;
-      if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([sx, sz]) => inside(x + sx * half, z + sz * half, 10)) || Math.hypot(x - entry.x, z - entry.z) < 34 || Math.hypot(x - cx, z - cz) < (C.plaza || 0) || lot < (C.open ?? 0.2)) continue;
+      if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([sx, sz]) => inside(x + sx * half, z + sz * half, 10)) || Math.hypot(x - entry.x, z - entry.z) < 34 || Math.hypot(x - cx, z - cz) < (C.plaza || 0) || lot < (C.open ?? 0.2) || inSite(x, z, half + 5)) continue;
       const ha = tall[0] + (tall[1] - tall[0]) * a * a, hb = tall[0] + (tall[1] - tall[0]) * b * b, part = Math.floor(block / 2);
       if (split < 0.3) { put(i0, j0, part, block, ha, va); put(i0 + part, j0, block - part, block, hb, vb); }
       else if (split < 0.6) { put(i0, j0, block, part, ha, va); put(i0, j0 + part, block, block - part, hb, vb); }
       else put(i0, j0, block, block, ha, va);
     }
   }
+  // (the walls of the sites are boxes like them — plain ones: no window —, standing a little into the ground)
+  for (const w of walls) houses.push({ ...w, y: Math.min(heightAt(w.x - w.hw, w.z - w.hl), heightAt(w.x + w.hw, w.z - w.hl), heightAt(w.x - w.hw, w.z + w.hl), heightAt(w.x + w.hw, w.z + w.hl)) - 0.4, h: w.h + 0.4 });
   const inHouse = (x, z, by = 0) => houses.some((o) => Math.abs(x - o.x) < o.hw + by && Math.abs(z - o.z) < o.hl + by);
   // ---- what is only looked at: numbers of its own, so that more or less of it changes nothing else. In a city
   // it stands along the walls, on the pavement; elsewhere anywhere on the land
   const decor = [], D = def.decor, own = rngOf((def.seed | 0) ^ 0x5eed);
   for (let k = 0; D && k < D.n; k++) {
-    if (C && houses.length) {
-      const o = houses[Math.floor(own() * houses.length)], side = Math.floor(own() * 4), along = own() * 2 - 1, v = Math.floor(own() * D.kinds), s = 0.85 + own() * 0.3, out = 1.3;
+    if (C && houses.length > walls.length) {
+      const o = houses[Math.floor(own() * (houses.length - walls.length))], side = Math.floor(own() * 4), along = own() * 2 - 1, v = Math.floor(own() * D.kinds), s = 0.85 + own() * 0.3, out = 1.3;
       const x = side < 2 ? o.x + (side ? 1 : -1) * (o.hw + out) : o.x + along * o.hw, z = side < 2 ? o.z + along * o.hl : o.z + (side === 3 ? 1 : -1) * (o.hl + out);
       if (!inside(x, z, 4) || inHouse(x, z, 0.4)) continue;
       // (it faces the street: its back to the wall)
@@ -238,7 +352,7 @@ export function makeZone(def) {
       continue;
     }
     const a = own() * TAU, d = Math.sqrt(own()) * (R - 6), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, v = Math.floor(own() * D.kinds), s = 0.7 + own() * 0.7, turn = own() * TAU;
-    if (!inside(x, z, 4) || onLake(x, z, 1) || Math.hypot(x - entry.x, z - entry.z) < 9 || edgyAt(x, z, 1) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue;
+    if (!inside(x, z, 4) || onLake(x, z, 1) || Math.hypot(x - entry.x, z - entry.z) < 9 || edgyAt(x, z, 1) || inSite(x, z, 1) || rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue;
     decor.push({ x, y: heightAt(x, z), z, v, s, turn });
   }
   // ---- the ground as the rules know it
@@ -265,7 +379,7 @@ export function makeZone(def) {
   // ---- where a hero gets to from the way in, by what its legs can do: walking (a step of 0.6 m at most), hopping
   // (the low ledges), with the Spring Legs (the higher ones). Down, it drops from anything. (1: walked to, 2: wants
   // a hop on the way, 3: wants the Spring Legs, 0: nobody gets there)
-  const reach = new Uint8Array(N * N);
+  const reach = new Uint8Array(N * N), ground0 = (x, z) => Math.min(N - 1, Math.max(0, Math.floor((z - z0) / CELL))) * N + Math.min(N - 1, Math.max(0, Math.floor((x - x0) / CELL)));
   if (tiered) {
     const start = Math.floor((cz - z0) / CELL) * N + Math.floor((entryX - x0) / CELL);
     [0.62, HOP + 0.05, SPRING + 0.1].forEach((most, n) => {
@@ -282,7 +396,7 @@ export function makeZone(def) {
   // by its Guardian. Each with what its place asks of the legs.
   const chests = [], cellXZ = (c) => [x0 + ((c % N) + 0.5) * CELL, z0 + (Math.floor(c / N) + 0.5) * CELL];
   const clear = new Uint8Array(N * N); // (land, and away from any ledge)
-  for (let c = 0; c < N * N; c++) clear[c] = type[c] === LAND && !edgy(c % N, Math.floor(c / N)) ? 1 : 0;
+  for (let c = 0; c < N * N; c++) clear[c] = type[c] === LAND && !edgy(c % N, Math.floor(c / N)) && !inSite(x0 + ((c % N) + 0.5) * CELL, z0 + (Math.floor(c / N) + 0.5) * CELL, 12) ? 1 : 0;
   const open = (c) => c >= 0 && c < N * N && clear[c] === 1;
   const near = (i, j) => { for (let r = 0; r < 7; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const c = (j + dj) * N + i + di; if (open(c)) return c; } return -1; };
   for (const t of tops) {
@@ -291,6 +405,13 @@ export function makeZone(def) {
     const [x, z] = cellXZ(c);
     chests.push({ x, y: heightAt(x, z), z, kind: 'chest', needs: reach[c] });
   }
+  // (what the places hold: the cache of an outpost — sealed while its garrison stands —, the one among a ruin's walls,
+  // the top of a beacon; and what each place asks of the legs)
+  for (const f of finds) {
+    const c = f.j * N + f.i, [x, z] = cellXZ(c);
+    chests.push({ x, y: heightAt(x, z), z, kind: f.kind, site: f.site, needs: reach[c], ...(f.sealed && { sealed: 1 }), ...(f.wide && { wide: f.wide }) });
+  }
+  for (const o of sites) { o.y = heightAt(o.x, o.z); o.needs = reach[ground0(o.gate.x, o.gate.z)] || 0; }
   if (tiered && !bossAt) {
     // (its Guardian's ground: the open place furthest from the way in)
     let best = -1, far = 0;
@@ -310,8 +431,22 @@ export function makeZone(def) {
     if (c >= 0) { const [x, z] = cellXZ(c); chests.push({ x, y: heightAt(x, z), z, kind: 'vault', gift: def.gift, needs: reach[c] }); }
   }
   const ground = new Ground({ W: N, H: N, x0, z0, cell: CELL, mark: def.seed | 0, type, hgt, link });
+  // ---- trails: the ways trodden from the way in to the places, and from one to the next — the machines' own ways
+  // (no ledge on them). The rules know nothing of them: the page draws them on the ground, and on the land's map.
+  const trail = new Uint8Array(N * N);
+  if (sites.length) {
+    const joined = [[entry.x - 4, entry.z]], todo = sites.map((o) => [o.gate.x, o.gate.z]);
+    if (bossAt) todo.push([bossAt.x, bossAt.z]);
+    while (todo.length) {
+      // (the nearest place not yet joined, from the nearest that is)
+      let best = null;
+      todo.forEach((t, k) => { for (const f of joined) { const d = Math.hypot(t[0] - f[0], t[1] - f[1]); if (!best || d < best.d) best = { k, f, d }; } });
+      const [t] = todo.splice(best.k, 1), a = ground.cellAt(best.f[0], best.f[1]), b = ground.cellAt(t[0], t[1]), walked = a >= 0 && b >= 0 ? ground.path(a, b, 40000) : null;
+      if (walked) { for (const c of walked) trail[c] = 1; joined.push(t); }
+    }
+  }
   const outline = [];
   for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU, r = edgeAt(a) - 2.5; outline.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
   return { def, N, cell: CELL, x0, z0, size, R, cx, cz, heights, heightAt, edgeAt, inside, ground, box, entry, outline, rocks, trees, decor, houses, lake, hills, noise,
-    tiered, lift, ledge, reach, ways, chests, bossAt, depth: depthOf };
+    tiered, lift, ledge, reach, ways, chests, bossAt, depth: depthOf, sites, trail };
 }

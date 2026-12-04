@@ -75,6 +75,10 @@ export const MONSTERS = {
   // (a block that only gets about by throwing itself: short heavy hops, one after the other, each landing with a blow)
   thumper: { name: 'Thumper', shape: 'thumper', scale: 1, hp: 150, speed: 1, radius: 0.9, height: 1.6, xp: 22, aggro: 26,
     attack: { kind: 'leap', max: 26, hop: 6.5, climb: 1, windup: 0.35, air: 0.55, high: 2.2, radius: 2.4, damage: [10, 14], every: 1.5, rest: 0.35 } },
+  // (a root of the corruption — it stands at a place of the land (zone.sites: a `node`) and makes Skitters; with it
+  // falls a share of the land's Guardian's health: tables/tuning.js)
+  node: { name: 'Root of the Corruption', shape: 'node', scale: 1, fixed: true, node: true, hp: 420, speed: 0, radius: 1.1, height: 3, xp: 40, aggro: 32,
+    attack: { kind: 'spawn', family: 'spider', n: 2, most: 4, small: 0.8, windup: 1.4, every: 6 } },
   warden: { name: 'The Warden', shape: 'golem', scale: 2.3, boss: true, hp: 3000, speed: 3.2, radius: 2, height: 4.2, xp: 420, aggro: 30,
     attack: { kind: 'slam', reach: 5.5, radius: 7.5, windup: 1.3, damage: [28, 36], every: 3.6 },
     volley: { kind: 'volley', n: 5, spread: 0.6, min: 8, windup: 1, damage: [8, 11], every: 5.5, speed: 16, range: 42, radius: 0.45 },

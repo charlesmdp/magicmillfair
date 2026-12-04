@@ -15,6 +15,13 @@ html.rpg-aiming .rpg-cross { opacity: 1; }
 .rpg-veil { position: absolute; inset: 0; background: #07040d; opacity: 0; transition: opacity 0.28s; pointer-events: none; }
 .rpg-veil.on { opacity: 1; }
 html.rpg-zone .minimap { visibility: hidden; }
+/* ---- the map of the land one is on (ui/Map.js): where the fair's own map is in the Oasis */
+.rpg-map { position: absolute; left: calc(12px + var(--safe-l, 0px)); bottom: calc(12px + var(--safe-b, 0px)); width: 176px; height: 176px; display: none; border-radius: 14px; overflow: hidden; background: rgba(12, 9, 26, 0.66); box-shadow: 0 0 0 2px rgba(246, 241, 228, 0.32), 0 6px 18px rgba(0, 0, 0, 0.35); pointer-events: none; }
+html.rpg-zone .rpg-map { display: block; }
+.rpg-map canvas { width: 100%; height: 100%; display: block; }
+.rpg-map b { position: absolute; left: 0; right: 0; top: 0; padding: 3px 8px 9px; font: 600 11px system-ui, -apple-system, sans-serif; text-align: center; color: #f4f1ff; text-shadow: 0 1px 2px #000; background: linear-gradient(rgba(8, 6, 20, 0.7), rgba(8, 6, 20, 0)); }
+.touch .rpg-map { left: auto; right: calc(12px + var(--safe-r, 0px)); bottom: auto; top: calc(64px + var(--safe-t, 0px)); width: 112px; height: 112px; }
+.rpg-place b { font-size: 12.5px; }
 
 /* ---- the fight (ui/Bars.js, play/Fx.js) */
 .rpg-fight { position: absolute; inset: 0; pointer-events: none; --class: #ff7a2e; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); }

@@ -14,8 +14,10 @@ components made plain, the machines drawn with models — and no machine in the 
 own, each reached through its rift — five of them: the Ash Flats, the Shattered Peaks, the Frost Hollow, the
 Overgrowth, the Silent City —, and, the last step made, the beginning of an adventure: rifts that open with the
 cores of the Guardians rather than by level, ground one climbs, chests, a vault, and an ability to win in one land
-that opens the heights of another (see *The adventure*) — and ten more families of machines, each with a way to
-fight of its own (see *Ten machines that fight each their own way*). Both owner's switches are **off**: only
+that opens the heights of another (see *The adventure*) — ten more families of machines, each with a way to
+fight of its own (see *Ten machines that fight each their own way*) — and, on every land, places to go to:
+outposts to take, beacons to climb and light, ruins, survivors to free, a root of the corruption to destroy, with
+trails between them and a map of the land (see *The places of a land*). Both owner's switches are **off**: only
 an administrator sees the RPG, at `/rpg`.
 
 **The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
@@ -25,8 +27,9 @@ the RPG's own steps (`src/rpg`, `tools/`, `docs/`); what changes the main game, 
 switch on are still asked first.
 
 **The owner has played it three times.** What they said the second time is answered (*Next: what the owner's
-second look asked for*, below). **What they said the third time is the work in hand** — *Next: what the owner's
-third look asked for*, just below it: it comes before everything else in this file.
+second look asked for*, below). **What they said the third time — and what they wrote after it: lands as rich as
+the Oasis, with places to go — is the work in hand**: *Next: what the owner's third look asked for*, just below
+it. It comes before everything else in this file.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
@@ -34,11 +37,13 @@ third look asked for*, just below it: it comes before everything else in this fi
    Peaks**), three are sealed and say which core opens them. Stand in an open one: a moment later the robot is on
    that land. On the Ash Flats, beams of light mark what is to be found (a chest on each table rock; the vault
    behind the Guardian gives the **Spring Legs**); on the Peaks one climbs — a ramp, ledges one hops (`Space`), then
-   ledges only the Spring Legs take. To judge without playing it all: `F9`, *Fit my hero for this land* and *Open
-   every rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons
+   ledges only the Spring Legs take. Every land has **places** — their names stand over them, the land's map
+   (bottom left) marks them, pale trails lead to them: an outpost to take, a beacon to climb and light (the map then
+   shows everything), a ruin, a survivor in a cage, a root of the corruption. To judge without playing it all:
+   `F9`, *Fit my hero for this land* and *Open every rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons
    of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (220 checks). The game
-   with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (99
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (227 checks). The game
+   with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (104
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -555,6 +560,71 @@ complicated, more of an adventure.* What answers it so far:
   Oasis…); moving things (lifts, platforms); a chest a visit is generous — who runs in, opens the one by the gate and
   leaves is paid for it: to be weighed with the owner; a land's map.
 
+## The places of a land (read this before touching what one goes to)
+
+What the owner wrote after their third look (2026-12-04), in their words: *I want zones as complex as the base
+Oasis, with more things to do and "places to go" — not big zones where one just has to climb in the middle.* What
+answers it so far is **a first slice**: every land has nine named places, of five kinds, each with something of its
+own to do there, trails between them, and a map.
+
+| Kind (`sites` in `tables/territories.js`) | What stands there | What one does | What it gives |
+|---|---|---|---|
+| `outpost` (two a land) | a walled yard with one gate, a taller block at each corner | take it: a garrison holds it (`garrison` in the land's table — turrets among it) | its cache, sealed while the garrison stands: two components |
+| `beacon` (two) | a tower of five steps, a mast on its top | climb it — each step by its one shelf, on a side of its own: one goes round the tower as one climbs — and stand on its top | it is lit: every place of the land, and all that is to be found there, is on the map; experience, a component. Kept with the hero (`lit`) |
+| `ruin` (two) | what is left of two or three rooms: runs of wall, gaps | search it | its cache: two components |
+| `cage` (two) | a small robot sitting in a cage — a survivor, with a name | free it: its guards (one of the land's packs) stand in the way, the cage is locked while they do | experience and two components the first time. Kept with the hero (`rescued`), counted in the panel |
+| `node` (one) | a Root of the Corruption: a machine that stands still and makes Skitters, a pack round it | destroy it | the land's Guardian has 12 % less health for the rest of the visit (`TUNING.node`) |
+
+- **Made with the land** (`core/zone.js`, after its relief; they draw from a seed of their own, so a land without
+  `sites` is the land it was). Each stands on level ground a hero walks or hops to, well apart from the others and
+  from the way in; the ground that rolls is pressed flat under it. A site is `{ id, kind, name, x, z, i, j, half,
+  span, r, level, gate, camp?, top?, y, needs }` — `id` is its number in the land's table and stays so when a place
+  could not be put anywhere: **look a site up by its `id`, never by where it is in the list** (`Fight._siteOf`).
+  `gate` is where one comes to it. Walls are `houses` with `wall: 1`: nobody's cells, drawn with the city's blocks,
+  without windows. What a place holds is one of the land's `chests`, of a kind of its own: `chest` (with `sealed`
+  at an outpost), `beacon` (`wide`: lit from anywhere on its top), `survivor`.
+- **Trails** (`zone.trail`, a mark a cell): from the way in to each place, the nearest first, along the ground's own
+  paths — a paler ground (`Zone._land`), and lines on the map.
+- **The rules** (`core/instance.js`). A place that is held has a camp of its own (`camp.site`): the garrison of an
+  outpost, the guards of a cage, a root and the pack round it; the land's own camps keep off the places. **A
+  place's camp does not come back while the visit lasts**: taken is taken (the land's own camps still fill again).
+  Events: `sealed` (a cache, a cage: its camp still stands), `beacon`, `freed`, `node`, and the camp's `cleared`.
+  `inst.weak` is what the roots have taken from the Guardian: applied when it wakes, and to one that stands. A
+  hero's `lit` and `rescued` (`'ash:4'`: the land, the site) are kept with it and looked at before they are
+  believed (`join`): a beacon lit on an earlier visit is alight on arrival, a survivor freed earlier is gone from
+  its cage — neither gives anything twice.
+- **Shown** (`play/Zone.js`, `play/Fight.js`, `ui/Map.js`). A name over each place within 80 m, with a line that
+  says where it stands (`Fight._siteSays`); its name across the picture as one comes to it, once a visit; the marker
+  names a place's camp by its place. **The map of the land** (`LandMap`) is where the fair's map of the island is
+  (smaller, top right, on a phone): the land painted once — its ground by height, its trails, its walls —, and four
+  times a second its places (a square: an outpost; a triangle: a beacon; a diamond: a ruin; a disc: a cage; six
+  sides: a root — dim while unknown, bright once the robot has been within 62 m, gold once done), what is to be
+  found, the Guardian's ground, the rift home, and the robot with the way it looks. The mast is a free model
+  (`lands/mast.glb`); the survivor is the fair's own robot read sitting (`loadProp` reads a model that has a
+  skeleton in a pose of one of its animations); its cage is a few cylinders; the root is `machines/node.glb`.
+- **The Shattered Peaks changed for it**: their mountain is smaller and stands to the west (`at`, `radii` in the
+  table) — the floor of the land has room for places, and the mountain is one thing to do there among others. Its
+  terraces are narrower for it: each way up has four cells of level ground at its foot, which stand out from a
+  terrace too narrow to hold them.
+- **Tested**: `rpg-sim-test`, *the places of a land* — seven checks: nine places on every land, apart, reached, the
+  same from the same seed; trails; an outpost; a beacon (its steps, the way up by the rules' own reach, lit from
+  its top only, kept); a survivor; a root and the Guardian's health; a ruin. `rpg-test` — five checks on the Ash
+  Flats: the map and the places; an outpost taken; a beacon whose first step is climbed with the keyboard, lit at
+  its top, everything on the map, kept; a ruin, and a survivor freed and counted; a root destroyed. (The checks of
+  the fight that follow them are played on a visit without the places' camps: `classic()`.) Both towers of the
+  Ash Flats were also climbed to their top with the keyboard by a scripted player (a probe, not kept: fourteen
+  spots round the tower, the camera turned to each): it can be done.
+- **Not done** — this is a first slice of what was asked, not all of it:
+  - the places are poorly *dressed*: walls are plain blocks, a ruin is walls and a box. Props from the kits (crates,
+    barrels, lamps, antennas, tents) and a look of its own for each land are the next thing to give them;
+  - nothing says how far one is with a land (*4 of 9 places*), and nothing in the Oasis shows the survivors brought
+    home (a camp that grows there would);
+  - more kinds of places are wanted — ideas: a shrine that gives a blessing for the visit, an arena (waves, then a
+    reward), a canyon with a bridge to lower, jump pads, a merchant among the survivors — and an ability for each
+    land that has none (only the Spring Legs exist);
+  - the Frost Hollow, the Overgrowth and the Silent City have places now, but still little relief of their own;
+  - the numbers (garrisons, what a place gives, the 12 %) are a first guess nobody has played by hand.
+
 ## The lands (read this before touching a zone)
 
 The owner's word (2026-12-04): *no monster where the Oasis is today — only in new zones* (the brief: at least five
@@ -565,7 +635,7 @@ through the rift that stands on the land. The five are made:
 | Land | Its rift opens with | What it is | Its Guardian, its core |
 |---|---|---|---|
 | **The Ash Flats** (`ash`) | nothing: open | arid: dunes, cacti, bare trees, rocks — and table rocks with a chest on each; its vault gives the Spring Legs | The Warden — Ember Core |
-| **The Shattered Peaks** (`peaks`) | nothing: open | a mountain of four terraces: a ramp, ledges one hops, then ledges for the Spring Legs; snow on the heights | The Quarrymaster, on the summit — Stone Core |
+| **The Shattered Peaks** (`peaks`) | nothing: open | a mountain of four terraces in the west of the land: a ramp, ledges one hops, then ledges for the Spring Legs; snow on the heights | The Quarrymaster, on the summit — Stone Core |
 | **The Frost Hollow** (`frost`) | the Ember Core | frozen: snow, a lake of ice (flat, open), pines and bare birches | The Icebreaker — Frost Core |
 | **The Overgrowth** (`wilds`) | the Stone Core | a jungle: dense groves, a thick green haze — one does not see far —, more camps | The Gardener — Bloom Core |
 | **The Silent City** (`city`) | the Frost and Bloom Cores | an abandoned city: streets in a grid, towers — one fights in the streets, round the corners | The Overseer — Signal Core |
@@ -845,6 +915,7 @@ The owner played the five lands online and said (in their words, translated):
 | "It must not be by level: some zones are not reachable until others are finished, because some zones give legs that jump further, which let one finish the ascent of the mountain" | no level on a rift; lands sealed until others are finished; abilities won in one land that open something in another | **done for the first of them**: rifts open with cores (`needs`), no level is shown; the Ash Flats' vault gives the Spring Legs, and the upper half of the Peaks cannot be climbed without them. More abilities are to make, one a land |
 | "Can you not put in ten new types of monster? I feel I see the same three on a loop, and there is nothing to do but kill the next wave" | ten new families: other bodies, and above all other ways to fight (a charge, a leap, a mortar, a turret, one that bursts, one that mends the others, a nest…) | **done**: fifteen families, ten ways to fight — see *Ten machines that fight each their own way*. Their numbers are a first guess: nobody has played them by hand |
 | "Make other classes of robot" | the classes of the brief that are not made (a Cryomancer, a Voidwalker, a Necrobot…) | **two made**: the Cryomancer and the Voidwalker (five classes; see *State*). The Necrobot is not: it wants allies that fight beside the hero, which the rules do not have |
+| (written after it) "I want zones as complex as the base Oasis, with more things to do and 'places to go' — not big zones where one just has to climb in the middle" | lands made of places: each with a name, a look, something of its own to do; ways between them; a map | **a first slice made**: nine places a land, of five kinds, trails, the land's map — see *The places of a land*, and its *Not done*: dressing the places, more kinds of them, relief for the three later lands. **This is where to go on** |
 
 ## Next: what the owner's second look asked for (2026-12-04), in this order
 

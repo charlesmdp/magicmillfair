@@ -39,5 +39,6 @@ export const MODELS = {
   pouncer: { file: 'pouncer.glb', tall: 0.9, clips: { idle: 'Spider_Idle', move: 'Spider_Walk', strike: 'Spider_Attack', fall: 'Spider_Death', rush: 'Spider_Jump' }, strikeAt: 0.4, late: true, like: 'spider',
     paint: { Material: [0.17, 0.16, 0.2], 'Material.001': 'eye' } },
   mender: { file: 'mender.glb', tall: 1, afloat: true, spin: 'y', rate: 1.3, paint: { LightGreen: [0.25, 1.1, 0.2] }, late: true, like: 'drone' },
+  node: { file: 'node.glb', tall: 3.4, paint: { Black: [0.05, 0.03, 0.09], DarkMetal: [0.17, 0.07, 0.27], Metal: 'eye' }, late: true, like: 'golem' },
   thumper: { file: 'thumper.glb', tall: 1.7, paint: { Red: [0.3, 0.08, 0.07], Red_Dark: [0.14, 0.04, 0.04], Metal: [0.3, 0.3, 0.34] }, late: true, like: 'golem' },
 };

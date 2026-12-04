@@ -19,6 +19,7 @@ import { POWERS, CLASSES } from '../tables/powers.js';
 import { MONSTERS } from '../tables/monsters.js';
 import { TERRITORIES, CORES, ABILITIES } from '../tables/territories.js';
 import { Lands } from './Zone.js';
+import { LandMap } from '../ui/Map.js';
 
 const RUN = 8.2; // m/s: how fast the robot runs (player/PlayerController.js)
 const KEYS = { Digit1: 2, Digit2: 3, Digit3: 4, KeyF: 5 }; // (the two buttons of the mouse are 0 and 1)
@@ -34,6 +35,11 @@ export class Fight {
     // of them before it has been anywhere): its territory is `this.land`, and the link holds an instance of it
     this.lands = new Lands(app, TERRITORIES, layer, CORES);
     this.lands.onEnter = (L) => this._enter(L);
+    // the places of a land: its map, what was told of them this visit, those the robot has come near (by land)
+    this.map = new LandMap(layer);
+    this.told = new Set();
+    this.seen = {};
+    this.lands.siteSays = (o) => this._siteSays(o);
     const first = this.lands.cur;
     this.link = new LocalLink({ ground: first.zone.ground, seed: (Math.random() * 0x7fffffff) | 0, territory: first.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
     this.monsters = new Monsters(scene, world);
@@ -103,6 +109,50 @@ export class Fight {
     window.addEventListener('blur', () => this.held.fill(false));
   }
 
+  /**
+   * What is done at a place of the land, as the rules have it: an outpost's garrison fallen (`taken`), its cache
+   * opened (`done`); a beacon lit; a ruin's cache opened; a cage's guards fallen, its survivor freed; a root of the
+   * corruption destroyed.
+   */
+  _site(o) {
+    const inst = this.link.inst, find = inst.chests.find((c) => c.site === o.id), camp = o.kind === 'outpost' ? inst.camps.find((c) => c.site === o.id) : null;
+    if (o.kind === 'node') { const gone = !!inst.sites.find((s) => s.id === o.id)?.gone; return { taken: gone, done: gone }; }
+    if (o.kind === 'cage') { const guards = inst.camps.find((c) => c.site === o.id); return { taken: !guards || guards.state === 2, done: !!find?.open }; }
+    return { taken: !camp || camp.state === 2, done: !!find?.open };
+  }
+  /** The place of the land one is on that has that number (a place keeps the number it has in the land's table), or null. */
+  _siteOf(id) { return id === undefined ? null : this.lands.cur.zone.sites.find((o) => o.id === id) || null; }
+  /** What is said under the name of a place. */
+  _siteSays(o) {
+    const s = this._site(o);
+    if (o.kind === 'outpost') return s.done ? 'Outpost — taken, its cache emptied' : s.taken ? 'Outpost — taken: its cache is open' : 'Outpost — a garrison holds it';
+    if (o.kind === 'beacon') return s.done ? 'Beacon — lit' : 'Beacon — climb it, and light it';
+    if (o.kind === 'cage') return s.done ? 'A survivor — gone home' : s.taken ? 'A survivor — open its cage' : 'A survivor, caged — machines guard it';
+    if (o.kind === 'node') return s.done ? 'A root of the corruption — destroyed' : 'A root of the corruption — destroy it: the Guardian is the weaker for it';
+    return s.done ? 'Ruin — searched' : 'Ruin — something is left in it';
+  }
+  /**
+   * The places of the land the robot is on: one it comes to is told across the picture, once a visit; one it has
+   * come near is known — and all of them, with what is to be found, once a beacon of the land is lit. The land's
+   * map shows them.
+   */
+  _places(dt, p) {
+    if ((this._placesIn = (this._placesIn || 0) - dt) > 0) return; // (four times a second is plenty)
+    this._placesIn = 0.25;
+    const L = this.lands.cur, inst = this.link.inst, seen = (this.seen[L.key] ||= new Set()), lit = this.link.hero.lit.some((k) => k.startsWith(`${L.key}:`));
+    for (const o of L.zone.sites) {
+      const far = Math.hypot(o.x - p.x, o.z - p.z);
+      if (far < 62) seen.add(o.id);
+      if (far < o.r + 4 && !this.told.has(o.id)) { this.told.add(o.id); this.bars.banner(o.name, this._siteSays(o)); this.audio.play('checkpoint', { volume: 0.35, rate: 0.7 }); }
+    }
+    inst.chests.forEach((c, i) => { if (!c.open && Math.hypot(c.x - p.x, c.z - p.z) < 48) seen.add(`f${i}`); });
+    const d = this.engine.camera.getWorldDirection(this._dir || (this._dir = new THREE.Vector3())), guard = inst.camps.find((c) => c.boss), back = L.view.back;
+    this.map.draw(p, Math.atan2(d.x, d.z),
+      L.zone.sites.map((o) => ({ site: o, known: lit || seen.has(o.id), done: this._site(o).done })),
+      inst.chests.filter((c, i) => !c.open && c.site === undefined && (lit || seen.has(`f${i}`))),
+      [...(guard && guard.state !== 2 ? [{ x: guard.x, z: guard.z, kind: 'boss' }] : []), { x: back.x, z: back.z, kind: 'home' }]);
+  }
+
   /** The territory of the land the robot is on, or was on last: its name, its levels, its box, its way in. */
   get land() { return this.lands.cur.land; }
 
@@ -118,8 +168,13 @@ export class Fight {
     this.aim.target = null;
     this._level = this.link.hero.level;
     // (the models of the machines that land has, asked for now: they are there before the first camp wakes)
-    const T = L.land, boss = MONSTERS[T.boss.family], fams = new Set([T.boss.family, ...T.packs.flatMap(([, pack]) => pack.map(([fam]) => fam)), ...(boss?.phases || []).flatMap((p) => p.adds.filter((a) => typeof a === 'string'))]);
+    const T = L.land, boss = MONSTERS[T.boss.family], fams = new Set([T.boss.family, ...T.packs.flatMap(([, pack]) => pack.map(([fam]) => fam)), ...(T.garrison || []).map(([fam]) => fam), ...(L.zone.sites.some((o) => o.kind === 'node') ? ['node'] : []), ...(boss?.phases || []).flatMap((p) => p.adds.filter((a) => typeof a === 'string'))]);
     for (const fam of fams) this.monsters.want(MONSTERS[fam]?.shape);
+    // (what this hero lit on an earlier visit is alight; the map is the land's; no place of it has been told yet)
+    for (const c of this.link.inst.chests) if (c.open) L.view.found(c.i, true);
+    this.map.show(L.zone, T.look, T.name);
+    this.told = new Set();
+    this._placesIn = 0;
   }
 
   /** Does what is thrown (`s`), going `adv` m further this frame, come within `r` of a point? */
@@ -314,6 +369,7 @@ export class Fight {
       audio.play('teleport', { volume: 0.6 });
       bars.banner(lands.inside ? this.land.name : 'The Oasis', lands.inside ? 'The rift behind you leads home — nothing hunts on its ground' : 'Nothing hunts here');
     }
+    if (lands.inside) this._places(dt, p);
     // the territory: said when one walks in or out; where the rifts are, shown until one has been
     if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : lands.inside ? 'The rift' : 'The Oasis', this.inside ? 'Corrupted machines hunt here' : 'Nothing hunts here'); if (this.inside) this.been = true; }
     // (the bars of the fight show in a territory — and for as long as the hero is not whole)
@@ -331,7 +387,7 @@ export class Fight {
       let to = null;
       if (lands.inside) {
         let near = Infinity;
-        for (const c of link.camps) { if (c.state !== 0) continue; const d = Math.hypot(c.x - p.x, c.z - p.z) + (c.boss ? 1e5 : 0); if (d < near) { near = d; to = { name: c.boss ? 'The Guardian' : 'Machines', x: c.x, y: c.y + 2, z: c.z, far: Math.hypot(c.x - p.x, c.z - p.z) }; } }
+        for (const c of link.camps) { if (c.state !== 0) continue; const d = Math.hypot(c.x - p.x, c.z - p.z) + (c.boss ? 1e5 : 0); if (d < near) { near = d; to = { name: c.boss ? 'The Guardian' : c.site !== undefined ? this._siteOf(c.site)?.name || 'A place' : 'Machines', x: c.x, y: c.y + 2, z: c.z, far: Math.hypot(c.x - p.x, c.z - p.z) }; } }
         if (!to && !link.camps.some((c) => c.state === 1)) { const g = lands.cur.view.back; to = { name: 'The Oasis', x: g.x, y: g.y + 2, z: g.z, far: Math.hypot(g.x - p.x, g.z - p.z) }; }
         if (to && to.far < 22) to = null; // (once there, it is in the way)
       } else if (!this.been) { const e = lands.rifts.list[0].at; to = { name: 'The rifts', x: e.x, y: p.y + 1.5, z: e.z, far: Math.hypot(e.x - p.x, e.z - p.z) }; if (to.far < 30) to = null; } // (near them their own names are read)
@@ -553,7 +609,24 @@ export class Fight {
         if (ev.gift) { const A = ABILITIES[ev.gift]; bars.banner(A.name, A.says); this.bag.found(); this.bag.show(link.hero); }
         else bars.say('The vault is empty: what it held is yours already');
         break;
-      case 'sealed': if (ev.who === me) { bars.say('The vault is sealed: its Guardian still stands'); audio.play('miss', { volume: 0.35 }); } break;
+      case 'sealed': if (ev.who === me) { const kind = link.inst.chests[ev.chest]?.kind; bars.say(kind === 'vault' ? 'The vault is sealed: its Guardian still stands' : kind === 'survivor' ? 'The cage is locked: its guards still stand' : 'The cache is sealed: the garrison still stands'); audio.play('miss', { volume: 0.35 }); } break;
+      case 'freed': {
+        // (a survivor is free: it is gone in a streak of light — home, to the Oasis)
+        const c = link.inst.chests[ev.chest], o = this._siteOf(ev.site);
+        this.lands.cur.view.found(ev.chest);
+        if (c) { fx.rise(c.x, c.y, c.z, 'mend', 4); fx.streak([c.x, c.y + 0.6, c.z], [c.x, c.y + 40, c.z], 'mend'); }
+        if (ev.who === me) { bars.banner(`${o?.name || 'A survivor'} is free`, ev.first ? 'It is gone home, to the Oasis — and leaves you what it had' : 'It is gone home, to the Oasis'); audio.play('victory', { volume: 0.6, rate: 1.4 }); this.bag.show(link.hero); }
+        break;
+      }
+      case 'node': bars.banner('A root of the corruption is destroyed', `The Guardian of this land has ${Math.round(ev.weak * 100)} % less health`); fx.burst(ev.x, ev.y + 1.2, ev.z, 5, 'corrupt'); audio.play('rage', { volume: 0.7, rate: 0.6 }); break;
+      case 'beacon': {
+        // (a beacon is lit: its light stays — and the land is on the map of who lit it)
+        const c = link.inst.chests[ev.chest], o = this._siteOf(ev.site);
+        this.lands.cur.view.found(ev.chest);
+        if (c) { fx.rise(c.x, c.y, c.z, 'frost', 9); fx.ring(c.x, c.y + 0.3, c.z, 7, 'frost'); }
+        if (ev.who === me) { bars.banner(o?.name || 'A beacon', ev.first ? 'Lit: every place of this land is on your map' : 'Lit'); audio.play('victory', { volume: 0.6, rate: 1.2 }); }
+        break;
+      }
       case 'core': if (ev.who === me) { setTimeout(() => bars.banner(CORES[ev.core] || 'A core', 'A core of the machine is yours'), 2600); this.bag.found(); this.bag.show(link.hero); } break;
       case 'miss': { const v = views.get(ev.m); if (v) v.lunge = 1; break; }
       case 'hurt':
@@ -577,7 +650,15 @@ export class Fight {
         fx.rise(p.x, p.y, p.z, 'force', 3.4); fx.ring(p.x, p.y + 0.4, p.z, 3, 'force');
         for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283; fx.spark({ x: p.x + Math.cos(a) * 0.8, y: p.y + 0.2, z: p.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 1.5, vy: 3 + Math.random() * 2, vz: Math.sin(a) * 1.5, life: 0.9, r: 1, g: 0.85, b: 0.4, glow: 2.4, size: 0.2, drag: 1 }); }
         break;
-      case 'cleared': fx.number('Camp cleared', ev.x, ev.y + 2.5, ev.z, 'cleared'); audio.play('checkpoint', { volume: 0.6 }); break;
+      case 'cleared': {
+        // (the camp of a place: the place is taken)
+        const site = link.inst.camps[ev.camp]?.site, o = this._siteOf(site);
+        fx.number(o?.kind === 'outpost' ? 'Outpost taken' : o?.kind === 'node' ? 'Root destroyed' : 'Camp cleared', ev.x, ev.y + 2.5, ev.z, 'cleared');
+        if (o?.kind === 'outpost') bars.banner(o.name, 'Taken: its cache is open');
+        else if (o?.kind === 'cage') bars.say(`${o.name}'s guards have fallen: open the cage`);
+        audio.play('checkpoint', { volume: 0.6 });
+        break;
+      }
       case 'drop': {
         if (ev.who !== me) break;
         // a component falls: its name over it when it is worth a look, and a sound that says how rare

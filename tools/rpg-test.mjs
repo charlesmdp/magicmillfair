@@ -386,7 +386,7 @@ try {
           Math.abs(no.from - 9.6) < 0.01 && Math.abs(no.to - 9.6) < 0.01 && Math.abs(yes.from - 9.6) < 0.01 && Math.abs(yes.to - 14.4) < 0.01, { no, yes });
         // (what is found: the robot comes to a chest — it opens, its beam goes out, components lie round it)
         const cz0 = await where();
-        await v.page.evaluate(() => { const a = window.__mmf, z = a.rpg.fight.lands.cur.zone, c = z.chests.find((q) => q.kind === 'chest' && q.needs === 1); a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
+        await v.page.evaluate(() => { const a = window.__mmf, z = a.rpg.fight.lands.cur.zone, c = z.chests.find((q) => q.kind === 'chest' && q.needs === 1 && q.site === undefined); a.player.teleport(c.x + 1, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
         const pried = await until(async () => { const s = await where(); return s.finds.includes('1') && s.drops + s.bag >= cz0.drops + cz0.bag + 2 ? s : null; }, 30000);
         await v.page.screenshot({ path: path.join(OUT, '4-chest.png') });
         check('…and what is found there: who comes to a chest opens it — its beam goes out, two components fall out of it (and are picked up by who stands there)', !!pried && pried.beams === cz0.beams - 1 && pried.finds.split('').filter((q) => q === '1').length === 1, { before: { finds: cz0.finds, beams: cz0.beams, drops: cz0.drops, bag: cz0.bag }, pried });
@@ -420,6 +420,101 @@ try {
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
         check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t5.hero, again);
+        // ---- the places of a land (core/zone.js, `sites`): named places to go to, each with something of its own to do
+        // — an outpost to take, a beacon to climb and light, a ruin to search, a survivor to free, a root of the
+        // corruption to destroy —, trails between them, and a map of the land where the fair's map of the island is.
+        // (How each is made and ruled is the rules test's: here, that the page shows them, tells them, and keeps what
+        // is to be kept. What the hero gains meanwhile is taken back, so that the checks below start as they did.)
+        {
+        const place = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, L = f.lands.cur, z = L.zone, inst = f.link.inst, h = f.link.hero, map = document.querySelector('.rpg-map'), cv = map?.querySelector('canvas'), p = a.player.pos;
+          let inked = 0;
+          if (cv) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) inked++; }
+          return { kinds: z.sites.map((o) => o.kind).sort().join(), map: map ? getComputedStyle(map).display : '', title: map?.querySelector('b')?.textContent || '', inked, known: f.map.last?.known ?? -1, done: f.map.last?.done ?? -1,
+            labels: [...document.querySelectorAll('.rpg-place.on')].map((e) => e.textContent), told: (window.__told || []).slice(), walls: z.houses.filter((o) => o.wall).length, built: z.houses.length, drawn: L.view.group.getObjectByName('rpg-houses')?.count || 0,
+            trail: z.trail.reduce((n, t) => n + t, 0), lit: h.lit.join(), rescued: h.rescued.join(), weak: inst.weak, gone: inst.sites.filter((s) => s.gone).map((s) => s.name).join(), kept: JSON.parse(localStorage.getItem('rpg.char') || 'null'),
+            said: [...document.querySelectorAll('.rpg-note > div')].map((e) => e.textContent).join(' | '), finds: L.view.finds.map((q) => (q.open ? 1 : 0)).join(''), y: +p.y.toFixed(2),
+            lift: (() => { const c = z.ground.cellAt(p.x, p.z); return c >= 0 ? +z.lift[c * 4].toFixed(2) : -1; })(), grounded: a.player.grounded, rig: Object.keys(f.monsters.rigs).includes('node') ? f.monsters.rigs.node.mesh.count : -1 };
+        });
+        // (what is said across the picture is kept as it comes: a level gained may be said over it a moment later)
+        const was = await v.page.evaluate(() => { const f = window.__mmf.rpg.fight, b = f.bars, h = f.link.hero; window.__banner = b.banner; window.__told = []; b.banner = function (t, l) { window.__told.push(`${t}: ${l || ''}`); return window.__banner.call(b, t, l); }; return { level: h.level, xp: h.xp, bag: h.bag.length, pitch: window.__mmf.rig.pitch }; });
+        /** The robot is put before a place of the land — `far` m out from its way in, looking at it —, its shell sturdy. → what the place is */
+        const toPlace = (kind, far = 0, nth = 0) => v.page.evaluate(([kind, far, nth]) => {
+          const a = window.__mmf, f = a.rpg.fight, o = f.lands.cur.zone.sites.filter((q) => q.kind === kind)[nth], d = Math.hypot(o.gate.x - o.x, o.gate.z - o.z), ux = d ? (o.gate.x - o.x) / d : 1, uz = d ? (o.gate.z - o.z) / d : 0;
+          f.link.hero.integrityMax = f.link.hero.integrity = 1e6;
+          a.player.teleport(o.gate.x + ux * far, o.gate.z + uz * far, 0); a.rig.snap(a.player.pos, Math.atan2(ux, uz)); a.rig.pitch = -0.12;
+          const find = f.link.inst.chests.find((c) => c.site === o.id), camp = f.link.inst.camps.find((c) => c.site === o.id);
+          return { id: o.id, name: o.name, level: o.level, find: find ? find.i : -1, camp: camp ? camp.i : -1, foot: +a.player.pos.y.toFixed(2), top: find ? +find.y.toFixed(2) : 0 };
+        }, [kind, far, nth]);
+        /** …and by what is to be found there (its cache, its cage, the top of its tower). */
+        const toFind = (i) => v.page.evaluate((i) => { const a = window.__mmf, c = a.rpg.fight.link.inst.chests[i]; a.player.teleport(c.x + (c.kind === 'survivor' ? 1.6 : c.kind === 'chest' ? 1 : 0.5), c.z, 0); }, i);
+        /** The machines of a camp, as the rules have them — `fell`: they fall, by the hero's hand. */
+        const held = (camp, fell = false, only = '') => v.page.evaluate(([camp, fell, only]) => {
+          const f = window.__mmf.rpg.fight, inst = f.link.inst, c = inst.camps[camp], list = inst.monsters.filter((m) => !m.dead && m.camp === camp && (!only || m.fam === only));
+          if (fell) for (const m of list) inst._kill(m, f.link.id);
+          return { state: c.state, fams: [...new Set(list.map((m) => m.fam))].sort().join(), n: list.length };
+        }, [camp, fell, only]);
+        await frames(4);
+        const p0 = await place();
+        // an outpost: its walls, its name over it — and across the picture as one comes to it —, its garrison awake
+        const fort = await toPlace('outpost', 10);
+        const seenFort = await until(async () => { const s = await place(), g = await held(fort.camp); return g.state === 1 && s.labels.some((t) => t.startsWith(fort.name)) && s.known >= 1 ? { ...s, garrison: g } : null; }, 30000);
+        await v.page.screenshot({ path: path.join(OUT, '4-outpost.png') });
+        await toPlace('outpost');
+        const atFort = seenFort && (await until(async () => { const s = await place(); return s.told.some((t) => t.startsWith(fort.name)) ? { ...s, garrison: seenFort.garrison } : null; }, 30000));
+        await toFind(fort.find);
+        const shutCache = await until(async () => { const s = await place(); return /cache is sealed/.test(s.said) ? s : null; }, 30000);
+        await held(fort.camp, true);
+        const taken = await until(async () => { const s = await place(); return s.finds[fort.find] === '1' && s.told.some((t) => /Taken/.test(t)) ? s : null; }, 30000);
+        check(`a land has places to go to (${p0.kinds.split(',').length}: outposts, beacons, ruins, survivors, a root of the corruption), trails between them, and its own map where the fair's is — the land painted on it, its places marked as one comes to know them`,
+          p0.kinds === 'beacon,beacon,cage,cage,node,outpost,outpost,ruin,ruin' && p0.map !== 'none' && p0.title === again.name && p0.inked > 100 && p0.known <= 2 && p0.trail > 150 && !!atFort && atFort.known >= 1 && atFort.known < 9, { ...p0, kept: undefined, after: atFort && { known: atFort.known } });
+        check(`…an outpost (${fort.name}): walls round a yard (${p0.walls} runs of wall on that land, each drawn), its name over it and across the picture as one comes to it, a garrison that wakes (${atFort?.garrison.fams}) — its cache sealed while the garrison stands, open once it has fallen`,
+          !!atFort && p0.walls >= 12 && p0.drawn === p0.built && /sentry/.test(atFort.garrison.fams) && atFort.told.some((t) => t === `${fort.name}: Outpost — a garrison holds it`) && !!shutCache && shutCache.finds[fort.find] === '0' && !!taken, { fort, garrison: atFort?.garrison, told: (taken || atFort)?.told, said: shutCache?.said });
+        // a beacon: a tower of five steps — the first climbed here as a player does, running at it and jumping (its
+        // shelf is that of a mountain's low ledges, half as deep) —, lit by who stands at its top: every place of the
+        // land is on the map from then on, and the hero keeps that
+        const mast = await toPlace('beacon', 3);
+        await frames(6);
+        let up = null;
+        await v.page.keyboard.down('KeyW');
+        for (let k = 0; k < 44; k++) { await v.page.keyboard.press('Space'); await frames(3); up = await place(); if (up.lift >= mast.level + 1.59 && up.grounded) break; }
+        await v.page.keyboard.up('KeyW');
+        await toFind(mast.find);
+        const litUp = await until(async () => { const s = await place(); return s.lit === `ash:${mast.id}` && s.known === 9 && s.finds[mast.find] === '1' && s.kept?.lit?.join() === s.lit ? s : null; }, 30000);
+        await v.page.screenshot({ path: path.join(OUT, '4-beacon.png') });
+        check(`…a beacon (${mast.name}): its first step is climbed by its shelf, jumping (to ${up && (up.lift - mast.level).toFixed(1)} m); who stands at its top (${litUp && (litUp.lift - mast.level).toFixed(1)} m up) lights it — said across the picture, every place of the land on the map (${litUp?.known}), kept`,
+          !!up && Math.abs(up.lift - mast.level - 1.6) < 0.01 && !!litUp && Math.abs(litUp.y - mast.top) < 0.3 && Math.abs(litUp.lift - mast.level - 8) < 0.01 && litUp.told.some((t) => t.startsWith(`${mast.name}: Lit`)), { mast, up: up && { lift: up.lift, grounded: up.grounded }, lit: litUp && { y: litUp.y, lift: litUp.lift, lit: litUp.lit, known: litUp.known, told: litUp.told } });
+        // a ruin: what is left of walls, a cache among them — open to who comes
+        const ruin = await toPlace('ruin');
+        const searched = await until(async () => { const s = await place(); return s.finds[ruin.find] === '1' ? s : null; }, 30000);
+        // a survivor: caged, guarded — the cage locked while its guards stand; freed, it is gone home, and counted
+        const cage = await toPlace('cage', 2);
+        const guarded = await until(async () => { const g = await held(cage.camp); return g.state === 1 && g.n > 0 ? g : null; }, 30000);
+        const caged = await v.page.evaluate((i) => { const q = window.__mmf.rpg.fight.lands.cur.view.finds[i]; return { robot: q.mesh.visible && q.mesh.geometry.attributes.position.count > 500, bars: !!q.bars && q.bars.visible && q.bars.scale.y === 1 }; }, cage.find);
+        await v.page.screenshot({ path: path.join(OUT, '4-cage.png') });
+        await toFind(cage.find);
+        const locked = await until(async () => { const s = await place(); return /cage is locked/.test(s.said) ? s : null; }, 30000);
+        await held(cage.camp, true);
+        const freed = await until(async () => { const s = await place(); return s.rescued === `ash:${cage.id}` && s.kept?.rescued?.join() === s.rescued && s.told.some((t) => t.startsWith(`${cage.name} is free`)) ? s : null; }, 30000);
+        const gone = await v.page.evaluate((i) => { const q = window.__mmf.rpg.fight.lands.cur.view.finds[i]; return { robot: q.mesh.visible, bars: q.bars.scale.y }; }, cage.find);
+        await v.page.keyboard.press('KeyI');
+        await frames(4);
+        const counted = await v.page.evaluate(() => document.querySelector('.rpg-totals .home')?.textContent || '');
+        await v.page.keyboard.press('KeyI');
+        await frames(2);
+        check(`…a ruin (${ruin.name}): its cache opens to who comes; a survivor (${cage.name}): a small robot in a cage, guarded (${guarded?.fams}) — the cage locked while its guards stand; they fallen, it is free: said across the picture, gone from its cage, counted in the panel ("${counted}"), kept`,
+          !!searched && !!guarded && caged.robot && caged.bars && !!locked && locked.rescued === '' && !!freed && !gone.robot && gone.bars < 0.5 && /1 survivor brought home/.test(counted), { ruin, cage, guarded, caged, locked: locked?.said, freed: freed && { rescued: freed.rescued, told: freed.told }, gone, counted });
+        // a root of the corruption: a machine that stands there, with its own model; destroyed, the land's Guardian is the weaker
+        const root = await toPlace('node', 2);
+        const rooted = await until(async () => { const g = await held(root.camp, false, 'node'), s = await place(); return g.n === 1 && s.rig >= 1 ? { ...g, rig: s.rig } : null; }, 40000);
+        await v.page.screenshot({ path: path.join(OUT, '4-root.png') });
+        await held(root.camp, true, 'node');
+        const uprooted = await until(async () => { const s = await place(); return s.weak > 0 && s.gone === root.name && s.told.some((t) => /root of the corruption is destroyed/.test(t)) ? s : null; }, 30000);
+        check(`…and a root of the corruption (${root.name}): it stands there, drawn with its own model; destroyed, the Guardian of the land is the weaker for it (${uprooted && Math.round(uprooted.weak * 100)} % of its health) — said across the picture, marked on the map`,
+          !!rooted && !!uprooted && Math.abs(uprooted.weak - TUNING.node.weak) < 1e-9 && uprooted.told.some((t) => t.includes(`${Math.round(TUNING.node.weak * 100)} % less health`)) && uprooted.done >= 4, { root, rooted, uprooted: uprooted && { weak: uprooted.weak, gone: uprooted.gone, done: uprooted.done, told: uprooted.told } });
+        // (as it was: the hero's level, its experience, its bag — what it lit and whom it freed it keeps)
+        await v.page.evaluate((was) => { const f = window.__mmf.rpg.fight, inst = f.link.inst, h = f.link.hero; f.bars.banner = window.__banner; window.__mmf.rig.pitch = was.pitch; h.level = was.level; h.xp = was.xp; h.bag.length = Math.min(h.bag.length, was.bag); inst._stats(h); f.link.save(); f.bag.show(h); }, was);
+        }
         // (the checks of the fight, below, were written for the three first families — a camp that wakes comes at the
         // robot, is aimed at, falls, gives its experience: on this visit the camps hold those, whatever the seed drew.
         // The ten others have a check of their own, a little further down.)
@@ -427,6 +522,9 @@ try {
           const inst = window.__mmf.rpg.fight.link.inst;
           inst.land = { ...inst.land, packs: [[2, [['spider', 3, 5], ['drone', 2, 3]]], [1, [['golem', 1, 2], ['spider', 3, 4]]], [1, [['spider', 4, 6]]]] };
           for (const m of inst.monsters) { m.dead = true; m.hp = 0; }
+          // (…and no place of the land holds a camp of its own on such a visit: the camps are the land's own)
+          inst.camps.splice(0, inst.camps.length, ...inst.camps.filter((c) => c.site === undefined));
+          inst.camps.forEach((c, i) => { c.i = i; });
           for (const c of inst.camps) if (!c.boss && c.state === 1) { c.state = 0; c.alive = 0; }
         });
         await classic();

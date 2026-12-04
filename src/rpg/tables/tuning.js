@@ -36,6 +36,9 @@ export const TUNING = {
   shock: { times: 1.15 }, // a machine that is shocked takes so many times what it would
   slow: { times: 0.55 }, // a machine that is slowed goes so many times as fast
   freeze: { times: 1.25 }, // a machine that is frozen takes so many times what it would
+  beacon: { xp: 0.3 }, // a beacon lit for the first time: that share of what the hero's level asks
+  rescue: { xp: 0.4 }, // a survivor freed for the first time: that share too
+  node: { weak: 0.12, most: 0.4 }, // a root of the corruption destroyed: the land's Guardian has that share less health on this visit — `most` at the most
   burn: { time: 4, tick: 0.5, dps: 6 }, // s a fire lasts, s between two bites of it, and what it takes a second (at level 1)
 };
 

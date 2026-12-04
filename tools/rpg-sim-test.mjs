@@ -119,7 +119,7 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   // the rules on it: camps, the Guardian's the furthest from the way in; a way from the gate to each of them
   const territory = { ...ASH, box: zone.box, entry: zone.entry }, mk = (seed) => new Instance({ ground: g, seed, territory });
   const many = Array.from({ length: 40 }, (_, k) => mk(((k + 3) * 2654435761) >>> 1)), first = many[0];
-  const least = Math.min(...many.map((i) => i.camps.length)), start = g.cellAt(e.x - 26, e.z);
+  const least = Math.min(...many.map((i) => i.camps.length)), start = g.cellAt(e.x - 10, e.z);
   // (a camp may stand on a table rock only stronger legs reach: where a hero walks, the machines' own ways lead too)
   const reach = many.slice(0, 6).every((i) => i.camps.every((c) => (zone.reach[c.cell] === 1 ? (g.path(start, g.cellAt(c.x, c.z), 30000) || []).length > 0 : zone.reach[c.cell] > 1)));
   const bossFar = many.every((i) => { const boss = i.camps.filter((c) => c.boss); return boss.length === 1 && i.camps.every((c) => Math.hypot(c.x - e.x, c.z - e.z) <= Math.hypot(boss[0].x - e.x, boss[0].z - e.z) + 1e-6); });
@@ -157,7 +157,7 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   const sound = keys.map((k, i) => {
     const T = TERRITORIES[k], z = zones[i], g = z.ground, e = z.entry, again = makeZone(T.zone), boss = MONSTERS[T.boss.family];
     const same = z.heights.every((v, n) => v === again.heights[n]) && g.type.every((v, n) => v === again.ground.type[n]) && JSON.stringify([z.rocks, z.trees, z.decor]) === JSON.stringify([again.rocks, again.trees, again.decor]);
-    const start = g.cellAt(e.x - 26, e.z), territory = landOf(T, z, k);
+    const start = g.cellAt(e.x - 10, e.z), territory = landOf(T, z, k); // (on the way in: nothing of the land stands within twenty metres of it)
     const visits = [11, 12, 13].map((seed) => new Instance({ ground: g, seed, territory }));
     // (every camp is where a hero gets to — and those one walks to, the machines' own ways lead to as well)
     const camps = visits.every((v) => v.camps.length >= 10 && v.camps.filter((c) => c.boss).length === 1 && v.camps.every((c) => g.type[c.cell] === LAND && (z.reach[c.cell] === 1 ? (g.path(start, g.cellAt(c.x, c.z), 40000) || []).length > 0 : z.reach[c.cell] > 1)));
@@ -188,16 +188,16 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   {
     const A = zones[0], ag = A.ground, pg = P.ground, N = P.N, PT = TERRITORIES.peaks, AT = TERRITORIES.ash;
     // every side two cells of land share: level, or a ledge of one of the heights the land builds with
-    const sides = (zz) => { const out = { level: 0, hop: 0, spring: 0, cliff: 0, odd: 0, linked: 0 }, gg = zz.ground; for (let c = 0; c < gg.N - zz.N; c++) for (const d of [1, zz.N]) { if (gg.type[c] !== LAND || gg.type[c + d] !== LAND || (d === 1 && c % zz.N === zz.N - 1)) continue; const l = Math.max(Math.abs(zz.ledge(c, c + d)), Math.abs(zz.ledge(c + d, c))); const kind = l < 0.01 ? 'level' : Math.abs(l - HOP) < 0.01 ? 'hop' : Math.abs(l - SPRING) < 0.01 ? 'spring' : l > SPRING + 0.5 ? 'cliff' : 'odd'; out[kind]++; if (kind !== 'level' && gg.linked(c, d === 1 ? 0 : 2)) out.linked++; } return out; };
+    const sides = (zz) => { const out = { level: 0, hop: 0, spring: 0, cliff: 0, step: 0, odd: 0, linked: 0 }, gg = zz.ground; for (let c = 0; c < gg.N - zz.N; c++) for (const d of [1, zz.N]) { if (gg.type[c] !== LAND || gg.type[c + d] !== LAND || (d === 1 && c % zz.N === zz.N - 1)) continue; const l = Math.max(Math.abs(zz.ledge(c, c + d)), Math.abs(zz.ledge(c + d, c))); const kind = l < 0.01 ? 'level' : Math.abs(l - HOP) < 0.01 ? 'hop' : Math.abs(l - SPRING) < 0.01 ? 'spring' : l > SPRING + 0.5 ? 'cliff' : Math.abs(l - HOP * 2) < 0.01 ? 'step' : 'odd'; out[kind]++; if (kind !== 'level' && gg.linked(c, d === 1 ? 0 : 2)) out.linked++; } return out; };
     const sp = sides(P), sa = sides(A);
-    check(`a land may stand in steps: on the Peaks ${sp.hop} sides are ledges one hops (${HOP} m), ${sp.spring} want stronger legs (${SPRING} m), ${sp.cliff} are cliffs — and no machine takes any of them`,
-      P.tiered && A.tiered && !zones[keys.indexOf('frost')].tiered && sp.hop >= 10 && sp.spring >= 6 && sp.cliff > 200 && sp.linked === 0 && sa.hop >= 10 && sa.spring >= 3 && sa.linked === 0 && HOP > 0.62 && HOP < 0.9 && SPRING > 1.3 && SPRING < 2.9, { sp, sa });
+    check(`a land may stand in steps: on the Peaks ${sp.hop} sides are ledges one hops (${HOP} m), ${sp.spring} want stronger legs (${SPRING} m), ${sp.cliff} are cliffs, ${sp.step} the steps of a tower (${HOP * 2} m: one takes the shelf beside) — and no machine takes any of them`,
+      P.tiered && A.tiered && sp.hop >= 10 && sp.spring >= 6 && sp.cliff > 200 && sp.step > 40 && sp.odd === 0 && sp.linked === 0 && sa.hop >= 10 && sa.spring >= 3 && sa.odd === 0 && sa.linked === 0 && HOP > 0.62 && HOP < 0.9 && SPRING > 1.3 && SPRING < 2.9, { sp, sa });
     // the mountain: four terraces, a way up each — a ramp, shelves one hops, then shelves for the Spring Legs
-    const levelAt = (zz, x, zq) => zz.lift[zz.ground.cellAt(x, zq) * 4], rise = PT.zone.relief.rise, terr = (k) => { const n = [0, 0, 0, 0]; for (let c = 0; c < pg.N; c++) if (pg.type[c] === LAND && Math.abs(P.lift[c * 4] - k * rise) < 0.01 && P.lift[c * 4] === P.lift[c * 4 + 3]) n[P.reach[c]]++; return n; };
+    const levelAt = (zz, x, zq) => zz.lift[zz.ground.cellAt(x, zq) * 4], rise = PT.zone.relief.rise, onSite = (zz, c) => zz.sites.some((o) => Math.abs(zz.ground.cx(c) - o.x) < o.span + 4 && Math.abs(zz.ground.cz(c) - o.z) < o.span + 4), terr = (k) => { const n = [0, 0, 0, 0]; for (let c = 0; c < pg.N; c++) if (pg.type[c] === LAND && !onSite(P, c) && Math.abs(P.lift[c * 4] - k * rise) < 0.01 && P.lift[c * 4] === P.lift[c * 4 + 3]) n[P.reach[c]]++; return n; };
     const t1 = terr(1), t2 = terr(2), t3 = terr(3), t4 = terr(4);
     check(`the Shattered Peaks are terraces, one inside the other: the first is walked to by a ramp (${t1[1]} cells), the second wants a hop (${t2[2]}), the third and the summit want the Spring Legs (${t3[3]}, ${t4[3]}) — and nowhere is out of reach`,
       P.ways.map((w) => w.kind).join() === 'ramp,hop,spring,spring' && t1[1] > 500 && t1[2] + t1[3] === 0 && t2[2] > 400 && t2[1] + t2[3] === 0 && t3[3] > 300 && t3[1] + t3[2] === 0 && t4[3] > 200 && t4[1] + t4[2] === 0
-      && Math.abs(levelAt(P, P.cx, P.cz) - 4 * rise) < 0.01 && [...P.reach].filter((r, c) => pg.type[c] === LAND && !r).length < 12, { t1, t2, t3, t4, ways: P.ways });
+      && Math.abs(levelAt(P, P.bossAt.x, P.bossAt.z) - 4 * rise) < 0.01 && [...P.reach].filter((r, c) => pg.type[c] === LAND && !r).length < 12, { t1, t2, t3, t4, ways: P.ways });
     // its Guardian holds the summit; the higher a camp, the stronger its machines; a chest on every terrace
     const pv = [21, 22, 23, 24].map((seed) => new Instance({ ground: pg, seed, territory: landOf(PT, P, 'peaks') })), bossCamp = pv.map((v) => v.camps.find((c) => c.boss));
     const lone = pv.every((v, i) => v.camps.every((c) => c.boss || Math.hypot(c.x - bossCamp[i].x, c.z - bossCamp[i].z) >= PT.camps.apart * 0.8));
@@ -205,16 +205,16 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
     const low = pv[0].camps.filter((c) => !c.boss && P.lift[c.cell * 4] === 0)[0], high = pv[0].camps.filter((c) => !c.boss && P.lift[c.cell * 4] >= 2 * rise - 0.01)[0];
     const lowLv = low ? lv(pv[0], low) : 0, highLv = high ? lv(pv[0], high) : 0;
     check(`its Guardian holds the summit (where the Spring Legs lead), alone; the higher a camp the stronger its machines (level ${lowLv} in the valley, ${highLv} two terraces up); a chest on every terrace, each asking what its terrace asks`,
-      bossCamp.every((c) => c && Math.hypot(c.x - P.cx, c.z - P.cz) < 3 && P.reach[c.cell] === 3) && lone && pv.every((v) => v.camps.length >= 10) && lowLv >= PT.level[0] && highLv > lowLv && highLv <= PT.level[1]
-      && P.chests.filter((c) => c.kind === 'chest').map((c) => c.needs).join() === '1,2,3,3' && P.chests.every((c) => pg.kindAt(c.x, c.z) === LAND && Math.abs(c.y - P.heightAt(c.x, c.z)) < 1e-6), { boss: bossCamp.map((c) => c && [c.x - P.cx, c.z - P.cz, P.reach[c.cell]]), lone, lowLv, highLv, chests: P.chests });
+      bossCamp.every((c) => c && Math.hypot(c.x - P.bossAt.x, c.z - P.bossAt.z) < 3 && P.reach[c.cell] === 3) && lone && pv.every((v) => v.camps.length >= 10) && lowLv >= PT.level[0] && highLv > lowLv && highLv <= PT.level[1]
+      && P.chests.filter((c) => c.kind === 'chest' && c.site === undefined).map((c) => c.needs).join() === '1,2,3,3' && P.chests.every((c) => pg.kindAt(c.x, c.z) === LAND && Math.abs(c.y - P.heightAt(c.x, c.z)) < 1e-6), { boss: bossCamp.map((c) => c && [c.x - P.cx, c.z - P.cz, P.reach[c.cell]]), lone, lowLv, highLv, chests: P.chests });
     // the desert: table rocks, a chest on each — and the vault by its Guardian
-    const mesaTops = A.chests.filter((c) => c.kind === 'chest'), vault = A.chests.find((c) => c.kind === 'vault'), kinds = A.ways.map((w) => w.kind);
+    const mesaTops = A.chests.filter((c) => c.kind === 'chest' && c.site === undefined), vault = A.chests.find((c) => c.kind === 'vault'), kinds = A.ways.map((w) => w.kind);
     check(`the Ash Flats have table rocks (${mesaTops.length}), each with one way up (${kinds.join(', ')}) and a chest on top that asks what its way asks; its Guardian has ground of its own, far from the way in, and a vault behind it: the ${ABILITIES[vault?.gift]?.name}`,
       mesaTops.length >= 4 && new Set(kinds).size === 3 && mesaTops.every((c, i) => c.needs === { ramp: 1, hop: 2, spring: 3 }[kinds[i]] && Math.abs(levelAt(A, c.x, c.z) - AT.zone.relief.rise) < 0.01) && !!A.bossAt && A.reach[ag.cellAt(A.bossAt.x, A.bossAt.z)] === 1
       && Math.hypot(A.bossAt.x - A.entry.x, A.bossAt.z - A.entry.z) > 200 && !!vault && vault.gift === 'spring' && vault.needs === 1 && Math.hypot(vault.x - A.bossAt.x, vault.z - A.bossAt.z) < 22 && ABILITIES.spring.hop > 1.5, { mesaTops, kinds, bossAt: A.bossAt, vault });
     // a hero comes to a chest: it opens, once; to the vault: sealed while the Guardian stands, then it gives the Spring Legs — kept
     const inst = new Instance({ ground: ag, seed: 31, territory: landOf(AT, A, 'ash') }), h = inst.join(1, { x: A.entry.x, y: A.entry.y, z: A.entry.z });
-    const chest = inst.chests.find((c) => c.kind === 'chest' && c.needs === 1), vc = inst.chests.find((c) => c.kind === 'vault');
+    const chest = inst.chests.find((c) => c.kind === 'chest' && c.needs === 1 && c.site === undefined), vc = inst.chests.find((c) => c.kind === 'vault');
     inst.camps.forEach((c) => { if (!c.boss) c.state = 2; }); // (the camps put away: this is about what is found)
     const stand = (c, dx = 1) => { inst.move(1, c.x + dx, c.y, c.z); return run(inst, 2); };
     const far0 = run(inst, 3).filter((ev) => ev.e === 'chest').length, got = stand(chest), again = stand(chest);
@@ -236,12 +236,13 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
       { far0, got: got.map((ev) => ev.e), again: again.map((ev) => ev.e), sealed: sealed.map((ev) => ev.e), given: given.map((ev) => ev.e), abilities: h.abilities, h2: h2.abilities, second: second.map((ev) => ev.e) });
   }
   const cg = Ci.ground, cells = (o) => { const out = []; for (let x = o.x - o.hw + 1.25; x < o.x + o.hw; x += 2.5) for (let zz = o.z - o.hl + 1.25; zz < o.z + o.hl; zz += 2.5) out.push(cg.cellAt(x, zz)); return out; };
-  const walls = Ci.houses.every((o) => cells(o).every((c) => cg.type[c] === NONE) && Math.abs((o.x - o.hw - Ci.x0) / 2.5 - Math.round((o.x - o.hw - Ci.x0) / 2.5)) < 1e-6 && Math.abs((o.z - o.hl - Ci.z0) / 2.5 - Math.round((o.z - o.hl - Ci.z0) / 2.5)) < 1e-6 && o.h >= 8 && o.y < Ci.heightAt(o.x, o.z));
+  // (its buildings — and the walls of its places, which are boxes like them, lower)
+  const walls = Ci.houses.every((o) => cells(o).every((c) => cg.type[c] === NONE) && Math.abs((o.x - o.hw - Ci.x0) / 2.5 - Math.round((o.x - o.hw - Ci.x0) / 2.5)) < 1e-6 && Math.abs((o.z - o.hl - Ci.z0) / 2.5 - Math.round((o.z - o.hl - Ci.z0) / 2.5)) < 1e-6 && (o.wall ? o.h < 6 : o.h >= 8) && o.y < Ci.heightAt(o.x, o.z));
   let street = 0;
   for (let x = Ci.entry.x; x > Ci.cx; x -= 2.5) { if (cg.kindAt(x, Ci.cz) !== LAND) break; street += 2.5; }
   const pavement = Ci.decor.every((d) => !Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw && Math.abs(d.z - o.z) < o.hl) && Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw + 2 && Math.abs(d.z - o.z) < o.hl + 2));
   check(`the Silent City has buildings (${Ci.houses.length}), each on whole cells that are nobody's, and streets between them: one runs from the way in to the middle (${street.toFixed(0)} m of it); what stands on its pavements (${Ci.decor.length}) is against a wall, never in one`,
-    Ci.houses.length >= 60 && walls && street > 140 && Ci.decor.length >= 60 && pavement && Ci.rocks.length === 0 && Ci.trees.length === 0, { houses: Ci.houses.length, walls, street, pavement });
+    Ci.houses.filter((o) => !o.wall).length >= 60 && walls && street > 140 && Ci.decor.length >= 60 && pavement && Ci.rocks.length === 0 && Ci.trees.length === 0, { houses: Ci.houses.length, walls, street, pavement });
   // the later lands' own machines: a walker that shoots, a flier with a gun — on the open ice, alone with a hero
   {
     const duel = (fam) => {
@@ -255,6 +256,141 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
     check(`the later lands have machines of their own: the Stalker walks and shoots (${st.shots} shots in nine seconds, from ${st.apart.toFixed(0)} m), the Raider flies and shoots faster (${ra.shots})`,
       st.fly === 0 && st.hunts && st.shots >= 2 && st.lost > 0 && st.apart > st.min - 3 && st.apart < st.max + 6 && ra.fly > 0 && ra.hunts && ra.shots > st.shots && ra.lost > 0
       && TERRITORIES.ash.packs.every(([, pack]) => pack.every(([fam]) => fam !== 'gunner' && fam !== 'raider')) && keys.slice(1).every((k) => TERRITORIES[k].packs.some(([, pack]) => pack.some(([fam]) => fam === 'gunner' || fam === 'raider'))), { st, ra });
+  }
+  // ---- the places of a land: named sites, each with its own ground and something to do there — an outpost to take,
+  // a beacon to climb and light, a ruin to search —, and trails from the way in to each of them
+  {
+    const all = keys.map((k, i) => ({ k, T: TERRITORIES[k], z: zones[i], g: zones[i].ground }));
+    const told = (o) => `${o.kind}:${o.name}`;
+    // every land has the places its table names, each on ground a hero walks or hops to, apart from the others, the way in and the Guardian's ground
+    const placed = all.map(({ k, T, z, g }) => {
+      const S = z.sites, want = T.zone.sites, again = makeZone(T.zone);
+      const apart = S.every((a, i) => S.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.z - b.z) > 45) && Math.hypot(a.x - z.entry.x, a.z - z.entry.z) > 60 && (!z.bossAt || Math.hypot(a.x - z.bossAt.x, a.z - z.bossAt.z) > 25));
+      const clean = S.every((o) => !z.rocks.some((r) => Math.abs(r.x - o.x) < o.span + r.r && Math.abs(r.z - o.z) < o.span + r.r) && !z.trees.some((t) => Math.abs(t.x - o.x) < o.span && Math.abs(t.z - o.z) < o.span) && !z.houses.some((h) => !h.wall && Math.abs(h.x - o.x) < o.span + h.hw && Math.abs(h.z - o.z) < o.span + h.hl));
+      return { k, n: S.length, all: S.length === want.length && S.every((o, i) => o.kind === want[i].kind && o.name === want[i].name && o.id === i), apart, clean, reach: S.every((o) => o.needs === 1 || o.needs === 2), same: JSON.stringify(S) === JSON.stringify(again.sites) && again.trail.every((v, c) => v === z.trail[c]),
+        kinds: new Set(S.map((o) => o.kind)).size, names: new Set(S.map((o) => o.name)).size === S.length && S.every((o) => o.name.length >= 3) };
+    });
+    check(`every land has places of its own (${placed.map((p) => `${p.k}: ${p.n}`).join(', ')}): those its table names, of five kinds — an outpost, a beacon, a ruin, a cage, a root —, each on level ground a hero walks or hops to, well apart, away from the way in — and nothing of the land stands on them; the same seed, the same places`,
+      placed.every((p) => p.n >= 9 && p.all && p.apart && p.clean && p.reach && p.same && p.kinds === 5 && p.names) && new Set(all.flatMap(({ z }) => z.sites.map((o) => o.name))).size === all.reduce((n, { z }) => n + z.sites.length, 0), placed);
+    // trails: from the way in to every place the machines' ways lead to
+    const trails = all.map(({ k, z, g }) => {
+      const N = z.N, seen = new Uint8Array(N * N), start = g.cellAt(z.entry.x - 4, z.entry.z), todo = [start];
+      seen[start] = 1;
+      while (todo.length) { const a = todo.pop(); for (const d of [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1]) { const b = a + d; if (b >= 0 && b < N * N && !seen[b] && z.trail[b]) { seen[b] = 1; todo.push(b); } } }
+      const led = z.sites.filter((o) => { const c = g.cellAt(o.gate.x, o.gate.z); return seen[c] || [1, -1, N, -N].some((d) => seen[c + d]); }).length;
+      let cells = 0; for (const v of z.trail) cells += v;
+      return { k, led, of: z.sites.length, cells, onLand: z.trail.every((v, c) => !v || g.type[c] === LAND) };
+    });
+    check(`trails lead from the way in to the places, one after the other (${trails.map((t) => `${t.k}: ${t.led}/${t.of}`).join(', ')}): trodden ground, on land, that no ledge cuts`,
+      trails.every((t) => t.led >= t.of - 1 && t.cells > 100 && t.onLand) && trails.filter((t) => t.led === t.of).length >= 4, trails);
+    // an outpost: walls with one gate, a garrison that holds it, a cache sealed while the garrison stands
+    {
+      const { T, z, g } = all[0], post = z.sites.find((o) => o.kind === 'outpost'), land = landOf(T, z, 'ash'), N = z.N;
+      const ring = [], yard = [];
+      for (let dj = -post.half; dj <= post.half; dj++) for (let di = -post.half; di <= post.half; di++) { const c = (post.j + dj) * N + post.i + di; (Math.max(Math.abs(di), Math.abs(dj)) === post.half ? ring : yard).push(c); }
+      const gates = ring.filter((c) => g.type[c] === LAND), [gi, gj] = [[1, 0], [0, -1], [-1, 0], [0, 1]][post.gate.f];
+      const through = g.path(g.cellAt(post.gate.x, post.gate.z), g.cellAt(post.x, post.z), 20000) || [], cache = z.chests.find((c) => c.site === post.id);
+      const walls = z.houses.filter((h) => h.wall && Math.abs(h.x - post.x) <= post.span && Math.abs(h.z - post.z) <= post.span);
+      const visits = [41, 42, 43].map((seed) => new Instance({ ground: g, seed, territory: land })), inst = visits[0], camp = inst.camps.find((c) => c.site === post.id);
+      const held = visits.every((v) => v.camps.filter((c) => c.site !== undefined).length === z.sites.filter((o) => o.camp).length && v.camps.every((c) => c.site !== undefined || c.boss || z.sites.every((o) => Math.hypot(c.x - o.x, c.z - o.z) >= o.r)));
+      const h = inst.join(1, { level: 3, x: post.gate.x, y: g.heightAt(post.gate.x, post.gate.z, 0), z: post.gate.z });
+      h.integrityMax = h.integrity = 1e6;
+      const woke = run(inst, 3).filter((e) => e.e === 'spawn').map((e) => e.m.fam), garrison = inst.monsters.filter((m) => m.camp === camp.i);
+      const inYard = garrison.every((m) => Math.abs(m.x - post.x) < post.span && Math.abs(m.z - post.z) < post.span && g.walkable(g.cellAt(m.x, m.z)));
+      inst.move(1, cache.x + 1, cache.y, cache.z);
+      const shut = run(inst, 3), was = inst.chests[cache ? z.chests.indexOf(cache) : 0].open;
+      for (const m of garrison) inst._hurt(m, 1e9, 1);
+      const fell = run(inst, 3), got = run(inst, 3);
+      check(`an outpost (${post.name}) is a walled yard: ${walls.length} runs of wall, a gate ${gates.length} cells wide and no other way in; a garrison holds it (${woke.join(', ')}) — and its cache is sealed while the garrison stands, open once it has fallen`,
+        ring.length === post.half * 8 && gates.length === 3 && gates.every((c) => Math.abs((c % N) - post.i - gi * post.half) + Math.abs(Math.floor(c / N) - post.j - gj * post.half) <= 1) && yard.every((c) => g.type[c] === LAND) && through.length > 3 && through.some((c) => gates.includes(c))
+        && walls.length >= 8 && walls.every((w) => w.h > 2 && w.h < 6) && !!cache && cache.sealed === 1 && held && !!camp && woke.includes('sentry') && woke.length >= 4 && inYard
+        && shut.some((e) => e.e === 'sealed' && e.chest === z.chests.indexOf(cache)) && !shut.some((e) => e.e === 'chest') && !was && [...fell, ...got].some((e) => e.e === 'chest' && e.chest === z.chests.indexOf(cache)) && [...fell, ...got].filter((e) => e.e === 'drop').length >= 2,
+        { ring: ring.length, gates: gates.length, through: through.length, walls: walls.length, held, woke, inYard, shut: shut.map((e) => e.e), after: [...fell, ...got].map((e) => e.e) });
+    }
+    // a beacon: five steps one hops up by their shelves, lit by who stands at its top — kept, and worth something once
+    {
+      const { T, z, g } = all[0], tower = z.sites.find((o) => o.kind === 'beacon'), land = landOf(T, z, 'ash'), N = z.N, top = z.chests.find((c) => c.site === tower.id), ti = z.chests.indexOf(top);
+      // (how high its cells stand: five steps, and between two of them a shelf half a step up)
+      const c0 = tower.j * N + tower.i, heights = new Set();
+      for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) heights.add(Math.round(z.lift[(c0 + dj * N + di) * 4] * 10) / 10);
+      const lifts = [...heights].sort((a, b) => a - b);
+      const inst = new Instance({ ground: g, seed: 51, territory: land });
+      inst.camps.splice(0);
+      const h = inst.join(1, { level: 2, x: tower.gate.x, y: g.heightAt(tower.gate.x, tower.gate.z, 0), z: tower.gate.z }), xp0 = h.xp;
+      const foot = run(inst, 3), crawler = inst.spawn('spider', tower.gate.x, tower.gate.z, {});
+      const up = g.path(g.cellAt(tower.gate.x, tower.gate.z), c0, 20000);
+      // (the step below its top is not its top; any place on its top is — its edge as well as its middle)
+      inst.move(1, top.x + z.cell * 2, g.heightAt(top.x + z.cell * 2, top.z, 99), top.z);
+      const below = run(inst, 3);
+      inst.move(1, top.x + 3.3, top.y, top.z - 3.3);
+      const lit = run(inst, 3), kept = inst.character(1);
+      inst.move(1, top.x + 30, 0, top.z); run(inst, 2); inst.move(1, top.x + 0.5, top.y, top.z);
+      const twice = run(inst, 3);
+      const next = new Instance({ ground: g, seed: 52, territory: land }), h2 = next.join(1, { ...kept, lit: [...kept.lit, 'ash:99x', 7], x: top.x + 0.5, y: top.y, z: top.z });
+      next.camps.splice(0);
+      const later = run(next, 3);
+      check(`a beacon (${tower.name}) is a tower of five steps, ${tower.top} m in all, one hops up by their shelves (${lifts.join(', ')} m), going round it — no machine follows; who stands on its top — anywhere on it, not on the step below — lights it: experience, a component, and it is kept — lit for good, worth something once`,
+        lifts.join() === '0,0.8,1.6,2.4,3.2,4,4.8,5.6,6.4,7.2,8' && Math.abs(z.lift[c0 * 4] - 8) < 1e-5 && Math.abs(tower.top - 8) < 1e-5 && top.kind === 'beacon' && top.needs === 2 && z.reach[c0] === 2 && up === null && !!crawler
+        && !foot.some((e) => e.e === 'beacon') && !below.some((e) => e.e === 'beacon') && Math.abs(g.heightAt(top.x + z.cell * 2, top.z, 99) - top.y + 1.6) < 1e-5 && lit.some((e) => e.e === 'beacon' && e.first === 1 && e.site === tower.id && e.chest === ti) && lit.filter((e) => e.e === 'drop').length === 1 && lit.some((e) => e.e === 'xp') && h.xp + (h.level - 2) * 1e6 > xp0
+        && kept.lit.join() === `ash:${tower.id}` && !twice.some((e) => e.e === 'beacon') && h2.lit.join() === `ash:${tower.id}` && next.chests[ti].open && !later.some((e) => e.e === 'beacon' || e.e === 'drop'),
+        { lifts, needs: top.needs, up: up && up.length, lit: lit.map((e) => e.e), kept: kept.lit, twice: twice.map((e) => e.e), h2: h2.lit, later: later.map((e) => e.e) });
+    }
+    // a survivor in its cage: its guards hold it; freed by who opens the cage once they have fallen — kept, and thanked for once
+    {
+      const { T, z, g } = all[0], cage = z.sites.find((o) => o.kind === 'cage'), find = z.chests.find((c) => c.site === cage.id), fi = z.chests.indexOf(find), land = landOf(T, z, 'ash');
+      const inst = new Instance({ ground: g, seed: 71, territory: land }), camp = inst.camps.find((c) => c.site === cage.id);
+      const h = inst.join(1, { level: 2, x: find.x + 1, y: find.y, z: find.z });
+      h.integrityMax = h.integrity = 1e6;
+      const held = run(inst, 4), guards = inst.monsters.filter((m) => m.camp === camp.i);
+      for (const m of guards) inst._hurt(m, 1e9, 1);
+      const freed = run(inst, 4), kept = inst.character(1);
+      const next = new Instance({ ground: g, seed: 72, territory: land }), h2 = next.join(1, { ...kept, x: find.x + 1, y: find.y, z: find.z });
+      h2.integrityMax = h2.integrity = 1e6;
+      const camp2 = next.camps.find((c) => c.site === cage.id);
+      run(next, 3);
+      for (const m of next.monsters.filter((q) => q.camp === camp2.i)) next._hurt(m, 1e9, 1);
+      const later = run(next, 4);
+      check(`a survivor (${cage.name}) is held in a cage, with machines to guard it (${guards.length}): the cage does not open while they stand; once they have fallen, who comes to it sets the survivor free — experience, components, and it is kept: freed for good, thanked once`,
+        find.kind === 'survivor' && find.sealed === 1 && guards.length >= 2 && held.some((e) => e.e === 'sealed' && e.chest === fi) && !held.some((e) => e.e === 'freed')
+        && freed.some((e) => e.e === 'freed' && e.first === 1 && e.site === cage.id) && freed.filter((e) => e.e === 'drop' && e.who === 1).length >= 2 && kept.rescued.join() === `ash:${cage.id}`
+        && h2.rescued.join() === `ash:${cage.id}` && next.chests[fi].open && !later.some((e) => e.e === 'freed'), { guards: guards.length, held: held.map((e) => e.e), freed: freed.map((e) => e.e), kept: kept.rescued, later: later.map((e) => e.e) });
+    }
+    // a root of the corruption: a machine that stands at its place, a pack round it; destroyed, the Guardian is the weaker — the one to come, and the one that stands
+    {
+      const { T, z, g } = all[0], root = z.sites.find((o) => o.kind === 'node'), land = landOf(T, z, 'ash'), W = TUNING.node;
+      const inst = new Instance({ ground: g, seed: 81, territory: land }), camp = inst.camps.find((c) => c.site === root.id), guard = inst.camps.find((c) => c.boss);
+      const h = inst.join(1, { level: 3, x: root.gate.x, y: g.heightAt(root.gate.x, root.gate.z, 0), z: root.gate.z });
+      h.integrityMax = h.integrity = 1e6;
+      run(inst, 3);
+      const pack = inst.monsters.filter((m) => m.camp === camp.i), node = pack.find((m) => m.def.node), at = [node.x, node.z];
+      inst._push(node, node.x + 1, node.z, 40); run(inst, 20);
+      const brood = inst.monsters.filter((m) => m.maker === node.id).length;
+      inst._hurt(node, 1e9, 1);
+      const fell = run(inst, 2);
+      // (the Guardian wakes after: it comes with less health; another, on a visit where no root fell, comes whole)
+      inst.move(1, guard.x + 8, g.heightAt(guard.x + 8, guard.z, 0), guard.z); run(inst, 3);
+      const boss = inst.monsters.find((m) => m.def.boss);
+      const whole = new Instance({ ground: g, seed: 82, territory: land }), w = whole.join(1, { level: 3, x: guard.x + 8, y: 0, z: guard.z });
+      whole.move(1, guard.x + 8, g.heightAt(guard.x + 8, guard.z, 0), guard.z); run(whole, 3);
+      const boss2 = whole.monsters.find((m) => m.def.boss);
+      // (…and one that already stands loses it at once)
+      const camp2 = whole.camps.find((c) => c.site === root.id), node2 = whole.spawn('node', camp2.x, camp2.z, { level: 2, camp: camp2.i });
+      boss2.hp = boss2.hpMax; whole._hurt(node2, 1e9, 1);
+      check(`a root of the corruption (${root.name}) is a machine that stands at its place, a pack round it (${pack.length - 1}), making Skitters (${brood}); destroyed, the land's Guardian has ${Math.round(W.weak * 100)} % less health — the one that wakes afterwards (${boss?.hpMax} for ${boss2?.hpFull}) and the one that already stands`,
+        !!node && node.def.fixed && pack.length >= 3 && node.x === at[0] && node.z === at[1] && brood >= 2 && fell.some((e) => e.e === 'node' && Math.abs(e.weak - W.weak) < 1e-9) && inst.monsters.every((m) => m.dead || m.maker !== node.id)
+        && !!boss && !!boss2 && boss.hpMax === Math.round(boss2.hpFull * (1 - W.weak)) && boss.hp === boss.hpMax && boss2.hpMax === Math.round(boss2.hpFull * (1 - W.weak)) && boss2.hp === boss2.hpMax && W.most >= W.weak * 2,
+        { pack: pack.map((m) => m.fam), brood, fell: fell.map((e) => e.e), boss: boss && [boss.hp, boss.hpMax], boss2: boss2 && [boss2.hp, boss2.hpMax, boss2.hpFull] });
+    }
+    // a ruin: what is left of walls, a cache among them one walks to
+    {
+      const { T, z, g } = all[0], ruin = z.sites.find((o) => o.kind === 'ruin'), cache = z.chests.find((c) => c.site === ruin.id), walls = z.houses.filter((h) => h.wall && Math.abs(h.x - ruin.x) <= ruin.span + 2 && Math.abs(h.z - ruin.z) <= ruin.span + 2);
+      const inst = new Instance({ ground: g, seed: 61, territory: landOf(T, z, 'ash') });
+      inst.camps.splice(0);
+      inst.join(1, { x: cache.x + 1, y: cache.y, z: cache.z });
+      const got = run(inst, 3);
+      check(`a ruin (${ruin.name}) is what is left of walls (${walls.length} runs, from ${Math.min(...walls.map((w) => w.h)).toFixed(1)} to ${Math.max(...walls.map((w) => w.h)).toFixed(1)} m) with a cache among them: one walks in, and it opens`,
+        walls.length >= 4 && new Set(walls.map((w) => w.h.toFixed(1))).size >= 3 && !!cache && !cache.sealed && cache.needs === 1 && g.kindAt(cache.x, cache.z) === LAND && got.some((e) => e.e === 'chest') && got.filter((e) => e.e === 'drop').length === 2, { walls: walls.length, got: got.map((e) => e.e) });
+    }
   }
   // ---- ten machines that fight each its own way (tables/monsters.js): alone with a hero on the open ice — and at
   // the foot of a table rock of the Ash Flats, the hero on top of it

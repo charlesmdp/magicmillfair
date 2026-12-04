@@ -68,10 +68,10 @@ export class LocalLink {
     for (const ev of events) {
       if (ev.e === 'drop') { if (ev.who === this.id) this.drops.set(ev.d, { item: ev.item, x: ev.x, y: ev.y, z: ev.z }); }
       else if (ev.e === 'got' || ev.e === 'gone') this.drops.delete(ev.d);
-      if ((ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'xp' || ev.e === 'class' || ev.e === 'build' || ev.e === 'core' || ev.e === 'vault') && (ev.who === undefined || ev.who === this.id)) this._dirty = true;
+      if ((ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'xp' || ev.e === 'class' || ev.e === 'build' || ev.e === 'core' || ev.e === 'vault' || ev.e === 'beacon' || ev.e === 'freed') && (ev.who === undefined || ev.who === this.id)) this._dirty = true;
     }
-    // (what changed is kept — at once for a component, a core, what a vault gave; now and then for experience)
-    if (this._dirty && (events.some((ev) => ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'class' || ev.e === 'build' || ev.e === 'core' || ev.e === 'vault') || inst.t - this._saved > 8)) this.save();
+    // (what changed is kept — at once for a component, a core, what a vault gave, a beacon lit, a survivor freed; now and then for experience)
+    if (this._dirty && (events.some((ev) => ev.e === 'got' || ev.e === 'gear' || ev.e === 'level' || ev.e === 'class' || ev.e === 'build' || ev.e === 'core' || ev.e === 'vault' || ev.e === 'beacon' || ev.e === 'freed') || inst.t - this._saved > 8)) this.save();
     return events;
   }
   /** Keeps one's hero for the next visit. */

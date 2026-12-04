@@ -38,7 +38,7 @@ export class Bench {
     p.innerHTML = '<header><b>Stress test</b><small>administrator</small><button class="x" type="button">×</button></header>'
       + '<div class="rpg-bench-row"><label>Machines <select class="n"><option>1</option><option>3</option><option>8</option><option>20</option><option selected>40</option><option>80</option><option>160</option></select></label>'
       // (the first three together, as the measure was first made — or any one family of the table: a few of it, to see how it fights)
-      + `<label>Of <select class="of"><option value="mix">the first three</option>${Object.entries(MONSTERS).filter(([, d]) => !d.boss).map(([k, d]) => `<option value="${k}">${d.name}s</option>`).join('')}</select></label></div>`
+      + `<label>Of <select class="of"><option value="mix">the first three</option>${Object.entries(MONSTERS).filter(([, d]) => !d.boss && !d.node).map(([k, d]) => `<option value="${k}">${d.name}s</option>`).join('')}</select></label></div>`
       + '<div class="rpg-bench-row"><button class="put" type="button">Put them round me</button><button class="clear" type="button">Clear</button></div>'
       + '<div class="rpg-bench-row"><label><input type="checkbox" class="auto" /> The robot fights by itself, and cannot fall</label></div>'
       + '<div class="rpg-bench-row"><button class="fit" type="button" title="Its level, and a rare component of that level in every place: to judge a land without playing the ones before it">Fit my hero for this land</button>'
