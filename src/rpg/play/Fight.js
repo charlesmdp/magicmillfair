@@ -74,7 +74,7 @@ export class Fight {
     player.canFly = (pos) => !this.inside && mayFly(pos);
     player.onRespawn = (x, z, yaw) => { up?.(x, z, yaw); if (this.link.hero.dead) this.link.revive(player.pos.x, player.pos.y, player.pos.z); };
 
-    // the hands: the two buttons of the mouse, 1 2 3, Shift — while the fight is on only (out of it they are the fair's)
+    // the hands: the two buttons of the mouse, 1 2 3, F, Shift — while the fight is on only (out of it they are the fair's)
     const press = (slot, on) => { if (on && !this.held[slot]) this.fresh[slot] = true; this.held[slot] = on; };
     canvas.addEventListener('mousedown', (e) => {
       if (!this.on) return;
@@ -82,11 +82,15 @@ export class Fight {
       if (!input.locked && !input.isTouch) input.requestLock(); // (one click takes the pointer: the camera aims)
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) press(0, false); else if (e.button === 2) press(1, false); });
+    // (before the game's own keys are read: F is the fair's key too — the camera that flies, for who may fly it. While
+    // the fight is on it is the fight's, and the fair does not hear of it; out of the fight it is the fair's, as ever)
     window.addEventListener('keydown', (e) => {
-      if (!this.on || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (!this.on || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'KeyF') e.stopImmediatePropagation();
+      if (e.repeat) return;
       if (e.code in KEYS) press(KEYS[e.code], true);
       else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.wantDash = true;
-    });
+    }, true);
     window.addEventListener('keyup', (e) => { if (e.code in KEYS) press(KEYS[e.code], false); });
     window.addEventListener('blur', () => this.held.fill(false));
   }

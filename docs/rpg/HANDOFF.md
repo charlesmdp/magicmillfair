@@ -16,7 +16,7 @@ administrator sees the RPG, at `/rpg`.
    inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
 2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (153 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (61
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (63
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -238,6 +238,12 @@ progress), `'seat'`.
   `world.update(dt, camera)`, `avatars.update(…)`, the render. `player.boost` is set back by the fair every frame.
 - The fair's settings are the RPG's: `mmf.follow` (the camera follows the robot: `rig.follow`), `mmf.run`,
   `mmf.behind`, `mmf.sound`, `mmf.music`, `mmf.quality`. The fair uses no digit key; `1 2 3` are the fight's.
+- **`F` is the fair's key too**: the camera that flies (`toggleCamera` in `src/main.js`), for who may fly it — an
+  administrator, so the owner, as long as the RPG is not released. While the fight is on, `Fight.js` reads its
+  keys before the fair does and keeps `F` to itself (the sixth power); out of the fight `F` is the fair's, as
+  ever. The fair's letters are in `src/core/Input.js` (`f p m h t r g b o v x`, and `e` `q` `c` for what moves):
+  look there before giving the fight another key. `rpg-test` checks both sides ("F is the fair's own key there",
+  "the fair's camera does not take off at that key while the fight is on").
 - `app.bench` is the fair's own benchmark: the RPG's is `app.rpg.bench`.
 - Shared modules build their addresses from `import.meta.env.BASE_URL` relative to the page: a page at the root of
   the site (`/rpg` ← `rpg.html`) finds the maps, the robot, the API and the relay where the fair does.

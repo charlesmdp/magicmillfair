@@ -172,6 +172,12 @@ try {
       await frames(3);
       const town = await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, h = f.link.hero; return { on: f.on, quiet: f.quiet(), energy: h.energy, max: h.energyMax, shots: f.link.inst.shots.length, strikes: f.link.inst.strikes.length, bars: document.documentElement.classList.contains('rpg-fighting') }; });
       check('in the town the fight is off: a click and "2" cast nothing, the bars of the fight are not shown', !town.on && town.quiet === 'town' && town.energy === town.max && town.shots === 0 && town.strikes === 0 && !town.bars, town);
+      // (…and F is the fair's there, as ever: the camera that flies, which an administrator may — in a fight it is the fight's)
+      await v.page.keyboard.press('KeyF'); await frames(3);
+      const flew = await v.page.evaluate(() => window.__mmf.hud.root.classList.contains('free'));
+      await v.page.keyboard.press('KeyF'); await frames(3);
+      const landed = await v.page.evaluate(() => !window.__mmf.hud.root.classList.contains('free'));
+      check('…and F is the fair\'s own key there, as ever: its camera takes off, and comes back', flew && landed, { flew, landed });
       await v.page.screenshot({ path: path.join(OUT, '3-town.png') });
       // ---- the fight
       const state = () => v.page.evaluate(() => {
@@ -324,7 +330,7 @@ try {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, slot = document.querySelectorAll('.rpg-slot')[5], H = window.__heard;
           return { cls: h.cls, power: h.slots[5], key: slot.querySelector('kbd').textContent, great: slot.classList.contains('great'), cooling: slot.classList.contains('cooling'), left: +slot.querySelector('.left').textContent || 0,
             casts: H.casts.slice(), booms: H.booms, bolts: H.bolts, marks: f.fx.marks.length, storms: inst.storms.length, over: f.fx.storms.size, clouds: f.fx.vfx.shells.filter((s) => s.kind === 4).length,
-            surge: h.surgeUntil > inst.now, giant: !!f.giant, size: a.me.root.scale.x, hp: window.__dummy.hp };
+            surge: h.surgeUntil > inst.now, giant: !!f.giant, size: a.me.root.scale.x, hp: window.__dummy.hp, free: a.hud.root.classList.contains('free'), quiet: f.quiet() };
         });
         // the Pyromancer's Firestorm
         const hpP = await sixth('pyro');
@@ -333,6 +339,8 @@ try {
         let marks = 0;
         const rained = await until(async () => { const s = await great(); marks = Math.max(marks, s.marks); return s.booms >= 8 ? s : null; }, 90000);
         check('the key F casts the sixth power of the class — the Pyromancer\'s Firestorm: eight meteors, each marked on the ground then fallen, on what stands there', !!rained && rained.power === 'firestorm' && rained.key === 'F' && rained.great && rained.casts.length === 1 && rained.casts[0].power === 'firestorm' && rained.casts[0].rain === 7 && marks >= 1 && rained.hp < hpP, { marks, ...(rained || (await great())) });
+        // (F is the fair's key too — the camera that flies, which an administrator may: in a fight the fair does not hear of it)
+        check('…and the fair\'s camera does not take off at that key while the fight is on', !!rained && !rained.free && rained.quiet === '', rained && { free: rained.free, quiet: rained.quiet });
         check('…a power that waits long: its slot counts the seconds left', !!rained && rained.cooling && rained.left > 0 && rained.left <= 50, rained && { cooling: rained.cooling, left: rained.left });
         await v.page.screenshot({ path: path.join(OUT, '6c-firestorm.png') });
         // the Stormcaller's Tempest
