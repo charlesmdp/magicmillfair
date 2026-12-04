@@ -57,6 +57,9 @@ export class Fight {
     this.fresh = [false, false, false, false, false, false]; // pressed since the last frame
     this.aim = { dx: 0, dy: 0, dz: 1, px: 0, py: 0, pz: 0, target: null };
     this.pose = 0; this.poseYaw = 0; this.poseBoth = false;
+    this.swing = null; // a swing of the hammer being shown: { n: which of the three, t }
+    this.rushing = false; this.rush = 0; this.rushSpeed = 0; this.rushTo = [0, 0]; this.rushDir = [0, 1]; // a charge that carries the robot: how long it should still take (s), how fast (times its run), where to, which way
+    this._hand = new THREE.Vector3(); this._at = [0, 0, 0];
     this.dashT = 0; this.dashX = 0; this.dashY = 1; this.wantDash = false;
     this.inside = false; // in the territory?
     this._focus = new THREE.Vector3();
@@ -113,7 +116,7 @@ export class Fight {
     const input = this.input, player = this.player, D = TUNING.dash, p = player.pos, b = this.land.box;
     this.inside = p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
     const on = control && !this.quiet();
-    if (on !== this.on) { this.on = on; document.documentElement.classList.toggle('rpg-aiming', on); if (!on) { this.held.fill(false); this.fresh.fill(false); this.wantDash = false; this.dashT = 0; } }
+    if (on !== this.on) { this.on = on; document.documentElement.classList.toggle('rpg-aiming', on); if (!on) { this.held.fill(false); this.fresh.fill(false); this.wantDash = false; this.dashT = 0; this.rushing = false; } }
     this.shift += ((on ? 1 : 0) - this.shift) * Math.min(1, dt * 5);
     if (!on) return; // (out of the fight the walker is the fair's: its keys, its pace, its jetpack)
     input.run = !player.autoRun; // (running, whichever way the visitor has set Shift)
@@ -127,14 +130,25 @@ export class Fight {
         this.dashX = x / l; this.dashY = y / l; this.dashT = D.time * (this.link.hero.fx.has('blink') ? 2 : 1);
         player.vel.x = (-sin * this.dashY + cos * this.dashX) * RUN * D.speed; player.vel.z = (-cos * this.dashY - sin * this.dashX) * RUN * D.speed;
         this.audio.play('boost', { volume: 0.5, rate: 1.5 });
+        this.fx.dash(() => player.pos, this.dashT, POWERS[this.link.hero.slots[0]]?.element || 'force');
       } else if (!player.dead) this.bars.deny('dash');
     }
-    if (this.dashT > 0) {
+    if (this.rushing) {
+      // (a charge carries the robot to where the rules found it could go — there and no further, whatever the pace
+      // of the pictures: the keys wait)
+      const left = (this.rushTo[0] - p.x) * this.rushDir[0] + (this.rushTo[1] - p.z) * this.rushDir[1];
+      this.rush -= dt;
+      if (left > 0.25 && this.rush > -0.3) { input.move.x = this.dashX; input.move.y = this.dashY; player.boost = Math.min(this.rushSpeed, left / Math.max(1e-3, dt * RUN)); }
+      else {
+        this.rushing = false;
+        const v = Math.hypot(player.vel.x, player.vel.z);
+        if (v > RUN) { player.vel.x *= RUN / v; player.vel.z *= RUN / v; } // (it does not slide on)
+        player.boost = this.link.hero.mod.speed;
+      }
+    } else if (this.dashT > 0) {
       this.dashT -= dt;
       input.move.x = this.dashX; input.move.y = this.dashY;
       player.boost = D.speed * this.link.hero.mod.speed;
-      const p = player.pos;
-      for (let k = 0; k < 3; k++) this.fx.spark({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.2, z: p.z + (Math.random() - 0.5) * 0.5, vx: 0, vy: 0.3, vz: 0, life: 0.3, r: 1, g: 0.75, b: 0.35, glow: 2, size: 0.25 });
     } else player.boost = this.link.hero.mod.speed; // (what the legs give)
   }
 
@@ -193,7 +207,7 @@ export class Fight {
         if (!power) continue;
         if (now < h.busyUntil) break;
         if (now < h.ready[slot] || h.energy < power.cost) { if (fresh) { bars.deny(slot, h.energy < power.cost ? 'energy' : 'cooldown'); audio.play('miss', { volume: 0.25 }); } continue; }
-        if (link.cast(slot, this.aim).ok) { this.pose = 0.3; this.poseYaw = Math.atan2(this.aim.dx, this.aim.dz); this.poseBoth = power.kind !== 'bolt' || slot > 0; break; }
+        if (link.cast(slot, this.aim).ok) { this.pose = 0.3; this.poseYaw = Math.atan2(this.aim.dx, this.aim.dz); this.poseBoth = !(power.kind === 'bolt' || power.kind === 'beam' || power.kind === 'melee') || slot > 0; break; }
       }
     }
     this.fresh.fill(false);
@@ -206,17 +220,24 @@ export class Fight {
       player.yaw = this.poseYaw;
       me.root.rotation.y = this.poseYaw;
       me.root.updateMatrixWorld(true);
-      const k = Math.min(1, this.pose / 0.12), up = 1.0 + this.aim.dy * 0.5;
-      me._reach?.('R', _t.set(-0.2, 0.74 + (up - 0.74) * k, 0.04 + 0.58 * k));
-      if (this.poseBoth) me._reach?.('L', _t.set(0.2, 0.74 + (up - 0.74) * k, 0.04 + 0.58 * k));
+      const k = Math.min(1, this.pose / 0.12), up = 1.0 + this.aim.dy * 0.5, sw = this.swing;
+      if (sw && (sw.t += dt) < 0.3) {
+        // a swing of the hammer: the arm goes across, one way then the other — and the third time down from above, both arms
+        const u = Math.min(1, sw.t / 0.16), e = 1 - (1 - u) ** 2;
+        if (sw.n === 3) { const a = -0.5 + 2.1 * e; for (const side of [-1, 1]) me._reach?.(side < 0 ? 'R' : 'L', _t.set(side * 0.16, 0.95 + Math.cos(a) * 0.62, 0.12 + Math.sin(a) * 0.58)); }
+        else { const way = sw.n === 1 ? 1 : -1, x = way * (-0.62 + 1.24 * e); me._reach?.('R', _t.set(x, 1.0 + 0.12 * way * (e - 0.5), 0.3 + 0.36 * Math.sin(e * Math.PI))); }
+      } else {
+        me._reach?.('R', _t.set(-0.2, 0.74 + (up - 0.74) * k, 0.04 + 0.58 * k));
+        if (this.poseBoth) me._reach?.('L', _t.set(0.2, 0.74 + (up - 0.74) * k, 0.04 + 0.58 * k));
+      }
     }
 
     // machines on fire flame
     for (const v of link.monsters.values()) {
-      if (!v.burning || v.dead || Math.random() > dt * 22) continue;
-      fx.spark({ x: v.rx + (Math.random() - 0.5) * v.radius, y: v.ry + Math.random() * v.height * 0.7, z: v.rz + (Math.random() - 0.5) * v.radius, vx: 0, vy: 1.5 + Math.random() * 1.5, vz: 0, life: 0.3 + Math.random() * 0.3, r: 1, g: 0.4 + Math.random() * 0.35, b: 0.1, glow: 1.5, size: 0.2 + Math.random() * 0.3, drag: 0.5 });
+      if (!v.burning || v.dead) continue;
+      if (Math.random() < dt * 5) fx._flame(v.rx + (Math.random() - 0.5) * v.radius, v.ry - (v.fly ? 0.3 : 0) + v.height * 0.3, v.rz + (Math.random() - 0.5) * v.radius, (0.9 + Math.random() * 0.8) * v.size);
+      if (Math.random() < dt * 10) fx.spark({ x: v.rx + (Math.random() - 0.5) * v.radius, y: v.ry + Math.random() * v.height * 0.7, z: v.rz + (Math.random() - 0.5) * v.radius, vx: 0, vy: 1.5 + Math.random() * 1.5, vz: 0, life: 0.3 + Math.random() * 0.3, r: 1, g: 0.4 + Math.random() * 0.35, b: 0.1, glow: 1.8, size: 0.1 + Math.random() * 0.15, drag: 0.5 });
     }
-    this._rain(dt);
     this.loot.update(time, link.drops);
     this.monsters.update(dt, time, link.monsters, link.alpha, this.engine.camera, this.aim.target);
     fx.update(dt, time);
@@ -246,30 +267,57 @@ export class Fight {
     const near = (x, z) => Math.max(0.15, 1 - Math.hypot(x - p.x, z - p.z) / 60);
     switch (ev.e) {
       case 'cast': {
-        const power = POWERS[ev.power];
-        if (ev.shots) {
+        const power = POWERS[ev.power], el = power.element, mine = ev.who === me;
+        if (power.kind === 'orb') { fx.orb(ev.shot, ev.x + ev.dx, ev.y, ev.z + ev.dz, el); audio.play('teleport', { volume: 0.6, rate: 0.6 }); }
+        else if (ev.shots) {
           // (one, or several in a fan: a unique's doing)
-          for (const [id, fx2, fz2] of ev.shots) fx.shot(id, ev.x + fx2 * 0.6, ev.y + ev.dy * 0.6, ev.z + fz2 * 0.6, fx2, ev.dy, fz2, power.speed, power.range, power.element, power.blast ? 0.62 : 0.34);
+          for (const [id, fx2, fz2] of ev.shots) fx.shot(id, ev.x + fx2 * 0.6, ev.y + ev.dy * 0.6, ev.z + fz2 * 0.6, fx2, ev.dy, fz2, power.speed, power.range, el, power.blast ? 0.62 : 0.34);
           audio.play('shot', { volume: power.blast ? 0.6 : 0.32, rate: power.blast ? 0.7 : 1.3 + Math.random() * 0.2 });
-        }
-        else if (power.kind === 'cone') {
-          // a sheet of flame thrown out in front
-          const yaw = Math.atan2(ev.dx, ev.dz), half = (power.angle * Math.PI) / 180;
-          for (let k = 0; k < 46; k++) { const a = yaw + (Math.random() * 2 - 1) * half, v = power.reach * (1.6 + Math.random() * 1.6), hot = Math.random(); fx.spark({ x: ev.x, y: ev.y - 0.3 + Math.random() * 0.5, z: ev.z, vx: Math.sin(a) * v, vy: Math.random() * 1.5, vz: Math.cos(a) * v, life: 0.3 + Math.random() * 0.25, r: 1, g: 0.25 + hot * 0.45, b: 0.03 + hot * 0.15, glow: 1.3 + hot * 0.6, size: 0.35 + Math.random() * 0.6, drag: 2.2 }); }
-          audio.play('jet', { volume: 0.7, rate: 1.3 });
-        } else if (power.kind === 'strike') { fx.mark(0, ev.px, ev.py, ev.pz, ev.r, ev.delay, fx.colors(power.element).edge); if (power.element === 'fire') this.falling = { x: ev.px, y: ev.py, z: ev.pz, t: ev.delay }; audio.play('rocket', { volume: 0.6, rate: power.element === 'fire' ? 0.6 : 1.5 }); }
-        else if (power.kind === 'detonate') audio.play('press', { volume: 0.5 });
+        } else if (power.kind === 'cone') { fx.fan(ev.x, ev.y, ev.z, Math.atan2(ev.dx, ev.dz), (power.angle * Math.PI) / 180, power.reach, el); audio.play('jet', { volume: 0.7, rate: 1.3 }); }
+        else if (power.kind === 'strike') {
+          fx.mark(0, ev.px, ev.py, ev.pz, ev.r, ev.delay, fx.colors(el).edge);
+          if (el === 'fire') fx.meteor(ev.px, ev.py, ev.pz, ev.delay);
+          audio.play('rocket', { volume: 0.6, rate: el === 'fire' ? 0.6 : 1.5 });
+        } else if (power.kind === 'detonate') audio.play('press', { volume: 0.5 });
         else if (power.kind === 'chain') audio.play('boost', { volume: 0.6, rate: 2 });
-        else if (power.kind === 'nova') { fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element); audio.play('bang', { volume: 0.7, rate: 1.4 }); }
-        else if (power.kind === 'blink') {
-          fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element);
-          if (ev.who === me && ev.to) { player.teleport(ev.to[0], ev.to[2], player.yaw); fx.ring(ev.to[0], ev.to[1] + 0.6, ev.to[2], 1.5, power.element); }
+        else if (power.kind === 'beam') {
+          // a lash, held: from the hand to what it is on (where that is drawn), and on to what it leaps to
+          const on = views.get(ev.m), next = views.get(ev.m2), to = ev.to, middle = (v) => () => { const a = this._at; a[0] = v.rx; a[1] = v.ry + (v.fly ? 0 : v.height * 0.5 * v.size); a[2] = v.rz; return a; };
+          fx.beam(ev.who, mine ? () => this._palm() : () => [ev.x, ev.y, ev.z], on ? middle(on) : mine ? () => this._far(power.range) : () => to, ev.heat || 0, next ? middle(next) : null);
+          if (!this._hum || this.engine.time - this._hum > 0.33) { this._hum = this.engine.time; audio.play('squirt', { volume: 0.3, rate: 1.7 + (ev.heat || 0) * 0.9 }); }
+        } else if (power.kind === 'melee') {
+          const yaw = Math.atan2(ev.dx, ev.dz);
+          if (mine) this.swing = { n: ev.n, t: 0 };
+          if (ev.n === 3) { fx.slam(ev.x, ev.y, ev.z, yaw, ev.at, ev.r, ev.wave, el); audio.play('boom', { volume: 0.7, rate: 1.3 }); }
+          else { fx.slash(ev.x, ev.y - 0.1, ev.z, yaw, power.reach, (power.angle * Math.PI) / 180, ev.n === 1 ? 1 : -1, el); audio.play('whack', { volume: 0.45, rate: 1.25 + ev.n * 0.15 }); }
+        } else if (power.kind === 'charge') {
+          if (mine && ev.to) {
+            // (the robot is carried there: as a dash is, but where it aimed, and as far as the rules found it could go)
+            const far = Math.hypot(ev.to[0] - p.x, ev.to[2] - p.z), yaw = this.rig.heading, sin = Math.sin(yaw), cos = Math.cos(yaw), wx = far > 0.1 ? (ev.to[0] - p.x) / far : ev.dx, wz = far > 0.1 ? (ev.to[2] - p.z) / far : ev.dz;
+            this.dashX = cos * wx - sin * wz; this.dashY = -sin * wx - cos * wz; this.rush = Math.max(0.08, ev.t); this.rushSpeed = Math.max(1, far / this.rush / RUN);
+            this.rushing = far > 0.3; this.rushTo[0] = ev.to[0]; this.rushTo[1] = ev.to[2]; this.rushDir[0] = wx; this.rushDir[1] = wz;
+            player.vel.x = wx * RUN * this.rushSpeed; player.vel.z = wz * RUN * this.rushSpeed;
+            fx.rush(() => player.pos, () => player.yaw, this.rush, el);
+          }
+          audio.play('boost', { volume: 0.7, rate: 0.8 });
+        } else if (power.kind === 'nova') {
+          if (power.pull) fx.quake(ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, el); else fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, el);
+          audio.play(power.pull ? 'boom' : 'bang', { volume: 0.7, rate: power.pull ? 0.7 : 1.4 });
+        } else if (power.kind === 'blink') {
+          fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, el);
+          if (ev.to) fx.streak([ev.x, ev.y - TUNING.hero.chest, ev.z], ev.to, el);
+          if (mine && ev.to) player.teleport(ev.to[0], ev.to[2], player.yaw);
           audio.play('teleport', { volume: 0.7 });
-        } else if (power.kind === 'ward') { fx.ring(ev.x, ev.y - 0.4, ev.z, 1.6, power.element); audio.play('respawn', { volume: 0.5, rate: 1.4 }); }
-        else if (power.kind === 'dome') { fx.mark(1, ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, ev.t, fx.colors(power.element).edge); fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, power.element); audio.play('rank', { volume: 0.6 }); }
+        } else if (power.kind === 'ward') { fx.ward(mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, el); audio.play('respawn', { volume: 0.5, rate: 1.4 }); }
+        else if (power.kind === 'dome') { fx.dome(ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, ev.t, el); audio.play('rank', { volume: 0.6 }); }
         break;
       }
-      case 'arc': fx.arc(ev.pts, POWERS[ev.power]?.element || 'lightning'); audio.play('squirt', { volume: 0.35 * near(ev.pts[0][0], ev.pts[0][2]), rate: 2.2 }); break;
+      case 'roll': fx.roll(ev.s, ev.x, ev.y, ev.z); break;
+      case 'arc':
+        if (ev.who === me && !ev.s) ev.pts[0] = this._palm(); // (one's own leaves from the hand, not from the chest)
+        fx.arc(ev.pts, POWERS[ev.power]?.element || 'lightning', ev.s ? 0.5 : 0.75);
+        audio.play('squirt', { volume: 0.35 * near(ev.pts[0][0], ev.pts[0][2]), rate: 2.2 });
+        break;
       case 'class': {
         if (ev.who !== me) break;
         const h = link.hero;
@@ -284,13 +332,13 @@ export class Fight {
         fx.end(ev.s);
         const el = ev.power ? POWERS[ev.power].element : 'corrupt';
         if (ev.r) { fx.burst(ev.x, ev.y, ev.z, ev.r, el); audio.play('bang', { volume: 0.8 * near(ev.x, ev.z), rate: 1.1 }); }
-        else if (ev.m || ev.who) fx.chip(ev.x, ev.y, ev.z, el, 6);
+        else if (ev.m || ev.who) fx.pop(ev.x, ev.y, ev.z, el, 0.34);
         break;
       }
       case 'boom': {
         const el = POWERS[ev.power]?.element || 'fire';
-        fx.burst(ev.x, ev.y + 0.4, ev.z, ev.r, el);
-        if (el === 'lightning') fx.arc([[ev.x, ev.y + 22, ev.z], [ev.x, ev.y, ev.z]], el); // (it comes down from the sky)
+        if (el === 'lightning') fx.thunder(ev.x, ev.y, ev.z, ev.r, el); // (it comes down from the sky)
+        else fx.burst(ev.x, ev.y + 0.4, ev.z, ev.r, el);
         audio.play(ev.r > 5 ? 'boom' : 'bang', { volume: near(ev.x, ev.z), rate: ev.r > 5 ? 1 : 0.85 });
         break;
       }
@@ -349,7 +397,8 @@ export class Fight {
         if (ev.who !== me) break;
         bars.level(ev.level);
         audio.play('victory', { volume: 0.7 });
-        for (let k = 0; k < 40; k++) { const a = (k / 40) * 6.283; fx.spark({ x: p.x + Math.cos(a) * 0.8, y: p.y + 0.2, z: p.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 1.5, vy: 3 + Math.random() * 2, vz: Math.sin(a) * 1.5, life: 0.9, r: 1, g: 0.85, b: 0.4, glow: 2.4, size: 0.3, drag: 1 }); }
+        fx.rise(p.x, p.y, p.z, 'force', 3.4); fx.ring(p.x, p.y + 0.4, p.z, 3, 'force');
+        for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283; fx.spark({ x: p.x + Math.cos(a) * 0.8, y: p.y + 0.2, z: p.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 1.5, vy: 3 + Math.random() * 2, vz: Math.sin(a) * 1.5, life: 0.9, r: 1, g: 0.85, b: 0.4, glow: 2.4, size: 0.2, drag: 1 }); }
         break;
       case 'cleared': fx.number('Camp cleared', ev.x, ev.y + 2.5, ev.z, 'cleared'); audio.play('checkpoint', { volume: 0.6 }); break;
       case 'drop': {
@@ -376,14 +425,11 @@ export class Fight {
     }
   }
 
-  /** What falls from the sky before a strike lands. */
-  _rain(dt) {
-    const f = this.falling;
-    if (!f) return;
-    f.t -= dt;
-    if (f.t <= 0) { this.falling = null; return; }
-    // a ball of fire coming down along a slant, on time
-    const k = f.t / 0.85, x = f.x - 9 * k, y = f.y + 26 * k, z = f.z - 5 * k;
-    for (let n = 0; n < 3; n++) this.fx.spark({ x: x + (Math.random() - 0.5) * 0.6, y: y + (Math.random() - 0.5) * 0.6, z: z + (Math.random() - 0.5) * 0.6, vx: 0, vy: 1, vz: 0, life: 0.25 + Math.random() * 0.3, r: 1, g: 0.5 + Math.random() * 0.4, b: 0.15, glow: 2.6, size: 0.6 + Math.random() * 0.9, drag: 1 });
+  /** Where one's own robot holds out its hand (the right one), in the world: where what it casts leaves from. → [x, y, z] */
+  _palm() {
+    const h = this.me.root.localToWorld(this._hand.set(-0.2, 1.0 + this.aim.dy * 0.5, 0.66));
+    return [h.x, h.y, h.z];
   }
+  /** Where a lash that is on nothing ends: `range` m along the aim, from the chest. → [x, y, z] */
+  _far(range) { const p = this.player.pos, a = this.aim; return [p.x + a.dx * range, p.y + TUNING.hero.chest + a.dy * range, p.z + a.dz * range]; }
 }

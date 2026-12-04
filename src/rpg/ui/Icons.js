@@ -1,0 +1,315 @@
+// The pictures of the powers: small paintings in a frame, as on the skill bars of the games this one looks up to —
+// not flat signs. Each is painted here, once, by the page itself (a canvas, then kept as an image): a dark ground
+// in the colours of what the power is made of, its subject in light on it, a frame. No image file.
+//
+// A power is painted by its own name when it has a painting here, else by its kind.
+
+const S = 128; // how large one is painted (it is shown smaller: it stays sharp on dense screens)
+const TAU = Math.PI * 2;
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+/** The colours of an element: the ground (deep, mid), then light from its edge to its heart (hot, bright, white). */
+const PAL = {
+  fire: { deep: [46, 9, 6], mid: [128, 30, 8], hot: [255, 112, 18], bright: [255, 200, 64], white: [255, 247, 214] },
+  lightning: { deep: [7, 12, 48], mid: [24, 52, 140], hot: [64, 146, 255], bright: [168, 220, 255], white: [240, 250, 255] },
+  force: { deep: [40, 24, 6], mid: [116, 74, 14], hot: [240, 168, 36], bright: [255, 226, 122], white: [255, 251, 226] },
+};
+const STEEL = { dark: [38, 40, 52], mid: [112, 118, 136], light: [214, 220, 232] };
+
+/** Draws that are the same every time: a painting does not change from one visit to the next. */
+const draws = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+
+// ---- what a painting is made of
+function blotch(ctx, x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgb(col, a)); g.addColorStop(1, rgb(col, 0));
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+/** The ground: dark, lit from where the subject will be, laid on in large soft touches. */
+function ground(ctx, P, rnd, lx = 50, ly = 50) {
+  const g = ctx.createRadialGradient(lx, ly, 4, 50, 50, 78);
+  g.addColorStop(0, rgb(P.mid)); g.addColorStop(0.55, rgb(P.deep)); g.addColorStop(1, 'rgb(5,3,9)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 100, 100);
+  for (let k = 0; k < 16; k++) blotch(ctx, rnd() * 100, rnd() * 100, 9 + rnd() * 24, k % 3 ? P.deep : P.mid, 0.2 + rnd() * 0.18);
+}
+/** A flame: its foot at (x, y), `h` tall, `w` wide, its tip leaning by `lean` — painted from its edge to its heart. */
+function flame(ctx, x, y, w, h, lean, P, glow = 7) {
+  const pass = (k, col, blur) => {
+    const ww = w * k, hh = h * (0.5 + 0.5 * k), ty = y - hh, tx = x + lean * (0.35 + 0.65 * k);
+    ctx.beginPath();
+    ctx.moveTo(x - ww / 2, y - ww * 0.15);
+    ctx.bezierCurveTo(x - ww * 0.64, y - hh * 0.45, tx - ww * 0.14, ty + hh * 0.3, tx, ty);
+    ctx.bezierCurveTo(tx + ww * 0.1, ty + hh * 0.38, x + ww * 0.68, y - hh * 0.4, x + ww / 2, y - ww * 0.15);
+    ctx.quadraticCurveTo(x, y + ww * 0.34, x - ww / 2, y - ww * 0.15);
+    ctx.shadowColor = rgb(col, 0.95); ctx.shadowBlur = blur; ctx.fillStyle = rgb(col); ctx.fill();
+  };
+  pass(1, P.hot, glow); pass(0.64, P.bright, 2); pass(0.32, P.white, 0);
+  ctx.shadowBlur = 0;
+}
+/** …the same, pointing along `angle` (0: up; clockwise) from (x, y). */
+function flameAt(ctx, x, y, angle, w, h, P, lean = 0, glow = 7) { ctx.save(); ctx.translate(x, y); ctx.rotate(angle); flame(ctx, 0, 0, w, h, lean, P, glow); ctx.restore(); }
+/** A ball of light: white at its heart, its colour at its edge, a glow round it. */
+function orb(ctx, x, y, r, P, halo = 1.9) {
+  blotch(ctx, x, y, r * halo, P.hot, 0.55);
+  const g = ctx.createRadialGradient(x - r * 0.2, y - r * 0.25, r * 0.05, x, y, r);
+  g.addColorStop(0, rgb(P.white)); g.addColorStop(0.45, rgb(P.bright)); g.addColorStop(0.85, rgb(P.hot)); g.addColorStop(1, rgb(P.mid, 0.9));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+}
+/** The way of a bolt of lightning from a to b: broken again and again, each time less. → [[x, y], …] */
+function way(ax, ay, bx, by, rnd, rough = 0.28, depth = 3) {
+  let pts = [[ax, ay], [bx, by]];
+  for (let d = 0; d < depth; d++) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], k = (rnd() - 0.5) * rough * 2;
+      out.push([(p[0] + q[0]) / 2 - dy * k, (p[1] + q[1]) / 2 + dx * k], q);
+    }
+    pts = out; rough *= 0.62;
+  }
+  return pts;
+}
+/** A bolt of lightning along a way: a glow, its colour, a white core. `w`: how thick. */
+function bolt(ctx, pts, w, P) {
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'round'; ctx.miterLimit = 4;
+  const line = (width, col, blur) => {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = blur; ctx.strokeStyle = col; ctx.lineWidth = width; ctx.stroke();
+  };
+  line(w * 2.1, rgb(P.hot, 0.55), 9); line(w, rgb(P.bright), 4); line(w * 0.42, rgb(P.white), 0);
+  ctx.shadowBlur = 0;
+}
+/** …with smaller ones leaving it. */
+function forked(ctx, ax, ay, bx, by, w, P, rnd, forks = 2, rough = 0.28) {
+  const pts = way(ax, ay, bx, by, rnd, rough);
+  for (let k = 0; k < forks; k++) {
+    const i = 1 + Math.floor(rnd() * (pts.length - 3)), p = pts[i], a = Math.atan2(by - ay, bx - ax) + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), len = 12 + rnd() * 16;
+    bolt(ctx, way(p[0], p[1], p[0] + Math.cos(a) * len, p[1] + Math.sin(a) * len, rnd, 0.3, 2), w * 0.45, P);
+  }
+  bolt(ctx, pts, w, P);
+}
+/** A crescent, as a blade leaves in the air: round (cx, cy), from angle a0 to a1, thick where it leads. */
+function crescent(ctx, cx, cy, r, a0, a1, w, P) {
+  const n = 22, outer = [], inner = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, a = a0 + (a1 - a0) * t, k = Math.sin(Math.min(1, t * 1.25) * Math.PI) ** 0.7 * (0.35 + 0.65 * t); outer.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); inner.push([cx + Math.cos(a) * (r - w * k), cy + Math.sin(a) * (r - w * k)]); }
+  const shape = (pts2, col, blur) => { ctx.beginPath(); ctx.moveTo(outer[0][0], outer[0][1]); for (const p of outer) ctx.lineTo(p[0], p[1]); for (let i = pts2.length - 1; i >= 0; i--) ctx.lineTo(pts2[i][0], pts2[i][1]); ctx.closePath(); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = blur; ctx.fillStyle = col; ctx.fill(); };
+  shape(inner, rgb(P.hot), 8);
+  shape(inner.map((p, i) => [(p[0] + outer[i][0] * 1.4) / 2.4, (p[1] + outer[i][1] * 1.4) / 2.4]), rgb(P.bright), 2);
+  shape(inner.map((p, i) => [(p[0] + outer[i][0] * 5) / 6, (p[1] + outer[i][1] * 5) / 6]), rgb(P.white), 0);
+  ctx.shadowBlur = 0;
+}
+/** A ring lying on the ground, seen from the side. */
+function ring(ctx, cx, cy, rx, ry, w, col, a = 1, blur = 5) {
+  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+  ctx.shadowColor = rgb(col); ctx.shadowBlur = blur; ctx.strokeStyle = rgb(col, a); ctx.lineWidth = w; ctx.stroke(); ctx.shadowBlur = 0;
+}
+/** Sparks. */
+function sparks(ctx, rnd, n, x, y, r, P) {
+  for (let k = 0; k < n; k++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r, s = 0.7 + rnd() * 1.4; ctx.fillStyle = rgb(k % 2 ? P.bright : P.white, 0.9); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s, 0, TAU); ctx.fill(); }
+  ctx.shadowBlur = 0;
+}
+/** A shield, its top at y: seen from the front. */
+function shield(ctx, cx, y, w, h, P) {
+  const path = (k) => { const ww = w * k, hh = h * k, x = cx, t = y + (h - hh) * 0.42; ctx.beginPath(); ctx.moveTo(x - ww / 2, t); ctx.quadraticCurveTo(x, t - hh * 0.12, x + ww / 2, t); ctx.lineTo(x + ww / 2, t + hh * 0.5); ctx.quadraticCurveTo(x + ww * 0.42, t + hh * 0.86, x, t + hh); ctx.quadraticCurveTo(x - ww * 0.42, t + hh * 0.86, x - ww / 2, t + hh * 0.5); ctx.closePath(); };
+  path(1); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 9;
+  let g = ctx.createLinearGradient(cx - w / 2, y, cx + w / 2, y + h); g.addColorStop(0, rgb(P.white)); g.addColorStop(0.35, rgb(P.bright)); g.addColorStop(1, rgb(P.mid));
+  ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+  path(0.8); g = ctx.createLinearGradient(cx - w / 2, y, cx + w / 2, y + h); g.addColorStop(0, rgb(STEEL.light)); g.addColorStop(0.5, rgb(STEEL.mid)); g.addColorStop(1, rgb(STEEL.dark));
+  ctx.fillStyle = g; ctx.fill();
+  // (its boss, and a light across it)
+  orb(ctx, cx, y + h * 0.45, w * 0.13, P, 1.5);
+  ctx.save(); path(0.8); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx - w * 0.05, y); ctx.lineTo(cx - w * 0.45, y + h); ctx.lineTo(cx - w, y + h); ctx.fill(); ctx.restore();
+}
+/** A small robot, seen as a shape only: a round head on a body. */
+function robot(ctx, x, y, s, col, a = 1) {
+  ctx.fillStyle = rgb(col, a);
+  ctx.beginPath(); ctx.arc(x, y - s * 1.25, s * 0.78, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - s * 0.55, y - s * 0.6); ctx.lineTo(x + s * 0.55, y - s * 0.6); ctx.lineTo(x + s * 0.4, y + s * 0.5); ctx.lineTo(x - s * 0.4, y + s * 0.5); ctx.closePath(); ctx.fill();
+}
+
+// ---- the paintings
+const PAINT = {
+  // a dart of fire, thrown
+  ember(ctx, P, rnd) {
+    ground(ctx, P, rnd, 62, 38);
+    ctx.strokeStyle = rgb(P.hot, 0.5); ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    for (const [a, b] of [[10, 70], [26, 88], [8, 48]]) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + 22, b - 20); ctx.stroke(); }
+    flameAt(ctx, 66, 34, 3.93, 30, 78, P, 0, 9); // (its head leads, up and to the right; its flame trails behind)
+    sparks(ctx, rnd, 9, 44, 58, 34, P);
+  },
+  // a ball of fire, and the flames it leaves behind it
+  fireball(ctx, P, rnd) {
+    ground(ctx, P, rnd, 60, 40);
+    for (const [turn, w, h] of [[-0.5, 26, 50], [0.5, 26, 50], [0, 36, 74]]) flameAt(ctx, 58, 42, Math.PI * 1.25 + turn * 0.6, w, h, P, turn * 8);
+    orb(ctx, 60, 40, 23, P);
+    ctx.strokeStyle = rgb(P.white, 0.6); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(60, 40, 15, 3.5, 5.3); ctx.stroke();
+    sparks(ctx, rnd, 8, 34, 70, 26, P);
+  },
+  // flames thrown out in a fan
+  flamewave(ctx, P, rnd) {
+    ground(ctx, P, rnd, 30, 70);
+    for (let k = 0; k < 6; k++) flameAt(ctx, 10, 92, 0.12 + k * 0.27, 20 + (k % 2) * 6, 70 + (k % 3) * 9, P, (k - 2.5) * 3);
+    for (const r of [56, 82]) { ctx.beginPath(); ctx.arc(8, 94, r, -1.5, -0.08); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 6; ctx.strokeStyle = rgb(P.white, 0.75); ctx.lineWidth = 2.6; ctx.stroke(); ctx.shadowBlur = 0; }
+    sparks(ctx, rnd, 10, 62, 44, 34, P);
+  },
+  // a burning rock out of the sky
+  meteor(ctx, P, rnd) {
+    ground(ctx, P, rnd, 36, 66);
+    blotch(ctx, 30, 92, 34, P.hot, 0.5);
+    flameAt(ctx, 40, 60, 0.82, 40, 96, P, 0, 10);
+    ctx.beginPath(); ctx.arc(36, 64, 16, 0, TAU);
+    const g = ctx.createRadialGradient(30, 70, 2, 36, 64, 17); g.addColorStop(0, rgb(P.bright)); g.addColorStop(0.35, 'rgb(96,40,20)'); g.addColorStop(1, 'rgb(30,14,12)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = rgb(P.bright); ctx.lineWidth = 1.6; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 4;
+    for (const pts of [[[27, 58], [35, 64], [33, 72]], [[35, 64], [45, 62]], [[38, 54], [40, 60]]]) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke(); }
+    ctx.shadowBlur = 0;
+    sparks(ctx, rnd, 9, 62, 34, 30, P);
+  },
+  // everything that burns bursts
+  combust(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 52);
+    blotch(ctx, 50, 52, 48, P.hot, 0.55);
+    for (let k = 0; k < 11; k++) flameAt(ctx, 50, 52, (k / 11) * TAU + 0.2, 15 + (k % 2) * 5, 34 + (k % 3) * 8, P, 0, 5);
+    orb(ctx, 50, 52, 14, P, 2.2);
+    ring(ctx, 50, 52, 30, 30, 1.6, P.white, 0.5);
+    sparks(ctx, rnd, 12, 50, 52, 46, P);
+  },
+  // a lash of lightning, held on its target
+  lash(ctx, P, rnd) {
+    ground(ctx, P, rnd, 70, 30);
+    forked(ctx, 8, 92, 68, 32, 6.5, P, rnd, 3, 0.22);
+    orb(ctx, 72, 28, 15, P, 2.2);
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + 0.4; bolt(ctx, way(72, 28, 72 + Math.cos(a) * 24, 28 + Math.sin(a) * 24, rnd, 0.35, 2), 1.5, P); }
+  },
+  // lightning that leaps from one to the next
+  chain(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 40);
+    const nodes = [[4, 96], [24, 66], [52, 26], [82, 58]];
+    for (let i = 1; i < nodes.length; i++) forked(ctx, nodes[i - 1][0], nodes[i - 1][1], nodes[i][0], nodes[i][1], 4.6, P, rnd, 1, 0.3);
+    for (const [x, y] of nodes.slice(1)) orb(ctx, x, y, 7.5, P, 2.4);
+  },
+  // a ball of lightning
+  ball(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 50);
+    ring(ctx, 50, 50, 36, 36, 1.4, P.hot, 0.5);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + rnd() * 0.5, len = 30 + rnd() * 14; bolt(ctx, way(50, 50, 50 + Math.cos(a) * len, 50 + Math.sin(a) * len, rnd, 0.4, 3), 2.2, P); }
+    orb(ctx, 50, 50, 20, P, 2);
+    ctx.strokeStyle = rgb(P.white, 0.7); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(50, 50, 13, 3.3, 5.2); ctx.stroke();
+  },
+  // a bolt out of the clouds
+  strike(ctx, P, rnd) {
+    ground(ctx, P, rnd, 46, 80);
+    for (const [x, y, r] of [[26, 12, 24], [56, 6, 28], [84, 14, 22], [44, 18, 18]]) { blotch(ctx, x, y, r, [12, 16, 40], 0.95); blotch(ctx, x + 3, y + 9, r * 0.6, P.mid, 0.6); }
+    blotch(ctx, 44, 88, 34, P.hot, 0.7);
+    forked(ctx, 56, 12, 44, 86, 6.5, P, rnd, 3, 0.3);
+    orb(ctx, 44, 88, 9, P, 2.6);
+    for (let k = 0; k < 6; k++) { const a = Math.PI + (k / 5) * Math.PI; ctx.strokeStyle = rgb(P.white, 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(44 + Math.cos(a) * 10, 88 + Math.sin(a) * 6); ctx.lineTo(44 + Math.cos(a) * 26, 88 + Math.sin(a) * 15); ctx.stroke(); }
+  },
+  // gone from here, there at once
+  blink(ctx, P, rnd) {
+    ground(ctx, P, rnd, 70, 50);
+    for (const [x, a] of [[18, 0.16], [36, 0.34], [54, 0.6]]) robot(ctx, x, 60, 14, P.hot, a);
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 7; k++) { const y = 26 + k * 8 + rnd() * 3, x0 = 6 + rnd() * 20; ctx.strokeStyle = rgb(P.bright, 0.35 + rnd() * 0.4); ctx.lineWidth = 1.2 + rnd() * 1.6; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(60 + rnd() * 8, y); ctx.stroke(); }
+    blotch(ctx, 76, 50, 30, P.hot, 0.7);
+    robot(ctx, 76, 60, 15, P.white);
+    bolt(ctx, way(60, 14, 90, 92, rnd, 0.3, 3), 2.2, P);
+  },
+  // a hammer of light, coming down
+  melee(ctx, P, rnd) {
+    ground(ctx, P, rnd, 66, 34);
+    crescent(ctx, 46, 62, 44, -2.5, -0.35, 15, P);
+    ctx.save(); ctx.translate(60, 40); ctx.rotate(0.72);
+    // (its handle, then its head)
+    let g = ctx.createLinearGradient(-3, 0, 3, 0); g.addColorStop(0, rgb(STEEL.dark)); g.addColorStop(0.5, rgb(STEEL.mid)); g.addColorStop(1, rgb(STEEL.dark));
+    ctx.fillStyle = g; ctx.fillRect(-3, 0, 6, 58);
+    ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 10;
+    g = ctx.createLinearGradient(0, -14, 0, 12); g.addColorStop(0, rgb(P.white)); g.addColorStop(0.4, rgb(P.bright)); g.addColorStop(1, rgb(P.mid));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-23, -12); ctx.lineTo(23, -12); ctx.lineTo(26, -6); ctx.lineTo(26, 6); ctx.lineTo(23, 12); ctx.lineTo(-23, 12); ctx.lineTo(-26, 6); ctx.lineTo(-26, -6); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = rgb(STEEL.dark, 0.55); ctx.fillRect(-7, -12, 14, 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-22, -10, 44, 3);
+    ctx.restore();
+    sparks(ctx, rnd, 10, 30, 30, 26, P);
+  },
+  // a shield, rushing
+  charge(ctx, P, rnd) {
+    ground(ctx, P, rnd, 64, 48);
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 9; k++) { const y = 18 + k * 8 + rnd() * 3; ctx.strokeStyle = rgb(P.bright, 0.3 + rnd() * 0.45); ctx.lineWidth = 1.4 + rnd() * 2; ctx.beginPath(); ctx.moveTo(4 + rnd() * 16, y); ctx.lineTo(46 + rnd() * 8, y); ctx.stroke(); }
+    ctx.save(); ctx.translate(64, 50); ctx.rotate(0.3); shield(ctx, 0, -30, 44, 58, P); ctx.restore();
+    crescent(ctx, 46, 50, 50, -0.9, 0.9, 9, P);
+  },
+  // a shield of light round oneself
+  ward(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 48);
+    blotch(ctx, 50, 50, 50, P.hot, 0.6);
+    ring(ctx, 50, 50, 40, 40, 2, P.bright, 0.7);
+    shield(ctx, 50, 16, 52, 68, P);
+    sparks(ctx, rnd, 10, 50, 50, 46, P);
+  },
+  // a dome over a place
+  dome(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 70);
+    ring(ctx, 50, 82, 42, 9, 2.4, P.hot, 0.9);
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(50, 82, 42, 60, 0, Math.PI, TAU); ctx.closePath();
+    const g = ctx.createRadialGradient(50, 70, 6, 50, 62, 58); g.addColorStop(0, rgb(P.bright, 0.1)); g.addColorStop(0.8, rgb(P.hot, 0.36)); g.addColorStop(1, rgb(P.bright, 0.7));
+    ctx.fillStyle = g; ctx.fill(); ctx.clip();
+    ctx.strokeStyle = rgb(P.white, 0.7); ctx.lineWidth = 1.3; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 4;
+    for (const k of [-0.78, -0.4, 0, 0.4, 0.78]) { ctx.beginPath(); ctx.ellipse(50, 82, Math.abs(k) * 42 + 0.01, 60, 0, Math.PI, TAU); ctx.stroke(); }
+    for (const h of [0.3, 0.58, 0.82]) { const y = 82 - 60 * h, rx = 42 * Math.sqrt(1 - h * h); ctx.beginPath(); ctx.ellipse(50, y, rx, rx * 0.2, 0, 0, Math.PI); ctx.stroke(); }
+    ctx.restore(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.ellipse(50, 82, 42, 60, 0, Math.PI, TAU); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 8; ctx.strokeStyle = rgb(P.white, 0.95); ctx.lineWidth = 2.4; ctx.stroke(); ctx.shadowBlur = 0;
+    robot(ctx, 50, 76, 9, [20, 12, 6], 0.9);
+  },
+  // the ground gives way
+  nova(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 64);
+    ctx.fillStyle = 'rgba(8,5,3,0.55)'; ctx.fillRect(0, 56, 100, 44);
+    for (const [rx, a] of [[46, 0.5], [30, 0.8]]) ring(ctx, 50, 68, rx, rx * 0.36, 2, P.bright, a);
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + rnd() * 0.4, len = 30 + rnd() * 18; bolt(ctx, way(50, 68, 50 + Math.cos(a) * len, 68 + Math.sin(a) * len * 0.5, rnd, 0.45, 3), 2.4, P); }
+    orb(ctx, 50, 68, 9, P, 3);
+    // (pieces of the ground thrown up)
+    for (const [x, y, s, t] of [[24, 40, 9, 0.4], [50, 26, 12, -0.3], [76, 38, 8, 0.9], [38, 16, 5, 0.2], [66, 14, 6, -0.6]]) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t);
+      const g = ctx.createLinearGradient(0, -s, 0, s); g.addColorStop(0, 'rgb(96,74,52)'); g.addColorStop(1, 'rgb(34,24,16)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-s, -s * 0.3); ctx.lineTo(-s * 0.2, -s); ctx.lineTo(s, -s * 0.5); ctx.lineTo(s * 0.7, s * 0.7); ctx.lineTo(-s * 0.6, s); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = rgb(P.bright, 0.8); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+    }
+  },
+};
+// (which painting a kind of power takes when the power has none of its own)
+const KIND = { bolt: 'ember', cone: 'flamewave', detonate: 'combust', beam: 'lash', orb: 'ball' };
+
+/** The frame: a dark edge, a bevel — lit from above, in shade below —, a thin line in the power's colour, a gloss. */
+function frame(ctx, P) {
+  const v = ctx.createRadialGradient(50, 50, 30, 50, 50, 74); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.62)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, 100, 100);
+  const gloss = ctx.createLinearGradient(0, 0, 0, 46); gloss.addColorStop(0, 'rgba(255,255,255,0.16)'); gloss.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gloss; ctx.fillRect(0, 0, 100, 46);
+  ctx.lineJoin = 'miter';
+  ctx.strokeStyle = 'rgb(10,9,14)'; ctx.lineWidth = 7; ctx.strokeRect(0, 0, 100, 100);
+  const metal = ctx.createLinearGradient(0, 0, 100, 100); metal.addColorStop(0, 'rgb(214,198,160)'); metal.addColorStop(0.5, 'rgb(120,104,76)'); metal.addColorStop(1, 'rgb(52,44,34)');
+  ctx.strokeStyle = metal; ctx.lineWidth = 2.6; ctx.strokeRect(4.6, 4.6, 90.8, 90.8);
+  ctx.strokeStyle = rgb(P.hot, 0.7); ctx.lineWidth = 0.9; ctx.strokeRect(7, 7, 86, 86);
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(8.2, 8.2, 83.6, 83.6);
+}
+
+const made = new Map();
+/** The picture of a power ({ id, kind, element }): an address to give an image (it is painted the first time it is asked for). */
+export function iconOf(power) {
+  const key = PAINT[power.id] ? power.id : PAINT[power.kind] ? power.kind : KIND[power.kind] || 'ember', name = `${key}/${power.element}`;
+  if (made.has(name)) return made.get(name);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const ctx = canvas.getContext('2d'), P = PAL[power.element] || PAL.fire;
+  let seed = 7;
+  for (const ch of name) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  ctx.scale(S / 100, S / 100);
+  ctx.save(); PAINT[key](ctx, P, draws(seed)); ctx.restore();
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  frame(ctx, P);
+  const url = canvas.toDataURL('image/png');
+  made.set(name, url);
+  return url;
+}

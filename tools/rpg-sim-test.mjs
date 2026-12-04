@@ -16,9 +16,11 @@
 //     each unique does what it says;
 //   · classes: each wears its own five powers and is made its own way; one changes class in the town, never in a
 //     territory, and keeps its level and what it wears; lightning leaps from machine to machine, each hit weaker,
-//     and shocks — a shocked machine loses the blow it was winding up and takes more; a surge strikes all round;
-//     a flash step puts the hero elsewhere, no further than the ground lets it; a ward weakens every blow; a dome
-//     stops what the machines throw; a quake slows;
+//     and shocks — a shocked machine loses the blow it was winding up and takes more; a lash, held, strikes at
+//     once and harder each time it stays on the same machine; a ball of lightning rolls on through everything;
+//     a flash step puts the hero elsewhere, no further than the ground lets it; a hammer strikes what is in front,
+//     and every third swing all round, twice as hard; a charge strikes what stands in its way; a ward weakens
+//     every blow; a dome stops what the machines throw; a quake drags the machines in and slows them;
 //   · heavy machines: a slam is told before it lands, with where — who has left the ring by then is not struck;
 //   · the Guardian of the territory holds the camp furthest from the way in, alone; it throws a volley at who keeps
 //     away and slams who comes near; at shares of its health it calls other machines to it, and rages at the end;
@@ -389,7 +391,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   check('in a territory one does not change class', wild.setClass(1, 'storm').ok === false && hw.cls === 'pyro');
   wild.move(1, WEST.box[2] + 30, 0, 0);
   const changed = wild.setClass(1, 'storm');
-  check('in the town one does: other powers, the same level, the same components', changed.ok && hw.cls === 'storm' && hw.slots[0] === 'spark' && hw.level === 4 && hw.gear.chassis && wild.drain().some((e) => e.e === 'class' && e.cls === 'storm') && wild.character(1).cls === 'storm' && !wild.setClass(1, 'nothing').ok);
+  check('in the town one does: other powers, the same level, the same components', changed.ok && hw.cls === 'storm' && hw.slots[0] === 'lash' && hw.level === 4 && hw.gear.chassis && wild.drain().some((e) => e.e === 'class' && e.cls === 'storm') && wild.character(1).cls === 'storm' && !wild.setClass(1, 'nothing').ok);
 
   // lightning that leaps
   const s = stand('storm'), row = [0, 1, 2, 3, 4, 5].map((k) => dummy(s.i, x + 10 + k * 5, z));
@@ -406,21 +408,56 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   let wound = false;
   for (let k = 0; k < 20 && !wound; k++) { wound = run(s2.i, 1).some((e) => e.e === 'wind'); }
   fresh(s2.hero);
-  s2.i.cast(1, 2, { dx: 1, dy: 0, dz: 0 });
+  s2.i.drain();
+  s2.i.cast(1, 1, aimAt(s2.hero, biter));
   const surge = s2.i.drain(), later = run(s2.i, 8);
-  check('a surge strikes all round — and a machine that was winding up loses its blow', wound && surge.some((e) => e.e === 'hit' && e.m === biter.id) && surge.some((e) => e.e === 'stun' && e.m === biter.id) && !later.some((e) => e.e === 'hurt'), { wound, surge: surge.map((e) => e.e), later: later.map((e) => e.e) });
+  check('a machine that was winding up when it is shocked loses its blow', wound && surge.some((e) => e.e === 'hit' && e.m === biter.id) && surge.some((e) => e.e === 'stun' && e.m === biter.id) && !later.some((e) => e.e === 'hurt'), { wound, surge: surge.map((e) => e.e), later: later.map((e) => e.e) });
   const calm = stand('storm'), a = dummy(calm.i, x + 10, z), b = dummy(calm.i, x + 10, z + 20);
   a.shockUntil = 1e9;
   let na = 0, nb = 0;
   for (let k = 0; k < 150; k++) { calm.i._hurt(a, 100, 1); calm.i._hurt(b, 100, 1); }
   for (const e of calm.i.drain()) { if (e.e === 'hit') { if (e.m === a.id) na += e.n; else nb += e.n; } }
   check('a shocked machine takes more from every hit', Math.abs(na / nb - TUNING.shock.times) < 0.01, na / nb);
-  // spark passes some of itself on
-  const sp = stand('storm'), first = dummy(sp.i, x + 10, z), second = dummy(sp.i, x + 13, z + 1);
+  // a lash, held
+  const sp = stand('storm'), first = dummy(sp.i, x + 10, z), second = dummy(sp.i, x + 13, z + 1), other = dummy(sp.i, x + 10, z + 17);
   sp.i.drain();
+  sp.hero.energy = 50;
   sp.i.cast(1, 0, aimAt(sp.hero, first));
-  const leapt = run(sp.i, 4).filter((e) => e.e === 'hit');
-  check('a spark leaps on to a second machine, weaker', leapt.some((e) => e.m === first.id) && leapt.some((e) => e.m === second.id) && leapt.find((e) => e.m === second.id).n < leapt.find((e) => e.m === first.id).n * 0.95, leapt.map((e) => [e.m, e.n]));
+  const lash = sp.i.drain(), leapt = lash.filter((e) => e.e === 'hit'), told = lash.find((e) => e.e === 'cast');
+  check('a lash strikes what is aimed at at once — nothing flies — and leaps on to a second machine, weaker', leapt.length === 2 && leapt[0].m === first.id && leapt[1].m === second.id && sp.i.shots.length === 0 && told.m === first.id && told.m2 === second.id && told.to.length === 3 && told.also.length === 3, lash);
+  check('…and gives a little energy back', sp.hero.energy === 50 + POWERS.lash.gain, sp.hero.energy);
+  // (held: a strike every time it may — each harder than the one before, up to a limit)
+  const held = (i, hero, m, n) => { const out = []; for (let k = 0; k < n; k++) { run(i, 2); hero.busyUntil = 0; i.cast(1, 0, aimAt(hero, m)); out.push(...i.drain().filter((e) => e.e === 'hit' && e.m === m.id && !e.c)); } return out; };
+  const more = held(sp.i, sp.hero, first, 12), R = POWERS.lash.ramp;
+  check(`held on the same machine it bites harder and harder (${leapt[0].n} at first, ${more[more.length - 1].n} in the end) — up to a limit`, Math.abs(sp.hero.beamHeat - R.max) < 1e-9 && more[more.length - 1].n > POWERS.lash.damage[1] && more[more.length - 1].n >= Math.floor(POWERS.lash.damage[0] * (1 + R.max)) && more[more.length - 1].n <= Math.ceil(POWERS.lash.damage[1] * (1 + R.max)), { heat: sp.hero.beamHeat, hits: more.map((e) => e.n) });
+  held(sp.i, sp.hero, other, 1);
+  check('…turned on another machine, it starts again', sp.hero.beamHeat === 0 && sp.hero.beamOn === other.id);
+  held(sp.i, sp.hero, other, 3);
+  run(sp.i, 10);
+  held(sp.i, sp.hero, other, 1);
+  check('…and let go of for a moment too', sp.hero.beamHeat === 0);
+  sp.hero.busyUntil = 0; sp.hero.ready.fill(0);
+  sp.i.drain();
+  sp.i.cast(1, 0, { dx: 0, dy: 1, dz: 0 });
+  const air = sp.i.drain();
+  check('aimed at nothing it strikes nothing: the page is told where it ends', !air.some((e) => e.e === 'hit') && air.find((e) => e.e === 'cast').to[1] > sp.hero.y + POWERS.lash.range * 0.9 && !air.find((e) => e.e === 'cast').m);
+  // a ball of lightning
+  const bl = stand('storm'), line = [6, 12, 18].map((d) => dummy(bl.i, x + d, z + 1.5)), far = dummy(bl.i, x + 12, z + 30);
+  bl.i.drain();
+  bl.i.cast(1, 2, { dx: 1, dy: 0, dz: 0 });
+  const rolled = bl.i.drain().find((e) => e.e === 'cast');
+  const ballLog = run(bl.i, 60), zaps = ballLog.filter((e) => e.e === 'arc'), struck = (m) => ballLog.filter((e) => e.e === 'hit' && e.m === m.id).length;
+  const rolls = ballLog.filter((e) => e.e === 'roll' && e.s === rolled.shot), turned = rolls.some((e, k) => k > 0 && Math.abs(e.z - rolls[k - 1].z) > 0.05);
+  check(`a ball of lightning hunts: it drifts to the machines, through them, striking the nearest again and again (${line.map(struck).join(', ')} times)`, rolled.shots.length === 1 && line.every((m) => struck(m) >= 4) && struck(far) === 0 && zaps.length === line.reduce((n, m) => n + struck(m), 0) && zaps.every((e) => e.s === rolled.shot && e.pts.length === 2) && turned, { zaps: zaps.length, turned });
+  const rolledFor = rolls.reduce((d, e, k) => d + (k ? Math.hypot(e.x - rolls[k - 1].x, e.z - rolls[k - 1].z) : 0), 0);
+  check(`…the page is told where it is at every step; as far as it may go (${rolledFor.toFixed(1)} m), it is gone`, ballLog.filter((e) => e.e === 'pop' && e.s === rolled.shot).length === 1 && bl.i.shots.length === 0 && rolls.length >= 48 && rolledFor > POWERS.ball.range - 1.5 && rolledFor <= POWERS.ball.range + 0.01, { rolls: rolls.length, rolledFor });
+  const crowd = stand('storm'), many = [0, 1, 2, 3, 4, 5].map((k) => dummy(crowd.i, x + 4, z - 5 + k * 2));
+  crowd.i.drain();
+  crowd.i.cast(1, 2, { dx: 1, dy: 0, dz: 0 });
+  crowd.i.drain();
+  let most = 0;
+  for (let k = 0; k < 12; k++) most = Math.max(most, run(crowd.i, 1).filter((e) => e.e === 'hit').length);
+  check(`…and never strikes more than ${POWERS.ball.most} at a time`, most === POWERS.ball.most && many.length > most, most);
   // flash step
   const fl = stand('storm'), by = dummy(fl.i, x + 1.5, z + 1);
   fl.i.drain();
@@ -456,11 +493,45 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   let after = 0;
   for (let k = 0; k < 90; k++) for (const e of run(dm.i, 1)) if (e.e === 'hurt') after++;
   check('…and no longer once it is gone', dm.i.domes.length === 0 && after >= 1, after);
-  // a quake slows
-  const q = stand('guard'), near = dummy(q.i, x + 4, z);
+  // a quake drags in, and slows
+  const q = stand('guard'), near = dummy(q.i, x + 8, z), out = dummy(q.i, x + 8 + POWERS.quake.radius + 3, z);
   q.i.cast(1, 4, { dx: 1, dy: 0, dz: 0 });
-  near.pushX = near.pushZ = 0;
-  check('a quake strikes all round and slows', q.i.drain().some((e) => e.e === 'hit' && e.m === near.id) && near.slowUntil > q.i.now);
+  const towards = near.pushX;
+  check('a quake strikes all round and slows', q.i.drain().some((e) => e.e === 'hit' && e.m === near.id) && near.slowUntil > q.i.now && !(out.slowUntil > 0));
+  run(q.i, 5);
+  check(`…and drags what it strikes to the hero's feet (from 8 m to ${(near.x - x).toFixed(1)} m in half a second)`, towards < -15 && near.x - x < 3.6 && near.x - x > 0 && out.pushX === 0, { towards, at: near.x - x });
+  // the hammer
+  const hm = stand('guard'), front = dummy(hm.i, x + 3, z), side = dummy(hm.i, x + 2, z + 2), back = dummy(hm.i, x - 3, z), away = dummy(hm.i, x + 9, z), wide = dummy(hm.i, x + 9, z + 6);
+  const swing = (aim = { dx: 1, dy: 0, dz: 0 }) => { hm.hero.ready.fill(0); hm.hero.busyUntil = 0; hm.i.drain(); hm.i.cast(1, 0, aim); return hm.i.drain(); };
+  const hitOn = (log, m) => log.find((e) => e.e === 'hit' && e.m === m.id);
+  hm.hero.energy = 40;
+  const one = swing();
+  check('a swing of the hammer strikes everything in front, within reach — not what is behind, nor further', !!hitOn(one, front) && !!hitOn(one, side) && !hitOn(one, back) && !hitOn(one, away) && one.find((e) => e.e === 'cast').n === 1 && hm.i.shots.length === 0, one.filter((e) => e.e === 'hit').map((e) => e.m));
+  check('…and gives energy back — once a swing, however many it strikes', hm.hero.energy === 40 + POWERS.hammer.gain, hm.hero.energy);
+  const two = swing(), three = swing(), third = three.find((e) => e.e === 'cast');
+  // (compared without the luck of a critical hit: the worst of the third against the best of the first)
+  const plain = (log, m) => { const e = hitOn(log, m); return e && !e.c ? e.n : null; };
+  check('every third swing in a row comes down on the ground: all round where it lands — behind too — and twice as hard', two.find((e) => e.e === 'cast').n === 2 && third.n === 3 && third.r === POWERS.hammer.combo.radius && third.at.length === 3 && !!hitOn(three, back) && (plain(three, front) === null || plain(one, front) === null || plain(three, front) > plain(one, front) * 1.25), { one: plain(one, front), three: plain(three, front) });
+  check('…and a wave runs on ahead from there: what stands further along its way is struck too, less hard — not what stands beside it', third.wave.length === 3 && !!hitOn(three, away) && !hitOn(three, wide) && !hitOn(one, away) && !hitOn(two, away) && three.filter((e) => e.e === 'hit' && e.m === front.id).length === 1 && (plain(three, away) === null || plain(three, front) === null || plain(three, away) < plain(three, front)), { away: plain(three, away), front: plain(three, front) });
+  check('…then the count starts again', swing().find((e) => e.e === 'cast').n === 1);
+  swing(); run(hm.i, 20);
+  check('…as it does when the hammer rests a moment', swing().find((e) => e.e === 'cast').n === 1);
+  const alone = stand('guard');
+  alone.hero.energy = 40;
+  alone.i.cast(1, 0, { dx: 1, dy: 0, dz: 0 });
+  check('a swing at nothing gives nothing back', !alone.i.drain().some((e) => e.e === 'hit') && alone.hero.energy === 40, alone.hero.energy);
+  // the charge
+  const ch = stand('guard'), inWay = dummy(ch.i, x + 5, z + 0.8), aside = dummy(ch.i, x + 5, z + 7), beyond = dummy(ch.i, x + 10.5, z - 1);
+  ch.i.drain();
+  ch.i.cast(1, 1, { dx: 1, dy: 0, dz: 0 });
+  const rush = ch.i.drain(), rushed = rush.find((e) => e.e === 'cast'), ran = ch.hero.x - x;
+  check(`a charge takes the hero where it aims (${ran.toFixed(1)} m), on ground a walker reaches, striking what stands in its way — to the end of it — and not what stands aside`, ran > 5 && ran <= POWERS.charge.reach + 0.01 && ground.walkable(ground.cellAt(ch.hero.x, ch.hero.z)) && Math.abs(rushed.to[0] - ch.hero.x) < 1e-9 && rushed.t > 0 && rushed.t <= POWERS.charge.time + 1e-9 && !!rush.find((e) => e.e === 'hit' && e.m === inWay.id) && !!rush.find((e) => e.e === 'hit' && e.m === beyond.id) && !rush.find((e) => e.e === 'hit' && e.m === aside.id), { ran, to: rushed.to });
+  check('…it shocks them and throws them aside', inWay.shockUntil > ch.i.now && Math.hypot(inWay.pushX, inWay.pushZ) > 3 && inWay.pushZ > 0);
+  ch.i._harm(ch.hero, 50, inWay.id);
+  check('…and nothing touches the hero meanwhile', ch.hero.integrity === ch.hero.integrityMax && ch.hero.shield === ch.hero.shieldMax && ch.i.drain().some((e) => e.e === 'dodge'));
+  const bank = new Instance({ ground, seed: 52 }), hb = bank.join(1, { cls: 'guard', x: -197, y: ground.heightAt(-197, 60, 0), z: 60 });
+  bank.cast(1, 1, { dx: 1, dy: 0, dz: 0 });
+  check('…no further than the ground lets it: never into the water', ground.walkable(ground.cellAt(hb.x, hb.z)) && Math.hypot(hb.x + 197, hb.z - 60) < POWERS.charge.reach, [hb.x, hb.z]);
   const race = stand('guard', 53), slowed = race.i.spawn('spider', x + 40, z, {}), quick = race.i.spawn('spider', x + 40, z + 6, {});
   slowed.target = quick.target = 1; slowed.hp = quick.hp = 1e6; slowed.slowUntil = 1e9;
   run(race.i, 20);

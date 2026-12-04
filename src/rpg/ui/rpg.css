@@ -41,15 +41,16 @@ html.rpg-aiming .rpg-cross { opacity: 1; }
 .rpg-bar.deny { animation: rpg-deny 0.3s; }
 
 .rpg-powers { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 8px; align-items: flex-end; }
-.rpg-slot { position: relative; width: 54px; height: 54px; border-radius: 12px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35); color: var(--class); overflow: hidden; pointer-events: auto; }
-.rpg-slot svg { position: absolute; inset: 9px; width: 36px; height: 36px; filter: drop-shadow(0 0 5px var(--class)); }
-.rpg-slot .cool { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(6, 4, 18, 0.78); }
-.rpg-slot kbd { position: absolute; left: 4px; top: 3px; font: 700 9px system-ui, sans-serif; color: var(--ink); opacity: 0.85; text-shadow: 0 1px 2px #000; }
-.rpg-slot small { position: absolute; right: 4px; bottom: 2px; font: 700 10px system-ui, sans-serif; color: #ffd27a; text-shadow: 0 1px 2px #000; }
-.rpg-slot.empty { opacity: 0.35; }
-.rpg-slot.cooling svg { opacity: 0.4; filter: none; }
-.rpg-slot.poor { box-shadow: 0 0 0 2px rgba(255, 80, 80, 0.5); }
-.rpg-slot.poor svg { opacity: 0.4; filter: none; }
+/* (a power: its painting, framed — see Icons.js —, the key that casts it, what it costs) */
+.rpg-slot { position: relative; width: 60px; height: 60px; border-radius: 4px; background: #0b0a10; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 5px 14px rgba(0, 0, 0, 0.5); overflow: hidden; pointer-events: auto; }
+.rpg-slot .rpg-icon { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.rpg-slot .cool { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(4, 3, 12, 0.74); box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.35); }
+.rpg-slot kbd { position: absolute; left: 5px; top: 5px; padding: 0 3px; border-radius: 3px; background: rgba(8, 6, 14, 0.78); font: 700 9px/13px system-ui, sans-serif; color: #f1e7cf; }
+.rpg-slot small { position: absolute; right: 5px; bottom: 5px; padding: 0 3px; border-radius: 3px; background: rgba(8, 6, 14, 0.78); font: 700 10px/13px system-ui, sans-serif; color: #9fdcff; }
+.rpg-slot.empty { opacity: 0.3; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12); }
+.rpg-slot.cooling .rpg-icon { filter: grayscale(0.8) brightness(0.62); }
+.rpg-slot.poor { box-shadow: 0 0 0 2px rgba(255, 70, 70, 0.75), 0 5px 14px rgba(0, 0, 0, 0.5); }
+.rpg-slot.poor .rpg-icon { filter: grayscale(0.55) brightness(0.55); }
 .rpg-slot.deny, .rpg-dashes.deny { animation: rpg-deny 0.3s; }
 .rpg-dashes { position: relative; display: flex; gap: 5px; padding: 0 4px 18px 8px; }
 .rpg-dashes i { width: 13px; height: 13px; transform: rotate(45deg); border-radius: 3px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2); transition: background 0.15s; }
@@ -92,7 +93,7 @@ html.rpg-aiming .rpg-cross { opacity: 1; }
 .rpg-numbers .shielded { color: #7fd6ff; }
 .rpg-numbers .dodge { color: #b9f3ff; font-size: 15px; font-style: italic; }
 .rpg-numbers .cleared { color: #c9a2ff; font-size: 22px; }
-@media (max-width: 700px) { .rpg-slot { width: 44px; height: 44px; } .rpg-slot svg { inset: 7px; width: 30px; height: 30px; } .rpg-vitals { bottom: 80px; } }
+@media (max-width: 700px) { .rpg-slot { width: 46px; height: 46px; } .rpg-vitals { bottom: 80px; } }
 
 /* ---- the shell and its bag (ui/Bag.js) */
 .rpg-bag-button { position: absolute; right: 14px; bottom: 60px; width: 46px; height: 46px; border: 0; border-radius: 12px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16); color: var(--ink); cursor: pointer; pointer-events: auto; }

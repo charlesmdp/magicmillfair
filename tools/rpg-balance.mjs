@@ -1,5 +1,6 @@
 // Dev tool: how hard the RPG is, in figures — without a browser. A simple player (it aims at the nearest machine,
-// casts what is ready, backs away from what bites, dashes out of a slam's ring) plays each class through camps of
+// casts what is ready, backs away from what bites — or walks up to it, when its class fights hand to hand —, dashes
+// out of a slam's ring) plays each class through camps of
 // the territory, then against its Guardian, by the game's own rules (src/rpg/core) on the real ground. Printed:
 // how long a camp takes, what it costs the hero, how often the hero falls, how fast it gains levels, how the
 // Guardian's fight goes. It plays worse than a person who aims and dodges well: read the figures as a floor.
@@ -28,14 +29,18 @@ function play(inst, h, mine, state) {
   // moving: out of a slam's ring, away from what bites when it is close; otherwise it stands and casts
   let mx = 0, mz = 0;
   const slam = alive.find((m) => m.state === STATE.windup && (m.atk || m.def.attack).kind === 'slam' && Math.hypot(m.x - h.x, m.z - h.z) < (m.atk || m.def.attack).radius * m.size + 1);
-  const threat = slam || (near < 4.5 && !target.fly ? target : null);
+  // (a class whose first power is a swing fights hand to hand: it walks up to the machines instead of backing away)
+  const basic = POWERS[h.slots[0]], melee = basic?.kind === 'melee', reach = melee ? basic.reach - 0.8 + target.radius : Math.min(24, (basic?.range || 30) - 3);
+  const threat = slam || (!melee && near < 4.5 && !target.fly ? target : null);
   if (threat) { const d = Math.hypot(h.x - threat.x, h.z - threat.z) || 1; mx = (h.x - threat.x) / d; mz = (h.z - threat.z) / d; }
   if (slam && h.dashes > 0 && now >= state.dashAt) { inst.dash(1); state.dashAt = now + 0.6; state.boost = now + TUNING.dash.time; }
   // (nothing within reach of its powers: it goes to the nearest)
-  if (!threat && near > 24) { mx = (target.x - h.x) / near; mz = (target.z - h.z) / near; }
+  if (!threat && near > reach) { mx = (target.x - h.x) / near; mz = (target.z - h.z) / near; }
   if (mx || mz) {
-    const v = RUN * h.mod.speed * (now < state.boost ? TUNING.dash.speed : 1) * inst.dt, x = h.x + mx * v, z = h.z + mz * v;
-    if (ground.walkable(ground.cellAt(x, z)) && !inst._out(x, z, 0)) inst.move(1, x, ground.heightAt(x, z, h.y), z, 0);
+    // (straight on — or, when the ground does not let it, to one side: it has no map of the ways)
+    const v = RUN * h.mod.speed * (now < state.boost ? TUNING.dash.speed : 1) * inst.dt;
+    const go = (ax, az) => { const x = h.x + ax * v, z = h.z + az * v; if (!ground.walkable(ground.cellAt(x, z)) || inst._out(x, z, 0)) return false; inst.move(1, x, ground.heightAt(x, z, h.y), z, 0); return true; };
+    if (!go(mx, mz)) { state.side ||= 1; if (!go(-mz * state.side, mx * state.side)) state.side = -state.side; }
   }
   if (now < h.busyUntil) return;
   const aim = { dx: target.x - h.x, dy: target.y + target.height * 0.5 - (h.y + TUNING.hero.chest), dz: target.z - h.z, px: target.x, pz: target.z };
@@ -43,12 +48,16 @@ function play(inst, h, mine, state) {
     const p = POWERS[h.slots[slot]];
     if (!p || now < h.ready[slot] || h.energy < p.cost * h.mod.thrift) continue;
     const close = alive.filter((m) => Math.hypot(m.x - h.x, m.z - h.z) < (p.reach || p.radius || 0) + m.radius).length;
+    // (a swing at nothing is not wasted when the third one sends a wave on ahead: it is wound up on the way in)
     if (p.kind === 'cone' && !close) continue;
+    if (p.kind === 'melee' && !close && !(p.combo?.wave && near <= p.combo.wave.reach)) continue;
+    if (p.kind === 'charge' && (near < 4 || near > p.reach + 3)) continue;
+    if (p.kind === 'orb' && near > 18) continue;
     if (p.kind === 'nova' && close < 2) continue;
     if (p.kind === 'blink' || p.kind === 'dome') continue;
     if (p.kind === 'ward' && h.shield > h.shieldMax * 0.3) continue;
     if (p.kind === 'detonate' && !alive.some((m) => m.burnUntil > now)) continue;
-    if ((p.kind === 'bolt' || p.kind === 'chain' || p.kind === 'strike') && near > (p.range || 30)) continue;
+    if ((p.kind === 'bolt' || p.kind === 'chain' || p.kind === 'strike' || p.kind === 'beam') && near > (p.range || 30)) continue;
     if (inst.cast(1, slot, aim).ok) return;
   }
 }

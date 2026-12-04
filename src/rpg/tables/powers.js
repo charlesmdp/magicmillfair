@@ -16,10 +16,24 @@
 //   ward      the hero itself: `shield` back at once, and `guard` (a share) less of every blow for `time` s
 //   dome      a place that stops what the machines throw, `radius` m round where the hero stands, for `time` s;
 //             who stands in it gets `mend` shield a second
+//   beam      held: every `cooldown` s, at once, the machine aimed at (within `range` m) is struck. `ramp`: { step,
+//             max, keep } — kept on the same machine (no more than `keep` s between two), each strike is `step`
+//             harder than the one before, up to `max` more
+//   melee     at once, all within `reach` m and `angle` degrees either side of where one aims. `combo`: { keep,
+//             times, radius, push, shock, wave } — the third swing in a row (no more than `keep` s apart) comes
+//             down on the ground in front: all within `radius` m, `times` as hard — and a wave runs on from
+//             there, `wave`: { reach, width, share }: all within `width` m of its way, for `reach` m, `share` of that
+//   charge    the hero rushes up to `reach` m where it aims, as far as the ground lets it, in `time` s: what is
+//             within `radius` m of its way is struck; nothing touches it for `safe` s
+//   orb       a ball that rolls on over the ground at `speed` m/s for `range` m, through everything: every `every` s
+//             it strikes the `most` machines nearest to it within `reach` m. `seek`: it drifts towards the nearest
+//             machine within so many metres, turning no faster than `turn` (radians a second)
 //
 // damage: [from, to] at level 1. burn: the chance (0 to 1) to set on fire. gain: energy back when it hits.
 // shock: s — a machine that is shocked loses the blow it was winding up and takes more from every hit meanwhile.
 // slow: s — it goes slower. jump: { reach, share } — what it hits passes some of it on to the nearest other machine.
+// pull: (a nova's) 0 to 1 — how much of the way to the hero what is struck is dragged. busy: s — how long before
+// another power may be cast (the usual: TUNING.hero.busy).
 export const POWERS = {
   // ---- the Pyromancer
   ember: { name: 'Ember', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 0, cooldown: 0.3, damage: [10, 14], speed: 52, range: 45, radius: 0.45, burn: 0.2, gain: 2,
@@ -33,27 +47,27 @@ export const POWERS = {
   combust: { name: 'Combustion', cls: 'pyro', kind: 'detonate', element: 'fire', cost: 20, cooldown: 8, damage: [22, 30], range: 22, rest: 2.5, blast: 3,
     says: 'Every machine on fire near you bursts — the longer it still had to burn, the harder.' },
   // ---- the Stormcaller
-  spark: { name: 'Spark', cls: 'storm', kind: 'bolt', element: 'lightning', cost: 0, cooldown: 0.24, damage: [9, 13], speed: 90, range: 28, radius: 0.45, gain: 2, jump: { reach: 6, share: 0.6 },
-    says: 'A quick dart of lightning that leaps on to a second machine. Costs nothing.' },
+  lash: { name: 'Arc Lash', cls: 'storm', kind: 'beam', element: 'lightning', cost: 0, cooldown: 0.2, busy: 0.1, damage: [5, 7], range: 24, gain: 1, ramp: { step: 0.15, max: 1.2, keep: 0.6 }, jump: { reach: 6, share: 0.5 },
+    says: 'Hold it: a lash of lightning on what you aim at — harder the longer it stays on it — that leaps on to a second machine. Costs nothing.' },
   arc: { name: 'Chain Lightning', cls: 'storm', kind: 'chain', element: 'lightning', cost: 16, cooldown: 2.4, damage: [28, 37], range: 30, jumps: 4, reach: 7.5, fade: 0.8, shock: 2.5,
     says: 'Strikes what you aim at, then leaps from machine to machine — and shocks each.' },
-  surge: { name: 'Static Surge', cls: 'storm', kind: 'nova', element: 'lightning', cost: 18, cooldown: 7, damage: [30, 40], radius: 6.5, push: 9, shock: 3,
-    says: 'Everything round you is struck, shocked and thrown back.' },
-  thunder: { name: 'Thunderbolt', cls: 'storm', kind: 'strike', element: 'lightning', cost: 30, cooldown: 10, damage: [75, 100], range: 36, blast: 4.5, delay: 0.5, shock: 4,
+  ball: { name: 'Ball Lightning', cls: 'storm', kind: 'orb', element: 'lightning', cost: 22, cooldown: 9, damage: [11, 15], speed: 6, range: 30, reach: 6.5, every: 0.4, most: 3, shock: 1, seek: 16, turn: 2.2,
+    says: 'A slow ball of lightning that hunts: it drifts to the machines, through them, striking the nearest again and again.' },
+  thunder: { name: 'Thunderbolt', cls: 'storm', kind: 'strike', element: 'lightning', cost: 30, cooldown: 10, damage: [75, 100], range: 36, blast: 4.5, delay: 0.4, shock: 4,
     says: 'Falls where you point, almost at once.' },
   flash: { name: 'Flash Step', cls: 'storm', kind: 'blink', element: 'lightning', cost: 14, cooldown: 6, damage: [22, 30], reach: 12, radius: 3.5, shock: 2,
     says: 'You are somewhere else: twelve metres where you aim. What stood round you is struck.' },
   // ---- the Guardian
-  pulse: { name: 'Pulse', cls: 'guard', kind: 'bolt', element: 'force', cost: 0, cooldown: 0.42, damage: [14, 19], speed: 42, range: 32, radius: 0.55, gain: 3, push: 2,
-    says: 'A heavy bolt of force that shoves what it hits. Costs nothing.' },
-  bash: { name: 'Shield Bash', cls: 'guard', kind: 'cone', element: 'force', cost: 12, cooldown: 3.5, damage: [30, 40], reach: 5.5, angle: 55, push: 11, shock: 1.5,
-    says: 'What is right in front of you is struck, shocked and thrown far back.' },
+  hammer: { name: 'Hammer', cls: 'guard', kind: 'melee', element: 'force', cost: 0, cooldown: 0.42, damage: [21, 28], reach: 3.8, angle: 75, gain: 4, push: 1.5, combo: { keep: 1.4, times: 2, radius: 4.5, push: 7, shock: 1, wave: { reach: 15, width: 1.8, share: 0.7 } },
+    says: 'A swing at everything in front of you. Every third one comes down on the ground — twice as hard, all round — and sends a wave of force running on ahead. Costs nothing.' },
+  charge: { name: 'Shield Charge', cls: 'guard', kind: 'charge', element: 'force', cost: 14, cooldown: 5, damage: [30, 40], reach: 11, radius: 2.2, time: 0.32, push: 9, shock: 2, safe: 0.5,
+    says: 'You rush eleven metres where you aim: what stands in the way is struck, shocked and thrown aside. Nothing touches you meanwhile.' },
   bulwark: { name: 'Bulwark', cls: 'guard', kind: 'ward', element: 'force', cost: 20, cooldown: 12, shield: 60, guard: 0.4, time: 4,
     says: 'Your shield comes back at once, and for a moment every blow is weaker.' },
   aegis: { name: 'Aegis Dome', cls: 'guard', kind: 'dome', element: 'force', cost: 28, cooldown: 16, radius: 5, time: 6, mend: 14,
     says: 'A dome where you stand: nothing thrown gets in, and shields mend inside.' },
-  quake: { name: 'Quake', cls: 'guard', kind: 'nova', element: 'force', cost: 22, cooldown: 9, damage: [34, 44], radius: 7, push: 6, slow: 3.5,
-    says: 'The ground shakes round you: struck, thrown back, and slowed.' },
+  quake: { name: 'Quake', cls: 'guard', kind: 'nova', element: 'force', cost: 22, cooldown: 9, damage: [34, 44], radius: 9, pull: 1, slow: 3.5,
+    says: 'The ground gives way round you: machines are dragged to your feet, struck and slowed.' },
 };
 
 /**
@@ -62,9 +76,9 @@ export const POWERS = {
  */
 export const CLASSES = {
   pyro: { name: 'Pyromancer', color: 0xff7a2e, slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', null], stats: {},
-    says: 'Fire. Bursts from afar, ground that burns, machines that blow up. Fragile when rushed.' },
-  storm: { name: 'Stormcaller', color: 0x6fd3ff, slots: ['spark', 'arc', 'surge', 'thunder', 'flash', null], stats: { speed: 1.06, integrity: 0.9 },
-    says: 'Lightning. Fast, in and out: it leaps between machines, shocks them, and is gone.' },
-  guard: { name: 'Guardian', color: 0xffd54a, slots: ['pulse', 'bash', 'bulwark', 'aegis', 'quake', null], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
-    says: 'Protection. Holds the line: a thick shell, a dome that stops shots, blows that throw back.' },
+    says: 'Fire. From afar: balls of fire that burst, ground that burns, machines that blow up. Fragile when rushed.' },
+  storm: { name: 'Stormcaller', color: 0x6fd3ff, slots: ['lash', 'arc', 'ball', 'thunder', 'flash', null], stats: { speed: 1.06, integrity: 0.9 },
+    says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },
+  guard: { name: 'Guardian', color: 0xffd54a, slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', null], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
+    says: 'Force. In the thick of it: a hammer, a charge through the pack, a thick shell and a dome that stops shots.' },
 };

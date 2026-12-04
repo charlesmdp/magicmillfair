@@ -177,8 +177,8 @@ try {
         if (!f) return null;
         const h = f.link.hero, ms = [...f.link.monsters.values()];
         return { camps: f.link.camps.length, monsters: ms.length, alive: ms.filter((m) => !m.dead).length, hurt: ms.filter((m) => m.hp < m.hpMax).length, drawn: f.monsters.drawn,
-          hero: { integrity: h.integrity, shield: h.shield, energy: h.energy, xp: h.xp, level: h.level, dashes: h.dashes, dead: h.dead }, aim: f.aim.target ? f.aim.target.id : 0, inside: f.inside,
-          slots: document.querySelectorAll('.rpg-slot:not(.empty) svg').length, cooling: [...document.querySelectorAll('.rpg-slot')].map((s) => s.classList.contains('cooling')), bars: document.querySelectorAll('.rpg-bar').length,
+          hero: { integrity: h.integrity, shield: h.shield, energy: h.energy, xp: h.xp, level: h.level, dashes: h.dashes, dead: h.dead }, aim: f.aim.target ? f.aim.target.id : 0, inside: f.inside, quiet: f.quiet(),
+          slots: [...document.querySelectorAll('.rpg-slot:not(.empty) .rpg-icon')].filter((i) => i.complete && i.naturalWidth >= 96).length, beams: f.fx.beams.size, drawn2: f.fx.vfx.ribbons.length + f.fx.vfx.shells.length, flying: f.link.inst.shots.filter((k) => k.team === 0).length, swings: h.swings, ready: h.ready.map((t) => t > f.link.now), cooling: [...document.querySelectorAll('.rpg-slot')].map((s) => s.classList.contains('cooling')), bars: document.querySelectorAll('.rpg-bar').length,
           meshes: a.engine.scene.children.filter((o) => /^rpg-/.test(o.name) && o.visible).length, numbers: [...document.querySelectorAll('.rpg-numbers b')].filter((e) => e.style.display !== 'none').length,
           down: !!a.player.dead, at: [a.player.pos.x, a.player.pos.z], calls: a.engine.perf.calls, script: a.engine.perf.cpuMs };
       });
@@ -194,7 +194,7 @@ try {
         return best.id;
       });
       const f0 = await state();
-      check('the fight is there: five powers worn, the three bars, a territory with its camps', !!f0 && f0.slots === 5 && f0.bars === 3 && f0.camps >= 8, f0);
+      check('the fight is there: five powers worn — each with its painting —, the three bars, a territory with its camps', !!f0 && f0.slots === 5 && f0.bars === 3 && f0.camps >= 8, f0);
       check('nothing hunts in the town', !!f0 && f0.monsters === 0 && !f0.inside, f0);
       if (f0) {
         // ---- classes: chosen in the town
@@ -223,11 +223,13 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '5-camp.png') });
         // the real mouse: the camera on a machine, the left button held
         await v.page.mouse.move(480, 300);
-        let aimed = 0, seen = 0;
+        let aimed = 0, seen = 0, lash = 0, flew = 0;
         await v.page.mouse.down();
-        const hit = await until(async () => { aimed = (await look()) || aimed; await frames(2); const s = await state(); seen = Math.max(seen, s.numbers); return s.hurt > 0 || s.hero.xp > 0 ? s : null; }, 40000);
+        const hit = await until(async () => { aimed = (await look()) || aimed; await frames(2); const s = await state(); seen = Math.max(seen, s.numbers); lash = Math.max(lash, s.beams && s.drawn2 >= 2 ? 1 : 0); flew = Math.max(flew, s.flying); return (s.hurt > 0 || s.hero.xp > 0) && lash ? s : null; }, 40000);
         check('aimed at with the camera, the left button held: a machine is hit and loses health', !!hit && aimed > 0, hit);
         check('…and a number flies off it', seen > 0, seen);
+        // (the hero is a Stormcaller by now: its first power is a lash, held — nothing is thrown)
+        check('the Stormcaller\'s lash is held on its target, drawn from the hand to the machine: nothing flies', lash === 1 && flew === 0, { lash, flew });
         await v.page.screenshot({ path: path.join(OUT, '6-fight.png') });
         const fell = await until(async () => { await look(); await frames(2); const s = await state(); return s.hero.xp > 0 || s.hero.level > 1 ? s : null; }, 90000);
         await v.page.mouse.up();
@@ -249,6 +251,47 @@ try {
         const d1 = await state();
         check(`Shift dashes (${Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]).toFixed(1)} m in a moment), and a dash is spent`, Math.hypot(d1.at[0] - d0.at[0], d1.at[1] - d0.at[1]) > 2.5 && d1.hero.dashes === d0.hero.dashes - 1, { d0: d0.at, d1: d1.at, dashes: [d0.hero.dashes, d1.hero.dashes] });
         console.log(`      (with ${d1.alive} machines round the robot: ${d1.calls} draw calls, ${d1.script.toFixed(1)} ms of script a frame)`);
+        // ---- another class plays another way: the Guardian fights hand to hand
+        // (its class is put on by hand — out here the panel would refuse —, a machine that stands still is put in front of it)
+        await v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, land = inst.land, p = a.player.pos;
+          // (well inside the territory: the dash just made may have carried the robot over its edge, where nothing fights)
+          const e = f.land.entry, c = [...f.link.camps].sort((u, w) => Math.hypot(u.x - e.x, u.z - e.z) - Math.hypot(w.x - e.x, w.z - e.z))[0];
+          a.player.teleport(c.x, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2);
+          inst.land = null; inst.setClass(1, 'guard'); inst.land = land;
+          h.integrityMax = h.integrity = 1e6; h.mod.crit = 0; h.swings = 0; h.swungAt = -99; // (no lucky blow: the three are compared)
+          for (const m of inst.monsters) m.dead = true; // (the rest of the camp is put away: this is about the blows)
+          const yaw = a.rig.heading, m = inst.spawn('golem', p.x - Math.sin(yaw) * 3, p.z - Math.cos(yaw) * 3, {});
+          m.hp = m.hpMax = 1e6; m.next = 1e9; m.def = { ...m.def, speed: 0 };
+          window.__dummy = m;
+        });
+        await frames(6);
+        const g0 = await state();
+        // (each blow is noted as the page hears of it: which of the three it is, and what the machine has left)
+        const hp0 = await v.page.evaluate(() => {
+          const f = window.__mmf.rpg.fight, heard = f._heard.bind(f);
+          window.__blows = [];
+          f._heard = (ev) => { if (ev.e === 'cast' && ev.n) window.__blows.push([ev.n, window.__dummy.hp]); heard(ev); };
+          return window.__dummy.hp;
+        });
+        await look();
+        await v.page.mouse.down();
+        const blows = await until(async () => { await look(); const b = await v.page.evaluate(() => window.__blows); return b.length >= 3 ? b.slice(0, 3) : null; }, 25000);
+        await v.page.mouse.up();
+        const lost = blows ? blows.map((b, k) => (k ? blows[k - 1][1] : hp0) - b[1]) : [];
+        const g1 = await state();
+        check('the Guardian swings a hammer at what stands before it: the button held, blow after blow — the third the heaviest', !!blows && blows.map((b) => b[0]).join() === '1,2,3' && lost.every((x) => x > 0) && lost[2] > lost[0] && g1.flying === 0, { blows, lost, quiet: g1.quiet, inside: g1.inside });
+        check('…wearing its own five powers, each with its painting', g0.slots === 5 && (await who()).cls === 'guard' && (await who()).titles[0] === 'Hammer', await who());
+        await v.page.screenshot({ path: path.join(OUT, '6b-hammer.png') });
+        // its charge: the right button
+        await v.page.evaluate(() => { const a = window.__mmf, m = window.__dummy; m.dead = true; const h = a.rpg.fight.link.hero; h.energy = h.energyMax; h.ready.fill(0); h.busyUntil = 0; a.rig.pitch = -0.2; });
+        await frames(3);
+        const r0 = await state();
+        await v.page.mouse.down({ button: 'right' }); await frames(2); await v.page.mouse.up({ button: 'right' });
+        await frames(8);
+        const r1 = await state(), ran = Math.hypot(r1.at[0] - r0.at[0], r1.at[1] - r0.at[1]);
+        // (no further than the power reaches — and a little, for the pace of the pictures here)
+        check(`…and charges where it aims with the right button (${ran.toFixed(1)} m in a moment)`, ran > 3 && ran < 13.5 && r1.ready[1] === true, { ran, ready: r1.ready, quiet: r1.quiet });
         // ---- components
         const loot = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero;

@@ -86,7 +86,7 @@ export class Instance {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: (slots || c.slots).slice(0, 6), ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
-      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [] };
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99 };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
     for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
     for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
@@ -186,7 +186,7 @@ export class Instance {
     dx /= l; dy /= l; dz /= l;
     h.energy -= cost;
     h.ready[slot] = now + p.cooldown * h.mod.haste;
-    h.busyUntil = now + this.T.hero.busy;
+    h.busyUntil = now + (p.busy ?? this.T.hero.busy);
     this._do(h, pid, slot, { dx, dy, dz, px: +aim.px, pz: +aim.pz });
     // (a unique: one power in four is cast a second time, a moment later, for nothing)
     if (h.fx.has('echo') && this.rng.chance(0.25)) this.echoes.push({ at: now + 0.28, who: id, pid, slot, dx, dy, dz, px: +aim.px, pz: +aim.pz });
@@ -222,7 +222,66 @@ export class Instance {
       ev.px = k.x; ev.py = k.y; ev.pz = k.z; ev.delay = p.delay; ev.r = p.blast * h.mod.blast;
     } else if (p.kind === 'detonate') this._detonate(h, p, pid);
     else if (p.kind === 'chain') this._chain(h, p, pid, ox, oy, oz, dx, dy, dz);
-    else if (p.kind === 'nova') {
+    else if (p.kind === 'beam') this._beam(h, p, slot, ev, ox, oy, oz, dx, dy, dz);
+    else if (p.kind === 'melee') {
+      // a swing at what is in front — and every third in a row comes down on the ground, all round where it lands
+      const C = p.combo;
+      h.swings = C && now - h.swungAt <= C.keep ? (h.swings % 3) + 1 : 1;
+      h.swungAt = now;
+      ev.n = h.swings;
+      let struck;
+      if (C && h.swings === 3) {
+        let hx = dx, hz = dz, l = Math.hypot(hx, hz);
+        if (l < 0.05) { hx = Math.sin(h.yaw); hz = Math.cos(h.yaw); l = 1; }
+        hx /= l; hz /= l;
+        ev.r = C.radius * h.mod.blast; ev.at = [h.x + hx * 1.6, h.y, h.z + hz * 1.6];
+        const heavy = { ...p, push: C.push, shock: C.shock }, W = C.wave, g = this.ground, chest = this.T.hero.chest;
+        // (the wave first — what stands further along its way, not what the blow itself is about to strike)
+        if (W) {
+          ev.wave = [hx, hz, W.reach];
+          for (const m of this.monsters) {
+            if (m.dead || Math.abs(m.y - h.y) > 6) continue;
+            const vx = m.x - h.x, vz = m.z - h.z, along = vx * hx + vz * hz;
+            if (along < 0 || along > W.reach + m.radius || Math.abs(vx * hz - vz * hx) > W.width + m.radius) continue;
+            if (Math.hypot(m.x - ev.at[0], m.y + m.height * 0.5 - (h.y + 0.6), m.z - ev.at[2]) - m.radius <= ev.r) continue;
+            if (!g.sees(h.x, h.y + chest, h.z, m.x, m.y + m.height * 0.5, m.z)) continue;
+            const roll = this._roll(h, p, m, C.times * W.share, slot === 0);
+            this._shock(m, C.shock);
+            this._hurt(m, roll.n, id, p.element, roll.crit);
+            this._push(m, h.x, h.z, C.push * 0.6);
+          }
+        }
+        struck = this._blast(ev.at[0], h.y + 0.6, ev.at[2], ev.r, h, heavy, null, C.times, slot === 0) + (W ? 1 : 0);
+      } else struck = this._cone(h, p, dx, dz, slot === 0);
+      if (struck && p.gain) h.energy = Math.min(h.energyMax, h.energy + p.gain);
+    } else if (p.kind === 'charge') {
+      // the hero rushes where it aims, as far as the ground lets it: what stands in its way is struck and thrown aside
+      let hx = dx, hz = dz, l = Math.hypot(hx, hz);
+      if (l < 0.05) { hx = Math.sin(h.yaw); hz = Math.cos(h.yaw); l = 1; }
+      hx /= l; hz /= l;
+      const g = this.ground;
+      let far = 0;
+      for (let d = 1; d <= p.reach; d += 1) { if (!g.walks(h.x, h.z, h.x + hx * d, h.z + hz * d)) break; far = d; }
+      for (const m of this.monsters) {
+        if (m.dead || Math.abs(m.y - h.y) > 6) continue;
+        const vx = m.x - h.x, vz = m.z - h.z, along = Math.max(0, Math.min(far, vx * hx + vz * hz)); // (how far along the way it stands)
+        if (Math.hypot(vx - hx * along, vz - hz * along) > p.radius + m.radius) continue;
+        const roll = this._roll(h, p, m);
+        this._shock(m, p.shock);
+        this._hurt(m, roll.n, id, p.element, roll.crit);
+        if (p.push) this._push(m, h.x + hx * (along - 2), h.z + hz * (along - 2), p.push); // (aside, and on)
+      }
+      h.x += hx * far; h.z += hz * far; h.y = g.heightAt(h.x, h.z, h.y);
+      h.safeUntil = Math.max(h.safeUntil, now + p.safe);
+      ev.to = [h.x, h.y, h.z]; ev.r = p.radius; ev.t = p.time * (far / p.reach);
+    } else if (p.kind === 'orb') {
+      let hx = dx, hz = dz, l = Math.hypot(hx, hz);
+      if (l < 0.05) { hx = Math.sin(h.yaw); hz = Math.cos(h.yaw); l = 1; }
+      hx /= l; hz /= l;
+      const s = { id: this.nextId++, team: 0, by: id, power: pid, p, slot, orb: true, zapAt: now + 0.15, x: ox + hx, y: oy, z: oz + hz, dx: hx, dy: 0, dz: hz, speed: p.speed, left: p.range, r: 0, t: now };
+      this.shots.push(s);
+      ev.shots = [[s.id, hx, hz]]; ev.shot = s.id; ev.dy = 0;
+    } else if (p.kind === 'nova') {
       ev.r = p.radius * h.mod.blast;
       this._blast(h.x, h.y + 0.6, h.z, ev.r, h, p);
     } else if (p.kind === 'blink') {
@@ -250,18 +309,7 @@ export class Instance {
   }
   /** Lightning that leaps: the machine aimed at, then the nearest other one, and so on. */
   _chain(h, p, pid, ox, oy, oz, dx, dy, dz) {
-    const g = this.ground, pts = [[ox, oy, oz]];
-    // what is aimed at: the machine nearest to the line, within reach of the power, in sight
-    let first = null, best = Infinity;
-    for (const m of this.monsters) {
-      if (m.dead) continue;
-      const cx = m.x - ox, cy = m.y + m.height * 0.5 - oy, cz = m.z - oz, along = cx * dx + cy * dy + cz * dz;
-      if (along < 0 || along > p.range) continue;
-      const off = Math.sqrt(Math.max(0, cx * cx + cy * cy + cz * cz - along * along));
-      if (off > m.radius + 1.2 + along * 0.06 || along + off * 3 >= best) continue;
-      if (!g.sees(ox, oy, oz, m.x, m.y + m.height * 0.5, m.z)) continue;
-      best = along + off * 3; first = m;
-    }
+    const pts = [[ox, oy, oz]], first = this._aimed(ox, oy, oz, dx, dy, dz, p.range);
     const hit = new Set();
     let at = first, share = 1;
     for (let k = 0; at && k <= p.jumps; k++) {
@@ -282,6 +330,40 @@ export class Instance {
     }
     if (!first) pts.push([ox + dx * 12, oy + dy * 12, oz + dz * 12]); // (into the air)
     this.events.push({ e: 'arc', who: h.id, power: pid, pts });
+  }
+  /** What is aimed at from a point: the machine nearest to the line, no further than `range`, in sight. → it, or null */
+  _aimed(ox, oy, oz, dx, dy, dz, range) {
+    const g = this.ground;
+    let first = null, best = Infinity;
+    for (const m of this.monsters) {
+      if (m.dead) continue;
+      const cx = m.x - ox, cy = m.y + m.height * 0.5 - oy, cz = m.z - oz, along = cx * dx + cy * dy + cz * dz;
+      if (along < 0 || along > range) continue;
+      const off = Math.sqrt(Math.max(0, cx * cx + cy * cy + cz * cz - along * along));
+      if (off > m.radius + 1.2 + along * 0.06 || along + off * 3 >= best) continue;
+      if (!g.sees(ox, oy, oz, m.x, m.y + m.height * 0.5, m.z)) continue;
+      best = along + off * 3; first = m;
+    }
+    return first;
+  }
+  /** A lash of lightning, held: the machine aimed at is struck — harder each time it stays on the same one — and it leaps on to another. */
+  _beam(h, p, slot, ev, ox, oy, oz, dx, dy, dz) {
+    const now = this.now, R = p.ramp, m = this._aimed(ox, oy, oz, dx, dy, dz, p.range);
+    if (!m) { h.beamOn = 0; ev.to = [ox + dx * p.range, oy + dy * p.range, oz + dz * p.range]; return; } // (into the air)
+    h.beamHeat = R && h.beamOn === m.id && now - h.beamAt <= R.keep ? Math.min(R.max, h.beamHeat + R.step) : 0;
+    h.beamOn = m.id; h.beamAt = now;
+    ev.m = m.id; ev.to = [m.x, m.y + m.height * 0.5, m.z]; ev.heat = R ? h.beamHeat / R.max : 0;
+    const roll = this._roll(h, p, m, 1 + h.beamHeat, slot === 0);
+    this._shock(m, p.shock);
+    this._hurt(m, roll.n, h.id, p.element, roll.crit);
+    if (p.gain) h.energy = Math.min(h.energyMax, h.energy + p.gain);
+    if (!p.jump) return;
+    let next = null, near = p.jump.reach;
+    for (const o of this.monsters) { if (o.dead || o === m) continue; const d = Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z); if (d < near) { near = d; next = o; } }
+    if (!next) return;
+    const more = this._roll(h, p, next, p.jump.share * (1 + h.beamHeat), slot === 0);
+    ev.m2 = next.id; ev.also = [next.x, next.y + next.height * 0.5, next.z];
+    this._hurt(next, more.n, h.id, p.element, more.crit);
   }
   /** A machine is shocked for `s` seconds: the blow it was winding up is lost, and it takes more meanwhile. */
   _shock(m, s) {
@@ -403,25 +485,32 @@ export class Instance {
     const dx = m.x - fromX, dz = m.z - fromZ, d = Math.hypot(dx, dz) || 1;
     m.pushX += (dx / d) * force; m.pushZ += (dz / d) * force;
   }
-  /** Everything within `r` of a point is hit by power `p` of hero `h` — less at the edge; `except`: already hit. */
-  _blast(x, y, z, r, h, p, except = null, share = 1) {
+  /** Everything within `r` of a point is hit by power `p` of hero `h` — less at the edge; `except`: already hit. → how many */
+  _blast(x, y, z, r, h, p, except = null, share = 1, basic = false) {
+    let struck = 0;
     for (const m of this.monsters) {
       if (m.dead || m === except) continue;
       const d = Math.hypot(m.x - x, m.y + m.height * 0.5 - y, m.z - z) - m.radius;
       if (d > r) continue;
-      const roll = this._roll(h, p, m, share * (1 - 0.5 * Math.max(0, d) / r));
+      struck++;
+      const roll = this._roll(h, p, m, share * (1 - 0.5 * Math.max(0, d) / r), basic);
       this._shock(m, p.shock);
       if (p.slow) m.slowUntil = Math.max(m.slowUntil, this.now + p.slow);
       this._hurt(m, roll.n, h.id, p.element, roll.crit);
       this._lit(m, h, p);
       if (p.push) this._push(m, x, z, p.push * (1 - 0.5 * Math.max(0, d) / r));
+      // (dragged to the middle: a push the other way, just hard enough to stop short of it — see how a push fades in _think)
+      if (p.pull) { const flat = Math.hypot(m.x - x, m.z - z); if (flat > 2.2) this._push(m, x, z, -Math.min(45, ((flat - 2) / 0.2222) * p.pull)); }
     }
+    return struck;
   }
-  _cone(h, p, dx, dz) {
+  /** Everything in front of the hero, within the reach and the angle of power `p`, is hit. → how many */
+  _cone(h, p, dx, dz, basic = false) {
     let l = Math.hypot(dx, dz);
     if (l < 0.05) { dx = Math.sin(h.yaw); dz = Math.cos(h.yaw); l = 1; } // (aimed straight up or down: where the robot faces)
     dx /= l; dz /= l;
     const cos = Math.cos((p.angle * Math.PI) / 180), g = this.ground, chest = this.T.hero.chest;
+    let struck = 0;
     for (const m of this.monsters) {
       if (m.dead) continue;
       const vx = m.x - h.x, vz = m.z - h.z, d = Math.hypot(vx, vz);
@@ -429,12 +518,14 @@ export class Instance {
       // (what is right against the robot is hit whatever the angle says)
       if (d > m.radius + 1 && (vx * dx + vz * dz) / d < cos - m.radius / d) continue;
       if (!g.sees(h.x, h.y + chest, h.z, m.x, m.y + m.height * 0.5, m.z)) continue;
-      const roll = this._roll(h, p, m);
+      struck++;
+      const roll = this._roll(h, p, m, 1, basic);
       this._shock(m, p.shock);
       this._hurt(m, roll.n, h.id, p.element, roll.crit);
       this._lit(m, h, p);
       if (p.push) this._push(m, h.x, h.z, p.push);
     }
+    return struck;
   }
   _detonate(h, p, pid) {
     const now = this.now, lit = this.monsters.filter((m) => !m.dead && m.burnUntil > now && Math.hypot(m.x - h.x, m.z - h.z) <= p.range);
@@ -721,6 +812,39 @@ export class Instance {
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i], adv = Math.min(s.left, s.speed * Math.max(0, now - s.t));
       s.t = now;
+      if (s.orb) {
+        // a ball that rolls on over the ground, through everything: now and then it strikes the nearest few
+        const p = s.p, h = this.heroes.get(s.by);
+        if (p.seek) {
+          // (it hunts: it turns, no faster than it can, towards the nearest machine)
+          let near = null, best = p.seek;
+          for (const m of this.monsters) { if (m.dead) continue; const d = Math.hypot(m.x - s.x, m.z - s.z); if (d < best) { best = d; near = m; } }
+          if (near && best > 1.5) {
+            const have = Math.atan2(s.dx, s.dz);
+            let turn = Math.atan2(near.x - s.x, near.z - s.z) - have;
+            if (turn > Math.PI) turn -= TAU; else if (turn < -Math.PI) turn += TAU;
+            const a = have + Math.max(-p.turn * this.dt, Math.min(p.turn * this.dt, turn));
+            s.dx = Math.sin(a); s.dz = Math.cos(a);
+          }
+        }
+        s.x += s.dx * adv; s.z += s.dz * adv; s.left -= adv;
+        s.y = g.heightAt(s.x, s.z, s.y - 1.3) + 1.3;
+        this.events.push({ e: 'roll', s: s.id, x: s.x, y: s.y, z: s.z });
+        if (h && now >= s.zapAt) {
+          s.zapAt = now + p.every;
+          const near = [];
+          for (const m of this.monsters) { if (m.dead) continue; const d = Math.hypot(m.x - s.x, m.y + m.height * 0.5 - s.y, m.z - s.z) - m.radius; if (d <= p.reach) near.push([d, m]); }
+          near.sort((a, b) => a[0] - b[0]);
+          for (let k = 0; k < near.length && k < p.most; k++) {
+            const m = near[k][1], roll = this._roll(h, p, m);
+            this.events.push({ e: 'arc', who: h.id, power: s.power, s: s.id, pts: [[s.x, s.y, s.z], [m.x, m.y + m.height * 0.5, m.z]] });
+            this._shock(m, p.shock);
+            this._hurt(m, roll.n, h.id, p.element, roll.crit);
+          }
+        }
+        if (s.left <= 1e-6 || !h) { shots[i] = shots[shots.length - 1]; shots.pop(); this.events.push({ e: 'pop', s: s.id, x: s.x, y: s.y, z: s.z, power: s.power, m: 0, r: 0 }); }
+        continue;
+      }
       const x1 = s.x + s.dx * adv, y1 = s.y + s.dy * adv, z1 = s.z + s.dz * adv;
       let best = 2, hit = null;
       if (s.team === 0) {

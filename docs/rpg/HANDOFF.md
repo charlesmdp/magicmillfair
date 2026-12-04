@@ -11,7 +11,7 @@ the plan. This file is brought up to date at every delivery.
 | M1 `/rpg` exists | **done** — and since remade: `/rpg` is the whole fair with the RPG laid over it (ARCHITECTURE §3), no longer a page apart |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
-| M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families with ranks and modifiers, a Guardian, a territory, loot, a hero that is kept. Left of M4: a fourth family, the build screen, the Lost Stair |
+| M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families with ranks and modifiers, a Guardian, a territory, loot, a hero that is kept. **Remade after the owner's first look**: the RPG laid over the fair instead of beside it; classes that play three different ways; powers drawn as surfaces, not dots; painted icons. Left of M4: a fourth family, the build screen, the Lost Stair |
 | M5 The server's word | — |
 | M6 The owner's tools | **begun**: the stress test and the tuning, in the game, for an administrator (in the browser: the server-wide tuning and the tab in `/admin` come with M5) |
 | M7, M8 | — |
@@ -25,8 +25,8 @@ What is in the code:
 | `vite.config.js` (`rpgPage`) | the build writes `rpg.html`, a copy of `index.html`: `/rpg` is the fair's own page |
 | `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
 | `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard`, `character()`, `step()`, `drain()` → events) |
-| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
-| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
+| `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Vfx.js` (what the effects are made of: ribbons and shells, two meshes whatever their number — see *What the powers look like*), `Fx.js` (what each thing looks like, put together from those: what is thrown, bursts, lightning, blows, domes, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
+| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Icons.js` (the pictures of the powers: painted by the page, framed — no image file), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
@@ -36,10 +36,22 @@ As it stands: `/rpg` is the fair — its attractions, settings, chat, visitors �
 nothing changes but one more button (the shell's panel, `I`); the fight begins when one walks into a territory:
 the bars and the powers appear, the camera comes over the shoulder, the jetpack is refused. The robot is one of
 **three classes**, chosen in the town from the shell's panel:
-the **Pyromancer** (fire: Ember, Fireball, Flame Wave, Meteor, Combustion), the **Stormcaller** (lightning: Spark
-that leaps on, Chain Lightning, Static Surge, Thunderbolt, Flash Step — shocked machines lose the blow they were
-winding up) and the **Guardian** (force: Pulse, Shield Bash, Bulwark, Aegis Dome that stops shots, Quake that
-slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice.
+each played its own way (the owner found the first three "too much alike": each had a bolt for a first power):
+
+- the **Pyromancer** — *from afar, with things that fly and ground that burns*: Ember (a dart of fire), Fireball
+  (it bursts), Flame Wave (a fan of flame in front), Meteor (falls where one points; the ground keeps burning),
+  Combustion (every machine on fire bursts);
+- the **Stormcaller** — *no waiting, nothing flies*: Arc Lash (**held**: lightning on what one aims at, harder
+  the longer it stays on the same machine, leaping on to a second), Chain Lightning (leaps from machine to
+  machine and shocks), Ball Lightning (a slow ball that **hunts** the machines and strikes them again and again),
+  Thunderbolt (out of the sky, almost at once), Flash Step (gone from here, there at once);
+- the **Guardian** — *hand to hand*: Hammer (a swing at what is in front; **every third swing** comes down on the
+  ground, twice as hard, all round — and sends a wave of force running on ahead: its only blow from afar, wound
+  up by two swings in the air), Shield Charge (a rush through the pack: nothing touches it meanwhile), Bulwark
+  (shield back, blows weaker), Aegis Dome (stops what is thrown), Quake (drags the machines to its feet, slows
+  them — to be hammered). A thicker shell.
+
+The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice.
 
 West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast, they bite) and **Watchers**
 (drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
@@ -192,20 +204,23 @@ progress), `'seat'`.
 ## How hard it is (a first pass — nobody has played it by hand yet)
 
 `node tools/rpg-balance.mjs` plays each class with a simple scripted player (it aims at the nearest machine, casts
-what is ready, backs away from what bites, dashes out of a slam's ring — it never misses and never hesitates, but
-it does not dodge shots nor use the ground). After the first pass on the numbers (machines made sturdier, packs
-larger and acting as one — when one of a camp wakes, all come), bare heroes with no component:
+what is ready, backs away from what bites — or walks up to it when its class fights hand to hand —, dashes out of
+a slam's ring; it never misses and never hesitates, but it does not dodge shots, has no map of the ways, and does
+not use the ground). Bare heroes with no component, after the classes were remade:
 
 | | Pyromancer | Stormcaller | Guardian |
 |---|---|---|---|
-| A camp (six machines on average), level 1 | 3.6 s, 1 % of integrity lost | 3.8 s, 2 % | 10 s, 0 % |
-| The Warden, hero of level 4 | wins 38 %, 38 s | wins 13 %, 41 s | wins 50 %, 97 s |
-| The Warden, hero of level 6 | wins 50 %, 43 s | wins 25 %, 46 s | wins 75 %, 93 s |
+| A camp (six machines on average), level 1 | 4.1 s, 4 % of integrity lost | 3.3 s, 3 % | 5.0 s, 0 % |
+| The Warden, hero of level 4 | wins 63 %, 40 s | wins 50 %, 30 s | wins 100 %, 56 s |
+| The Warden, hero of level 6 | wins 63 %, 44 s | wins 88 %, 34 s | wins 100 %, 51 s |
 
 Read: **ordinary camps are easy** for who opens with its strongest power on a sleeping camp (a person will be
-slower: it has to aim); **the Warden is a wall** for who does not dodge its volley and its machines — which is what
-a Guardian should be, but the Stormcaller looks too frail against one large target. None of this replaces an
-afternoon of play: the owner's tuning (F9) is there for that, and the tool tells at once what a change does.
+slower: it has to aim). The Stormcaller is no longer frail against one large target (its lash bites harder the
+longer it is held). **The Guardian looks too safe**: nothing gets through its shell in a camp, and the Warden never
+beats it — the scripted player steps out of every slam, which a person will not; still, its shield, its ward and
+its dome together may want less. None of this replaces an afternoon of play: the owner's tuning (F9) is there for
+that, and the tool tells at once what a change does. (One camp in the tool never ends for the Guardian at level 3:
+a flier beyond ground the scripted player cannot walk round. A person walks round.)
 
 ## The owner's bench (`F9` with the RPG on, for an administrator)
 
@@ -228,15 +243,17 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'zone'`, `'wind'`, `'hurt'`,
   `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`, `'arc'`, `'stun'`,
   `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
-  `'phoenix'` — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
+  `'phoenix'`, `'roll'` (where a ball that rolls is, at every step) — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
   changes a number of the game: it calls `link.cast(slot, aim)` and `link.dash()`, and draws what `link.update()`
   returns. The only thing the page owns is where its robot is (`move`) — as the architecture says.
 - **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
   taken at once, stamped with `late` (how long since the last step: the host sets it). The page eases what it draws
   between the last two steps (`link.alpha`). So the very same instance can sit in a room of the server.
 - **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike`, `detonate`, `chain`,
-  `nova`, `blink`, `ward`, `dome`; with `burn`, `shock`, `slow`, `push`, `jump`, `gain` as options). A new kind is a
-  branch in `Instance._do` plus what it looks like in `Fight._heard` and an icon in `Bars.js` (`KIND`). A new class
+  `nova`, `blink`, `ward`, `dome`, `beam` — held —, `melee` — with its `combo` —, `charge`, `orb`; with `burn`,
+  `shock`, `slow`, `push`, `pull`, `jump`, `gain`, `busy` as options). A new kind is a branch in `Instance._do`,
+  what it looks like in `Fight._heard` (made of what `Fx.js` has), and a painting in `ui/Icons.js` (`PAINT`, by the
+  power's name or by its kind). A new class
   is an entry in `CLASSES` (its five powers, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
@@ -252,11 +269,43 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   place in `Instance` where its `fx` is looked for (`h.fx.has('…')`: see `trident`, `pilot`, `echo`, `detonator`,
   `blink`, `phoenix`). What a hero wears becomes factors in `h.mod` (`Instance._stats`): a new stat is a line in
   `STATS`, a field of `h.mod`, and the place where it is used.
+- **What moves the robot is the page's** — the rules only say what happened: a dash and a charge are the walker
+  carried for a moment (`Fight.before`: `dashT`, `rush`), a flash step is `player.teleport`. A charge is told where
+  it ends (`ev.to`: as far as the rules found the ground lets it) and how long it takes.
 - **Things used from the fair as they are** (no change to them): `world.sparks._spawn` (all the bright points),
   `Character._reach` (the arm stretched out when casting), `PlayerController.die / onRespawn / boost / canFly`
   (destroyed in a fight, the robot goes down with the fair's own screen), `Input.run` (written by the fight just
   before the walker reads it), `CameraRig.update` (given a point a little to the right of the robot), `hud.note`,
   the sounds of `audio/Effects.js` by name.
+
+## What the powers look like (read this before touching the effects)
+
+The owner found the first effects — dots of light — not impressive, and pointed at a demo where spells are
+*surfaces*: water swept along a line, shards of ice. So the effects are now surfaces too, on what this engine has
+(WebGL, no post-processing: **there is no bloom**, glow has to be painted):
+
+- `play/Vfx.js` — two meshes for everything, whatever is on screen. **Ribbons**: strips swept along a line of
+  points rewritten every frame (one geometry for all of them) — a flame that trails (`kind 0`), a bolt (`1`), a
+  sheet of light (`2`), a wall of flame that stands on the ground (`3`); facing the eye, lying flat, or standing.
+  **Shells**: instances of one sphere — a ball of fire that boils and is eaten away (`0`), a wave of pressure
+  (`1`), a dome with its lines of force (`2`), a glow (`3`). Their stuff is the world's own noise texture
+  (`uNoiseTex`), scrolled and cut: no image. One lasts `life` seconds, or is `held` until `release()`.
+- `play/Fx.js` — each thing seen in a fight, put together from those and from the world's sparks: `shot` (a ball
+  and the flame it leaves), `burst`, `fan`, `meteor`, `arc`, `thunder`, `beam` (held), `orb`, `streak`, `slash`,
+  `slam`, `ridge`, `rush`, `ward`, `dome`, `quake`, `wreck`… A new look is a function there, called from
+  `Fight._heard`.
+- **Colours are light, before the picture's tone curve** (`outputColor`): a flame's edge is `[1.25, 0.13, 0.006]`,
+  not an orange picked on a screen. The first try used ordinary colours times a "glow" and added them up: in broad
+  daylight everything burnt out to white. What reads in daylight: fire that **hides** what is behind it (mostly
+  opaque, cut sharply out of the noise, dark at its torn edge), and lightning with a **band of its colour round
+  the white core**.
+- What comes from above or behind the robot is seen edge on by a camera that is behind it: a swing of the hammer
+  is a ribbon that faces the eye (as the trail of a blade), not a crescent lying flat.
+- The pools are fixed (96 ribbons, 72 shells): when one is full, `ribbon()` / `shell()` give `null` — every caller
+  lives with that. Two draw calls more than before, whatever happens.
+- To look at one: `?shot=1` hides the HUD; in a development page, slowing `performance.now` slows the whole game
+  (the engine's clock), which is how these were judged, frame by frame — **on a machine without a graphics card,
+  never yet on a real one**.
 
 ## Known limits of this first cut (none is hidden work: each is a later step)
 
@@ -267,6 +316,9 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   visitors.**
 - Three classes of five powers each, all worn at once (no choice of build yet); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
+- The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The
+  machines' own blows and shots still look much as before (a ball, a burst): they deserve the same care.
+- Other players' powers are not seen at all yet (M5) — the effects take a caster's place, so they will be.
 - The Guardian's camp is simply the one furthest from the way in — in a wood, on a slope: an arena of its own,
   on open ground, would be better (a fixed place in `tables/territories.js`).
 - Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
@@ -275,7 +327,16 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
 - The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
 
-## Next: what is left of M4
+## Next: what the owner's first look asked for, and where each stands
+
+| What was said | What was done | What is still open |
+|---|---|---|
+| "Too much apart — one does not even see the mini-games; settings are missing (the camera that follows…)" | the RPG is a layer of the fair (ARCHITECTURE §3); a switch adds it to `/` | the fair's regulars walk through the territories; nothing of the RPG shows on the fair's map |
+| "The spells are too alike between the classes" | far / at once and held / hand to hand (see *As it stands*) | to be played by hand: the figures say the Guardian is too safe |
+| "The icons are ugly next to Guild Wars or Diablo II" | painted, framed (`ui/Icons.js`) | the components (the bag) still have plain squares: the same hand would do them |
+| "The spells are not impressive enough" (a demo of water and ice swept along lines was shown) | ribbons and shells (`play/Vfx.js`, `play/Fx.js`) | never seen on a real graphics card; no bloom in this engine — adding a post-processing chain to the shared renderer would lift everything, and is a change to the fair: the owner's call |
+
+## Then: what is left of M4
 
 What the owner asked for as the first playable version — three classes, a few powers each, several families of
 machines, a territory, loot, a progress that is kept, a first boss — is there. What M4 still wants, in the order

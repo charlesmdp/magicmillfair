@@ -33,7 +33,7 @@ are delivered. `HANDOFF.md`, next to it, says where the work stands and what to 
 | Third-person walking, running, jumping, swimming, jetpack | `src/player/PlayerController.js`, `CameraRig.js`, `core/Input.js` | movement and camera (aiming is the camera's) |
 | Procedural geometry from primitives, merged | `src/world/props/MeshBuilder.js` (`Parts`) | monsters, projectiles, loot, attachments |
 | Shared uniforms: light, fog, wind; the surface shader | `src/render/globals.js`, `SurfaceMaterial.js` | monsters and effects light like the world |
-| Sparks, rings, fireworks (pooled particles) | `src/world/effects/Sparks.js` | hit sparks, bursts |
+| Sparks, rings, fireworks (pooled particles) | `src/world/effects/Sparks.js` | sparks, embers, scraps — the powers themselves are surfaces of the RPG's own (`src/rpg/play/Vfx.js`) |
 | Synthesised sound (no file) | `src/audio/` | skills, hits, monsters |
 | Presence: rooms, relay, interpolation, chat, names | `src/net/Presence.js`, `RemoteAvatars.js`, `server/protocol.js`, `rooms.js`, `door.js` | the other players, the town's rooms, the chat |
 | Accounts, devices, the store kept by the server (one "notebook") | `server/accounts.js`, `routes.js`, `cloudflare/worker.js` | who a character belongs to; where it is kept |
@@ -175,12 +175,12 @@ is done in the town; the robot's level and its components stay, each class keeps
 |---|---|---|---|---|
 | **Pyromancer** | fire, explosions | ranged bursts and burning ground | being rushed; energy-hungry | *Burning* (damage over time, sets up Thermal Shock) |
 | **Cryomancer** | ice, slow | control: chill, freeze, walls of ice | low burst alone | *Chilled / Frozen* (shatter, Superconduct) |
-| **Stormcaller** | lightning, speed | in and out: dashes, chains between targets | fragile, short range | *Shocked* (chains, interrupts) |
+| **Stormcaller** | lightning, speed | no waiting: a lash held on its target, bolts that leap between machines, gone in a flash | fragile, short range | *Shocked* (chains, interrupts) |
 | **Voidwalker** | gravity | pulls, lifts, slams; moves the fight | slow casts | *Lifted / Crushed* (groups packs for the others) |
 | **Necrobot** | corruption turned against itself | raises wrecks as minions, corrodes armour | weak without wrecks | *Corroded* (everything hits harder), bodies in the way |
-| **Guardian** | protection, repair | holds the line: barriers, taunts, repairs | low damage alone | shields, repairs, *Fortified* |
+| **Guardian** | force, protection | hand to hand: a hammer, a charge through the pack, machines dragged to its feet — and barriers | has to get close | shields, a dome that stops shots, *Fortified* |
 
-*First playable: Pyromancer, Stormcaller, Guardian* (three hands that feel different: far, fast, sturdy).
+*First playable: Pyromancer, Stormcaller, Guardian* — three hands that must not feel alike: things thrown from afar; lightning held on its target, at once; a hammer, up close. (A first cut gave each a bolt to throw as its first power: the owner found them "too much alike", rightly.)
 Cryomancer follows at once — it shares the Pyromancer's machinery. A seventh, in the spirit of Guild Wars'
 Mesmer — a **Glitchweaver** that interrupts, copies and denies energy — is worth considering once interrupts
 matter (bosses with cast bars).
