@@ -75,7 +75,7 @@ if (!ok) console.log('the game did not load');
 const ev = (fn, arg) => page.evaluate(fn, arg);
 // (the flattest place of the land's middle that is furthest from its rocks — looking west from it, the way the camera does)
 if (ok) SPOT = await ev(() => {
-  const z = window.__mmf.rpg.fight.zone.zone;
+  const z = window.__mmf.rpg.fight.lands.cur.zone;
   let best = [z.cx, z.cz], most = -1e9;
   for (let x = z.cx - 60; x <= z.cx + 80; x += 10) for (let q = z.cz - 80; q <= z.cz + 80; q += 10) {
     const rock = Math.min(...z.rocks.map((r) => Math.hypot(r.x - x - -14, r.z - q) - r.r)), h = z.heightAt(x, q);

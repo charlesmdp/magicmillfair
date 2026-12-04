@@ -1,24 +1,34 @@
 // The territories: where the machines are. Plain data. None is in the Oasis: each is a land of its own, away from
 // the island, made from a seed (`zone`: ../core/zone.js — its `box`, where the machines hunt, and its `entry`, where
-// one arrives, come from the land), reached through a rift in the town. The camps are put on it by the rules from
-// the seed of the instance (../core/instance.js) — never twice the same pack in the same place.
+// one arrives, come from the land), reached through its own rift in the town. The camps are put on it by the rules
+// from the seed of the instance (../core/instance.js) — never twice the same pack in the same place.
 //   zone:  `seed`, `size` (m: the side of the land), `at` ([x, z]: its middle — far out over the sea, east of the
-//          island: nothing of the fair is there), `floor` (m: how high its ground lies), `dunes` (m: how much it
-//          rolls), `hills` (how many), `rocks` (how many clusters of them)
+//          island: nothing of the fair is there, and no land shows from another), `floor` (m: how high its ground
+//          lies), `dunes` (m: how much it rolls), `hills` (how many; `high`, `wide`: how high and how wide, m),
+//          `rocks` (how many clusters of them), `lake` (a frozen one: `r` m), `trees` (`groves` of `each` [least,
+//          most], `spread` m wide, of `kinds` sorts), `decor` (`n` small things of `kinds` sorts, only looked at)
 //   look:  how the page shows it (../play/Zone.js) — `palette` (colours of its ground and its stone, as light before
-//          the tone curve), `fog` ([r, g, b, how many times as thick as the Oasis's]), `vein` (the corruption in its
-//          ground), `gate` ({ x, z }: where its rift stands in the Oasis)
+//          the tone curve: `sand` the ground, `pale` its crests, `ash` its patches, `rock` where it is steep, `stone`
+//          its rocks, `cap` what lies on top of them, `lake` its ice), `fog` ([r, g, b, how many times as thick as
+//          the Oasis's]), `vein` (the corruption in its ground, and the light of its rift), `gate` ({ x, z }: where
+//          its rift stands in the Oasis — the rifts are in a row, west of the mill), `trees` and `decor` (the models
+//          of each sort the land has, in public/assets/rpg/lands: `file`, `tall` m), `paint` (a material of those
+//          models by its name → another colour), `tint` (its machines' plating is that much of each colour)
 //   camps: `apart` m between two, `max` of them, none nearer than `inside` m to the edge of the box
 //   packs: [[weight, [[family, at least, at most], …]], …]   what a camp may hold
 //   boss: the Guardian of the territory — it holds the camp furthest from the way in; `core`: what it yields the
 //         first time it falls (kept by the hero: the cores open the way to the heart of the machine)
+// The order they are written in is the order of their rifts, and of how hard they are.
 export const TERRITORIES = {
   ash: {
     name: 'The Ash Flats', level: [1, 3],
-    zone: { seed: 7, size: 400, at: [6000, 0], floor: 12, dunes: 2.6, hills: 7, rocks: 26 },
+    zone: { seed: 7, size: 400, at: [6000, 0], floor: 12, dunes: 2.6, hills: 7, rocks: 26, trees: { groves: 22, each: [1, 4], spread: 22, kinds: 4 }, decor: { n: 120, kinds: 4 } },
     look: {
       palette: { sand: [0.34, 0.2, 0.1], pale: [0.5, 0.36, 0.2], ash: [0.14, 0.13, 0.14], rock: [0.2, 0.12, 0.09], stone: [0.22, 0.13, 0.1] },
       fog: [0.6, 0.44, 0.33, 1.3], vein: [0.75, 0.12, 1], gate: { x: -176, z: -52 },
+      trees: [{ file: 'cactus-a.glb', tall: 3.6 }, { file: 'cactus-b.glb', tall: 2.8 }, { file: 'tree-bare-a.glb', tall: 6.5 }, { file: 'tree-bare-b.glb', tall: 5 }],
+      decor: [{ file: 'rock-a.glb', tall: 0.8 }, { file: 'rock-b.glb', tall: 1.2 }, { file: 'cactus-c.glb', tall: 1 }, { file: 'log.glb', tall: 0.55 }],
+      paint: { Green: [0.13, 0.2, 0.08], LightOrange: [0.6, 0.2, 0.08], Wood: [0.07, 0.05, 0.05], Rock: [0.2, 0.12, 0.09], Mushroom_Top: [0.3, 0.08, 0.05], Mushroom_Bottom: [0.3, 0.21, 0.19] },
     },
     camps: { apart: 36, max: 16, inside: 6 },
     packs: [
@@ -31,7 +41,27 @@ export const TERRITORIES = {
     ],
     boss: { family: 'warden', level: 4, core: 'ember' },
   },
+  frost: {
+    name: 'The Frost Hollow', level: [3, 5],
+    zone: { seed: 19, size: 400, at: [6000, 2600], floor: 12, dunes: 1.7, hills: 5, high: [4, 9], rocks: 12, lake: { r: 44 }, trees: { groves: 40, each: [3, 7], spread: 26, kinds: 4 }, decor: { n: 130, kinds: 5 } },
+    look: {
+      palette: { sand: [0.5, 0.54, 0.62], pale: [0.72, 0.75, 0.8], ash: [0.24, 0.27, 0.34], rock: [0.2, 0.22, 0.28], stone: [0.2, 0.23, 0.3], cap: [0.66, 0.7, 0.78], lake: [0.2, 0.4, 0.52] },
+      fog: [0.62, 0.7, 0.8, 1.7], vein: [0.15, 0.8, 1], gate: { x: -176, z: -62 }, tint: [0.75, 0.95, 1.2],
+      trees: [{ file: 'pine-snow-a.glb', tall: 9.5 }, { file: 'pine-snow-b.glb', tall: 8 }, { file: 'birch-bare-snow-a.glb', tall: 7.5 }, { file: 'birch-bare-snow-b.glb', tall: 6.5 }],
+      decor: [{ file: 'bush-snow.glb', tall: 1.1 }, { file: 'rock-snow-a.glb', tall: 0.9 }, { file: 'rock-snow-b.glb', tall: 1.3 }, { file: 'stump-snow.glb', tall: 0.7 }, { file: 'log-snow.glb', tall: 0.6 }],
+      paint: { Snow: [0.7, 0.74, 0.82], Green: [0.06, 0.16, 0.12] },
+    },
+    camps: { apart: 36, max: 16, inside: 6 },
+    packs: [
+      [3, [['drone', 3, 5]]],
+      [2, [['spider', 5, 7], ['drone', 1, 2]]],
+      [2, [['golem', 1, 2], ['drone', 2, 3]]],
+      [2, [['golem', 2, 3]]],
+      [1, [['spider', 9, 12]]],
+    ],
+    boss: { family: 'icebreaker', level: 6, core: 'frost' },
+  },
 };
 
 /** The cores the Guardians yield, by what they are called. */
-export const CORES = { ember: 'Ember Core' };
+export const CORES = { ember: 'Ember Core', frost: 'Frost Core' };

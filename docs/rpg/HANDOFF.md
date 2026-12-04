@@ -10,8 +10,8 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 at a time** (the owner's word, below; `git log origin/claude/busy-ptolemy-7mspwe -1` says where it stands): the RPG
 laid over the fair, three classes that play three ways, powers drawn as surfaces, painted icons, a sixth power for
 each class on the key `F`, the build chosen in the town, a seventh power for each class, a card for every power, the
-components made plain, the machines drawn with models — and, the last step made, no machine in the Oasis any
-more: a first land of their own, the Ash Flats, reached through a rift. Both owner's switches are **off**: only
+components made plain, the machines drawn with models — and no machine in the Oasis any more: lands of their
+own, each reached through its rift (two are made — the Ash Flats, the Frost Hollow —, three are to make). Both owner's switches are **off**: only
 an administrator sees the RPG, at `/rpg`.
 
 **The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
@@ -25,12 +25,13 @@ for* below — it comes before everything else in this file, and it overrules on
 in today's Oasis: the fights go to new zones).
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
-   always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: a
-   rift stands there. Stand in it: a moment later the robot is in **the Ash Flats**, a land of its own — no machine
-   is in the Oasis. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
+   always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
+   rifts stand there in a row, each with its land's name and its levels over it. Stand in one: a moment later the
+   robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Frost Hollow** (3 to 5) the second;
+   no machine is in the Oasis. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (191 checks). The game
-   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (84
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (197 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (87
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -137,8 +138,8 @@ wait wherever it is put, and through a change of class and back (`hero.cool`): c
 wait. **For now a class knows only the six it wears**: they can change places, and that is all — the powers to
 come are listed under *what is left of M4*.
 
-**No machine is in the Oasis** (the owner's word: the whole island is the town). In **the Ash Flats** — a land of
-its own, reached through the rift west of the mill: see *The lands* — camps of **Skitters** (walkers: fast, they
+**No machine is in the Oasis** (the owner's word: the whole island is the town). In their lands — the Ash Flats, the Frost
+Hollow: lands of their own, each reached through its rift west of the mill: see *The lands* — camps of **Skitters** (walkers: fast, they
 bite) and **Watchers** (flying eyes: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
 the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
 Destroyed, the shell goes down as it does in the fair (the same screen) and stands again by the rift of that
@@ -273,14 +274,15 @@ door for `rpg-…` rooms).
    `/index.html` is (it is a page, not a room's name). — At any other address the line gives what it gave. —
    `rpg-test` ("as delivered, /rpg is the fair for a visitor… in the fair's own room"); `tools/duo.mjs` (rooms by address).
 
-10. **The land** (`src/rpg/play/Zone.js` — no shared file is changed: it uses what the world offers its extras).
-    `world.collision.addArea / addPlatform / addCircle`, far from the island; the world's fog (`G.uFogColor`,
+10. **The lands** (`src/rpg/play/Zone.js` — no shared file is changed: it uses what the world offers its extras).
+    `world.collision.addArea / addPlatform / addCircle` for each land, the first time one goes to it, far from the
+    island; the rifts' own meshes in the town (they take no room in the collision); the world's fog (`G.uFogColor`,
     `G.uFogParams`) kept when one arrives on the land and put back when one leaves; the text of the fair's label of
     where one is (`.pill.zone`), put back likewise; and, in `rpg.css`, `html.rpg-zone .minimap` hidden. — None of it
     is there unless the layer is attached, and all of it is six kilometres from anything of the fair; the fair's
-    regulars see the collision world changed once and mark their map again — nothing of theirs is near. —
+    regulars see the collision world changed once a land and mark their map again — nothing of theirs is near. —
     `rpg-test` ("no machine is in the Oasis…", "standing in the rift…", "…one walks on it as on the island",
-    "…and its own rift leads home"), and the fair's own tests (`tools/smoke.mjs`: the walk, the map, the relics).
+    "…and its own rift leads home", "the second rift leads to another land…"), and the fair's own tests (`tools/smoke.mjs`: the walk, the map, the relics).
 
 **What `attach(app)` wraps** (nothing of it happens unless the layer is attached — and the fair's own extras wrap
 the same way, so the order matters little: each calls what was there before): `player.update` (→ `fight.before`),
@@ -430,47 +432,80 @@ powers a class wears as delivered: this player knows no seventh.)
 
 ## The lands (read this before touching a zone)
 
-The owner's word (2026-12-04): *no monster where the Oasis is today — only in new zones.* The island is the town,
-all of it. A territory is a **land of its own**, made from a seed, far from the island; one goes there through a
-rift in the town and comes back through the rift that stands on the land. The first is **the Ash Flats** (arid).
+The owner's word (2026-12-04): *no monster where the Oasis is today — only in new zones* (the brief: at least five
+— arid, frozen, mountain, jungle, an abandoned city). The island is the town, all of it. A territory is a **land of
+its own**, made from a seed, far from the island; one goes there through its rift in the town and comes back
+through the rift that stands on the land. Two are made: **the Ash Flats** (arid, level 1 to 3) and **the Frost
+Hollow** (frozen, level 3 to 5). Three are still to make — see *Not done* at the end of this section.
 
-- **Made from a seed** (`core/zone.js`, pure: the page makes it at the start, the server will make the same). A land
-  is a hollow ringed by mountains — one walks up to its edge, never out —, 400 m across, with dunes, a few hills
-  (the high ground counts in a fight) and rocks in clusters. `makeZone(def)` gives the heights at the corners of its
-  cells, `heightAt` (between them: what is drawn, to the centimetre), the **`Ground`** the rules walk the machines on
-  (`core/ground.js`: the same face as the island's map — what is in each cell, how high, the links to its eight
-  neighbours; a rock's cells are nobody's), its `box` (where the machines hunt), its `entry` (where one arrives: on
-  the east side, a few steps from the edge — **the territory stops short of it**, so the gate's own ground is
-  "the town" to the rules: nothing hunts there, a pack lets go of who reaches it), its `outline` (as far as one
-  walks) and its `rocks`. 130 ms on a slow computer. The same seed, the same land.
-- **Where it is**: `at` in its table — `[6000, 0]`, six kilometres east of the island, out over the sea: beyond what
-  the fair draws (the camera sees 3.2 km), where the fair's own ground is the sea bed and its sea is at 0 — the
-  land lies above it (`floor`: 12 m). Each further land takes another place out there.
-- **Drawn and walked on** (`play/Zone.js`, `ZoneView`). One mesh for the ground (a corner of a cell a vertex: its
-  colour from how high and how steep it is, darker round the rocks; the world's light, shadows and fog; veins of
-  the corruption's light on the flat) and one instanced mesh for the rocks (cut in facets, shadows near the robot).
-  It is given to the world **the way the fair's extras give theirs**: an area one may be in (`collision.addArea`:
-  the outline — the robot slides along the foot of the mountains as it does along the island's), a floor
-  (`addPlatform`, with a clearance so wide that it is always the ground there), an obstacle a rock (`addCircle`).
-  The fair's walker, camera and jumps then work there untouched. On the land the page says so (`html.rpg-zone`):
-  the fair's map of the island is put away, its label of where one is reads the land's name, the air is the land's
-  own haze (the world's fog, kept and put back — as the fair's deep water does), and no jetpack.
-- **The gates** (`ZoneView.gates`): the rift in the Oasis (`look.gate`, west of the mill: the marker points at it
-  until one has been) and the one on the land, behind where one arrives. Standing in one for a third of a second:
-  the picture goes dark, the robot is elsewhere (`player.teleport`), the picture comes back. `ZoneView.cross()`
-  does it by hand.
-- **Its table** (`tables/territories.js`): `zone` (seed, size, place, shape), `look` (the colours of its ground and
-  its stone, its haze, where its rift stands), then what a territory always had (camps, packs, its Guardian).
-  `rpg.js` makes the land and hands the rules its ground, its box and its way in. **A new land** is a line there —
-  and, to be worth it, its own shape (`core/zone.js` knows one: the hollow), its own things standing on it, its own
-  machines. One land is made at the start for now; with several, each will be made when one first goes there and
-  the link will change instance on the way (`LocalLink`: one instance, one ground — the place to do it).
-- **The tools follow**: `rpg-look` stands the robot on the flattest open ground of the land; `rpg-balance` plays on
-  the land (its figures are below); `rpg-sim-test` makes the land and plays the rules on it — and still tests them
-  on the island's map, which is a harder ground.
-- **Not done**: a map of the land (a marker points at the nearest camp the machines still hold, then at the
-  Guardian, then at the rift home); what another visitor sees of somebody who is on a land (nothing: they are out
-  of sight — M5); trees, ruins, wrecks; a sky of its own.
+- **Made from a seed** (`core/zone.js`, pure: the page makes it, the server will make the same). A land is a hollow
+  ringed by mountains — one walks up to its edge, never out —, 400 m across, with dunes, a few hills (the high
+  ground counts in a fight) and rocks in clusters. What else it has is said by its table: a **frozen lake** (flat,
+  open: nowhere to hide on it), **trees** in groves (each stands in the middle of a cell of the rules' ground, and
+  that cell is nobody's — the rules and the page agree on where a trunk is; never two side by side: a row of trunks
+  would be a wall to the machines), and **decor** (small things that are only looked at: they have numbers of their
+  own, so that more or less of them changes nothing else, and the rules know nothing of them). `makeZone(def)`
+  gives the heights at the corners of its cells, `heightAt` (between them: what is drawn, to the centimetre), the
+  **`Ground`** the rules walk the machines on (`core/ground.js`: the same face as the island's map), its `box`
+  (where the machines hunt), its `entry` (where one arrives: on the east side, a few steps from the edge — **the
+  territory stops short of it**, so the gate's own ground is "the town" to the rules: nothing hunts there, a pack
+  lets go of who reaches it), its `outline`, its `rocks`, `trees`, `decor`, `lake`. 60 to 150 ms on a slow
+  computer. The same seed, the same land. **A change of the generator must leave the lands that exist as they
+  are** unless it means to change them: what a land asks for is an option of its table, and the numbers it draws
+  come after those the others draw.
+- **Where they are**: `at` in each table — six kilometres east of the island, out over the sea, 2.6 km from one
+  another: beyond what the fair draws (the camera sees 3.2 km), where the fair's own ground is the sea bed and its
+  sea is at 0 — a land lies above it (`floor`: 12 m). Nothing of a land shows from anywhere else.
+- **Made when one first goes there** (`play/Zone.js`, `Lands`): `lands.make(key)` makes the land and its view the
+  first time it is asked for — in the dark of the crossing. The first land is made at the start (the link needs an
+  instance from the first frame). `lands.cur` is the land one is on, or was on last: `fight.land` is its territory.
+  A land is drawn only while one is on it (`group.visible`).
+- **A visit, an instance**: going through a rift of the Oasis, the link leaves its instance and makes a new one on
+  that land's ground (`LocalLink.enter`, called by `Fight._enter` in the dark of the crossing): camps drawn afresh
+  from a new seed, and the hero as it is — class, level, what it wears and carries, its cores (`Instance.character`
+  → `join`: what is kept from one visit to the next). Falling does not change instance (one stands again by the
+  land's rift, what was destroyed stays destroyed); leaving by the rift and coming back does. In the Oasis the
+  last instance stays the link's: the hero is "in the town" to it (class and build may be changed).
+- **Drawn and walked on** (`ZoneView`). One mesh for the ground (a corner of a cell a vertex: its colour from how
+  high and how steep it is, darker round the rocks, the ice of a lake; the world's light, shadows and fog; veins of
+  the corruption's light on the flat) and one instanced mesh for the rocks (cut in facets, with what lies on top
+  of them where the palette has a `cap`: snow). It is given to the world **the way the fair's extras give theirs**:
+  an area one may be in (`collision.addArea`: the outline), a floor (`addPlatform`, with a clearance so wide that
+  it is always the ground there, and `bounds` so that the fair's regulars know it is not over their map), an
+  obstacle a rock and a trunk (`addCircle`). The fair's walker, camera and jumps then work there untouched. On a
+  land the page says so (`html.rpg-zone`): the fair's map of the island is put away, its label of where one is
+  reads the land's name, the air is the land's own haze (the world's fog, kept and put back), and no jetpack.
+- **What stands on it** (`play/Props.js`, and `ZoneView._props`): free models (the *Ultimate Nature Pack* by
+  Quaternius, CC0 — `public/assets/rpg/lands/`, credited in the README), each read once and made one geometry in
+  its materials' flat colours (`look.paint` gives a material another colour, by its name: the same pine is green
+  here and frosted there). All the trees of a sort are ONE instanced mesh — two for the trees: those within 46 m
+  cast a shadow, the others do not —, filled each time the camera has moved with those near enough and not behind
+  it (they shrink to nothing over the last steps before the limit: nothing pops). The models of a land are asked
+  for when the robot comes near its rift, so they are there on arrival. A land costs 170 000 to 320 000 triangles
+  a frame with its machines; the Oasis costs 300 000 to 530 000.
+- **The rifts** (`Rifts`): one for each land, in a row west of the mill (`look.gate` — ten metres apart, on ground
+  checked free and level), each of its land's light (`look.vein`), with the land's name and its levels over it when
+  one is near. Standing in one for a third of a second: the picture goes dark, the robot is elsewhere
+  (`player.teleport`), the picture comes back. `lands.cross(key)` does it by hand (`null`: home). Coming home, one
+  stands by the rift of the land one comes from.
+- **Its table** (`tables/territories.js`): `zone` (seed, size, place, shape and what stands on it), `look` (the
+  colours of its ground and its stone, its haze, its models, where its rift stands, what it makes of its machines'
+  plating), then what a territory always had (camps, packs, its Guardian — a family of its own in
+  `tables/monsters.js` — and the core it yields). **A new land is an entry there** (the order of the entries is
+  the order of the rifts and of how hard they are; the rules test checks every entry: its seed, its way in, its
+  camps, a way to each, its machines, its Guardian, its core), its models in `public/assets/rpg/lands/`, and — to
+  be worth it — something of its own in `core/zone.js`.
+- **The tools follow**: `rpg-look` stands the robot on the flattest open ground of the land one is on;
+  `rpg-balance` plays on the Ash Flats (its figures are below); `rpg-sim-test` makes every land and plays the
+  rules on them — and still tests them on the island's map, which is a harder ground.
+- **Not done**: the three other lands the owner asked for (a jungle — dense groves, short sight —, a mountain —
+  high ground, big rocks —, an abandoned city — streets and blocks: `Collision.addBox` is there for the houses,
+  and the rules' ground wants their cells nobody's); new families of machines for them (see *The machines'
+  bodies*: the kit has more models); a map of the land (a marker points at the nearest camp the machines still
+  hold, then at the Guardian, then at the rift home); what another visitor sees of somebody who is on a land
+  (the server keeps every position within two kilometres of the island's middle: seen from the fair they stand
+  far out at sea, out of sight — M5 gives a land its own room); a sky of its own; the balance of the second land
+  for a hero of its level (`rpg-balance` plays the first only).
 
 ## The machines' bodies (read this before touching them)
 

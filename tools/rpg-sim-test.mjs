@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { readGround, LAND, NONE } from '../src/rpg/core/ground.js';
 import { makeZone } from '../src/rpg/core/zone.js';
 import { Instance, STATE } from '../src/rpg/core/instance.js';
-import { TERRITORIES } from '../src/rpg/tables/territories.js';
+import { TERRITORIES, CORES } from '../src/rpg/tables/territories.js';
 import { TUNING, xpFor } from '../src/rpg/tables/tuning.js';
 import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
 import { MONSTERS } from '../src/rpg/tables/monsters.js';
@@ -135,6 +135,58 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   run(first, 25);
   const d1 = Math.min(...first.monsters.filter((m) => !m.dead).map((m) => Math.hypot(m.x - sx, m.z - sz)));
   check(`…by the gate nothing hunts; near a camp its pack wakes (${born} machines) and comes over that ground`, quiet && born >= 2 && first.monsters.some((m) => m.target === 1) && d1 < d0 - 2 && !first._town(sx, sz), { quiet, born, d0, d1 });
+}
+
+// ---- the lands: one after the other in the table, each its own place, its own shape, its own machines
+{
+  const keys = Object.keys(TERRITORIES), zones = keys.map((k) => makeZone(TERRITORIES[k].zone)), apart = [], gates = [];
+  for (let a = 0; a < keys.length; a++) for (let b = a + 1; b < keys.length; b++) {
+    apart.push(Math.hypot(zones[a].cx - zones[b].cx, zones[a].cz - zones[b].cz));
+    gates.push(Math.hypot(TERRITORIES[keys[a]].look.gate.x - TERRITORIES[keys[b]].look.gate.x, TERRITORIES[keys[a]].look.gate.z - TERRITORIES[keys[b]].look.gate.z));
+  }
+  check(`there are ${keys.length} lands (${keys.map((k) => TERRITORIES[k].name).join(', ')}): each far from the island and from the others, its rift at its own place in the town, harder one after the other`,
+    keys.length >= 2 && zones.every((z) => Math.hypot(z.cx, z.cz) > 3000) && Math.min(...apart) > 1500 && Math.min(...gates) > 6
+    && keys.every((k, i) => !i || (TERRITORIES[k].level[0] >= TERRITORIES[keys[i - 1]].level[1] && TERRITORIES[k].boss.level > TERRITORIES[keys[i - 1]].boss.level)) && new Set(keys.map((k) => TERRITORIES[k].name)).size === keys.length, { apart, gates });
+  const sound = keys.map((k, i) => {
+    const T = TERRITORIES[k], z = zones[i], g = z.ground, e = z.entry, again = makeZone(T.zone), boss = MONSTERS[T.boss.family];
+    const same = z.heights.every((v, n) => v === again.heights[n]) && g.type.every((v, n) => v === again.ground.type[n]) && JSON.stringify([z.rocks, z.trees, z.decor]) === JSON.stringify([again.rocks, again.trees, again.decor]);
+    const start = g.cellAt(e.x - 26, e.z), territory = { ...T, box: z.box, entry: e };
+    const visits = [11, 12, 13].map((seed) => new Instance({ ground: g, seed, territory }));
+    const camps = visits.every((v) => v.camps.length >= 10 && v.camps.filter((c) => c.boss).length === 1 && v.camps.every((c) => g.type[c.cell] === LAND && (g.path(start, g.cellAt(c.x, c.z), 40000) || []).length > 0));
+    const families = T.packs.every(([w, pack]) => w > 0 && pack.every(([fam, a, b]) => MONSTERS[fam] && !MONSTERS[fam].boss && a >= 1 && b >= a));
+    return { k, same, camps, families, way: g.kindAt(e.x, e.z) === LAND && e.x > z.box[2] + TUNING.monster.edge + 8, boss: !!boss?.boss && boss.hp > 1000 && typeof CORES[T.boss.core] === 'string' };
+  });
+  check('…each made from its seed — the same seed, the same land —, with its way in on land and out of the territory, camps enough whatever the visit, a way from the gate to every one, machines the table knows, a Guardian and the core it yields',
+    sound.every((s) => s.same && s.camps && s.families && s.way && s.boss) && new Set(keys.map((k) => TERRITORIES[k].boss.core)).size === keys.length, sound);
+  // what the second has of its own: a frozen lake, trees
+  const fi = keys.indexOf('frost'), F = TERRITORIES.frost, z = zones[fi], g = z.ground, lake = z.lake;
+  let flat = 0, ice = 0, open = true;
+  for (let c = 0; c < g.N; c++) { const d = Math.hypot(g.cx(c) - lake.x, g.cz(c) - lake.z); if (d < lake.r * 0.9) { ice++; flat = Math.max(flat, Math.abs(g.hgt[c] - lake.y)); if (g.type[c] !== LAND) open = false; } }
+  check(`the Frost Hollow has a frozen lake (${ice} cells of it): flat, open — nothing stands on it`, !!lake && ice > 300 && flat < 0.02 && open
+    && z.rocks.every((r) => Math.hypot(r.x - lake.x, r.z - lake.z) > lake.r) && z.trees.every((t) => Math.hypot(t.x - lake.x, t.z - lake.z) > lake.r), { ice, flat, open });
+  const cellOf = (t) => g.cellAt(t.x, t.z), trunks = new Set(z.trees.map(cellOf));
+  check(`…and trees (${z.trees.length}), each in the middle of a cell that is nobody's — no two side by side, none on the way in: a machine walks round a trunk, never through a row of them`,
+    z.trees.length >= 40 && trunks.size === z.trees.length && z.trees.every((t) => { const c = cellOf(t); return g.type[c] === NONE && Math.abs(g.cx(c) - t.x) < 1e-6 && Math.abs(g.cz(c) - t.z) < 1e-6 && Math.hypot(t.x - z.entry.x, t.z - z.entry.z) >= 20
+      && [-1, 1, -g.W, g.W, -g.W - 1, -g.W + 1, g.W - 1, g.W + 1].every((d) => !trunks.has(c + d)) && t.v >= 0 && t.v < F.zone.trees.kinds; }), z.trees.length);
+  const bare = makeZone({ ...F.zone, decor: null });
+  check(`…and what is only looked at (${z.decor.length} small things) changes nothing of the land: the rules know the same ground with or without`,
+    z.decor.length >= 60 && bare.decor.length === 0 && bare.heights.every((v, n) => v === z.heights[n]) && bare.ground.type.every((v, n) => v === g.type[n]) && JSON.stringify(bare.trees) === JSON.stringify(z.trees)
+    && z.decor.every((d) => d.v >= 0 && d.v < F.zone.decor.kinds && z.inside(d.x, d.z)), z.decor.length);
+  // from a land to another: the hero as it is, the machines of the land it comes to
+  const A = { ...ASH, box: zones[0].box, entry: zones[0].entry }, B = { ...F, box: z.box, entry: z.entry };
+  const here = new Instance({ ground: zones[0].ground, seed: 5, territory: A }), h = here.join(1, { cls: 'storm', level: 4, xp: 77, x: A.entry.x, y: A.entry.y, z: A.entry.z });
+  h.bag.push(rollItem(rngOf(9), 3, 0, 1)); h.cores.push('ember'); h.integrity = 3;
+  const there = new Instance({ ground: g, seed: 6, territory: B }), h2 = there.join(1, { ...here.character(1), x: B.entry.x, y: B.entry.y, z: B.entry.z });
+  const camp = there.camps.filter((c) => !c.boss)[0];
+  there.move(1, camp.x + 10, g.heightAt(camp.x + 10, camp.z, B.entry.y), camp.z);
+  run(there, 3);
+  const levels = there.monsters.map((m) => m.level), guard = there.camps.find((c) => c.boss);
+  there.move(1, guard.x + 8, g.heightAt(guard.x + 8, guard.z, B.entry.y), guard.z);
+  run(there, 3);
+  const its = there.monsters.find((m) => m.def.boss);
+  check(`a hero that goes from a land to another comes as it is — its class, its level, what it carries, its cores —, whole; the machines there are that land's own (level ${Math.min(...levels)} to ${Math.max(...levels)}), and its Guardian (${its?.def.name})`,
+    h2.cls === 'storm' && h2.level === 4 && Math.round(h2.xp) === 77 && h2.bag.length === 1 && h2.cores.join() === 'ember' && h2.integrity === h2.integrityMax && there._town(B.entry.x, B.entry.z)
+    && levels.length >= 2 && levels.every((l) => l >= F.level[0] - 1 && l <= F.level[1]) && its?.fam === F.boss.family && its.level === F.boss.level && its.fam !== ASH.boss.family, { levels, its: its?.fam });
 }
 const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 - (h.y + T.hero.chest), dz: m.z - h.z });
 

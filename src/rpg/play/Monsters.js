@@ -401,8 +401,11 @@ export class Monsters {
   }
 }
 
-/** What the page keeps of a machine to draw it (made by the link when the machine appears). */
-export function viewOf(brief, def) {
+/**
+ * What the page keeps of a machine to draw it (made by the link when the machine appears). `land`: what the land it
+ * is on makes of the plating of its common machines ([r, g, b] times their own) — the frost's are pale and blue.
+ */
+export function viewOf(brief, def, land = null) {
   const seed = brief.seed >>> 0, rank = brief.rank || 0, a = frac(seed, 0), b = frac(seed, 8), c = frac(seed, 16);
   // its plating: a dark alloy of its own shade — bluer and brighter for a rare one, gold for an elite
   const tint = def.boss ? [0.34, 0.16, 0.4] : rank >= 3 ? [0.6, 0.12, 0.1] : rank === 2 ? [0.8, 0.58, 0.2] : rank === 1 ? [0.3, 0.46, 0.78] : [0.2 + a * 0.08, 0.19 + b * 0.07, 0.25 + c * 0.1];
@@ -413,6 +416,6 @@ export function viewOf(brief, def) {
     tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0,
     // (for a family drawn with a model — see animate(): the model keeps its own colours, a little of its own shade on
     // each machine; a rare one is blue with it, an elite gold, a legendary red, a Guardian violet)
-    livery: def.boss ? [0.85, 0.6, 1.15] : rank >= 3 ? [1.35, 0.42, 0.36] : rank === 2 ? [1.3, 1.02, 0.42] : rank === 1 ? [0.55, 0.78, 1.3] : [0.9 + a * 0.2, 0.9 + b * 0.2, 0.9 + c * 0.2],
+    livery: def.boss ? def.livery || [0.85, 0.6, 1.15] : rank >= 3 ? [1.35, 0.42, 0.36] : rank === 2 ? [1.3, 1.02, 0.42] : rank === 1 ? [0.55, 0.78, 1.3] : [(0.9 + a * 0.2) * (land?.[0] ?? 1), (0.9 + b * 0.2) * (land?.[1] ?? 1), (0.9 + c * 0.2) * (land?.[2] ?? 1)],
     windT: def.attack?.windup || 0.6, clip: null, clipT: 0, row: 0, rowB: 0, rowFrom: 0, mix: 0, blend: 0, struck: 0, deadFor: 0 };
 }

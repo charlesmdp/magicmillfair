@@ -286,19 +286,24 @@ try {
         check('the panel shows the six powers worn, each under what casts it; a click on one, then on another: they change places — on the bar too —, and the choice is kept', w0.seen && w2.seen && w0.tiles.join() === w0.slots.join() && w1.pick === 1 && w1.cannot === 2 && w2.pick === 0 && w2.slots[2] === w0.slots[4] && w2.slots[4] === w0.slots[2] && w2.slots[3] === w0.slots[3] && w2.bar[2] === w0.bar[4] && w2.bar[4] === w0.bar[2] && !!w2.kept && w2.kept.join() === w2.slots.join(), { w0, w1, w2 });
         check('…the basic power and the greatest stay where they are, while the class knows no other of their kind', w0.alone.join() === [w0.slots[0], w0.slots[5]].join(), w0.alone);
         check('…and another class has its own to choose from: the Stormcaller puts its Lightning Rod on a key', w3.seen && w3.slots[4] === 'rod' && w3.slots.filter((id, i) => i !== 4).join() === w2.slots.filter((id, i) => i !== 4).join() && w3.bar[4] === 'Lightning Rod' && w3.kept?.[4] === 'rod', { w2: w2.slots, w3 });
-        // ---- the machines are not in the Oasis: their land is one of its own, far from the island, reached through a rift
+        // ---- the machines are not in the Oasis: their lands are lands of their own, far from the island, each reached
+        // through its rift — the rifts stand in a row in the town
         const where = () => v.page.evaluate(() => {
-          const a = window.__mmf, f = a.rpg.fight, z = f.zone, p = a.player.pos;
-          return { x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), onLand: z.inside, inside: f.inside, quiet: f.quiet(), mark: document.documentElement.classList.contains('rpg-zone'), map: getComputedStyle(document.querySelector('.minimap')).visibility,
+          const a = window.__mmf, f = a.rpg.fight, L = f.lands, view = L.cur.view, p = a.player.pos, h = f.link.hero;
+          return { x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), onLand: L.inside, on: L.cur.key, made: [...L.made.keys()], name: f.land.name, level: f.land.level, inside: f.inside, quiet: f.quiet(),
+            mark: document.documentElement.classList.contains('rpg-zone'), map: getComputedStyle(document.querySelector('.minimap')).visibility, pill: a.hud.root.querySelector('.pill.zone')?.textContent,
             ground: +a.world.collision.groundAt(p.x, p.z, p.y + 0.3).toFixed(2), grounded: a.player.grounded, swimming: a.player.swimming, island: a.world.data.half, camps: f.link.camps.length, far: Math.min(...f.link.camps.map((c) => Math.hypot(c.x, c.z))),
-            gates: z.gates.map((g) => ({ x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent })), entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)),
-            land: !!a.engine.scene.getObjectByName('rpg-land'), rocks: a.engine.scene.getObjectByName('rpg-rocks')?.count || 0 };
+            campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent })),
+            entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)), shown: [...L.made.values()].filter((m) => m.view.group.visible).map((m) => m.key),
+            land: !!view.group.getObjectByName('rpg-land'), rocks: view.group.getObjectByName('rpg-rocks')?.count || 0, trees: view.zone.trees.length, standing: view.props.reduce((n, P) => n + (P.near?.count || 0) + P.rest.count, 0), lake: !!view.zone.lake,
+            hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length, h.cores]) };
         });
         const t0 = await where();
-        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island — its ground and its rocks are drawn, its rift stands in the town`,
-          t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.gates.length === 2 && t0.gates[0].seen && Math.hypot(t0.gates[0].x, t0.gates[0].z) < t0.island, t0);
-        // (standing in the rift: a moment later the robot is on that land, at its way in)
-        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.zone.gates[0].at; a.player.teleport(g.x, g.z, 0); });
+        check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name over it`,
+          t0.camps >= 10 && t0.far > t0.island * 3 && !t0.onLand && !t0.mark && t0.map === 'visible' && t0.land && t0.rocks >= 30 && t0.shown.length === 0 && t0.rifts.length >= 2 && t0.rifts.every((r) => r.seen && Math.hypot(r.x, r.z) < t0.island && /level \d+ to \d+$/.test(r.says))
+          && t0.rifts[0].says.startsWith('The Ash Flats') && new Set(t0.rifts.map((r) => r.says)).size === t0.rifts.length && t0.rifts.every((r, i) => !i || Math.hypot(r.x - t0.rifts[i - 1].x, r.z - t0.rifts[i - 1].z) > 6), t0);
+        // (standing in the first rift: a moment later the robot is on that land, at its way in)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
         const there = await until(async () => { const s = await where(); return s.onLand && s.grounded && s.mark ? s : null; }, 30000);
         await frames(12);
         const t1 = await where();
@@ -316,17 +321,38 @@ try {
           const a = window.__mmf, f = a.rpg.fight, cam = a.engine.camera, p = a.player.pos, was = [cam.position.clone(), cam.quaternion.clone()];
           cam.position.set(p.x + 6, p.y + 5, p.z); cam.lookAt(p.x - 14, p.y, p.z); cam.updateMatrixWorld(true);
           f._aim();
-          const at = f.aim, out = { y: +at.py.toFixed(2), ground: +f.zone.zone.heightAt(at.px, at.pz).toFixed(2), far: +Math.hypot(at.px - p.x, at.pz - p.z).toFixed(1), target: !!at.target };
+          const at = f.aim, out = { y: +at.py.toFixed(2), ground: +f.lands.cur.zone.heightAt(at.px, at.pz).toFixed(2), far: +Math.hypot(at.px - p.x, at.pz - p.z).toFixed(1), target: !!at.target };
           cam.position.copy(was[0]); cam.quaternion.copy(was[1]); cam.updateMatrixWorld(true);
           return out;
         });
         check('…and what the middle of the picture points at there is the ground of that land: where a power called down from the sky will fall', !pointed.target && Math.abs(pointed.y - pointed.ground) < 0.6 && pointed.far > 4 && pointed.far < 40, pointed);
         // (and back: the rift that stands on the land leads home)
-        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.zone.gates[1].at; a.player.teleport(g.x, g.z, 0); });
-        const home = await until(async () => { const s = await where(); return !s.onLand && !s.mark ? s : null; }, 30000);
-        await frames(12);
-        const t3 = await where(), fromGate = Math.hypot(t3.x - t3.gates[0].x, t3.z - t3.gates[0].z);
-        check('…and its own rift leads home: the robot stands by the rift of the Oasis again, a few steps from it, the map back', !!home && !t3.onLand && !t3.mark && t3.map === 'visible' && fromGate > 2.5 && fromGate < 9 && t3.quiet === 'town', { t3, fromGate });
+        const goHome = async () => {
+          await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.cur.view.back; a.player.teleport(g.x, g.z, 0); });
+          const back = await until(async () => { const s = await where(); return !s.onLand && !s.mark ? s : null; }, 30000);
+          await frames(12);
+          return back;
+        };
+        const home = await goHome();
+        const t3 = await where(), fromGate = Math.hypot(t3.x - t3.rifts[0].x, t3.z - t3.rifts[0].z);
+        check('…and its own rift leads home: the robot stands by that land\'s rift of the Oasis again, a few steps from it, the map back — and the land is no longer drawn', !!home && !t3.onLand && !t3.mark && t3.map === 'visible' && fromGate > 2.5 && fromGate < 9 && t3.quiet === 'town' && t3.shown.length === 0 && t3.pill !== t1.name, { t3, fromGate });
+        // (the second rift: another land, made when one first goes there — and the hero comes as it is)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[1].at; a.player.teleport(g.x, g.z, 0); });
+        const other = await until(async () => { const s = await where(); return s.onLand && s.on !== 'ash' && s.grounded && s.mark ? s : null; }, 30000);
+        await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.view.ready);
+        await frames(14);
+        const t4 = await where();
+        check(`the second rift leads to another land, made when one first goes there (${t4.name}, level ${t4.level?.join(' to ')}): its own ground, its trees (${t4.standing} of ${t4.trees} in the picture), its own machines — and the hero comes as it is`,
+          !!other && t3.made.join() === 'ash' && t4.made.join() === 'ash,frost' && t4.on === 'frost' && t4.name !== t1.name && t4.pill === t4.name && t4.level[0] > 1 && t4.shown.join() === 'frost' && t4.land && t4.trees >= 40 && t4.standing >= 10 && t4.lake
+          && Math.hypot(t4.x - t4.entry[0], t4.z - t4.entry[1]) < 3 && Math.abs(t4.y - t4.ground) < 0.3 && t4.camps >= 10 && t4.campsOn === t4.camps && Math.hypot(t4.x - t1.x, t4.z - t1.z) > 1000 && t4.hero === t3.hero && t4.quiet === 'town', { t3, t4 });
+        await v.page.screenshot({ path: path.join(OUT, '4-land-2.png') });
+        const home2 = await goHome();
+        const t5 = await where(), from2 = Math.hypot(t5.x - t5.rifts[1].x, t5.z - t5.rifts[1].z);
+        check('…and from there one comes home by that land\'s own rift in the row', !!home2 && !t5.onLand && t5.map === 'visible' && from2 > 2.5 && from2 < 9 && t5.shown.length === 0 && t5.pill !== t4.name, { t5, from2 });
+        // (the rest of this test is played on the first land: through its rift again — a new instance of it)
+        await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[0].at; a.player.teleport(g.x, g.z, 0); });
+        const again = await until(async () => { const s = await where(); return s.onLand && s.on === 'ash' && s.grounded ? s : null; }, 30000);
+        check('…and the first land again: its machines are there afresh', !!again && again.camps >= 10 && again.campsOn === again.camps && again.hero === t3.hero, again);
         // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
         // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
         const stood = async (out) => {

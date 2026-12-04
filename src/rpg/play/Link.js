@@ -29,6 +29,21 @@ export class LocalLink {
     this.camps = inst.camps;
   }
 
+  /**
+   * One's hero goes to another land: a new instance on that land's ground — its camps drawn afresh from `seed` —,
+   * and the hero joins it as it is (its class, its level, what it wears and carries, its cores), whole, at (x, y, z).
+   * What the page still showed of the instance it leaves is forgotten.
+   */
+  enter({ ground, seed, territory, x, y, z }) {
+    const me = this.inst.character(this.id), inst = (this.inst = new Instance({ ground, seed, territory }));
+    this.hero = inst.join(this.id, { ...me, x, y, z });
+    this.monsters.clear(); this.drops.clear();
+    this.acc = 0;
+    this.land = territory;
+    this.camps = inst.camps;
+    this._dirty = true;
+  }
+
   /** How far the page is between two steps of the rules (0 to 1): what is shown is eased by it. */
   get alpha() { return Math.min(1, this.acc / this.step); }
   /** The time it is in the instance (s). */
@@ -70,7 +85,7 @@ export class LocalLink {
     for (const v of views.values()) v.seen = false;
     for (const m of inst.monsters) {
       let v = views.get(m.id);
-      if (!v) { v = viewOf(inst.brief(m), m.def); views.set(m.id, v); }
+      if (!v) { v = viewOf(inst.brief(m), m.def, this.land.look?.tint); views.set(m.id, v); }
       v.px = v.x; v.py = v.y; v.pz = v.z; v.pyaw = v.yaw;
       v.x = m.x; v.y = m.y; v.z = m.z; v.yaw = m.yaw;
       v.hp = m.hp; v.state = m.state; v.burning = m.burnUntil > now; v.seen = true;

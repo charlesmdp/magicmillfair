@@ -9,6 +9,7 @@
 // A Guardian (`boss`) is one of a kind: besides its `attack` it throws a `volley` (`n` shots in a fan) at who keeps
 // away; at shares of its health (`phases`) it calls other machines to it (`adds`: [family, how many, …]); under a
 // last share (`enrage`) everything it does comes `times` as fast. It is not thrown back, and shock does not stop it.
+// `livery`: the colour of its plating ([r, g, b] times the model's own), when it is not the Guardians' violet.
 export const MONSTERS = {
   spider: { name: 'Skitter', shape: 'spider', scale: 0.68, hp: 52, speed: 6.4, radius: 0.6, height: 0.62, xp: 8, aggro: 24,
     attack: { kind: 'bite', reach: 1.7, windup: 0.45, damage: [5, 8], every: 1.5 } },
@@ -20,4 +21,9 @@ export const MONSTERS = {
     attack: { kind: 'slam', reach: 5.5, radius: 7.5, windup: 1.3, damage: [28, 36], every: 3.6 },
     volley: { kind: 'volley', n: 5, spread: 0.6, min: 8, windup: 1, damage: [8, 11], every: 5.5, speed: 16, range: 42, radius: 0.45 },
     phases: [{ at: 0.66, adds: ['spider', 3] }, { at: 0.33, adds: ['spider', 2, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
+  // (the Frost Hollow's: slower, its blow wider, more of what it throws — and what it calls flies)
+  icebreaker: { name: 'The Icebreaker', shape: 'golem', scale: 2.5, boss: true, hp: 3200, speed: 3, radius: 2.1, height: 4.5, xp: 520, aggro: 32, livery: [0.5, 0.95, 1.4],
+    attack: { kind: 'slam', reach: 5.8, radius: 8.5, windup: 1.45, damage: [30, 38], every: 3.9 },
+    volley: { kind: 'volley', n: 7, spread: 0.9, min: 8, windup: 1.1, damage: [8, 11], every: 5, speed: 14, range: 44, radius: 0.45 },
+    phases: [{ at: 0.7, adds: ['drone', 3] }, { at: 0.4, adds: ['golem', 1, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
 };

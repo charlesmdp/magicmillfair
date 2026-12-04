@@ -108,6 +108,7 @@ export class Bench {
       player.teleport(c.x, c.z, 0);
       this.app.rig.snap(player.pos, Math.PI / 2);
     }
+    if (this.campsOf !== inst) { this.camps = null; this.campsOf = inst; } // (another land since: another instance, its own camps)
     this.camps = this.camps || inst.camps.splice(0); // (the territory's own camps sleep meanwhile)
     const fams = of === 'mix' ? ['spider', 'spider', 'drone', 'golem'] : [of];
     for (let i = 0; i < n; i++) inst.spawn(fams[i % fams.length], player.pos.x, player.pos.z, { level: land.level[0], spread: 10 + Math.sqrt(n) * 2.2 });
@@ -116,7 +117,8 @@ export class Bench {
     const link = this.app.rpg.fight.link, inst = link.inst;
     for (const m of inst.monsters) { m.dead = true; m.hp = 0; }
     inst.drops.length = 0; link.drops.clear();
-    if (this.camps) { inst.camps.push(...this.camps); this.camps = null; }
+    if (this.camps && this.campsOf === inst) inst.camps.push(...this.camps);
+    this.camps = null;
   }
   /** Measures `seconds` and keeps the result as one line. */
   record(seconds) { this.rec = { left: seconds, frames: 0, ms: 0, cpu: 0, worst: 0, step: 0, steps: 0, calls: 0, machines: 0 }; this.kept.value = `measuring ${seconds} s…`; }

@@ -82,6 +82,11 @@ html.rpg-zone .minimap { visibility: hidden; }
 .rpg-way.on { opacity: 1; }
 .rpg-way i { position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; transform: rotate(45deg); background: #b46bff; box-shadow: 0 0 8px #b46bff; }
 .rpg-way span { margin-left: 6px; opacity: 0.75; }
+/* the names over the rifts of the Oasis, each underlined in its land's own light */
+.rpg-rift { position: absolute; left: 0; top: 0; padding: 5px 11px 6px; border-radius: 10px; background: rgba(14, 10, 30, 0.72); border-bottom: 2px solid var(--vein, #b46bff); text-align: center; white-space: nowrap; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.rpg-rift.on { opacity: 1; }
+.rpg-rift b { display: block; font-size: 13px; font-weight: 600; }
+.rpg-rift span { font-size: 11px; opacity: 0.72; }
 
 .rpg-note { position: absolute; right: 14px; bottom: 22px; display: grid; gap: 3px; justify-items: end; font-size: 12px; text-shadow: 0 1px 3px #000; }
 .rpg-note div { animation: rpg-note 2.2s both; }
