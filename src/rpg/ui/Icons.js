@@ -325,6 +325,24 @@ const PAINT = {
     blotch(ctx, 50, 80, 20, P.bright, 0.5);
     robot(ctx, 50, 84, 10, P.white);
   },
+  // a rod planted in the ground: lightning at its top, thrown to the ground either side of it
+  rod(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 30);
+    blotch(ctx, 50, 86, 42, P.hot, 0.55);
+    ring(ctx, 50, 87, 40, 8.5, 1.6, P.bright, 0.6);
+    ring(ctx, 50, 87, 23, 5, 1.2, P.white, 0.5);
+    forked(ctx, 50, 24, 13, 82, 3.8, P, rnd, 1, 0.32);
+    forked(ctx, 50, 24, 88, 78, 3.8, P, rnd, 1, 0.32);
+    for (const [x, y] of [[13, 82], [88, 78]]) orb(ctx, x, y, 5.5, P, 2.6);
+    // (the rod itself: steel, lit along one side — a spike, wider at its foot)
+    const spike = (w, col) => { ctx.fillStyle = rgb(col); ctx.beginPath(); ctx.moveTo(50 - w, 90); ctx.lineTo(50 - w * 0.35, 28); ctx.lineTo(50 + w * 0.35, 28); ctx.lineTo(50 + w, 90); ctx.closePath(); ctx.fill(); };
+    ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 9; spike(5.2, STEEL.dark); ctx.shadowBlur = 0;
+    spike(3.6, STEEL.mid);
+    ctx.fillStyle = rgb(STEEL.light); ctx.beginPath(); ctx.moveTo(48.2, 88); ctx.lineTo(49.4, 30); ctx.lineTo(50.4, 30); ctx.lineTo(50, 88); ctx.closePath(); ctx.fill();
+    bolt(ctx, way(50, 30, 50, 84, rnd, 0.1, 3), 1.3, P);
+    orb(ctx, 50, 22, 13, P, 2.3);
+    sparks(ctx, rnd, 10, 50, 44, 42, P);
+  },
   // a giant
   surge(ctx, P, rnd) {
     ground(ctx, P, rnd, 50, 44);

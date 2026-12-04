@@ -698,6 +698,39 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   farCast.i.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: x + 500, pz: z }); nearCast.i.cast(1, 2, { dx: 0, dy: 0, dz: 1, px: x, pz: z });
   const Wf = farCast.i.drain().find((e) => e.e === 'cast').wall, Wn = nearCast.i.drain().find((e) => e.e === 'cast').wall;
   check('…asked for too far, it stands as far as the power reaches; at one\'s own feet, across where one looks', Math.abs((Wf[0] + Wf[2]) / 2 - (x + FW.range)) < 1e-6 && Math.abs(Wn[3] - Wn[1]) < 1e-6 && Math.abs(Math.abs(Wn[2] - Wn[0]) - FW.length) < 1e-6, { Wf, Wn });
+  // a lightning rod: a storm that is planted
+  {
+    const RD = POWERS.rod, rodBuild = ['lash', 'arc', 'rod', 'thunder', 'flash', 'tempest'], rodder = stand('storm'), ri = rodder.i;
+    check('…the Stormcaller its Lightning Rod', CLASSES.storm.powers.includes('rod') && !CLASSES.storm.slots.includes('rod') && RD.cls === 'storm' && RD.kind === 'storm' && RD.plant && !RD.basic && !RD.great);
+    const rodWorn = ri.setBuild(1, rodBuild);
+    // (planted 20 m east of the hero: two machines within its reach, one out of it, one beside the hero)
+    const nearRod = dummy(ri, x + 23, z), nextRod = dummy(ri, x + 20, z + 7), outOfRod = dummy(ri, x + 20, z - RD.radius - 5), byHero = dummy(ri, x + 3, z + 2);
+    for (const m of [nearRod, nextRod, outOfRod, byHero]) m.speedTimes = 0;
+    ri.drain();
+    const planted = ri.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: x + 20, pz: z }), rodCast = ri.drain().find((e) => e.e === 'cast'), rodBolts = run(ri, 30).filter((e) => e.e === 'bolt');
+    check(`a lightning rod is planted where one points, for ${RD.time} s: it strikes the machine nearest to it, again and again (${rodBolts.length} bolts in three seconds) — not what is out of its reach, nor what stands by the hero`, rodWorn.ok && planted.ok && rodCast.power === 'rod' && rodCast.rod > 0 && rodCast.px === x + 20 && rodCast.pz === z && rodCast.t === RD.time && rodCast.r === RD.radius && ri.storms.length === 1
+      && rodBolts.length >= 3 && rodBolts.length <= Math.ceil(3 / RD.every) + 1 && rodBolts.every((b) => b.m === nearRod.id && b.rod === rodCast.rod) && nearRod.hp < nearRod.hpMax && nearRod.shockUntil > 0 && nextRod.hp === nextRod.hpMax && outOfRod.hp === outOfRod.hpMax && byHero.hp === byHero.hpMax, { rodWorn, planted, rodCast, bolts: rodBolts.map((b) => b.m) });
+    ri.move(1, x - 30, ground.heightAt(x - 30, z, y), z);
+    const stayed = run(ri, 20).filter((e) => e.e === 'bolt');
+    check('…it stays where it was planted: the hero goes away, it strikes on', stayed.length >= 2 && stayed.every((b) => b.m === nearRod.id) && ri.storms[0].x === x + 20 && ri.storms[0].z === z, stayed.map((b) => b.m));
+    nearRod.dead = true;
+    const onNext = run(ri, 20).filter((e) => e.e === 'bolt');
+    check('…and when the nearest is down, the next one is struck', onNext.length >= 2 && onNext.every((b) => b.m === nextRod.id), onNext.map((b) => b.m));
+    run(ri, Math.ceil(RD.time * 10) - 70 + 2);
+    check('…it is gone when its time is up', ri.storms.length === 0 && !run(ri, 10).some((e) => e.e === 'bolt' || e.e === 'still'));
+    // (a rod and a tempest at once; a second rod takes the place of the first; too far: as far as the power reaches)
+    const both = stand('storm'), bi = both.i;
+    bi.setBuild(1, rodBuild);
+    dummy(bi, x + 5, z).speedTimes = 0;
+    const overIt = bi.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
+    fresh(both.hero);
+    const rod1 = bi.cast(1, 2, { dx: 1, dy: 0, dz: 0, px: x + 6, pz: z }), two = bi.storms.length, first = bi.storms.find((k) => k.id)?.id;
+    fresh(both.hero); bi.drain();
+    const rod2 = bi.cast(1, 2, { dx: 0, dy: 0, dz: 1, px: x, pz: z + 500 }), again = bi.drain().find((e) => e.e === 'cast'), rods = bi.storms.filter((k) => k.id);
+    check('a rod and a tempest go together; a second rod takes the place of the first — no further than the power reaches', overIt.ok && rod1.ok && rod2.ok && two === 2 && bi.storms.length === 2 && rods.length === 1 && rods[0].id === again.rod && rods[0].id !== first && Math.abs(rods[0].z - (z + RD.range)) < 1e-6 && Math.abs(rods[0].x - x) < 1e-6, { two, storms: bi.storms.length, rods: rods.length });
+    bi._harm(both.hero, 1e9, 0);
+    check('…and both end with who cast them', run(bi, 3).some((e) => e.e === 'still' && e.who === 1) && bi.storms.length === 0);
+  }
 }
 
 // ---- heavy machines, and the Guardian

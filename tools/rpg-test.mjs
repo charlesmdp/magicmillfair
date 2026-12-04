@@ -257,9 +257,16 @@ try {
         await v.page.click(`.rpg-power[data-power="${w0.slots[4]}"]`);
         await frames(3);
         const w2 = await build();
+        // (and a power this class knows besides its six — the Lightning Rod — on the key 3: cast further down)
+        await v.page.click(`.rpg-build-worn .rpg-power[data-power="${w2.slots[4]}"]`);
+        await frames(2);
+        await v.page.click('.rpg-build-spare .rpg-power[data-power="rod"]', { timeout: 5000 }).catch(() => {});
+        await frames(3);
+        const w3 = await build();
         await v.page.keyboard.press('KeyI');
         check('the panel shows the six powers worn, each under what casts it; a click on one, then on another: they change places — on the bar too —, and the choice is kept', w0.seen && w2.seen && w0.tiles.join() === w0.slots.join() && w1.pick === 1 && w1.cannot === 2 && w2.pick === 0 && w2.slots[2] === w0.slots[4] && w2.slots[4] === w0.slots[2] && w2.slots[3] === w0.slots[3] && w2.bar[2] === w0.bar[4] && w2.bar[4] === w0.bar[2] && !!w2.kept && w2.kept.join() === w2.slots.join(), { w0, w1, w2 });
         check('…the basic power and the greatest stay where they are, while the class knows no other of their kind', w0.alone.join() === [w0.slots[0], w0.slots[5]].join(), w0.alone);
+        check('…and another class has its own to choose from: the Stormcaller puts its Lightning Rod on a key', w3.seen && w3.slots[4] === 'rod' && w3.slots.filter((id, i) => i !== 4).join() === w2.slots.filter((id, i) => i !== 4).join() && w3.bar[4] === 'Lightning Rod' && w3.kept?.[4] === 'rod', { w2: w2.slots, w3 });
         // ---- the edge: a territory is its box and the few steps round it where its machines already hunt — there the
         // fight is on, or one would be shot at and could not answer (on the way in, where nothing but the path is)
         const stood = async (out) => {
@@ -380,7 +387,7 @@ try {
             window.__heard = {};
             f._heard = (ev) => {
               const H = window.__heard;
-              if (ev.e === 'cast') H.casts.push({ power: ev.power, n: ev.n || 0, t: ev.t || 0, rain: ev.rain ? ev.rain.length : 0, wall: ev.wall || null, giant: h.surgeUntil > inst.now });
+              if (ev.e === 'cast') H.casts.push({ power: ev.power, n: ev.n || 0, t: ev.t || 0, rain: ev.rain ? ev.rain.length : 0, wall: ev.wall || null, rod: ev.rod || 0, giant: h.surgeUntil > inst.now });
               else if (ev.e === 'boom') H.booms++;
               else if (ev.e === 'bolt') H.bolts++;
               heard(ev);
@@ -444,6 +451,21 @@ try {
         await v.page.screenshot({ path: path.join(OUT, '6f-flamewall.png') });
         const out = await until(async () => { const s = await walled(); return s.zones === 0 && s.fire === 0 ? s : null; }, 120000);
         check('…and it is gone when its time is up', !!out, await walled());
+        // the Stormcaller's Lightning Rod, put on the key 3 in the town above
+        const hpR = await sixth('storm');
+        await frames(4); await look(); await frames(2);
+        const rodded = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, m = window.__dummy, slot = document.querySelectorAll('.rpg-slot')[4], H = window.__heard;
+          const cast = H.casts.find((c) => c.power === 'rod'), k = inst.storms.find((q) => q.id);
+          return { power: h.slots[4], key: slot.querySelector('kbd').textContent, title: slot.title.split(' — ')[0], cast: !!cast, rod: cast?.rod || 0, planted: inst.storms.filter((q) => q.id).length, far: k ? +Math.hypot(k.x - m.x, k.z - m.z).toFixed(1) : -1,
+            drawn: f.fx.rods.size, bolts: H.bolts, clouds: f.fx.storms.size, hp: m.hp };
+        });
+        await v.page.keyboard.press('Digit3');
+        const rod = await until(async () => { const s = await rodded(); return s.cast && s.bolts >= 2 && s.hp < hpR ? s : null; }, 60000);
+        check('…the Lightning Rod: planted where one points, drawn there, it strikes the machine beside it again and again — no storm rides over the robot', !!rod && rod.power === 'rod' && rod.key === '3' && rod.title === 'Lightning Rod' && rod.rod > 0 && rod.planted === 1 && rod.drawn === 1 && rod.far >= 0 && rod.far <= POWERS.rod.radius && rod.clouds === 0, rod || (await rodded()));
+        await v.page.screenshot({ path: path.join(OUT, '6g-rod.png') });
+        const pulled = await until(async () => { const s = await rodded(); return s.planted === 0 && s.drawn === 0 ? s : null; }, 120000);
+        check('…and it is gone when its time is up', !!pulled, await rodded());
         await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {

@@ -33,7 +33,8 @@
 //             it strikes the `most` machines nearest to it within `reach` m. `seek`: it drifts towards the nearest
 //             machine within so many metres, turning no faster than `turn` (radians a second)
 //   storm     a storm that rides over the hero for `time` s, wherever it goes: every `every` s lightning falls on
-//             `most` of the machines within `radius` m of it, drawn by lot
+//             `most` of the machines within `radius` m of it, drawn by lot. With `plant` it does not ride: it
+//             stays where one points (up to `range` m), and strikes the machines nearest to it
 //   surge     the hero itself, for `time` s: everything it strikes is struck `might` times as hard, and every
 //             swing of a `melee` power is its third — it comes down on the ground, with its wave
 //
@@ -73,6 +74,8 @@ export const POWERS = {
     says: 'You are somewhere else: twelve metres where you aim. What stood round you is struck.' },
   tempest: { name: 'Tempest', cls: 'storm', kind: 'storm', element: 'lightning', great: true, cost: 50, cooldown: 55, damage: [30, 40], radius: 16, time: 8, every: 0.45, most: 2, blast: 2.6, shock: 1.5,
     says: 'A storm rides over you for eight seconds, wherever you go: lightning falls on the machines round you, again and again.' },
+  rod: { name: 'Lightning Rod', cls: 'storm', kind: 'storm', element: 'lightning', plant: true, cost: 26, cooldown: 16, damage: [24, 32], range: 30, radius: 10, time: 10, every: 0.7, most: 1, blast: 2.2, shock: 1,
+    says: 'A rod of lightning planted where you point, for ten seconds: it strikes the machine nearest to it, again and again.' },
   // ---- the Guardian
   hammer: { name: 'Hammer', cls: 'guard', kind: 'melee', element: 'force', basic: true, cost: 0, cooldown: 0.42, damage: [21, 28], reach: 3.8, angle: 75, gain: 4, push: 1.5, combo: { keep: 1.4, times: 2, radius: 4.5, push: 7, shock: 1, wave: { reach: 15, width: 1.8, share: 0.7 } },
     says: 'A swing at everything in front of you. Every third one comes down on the ground — twice as hard, all round — and sends a wave of force running on ahead. Costs nothing.' },
@@ -96,7 +99,7 @@ export const POWERS = {
 export const CLASSES = {
   pyro: { name: 'Pyromancer', color: 0xff7a2e, powers: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm', 'flamewall'], slots: ['ember', 'fireball', 'flamewave', 'meteor', 'combust', 'firestorm'], stats: {},
     says: 'Fire. From afar: balls of fire that burst, ground that burns, machines that blow up. Fragile when rushed.' },
-  storm: { name: 'Stormcaller', color: 0x6fd3ff, powers: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
+  storm: { name: 'Stormcaller', color: 0x6fd3ff, powers: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest', 'rod'], slots: ['lash', 'arc', 'ball', 'thunder', 'flash', 'tempest'], stats: { speed: 1.06, integrity: 0.9 },
     says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },
   guard: { name: 'Guardian', color: 0xffd54a, powers: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
     says: 'Force. In the thick of it: a hammer, a charge through the pack, a thick shell and a dome that stops shots.' },

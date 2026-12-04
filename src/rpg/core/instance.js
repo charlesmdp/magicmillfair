@@ -57,7 +57,7 @@ export class Instance {
     this.echoes = []; // casts to be made again a moment later (a unique's doing)
     this.domes = []; // places that stop what the machines throw: { id, x, y, z, r, until, by, mend }
     this.bursts = []; // what is about to burst where a machine fell (a modifier): { at, x, y, z, r, dmg, by }
-    this.storms = []; // the storms that ride over heroes: { by, power, p, r, until, next }
+    this.storms = []; // the storms that ride over heroes: { by, power, p, r, until, next } — and those planted somewhere: with { id, x, y, z }
     this.mods = tables.MODIFIERS || MODIFIERS;
     this.lootRng = rngOf(hash(this.seed, 0x100f)); // (what falls from the machines)
     this.events = [];
@@ -371,9 +371,18 @@ export class Instance {
       this.domes.push(d);
       ev.dome = d.id; ev.r = d.r; ev.t = p.time;
     } else if (p.kind === 'storm') {
-      // a storm rides over the hero from now on (one at a time: a second one takes the place of the first)
-      this.storms = this.storms.filter((k) => k.by !== id);
+      // a storm rides over the hero from now on — or, planted, stays where it was asked for, no further than the
+      // power reaches (one of each power at a time: a second one takes the place of the first)
+      this.storms = this.storms.filter((k) => k.by !== id || k.power !== pid);
       const k = { by: id, power: pid, p, r: p.radius * h.mod.blast, until: now + p.time, next: now + 0.3 };
+      if (p.plant) {
+        let px = aim.px, pz = aim.pz;
+        if (!Number.isFinite(px) || !Number.isFinite(pz)) { px = h.x + dx * p.range; pz = h.z + dz * p.range; }
+        const d = Math.hypot(px - h.x, pz - h.z);
+        if (d > p.range) { px = h.x + ((px - h.x) * p.range) / d; pz = h.z + ((pz - h.z) * p.range) / d; }
+        k.id = this.nextId++; k.x = px; k.y = this.ground.heightAt(px, pz, h.y); k.z = pz;
+        ev.rod = k.id; ev.px = k.x; ev.py = k.y; ev.pz = k.z;
+      }
       this.storms.push(k);
       ev.r = k.r; ev.t = p.time;
     } else if (p.kind === 'surge') {
@@ -1031,11 +1040,14 @@ export class Instance {
     }
   }
 
-  /** The storms that ride over heroes: now and then lightning falls on some of the machines round them, drawn by lot. */
+  /**
+   * The storms that ride over heroes: now and then lightning falls on some of the machines round them, drawn by lot.
+   * One that was planted stays where it is, and strikes the machines nearest to it.
+   */
   _storms() {
     const now = this.t;
     for (let i = this.storms.length - 1; i >= 0; i--) {
-      const k = this.storms[i], h = this.heroes.get(k.by), p = k.p;
+      const k = this.storms[i], h = this.heroes.get(k.by), p = k.p, at = k.id ? k : h;
       if (!h || h.dead || now >= k.until) {
         this.storms.splice(i, 1);
         if (now < k.until) this.events.push({ e: 'still', who: k.by }); // (over before its time: who it rode over fell, or left)
@@ -1044,10 +1056,11 @@ export class Instance {
       if (now < k.next) continue;
       k.next += p.every;
       const near = [];
-      for (const m of this.monsters) if (!m.dead && Math.hypot(m.x - h.x, m.z - h.z) - m.radius <= k.r && Math.abs(m.y - m.fly - h.y) < 14) near.push(m);
+      for (const m of this.monsters) if (!m.dead && Math.hypot(m.x - at.x, m.z - at.z) - m.radius <= k.r && Math.abs(m.y - m.fly - at.y) < 14) near.push(m);
+      if (k.id) near.sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z) || a.id - b.id);
       for (let n = 0; n < p.most && near.length; n++) {
-        const m = near.splice(this.rng.int(0, near.length - 1), 1)[0], roll = this._roll(h, p, m);
-        this.events.push({ e: 'bolt', who: h.id, power: k.power, m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r: p.blast || 2 });
+        const m = k.id ? near.shift() : near.splice(this.rng.int(0, near.length - 1), 1)[0], roll = this._roll(h, p, m);
+        this.events.push({ e: 'bolt', who: h.id, power: k.power, m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r: p.blast || 2, ...(k.id ? { rod: k.id } : null) });
         this._shock(m, p.shock);
         this._hurt(m, roll.n, h.id, p.element, roll.crit);
       }

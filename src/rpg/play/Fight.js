@@ -300,7 +300,11 @@ export class Fight {
           audio.play('rocket', { volume: 0.6, rate: el === 'fire' ? 0.6 : 1.5 });
           if (ev.rain) audio.play('rage', { volume: 0.5, rate: 0.6 });
         } else if (power.kind === 'wall') { fx.wall(ev.wall[0], ev.wall[1], ev.wall[2], ev.wall[3], ev.py, ev.t, el); audio.play('jet', { volume: 0.8, rate: 0.7 }); audio.play('rage', { volume: 0.35, rate: 0.8 }); }
-        else if (power.kind === 'storm') {
+        else if (power.kind === 'storm' && ev.rod) {
+          // (planted: it stays where it was put)
+          fx.rod(ev.rod, ev.who, ev.px, ev.py, ev.pz, ev.t, ev.r, el);
+          audio.play('bang', { volume: 0.7 * near(ev.px, ev.pz), rate: 0.8 }); audio.play('teleport', { volume: 0.4, rate: 0.7 });
+        } else if (power.kind === 'storm') {
           fx.storm(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
           audio.play('boom', { volume: 0.8, rate: 0.5 }); audio.play('teleport', { volume: 0.5, rate: 0.5 });
         } else if (power.kind === 'surge') {
@@ -381,8 +385,9 @@ export class Fight {
         break;
       }
       case 'bolt': {
-        // lightning out of a storm, on a machine: it leaves from the clouds over who the storm rides
-        fx.thunder(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power]?.element || 'lightning', fx.stormAt(ev.who));
+        // lightning out of a storm, on a machine: it leaves from the clouds over who the storm rides — or from the
+        // rod, when the storm was planted
+        fx.thunder(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power]?.element || 'lightning', ev.rod ? fx.rodAt(ev.rod) : fx.stormAt(ev.who));
         audio.play('bang', { volume: 0.45 * near(ev.x, ev.z), rate: 1.25 + Math.random() * 0.5 });
         break;
       }

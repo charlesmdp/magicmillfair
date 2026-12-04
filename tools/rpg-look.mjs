@@ -45,6 +45,7 @@ const LOOKS = [
   { cls: 'storm', slot: 3, far: 9, n: 3, slow: 0.1, shots: 7, each: 2 },
   { cls: 'storm', slot: 4, far: 9, n: 3, slow: 0.1, shots: 3, each: 1 },
   { cls: 'storm', slot: 5, far: 7, n: 5, slow: 0.3, shots: 8, each: 2 },
+  { cls: 'storm', slot: 2, power: 'rod', far: 9, n: 4, slow: 0.3, shots: 8, each: 3, back: 3 },
   { cls: 'guard', slot: 0, far: 2.6, n: 3, slow: 0.025, again: 3, rest: 4, shots: 4, each: 1 },
   { cls: 'guard', slot: 1, far: 6, n: 3, slow: 0.12, shots: 4, each: 1 },
   { cls: 'guard', slot: 2, far: 6, n: 2, slow: 0.15, shots: 3, each: 2 },

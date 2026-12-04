@@ -73,6 +73,7 @@ export class Fx {
     this.beams = new Map(); // lashes held: who → { … }
     this.auras = []; // what stays with somebody for a while: { until, tick(dt), end() }
     this.storms = new Map(); // the storms that ride over somebody: who → its aura (see storm)
+    this.rods = new Map(); // the rods of lightning planted in the ground: its own name → its aura (see rod)
     this.soon = []; // what is to happen in a moment: { at, fn }
     this.stops = null; // (s, how far it goes this frame) → does it meet something on the way? Given by the fight.
     // marks on the ground
@@ -486,8 +487,42 @@ export class Fx {
     q.lit = 1; // (the cloud it leaves is lit by it for an instant)
     return [q.s.x + rnd(-1, 1), q.s.y - 0.9, q.s.z + rnd(-1, 1)];
   }
-  /** The storm over `key` is over before its time. */
-  calm(key) { const a = this.storms.get(key); if (a) a.until = 0; }
+  /** The storm over `key` is over before its time — and what it had planted with it. */
+  calm(key) { const a = this.storms.get(key); if (a) a.until = 0; for (const q of this.rods.values()) if (q.who === key) q.until = 0; }
+  /**
+   * A rod of lightning planted in the ground at (x, y, z) for `T` s: a shaft of lightning that writhes, a ball of it
+   * at its top, threads that crawl from it to the ground round it (`r` m: how far it strikes). `key`: its own name;
+   * `who`: whose it is (one each: a second takes the place of the first). What it strikes with is thunder(), told
+   * to leave from rodAt(key).
+   */
+  rod(key, who, x, y, z, T, r, el = 'lightning') {
+    const c = ELEMENT[el] || ELEMENT.lightning, v = this.vfx, tall = 5.5, top = [x, y + tall, z];
+    for (const q of this.rods.values()) if (q.who === who) q.until = 0;
+    const shaft = this._bolt(top, [x, y, z], 0.55, 0.22, c, 9, true);
+    const ball = v.shell({ x, y: top[1], z, r0: 0.2, r1: 0.75, grow: 0.3, kind: 0, colA: c.dark, colB: c.core, held: true });
+    const glow = v.shell({ x, y: top[1], z, r0: 1.7, r1: 1.7, kind: 3, colA: c.edge, colB: c.edge, held: true, alpha: 0.45 });
+    const aura = { until: this.time + T, who, top, lit: 0, next: 0,
+      tick: (dt) => {
+        // (its head flares each time it strikes: see rodAt)
+        aura.lit = Math.max(0, aura.lit - (dt || 0.016) * 4);
+        if (glow) { glow.alpha = 0.35 + 0.15 * Math.random() + 0.5 * aura.lit; glow.r0 = glow.r1 = 1.7 + aura.lit * 1.5; }
+        if (this.time < aura.next) return;
+        // (now and then a thread of lightning from it to the ground somewhere round it: it strikes nothing)
+        aura.next = this.time + rnd(0.15, 0.35);
+        const a = rnd(0, TAU), d = rnd(1, Math.max(2, r * 0.45)), gx = x + Math.cos(a) * d, gz = z + Math.sin(a) * d;
+        this._bolt([x, y + rnd(1.2, tall), z], [gx, this._ground(gx, gz, y), gz], 0.18, 0.6, c, rnd(0.1, 0.18));
+      },
+      end: () => { for (const q of shaft) v.release(q, 0.3); v.release(ball, 0.3); v.release(glow, 0.4); if (this.rods.get(key) === aura) this.rods.delete(key); } };
+    this.auras.push(aura);
+    this.rods.set(key, aura);
+    // (it comes down out of the sky into the ground, and the ground answers)
+    this._bolt([x + rnd(-3, 3), y + 30, z + rnd(-3, 3)], top, 1.2, 1.6, c, 0.3);
+    v.shell({ x, y: y + 0.4, z, r0: 2.6, r1: 0.8, kind: 3, colA: c.edge, colB: c.core, life: 0.3, ease: 1 });
+    this.ring(x, y + 0.3, z, Math.min(r, 6), el);
+    this.shake = Math.max(this.shake, 0.2 * this._near(x, z));
+  }
+  /** Where what the rod `key` strikes with leaves from: its top. → [x, y, z], or null when there is no such rod */
+  rodAt(key) { const a = this.rods.get(key); if (!a) return null; a.lit = 1; return a.top; }
   /**
    * Somebody is a giant for `T` s (a surge): light winds up round it, a glow stays with it, embers rise from under
    * its feet. `pos`: () → its place. → what was made: setting its `until` to 0 ends it before its time.
