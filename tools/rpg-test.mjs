@@ -261,14 +261,25 @@ try {
         console.log(`      (with ${d1.alive} machines round the robot: ${d1.calls} draw calls, ${d1.script.toFixed(1)} ms of script a frame)`);
         // ---- another class plays another way: the Guardian fights hand to hand
         // (its class is put on by hand — out here the panel would refuse —, a machine that stands still is put in front of it)
+        // (from here to the components the robot is put by hand where nothing else comes into it: at the camp deepest
+        // in the territory — the camps are drawn afresh at each visit, and the one nearest the way in may lie on its
+        // very edge, where a dash or a charge carries the robot out: out of a territory nothing fights —, the camps
+        // that sleep left asleep, the machines that are up put away)
+        await v.page.evaluate(() => {
+          window.__alone = () => {
+            const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, b = f.land.box, deep = (c) => Math.min(c.x - b[0], b[2] - c.x, c.z - b[1], b[3] - c.z);
+            const c = inst.camps.filter((k) => !k.boss).sort((u, w) => deep(w) - deep(u))[0];
+            for (const k of inst.camps) if (k.state === 0) k.state = 2; // (asleep → cleared: not filled while somebody is about)
+            for (const m of inst.monsters) m.dead = true;
+            inst.shots.length = 0; inst.zones.length = 0; inst.strikes.length = 0;
+            a.player.teleport(c.x, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2);
+          };
+        });
         await v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, land = inst.land, p = a.player.pos;
-          // (well inside the territory: the dash just made may have carried the robot over its edge, where nothing fights)
-          const e = f.land.entry, c = [...f.link.camps].sort((u, w) => Math.hypot(u.x - e.x, u.z - e.z) - Math.hypot(w.x - e.x, w.z - e.z))[0];
-          a.player.teleport(c.x, c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2);
+          window.__alone();
           inst.land = null; inst.setClass(1, 'guard'); inst.land = land;
           h.integrityMax = h.integrity = 1e6; h.mod.crit = 0; h.swings = 0; h.swungAt = -99; // (no lucky blow: the three are compared)
-          for (const m of inst.monsters) m.dead = true; // (the rest of the camp is put away: this is about the blows)
           const yaw = a.rig.heading, m = inst.spawn('golem', p.x - Math.sin(yaw) * 3, p.z - Math.cos(yaw) * 3, {});
           m.hp = m.hpMax = 1e6; m.next = 1e9; m.def = { ...m.def, speed: 0 };
           window.__dummy = m;
@@ -305,10 +316,9 @@ try {
         // rules said happened is noted as the page hears of it — nothing here is timed by the pace of this machine)
         const sixth = (cls) => v.page.evaluate((cls) => {
           const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, land = inst.land, p = a.player.pos;
+          window.__alone(); // (back where the block began: the charge above took the robot some way, and which way is the camera's)
           inst.land = null; inst.setClass(1, cls); inst.land = land;
           h.integrityMax = h.integrity = 1e6; h.energy = h.energyMax; h.ready.fill(0); h.busyUntil = 0; h.swings = 0; h.swungAt = -99;
-          for (const m of inst.monsters) m.dead = true;
-          inst.strikes.length = 0;
           const yaw = a.rig.heading, m = inst.spawn('golem', p.x - Math.sin(yaw) * 3, p.z - Math.cos(yaw) * 3, {});
           m.hp = m.hpMax = 1e6; m.next = 1e9; m.def = { ...m.def, speed: 0 };
           window.__dummy = m;
