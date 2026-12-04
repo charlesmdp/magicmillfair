@@ -7,14 +7,16 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 ## Start here
 
 **Everything described in this file is in the repository and online** (nothing is left on somebody's machine). The
-last delivery: the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
-icons. Both owner's switches are **off**: only an administrator sees the RPG, at `/rpg`.
+last deliveries: the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
+icons; then a sixth power for each class, its greatest, on the key `F`. Both owner's switches are **off**: only an
+administrator sees the RPG, at `/rpg`.
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class, then walk west to the marker: the fight begins
-   inside the territory. Left and right buttons of the mouse, `1 2 3`, `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (140 checks). The game
-   with the RPG in a real browser, a quarter of an hour without a graphics card: `node tools/rpg-test.mjs` (56
+   inside the territory. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
+   owner's bench.
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (153 checks). The game
+   with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (61
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -87,18 +89,24 @@ each played its own way (the owner found the first three "too much alike": each 
 
 - the **Pyromancer** — *from afar, with things that fly and ground that burns*: Ember (a dart of fire), Fireball
   (it bursts), Flame Wave (a fan of flame in front), Meteor (falls where one points; the ground keeps burning),
-  Combustion (every machine on fire bursts);
+  Combustion (every machine on fire bursts); and on `F`, **Firestorm** (a rain of eight meteors, one after the
+  other, round where one points);
 - the **Stormcaller** — *no waiting, nothing flies*: Arc Lash (**held**: lightning on what one aims at, harder
   the longer it stays on the same machine, leaping on to a second), Chain Lightning (leaps from machine to
   machine and shocks), Ball Lightning (a slow ball that **hunts** the machines and strikes them again and again),
-  Thunderbolt (out of the sky, almost at once), Flash Step (gone from here, there at once);
+  Thunderbolt (out of the sky, almost at once), Flash Step (gone from here, there at once); and on `F`, **Tempest**
+  (a storm rides over the robot for eight seconds, wherever it goes: lightning falls on the machines round it,
+  again and again);
 - the **Guardian** — *hand to hand*: Hammer (a swing at what is in front; **every third swing** comes down on the
   ground, twice as hard, all round — and sends a wave of force running on ahead: its only blow from afar, wound
   up by two swings in the air), Shield Charge (a rush through the pack: nothing touches it meanwhile), Bulwark
   (shield back, blows weaker), Aegis Dome (stops what is thrown), Quake (drags the machines to its feet, slows
-  them — to be hammered). A thicker shell.
+  them — to be hammered); and on `F`, **Colossus** (ten seconds a giant: the robot is drawn half as large again,
+  every swing of the hammer is the heavy one, every blow harder). A thicker shell.
 
-The two buttons of the mouse and `1 2 3` cast; `Shift` dashes — twice.
+The two buttons of the mouse, `1 2 3` and `F` cast; `Shift` dashes — twice. The sixth power (`F`) is the class's
+greatest and waits the longest — close to a minute: its slot is larger, lit in the class's colour when it is
+ready, and counts the seconds left (as every power that waits five seconds or more does).
 
 West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast, they bite) and **Watchers**
 (drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
@@ -253,13 +261,22 @@ progress), `'seat'`.
 `node tools/rpg-balance.mjs` plays each class with a simple scripted player (it aims at the nearest machine, casts
 what is ready, backs away from what bites — or walks up to it when its class fights hand to hand —, dashes out of
 a slam's ring; it never misses and never hesitates, but it does not dodge shots, has no map of the ways, and does
-not use the ground). Bare heroes with no component, after the classes were remade:
+not use the ground). Bare heroes with no component, with the six powers (`--runs=72`: 72 camps and 24 fights
+against the Warden a class — with the 24 camps and 8 fights of a plain run, the Warden's figures move by twenty
+points from one run to the next):
 
 | | Pyromancer | Stormcaller | Guardian |
 |---|---|---|---|
-| A camp (six machines on average), level 1 | 4.1 s, 4 % of integrity lost | 3.3 s, 3 % | 5.0 s, 0 % |
-| The Warden, hero of level 4 | wins 63 %, 40 s | wins 50 %, 30 s | wins 100 %, 56 s |
-| The Warden, hero of level 6 | wins 63 %, 44 s | wins 88 %, 34 s | wins 100 %, 51 s |
+| A camp (six machines on average), level 1 | 3.2 s, 1 % of integrity lost | 2.1 s, 0 % | 3.1 s, 0 % |
+| …the same without the sixth power (`--slots=5`) | 4.7 s, 2 % | 3.7 s, 1 % | 5.3 s, 0 % |
+| The Warden, hero of level 4 | wins 46 %, 39 s | wins 75 %, 28 s | wins 100 %, 47 s |
+| …without the sixth power | wins 46 %, 41 s | wins 75 %, 36 s | wins 96 %, 57 s |
+| The Warden, hero of level 6 | wins 71 %, 37 s | wins 88 %, 26 s | wins 100 %, 42 s |
+| …without the sixth power | wins 67 %, 41 s | wins 92 %, 32 s | wins 100 %, 50 s |
+
+The sixth power: the tool starts every camp with every power ready, so it opens each one with it — a person, who
+waits close to a minute for it, has it for one camp in three or so. Read its line as the most it can do: a camp
+a third shorter, the Warden's fight a tenth to a fifth shorter, and who wins is not changed.
 
 Read: **ordinary camps are easy** for who opens with its strongest power on a sleeping camp (a person will be
 slower: it has to aim). The Stormcaller is no longer frail against one large target (its lash bites harder the
@@ -287,7 +304,7 @@ a flier beyond ground the scripted player cannot walk round. A person walks roun
 ## How the fight is put together (read this before touching it)
 
 - **The rules decide, the page shows.** `Instance` (core) is told what a hero does and says what happened as plain
-  events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'zone'`, `'wind'`, `'hurt'`,
+  events (`{ e: 'hit', m, n, k, c }`, `'die'`, `'cast'`, `'shot'`, `'pop'`, `'boom'`, `'bolt'`, `'still'`, `'zone'`, `'wind'`, `'hurt'`,
   `'dodge'`, `'down'`, `'up'`, `'xp'`, `'level'`, `'lit'`, `'out'`, `'calm'`, `'spawn'`, `'cleared'`, `'arc'`, `'stun'`,
   `'slam'`, `'phase'`, `'enrage'`, `'boss'`, `'core'`, `'class'`, `'drop'`, `'got'`, `'gone'`, `'full'`, `'gear'`,
   `'phoenix'`, `'roll'` (where a ball that rolls is, at every step) — `Fight._heard` is the list of them all, with what each looks and sounds like). The page never
@@ -296,12 +313,16 @@ a flier beyond ground the scripted player cannot walk round. A person walks roun
 - **Ten steps a second.** `Instance.step()` advances a tenth of a second. What a hero does between two steps is
   taken at once, stamped with `late` (how long since the last step: the host sets it). The page eases what it draws
   between the last two steps (`link.alpha`). So the very same instance can sit in a room of the server.
-- **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike`, `detonate`, `chain`,
-  `nova`, `blink`, `ward`, `dome`, `beam` — held —, `melee` — with its `combo` —, `charge`, `orb`; with `burn`,
-  `shock`, `slow`, `push`, `pull`, `jump`, `gain`, `busy` as options). A new kind is a branch in `Instance._do`,
+- **A new power of a known kind is data only** (`tables/powers.js`: `bolt`, `cone`, `strike` — one, or with `rain`
+  several, one after the other, round the point —, `detonate`, `chain`, `nova`, `blink`, `ward`, `dome`, `beam` —
+  held —, `melee` — with its `combo` —, `charge`, `orb`, `storm` — it rides over the hero for a time and strikes
+  the machines round it (`Instance.storms`, the event `'bolt'` for each one struck) —, `surge` — for a time every
+  swing is the heavy one and every blow is harder (`surgeUntil`, `might`); with `burn`, `shock`, `slow`, `push`,
+  `pull`, `jump`, `gain`, `busy` as options). What lasts and ends before its time (the hero falls, or changes
+  class) is said with the event `'still'`: the page puts away what it was showing. A new kind is a branch in `Instance._do`,
   what it looks like in `Fight._heard` (made of what `Fx.js` has), and a painting in `ui/Icons.js` (`PAINT`, by the
   power's name or by its kind). A new class
-  is an entry in `CLASSES` (its five powers, what it is made of) — the panel and the bar follow. A new family is an entry in
+  is an entry in `CLASSES` (its six powers — the last on `F`, its greatest —, what it is made of) — the panel and the bar follow. A new family is an entry in
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
   and an `enrage`). A new modifier is an entry in `tables/modifiers.js` and, if its numbers are of a new sort,
@@ -335,14 +356,20 @@ The owner found the first effects — dots of light — not impressive, and poin
   points rewritten every frame (one geometry for all of them) — a flame that trails (`kind 0`), a bolt (`1`), a
   sheet of light (`2`), a wall of flame that stands on the ground (`3`); facing the eye, lying flat, or standing.
   **Shells**: instances of one sphere — a ball of fire that boils and is eaten away (`0`), a wave of pressure
-  (`1`), a dome with its lines of force (`2`), a glow (`3`). Their stuff is the world's own noise texture
+  (`1`), a dome with its lines of force (`2`), a glow (`3`), a cloud (`4`: torn like the ball of fire, but it gives
+  no light and hides what is behind it — a storm's). Their stuff is the world's own noise texture
   (`uNoiseTex`), scrolled and cut: no image. One lasts `life` seconds, or is `held` until `release()`.
 - `play/Fx.js` — each thing seen in a fight, put together from those and from the world's sparks: `shot` (a ball
   and the flame it leaves), `burst`, `fan`, `meteor`, `arc`, `thunder`, `beam` (held), `orb`, `streak`, `slash`,
-  `slam`, `ridge`, `rush`, `ward`, `dome`, `quake`, `wreck`… A new look is a function there, called from
-  `Fight._heard`.
+  `slam`, `ridge`, `rush`, `ward`, `dome`, `quake`, `wreck`, `storm` (clouds that follow somebody, and where its
+  bolts leave from: `stormAt`), `surge`… A new look is a function there, called from `Fight._heard`.
+- **A giant** (the Guardian's Colossus) is the fair's own robot drawn larger: `Fight.update` lays its factor over
+  the size the fair sets every frame (`me.size`, in `src/main.js`) — over what the fair wants, never over what it
+  wrote the frame before, so nothing of it stays once it is over. Nothing in the fair's files was changed for it.
+  Other visitors do not see it (a robot's size travels with its look, which is the fair's).
 - **Colours are light, before the picture's tone curve** (`outputColor`): a flame's edge is `[1.25, 0.13, 0.006]`,
-  not an orange picked on a screen. The first try used ordinary colours times a "glow" and added them up: in broad
+  not an orange picked on a screen (and a dark thing is very dark: a storm cloud is `[0.04, 0.05, 0.09]` at its
+  palest — `0.3` is already a pale grey). The first try used ordinary colours times a "glow" and added them up: in broad
   daylight everything burnt out to white. What reads in daylight: fire that **hides** what is behind it (mostly
   opaque, cut sharply out of the noise, dark at its torn edge), and lightning with a **band of its colour round
   the white core**.
@@ -361,7 +388,7 @@ The owner found the first effects — dots of light — not impressive, and poin
   browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
   instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
   visitors.**
-- Three classes of five powers each, all worn at once (no choice of build yet); three families and one
+- Three classes of six powers each, all worn at once (no choice of build yet); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The
   machines' own blows and shots still look much as before (a ball, a burst): they deserve the same care.
@@ -402,7 +429,9 @@ that seems best (none of it needs the server; the owner may well prefer M5 first
 5. ~~The first Guardian~~ — **done**: The Warden (`warden`: `boss`, `volley`, `phases`, `enrage` in
    `tables/monsters.js`; `boss: { family, level, core }` in the territory; the core kept in the character).
    Wanted next: a fight that scales with the number of heroes; an arena.
-6. **The build screen**: more powers than slots (eight a class), chosen in the town.
+6. **The build screen**: more powers than slots (eight a class), chosen in the town. A first step is done: each
+   class has a sixth power, its greatest, on `F` (Firestorm, Tempest, Colossus — the kinds `storm` and `surge`,
+   the option `rain`).
 7. Tests: each new kind and modifier in `rpg-sim-test`; a boss fight scripted there from a seed; the class panel
    and the boss in `rpg-test`.
 

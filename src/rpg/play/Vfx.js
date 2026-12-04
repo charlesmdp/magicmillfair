@@ -83,7 +83,7 @@ void main() {
 const SHELL_VERT = /* glsl */ `
 ${GLSL_COMMON}
 uniform sampler2D uNoiseTex;
-in vec4 iLook;  // x: how far gone, y: a seed, z: kind (0 a ball of fire · 1 a wave of pressure · 2 a dome · 3 a glow), w: how visible
+in vec4 iLook;  // x: how far gone, y: a seed, z: kind (0 a ball of fire · 1 a wave of pressure · 2 a dome · 3 a glow · 4 a cloud), w: how visible
 in vec3 iColA;
 in vec3 iColB;
 out vec3 vN;
@@ -96,8 +96,8 @@ out float vAbove;
 void main() {
   vLook = iLook; vColA = iColA; vColB = iColB;
   vec3 p = position;
-  // (a ball of fire boils: its skin is pushed in and out by the noise)
-  if (iLook.z < 0.5) { float n = texture(uNoiseTex, position.xy * 0.31 + position.z * 0.17 + vec2(iLook.y, uTime * 0.35)).r; p *= 0.8 + n * 0.45; }
+  // (a ball of fire boils, and so does a cloud: its skin is pushed in and out by the noise)
+  if (iLook.z < 0.5 || iLook.z > 3.5) { float n = texture(uNoiseTex, position.xy * 0.31 + position.z * 0.17 + vec2(iLook.y, uTime * 0.35)).r; p *= 0.8 + n * 0.45; }
   vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
   vAbove = wp.y - (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).y;
   vN = normalize(mat3(instanceMatrix) * normal);
@@ -131,6 +131,16 @@ void main() {
     if (a < 0.02) discard;
     float heat = clamp((body - cut) * 1.5, 0.0, 1.0);
     gl_FragColor = vec4(outputColor(ramp(vColA, vColB, heat)) * a, a * (0.96 - 0.4 * heat));
+    return;
+  }
+  if (kind > 3.5) {
+    // a cloud: torn at its edge like the ball of fire, but it hides what is behind it and gives no light — dark at
+    // its edge (its first colour), paler where it swells towards the eye (its second)
+    float body = (1.0 - rim * 0.7) * (0.42 + n * 1.05);
+    float cut = 0.18 + gone * 1.0;
+    float a = smoothstep(cut, cut + 0.12, body) * vLook.w;
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(outputColor(mix(vColA, vColB, clamp((body - cut) * 1.3, 0.0, 1.0))) * a, a);
     return;
   }
   float a;
@@ -212,7 +222,7 @@ export class Vfx {
   }
   /**
    * A shell. `o`: { x, y, z, r0: its radius at first, r1: at last, grow: in so many s (its whole life unless said), kind:
-   * 0 a ball of fire · 1 a wave of pressure · 2 a dome · 3 a glow, colA, colB, life (s) — or held —, from, alpha, sy:
+   * 0 a ball of fire · 1 a wave of pressure · 2 a dome · 3 a glow · 4 a cloud, colA, colB, life (s) — or held —, from, alpha, sy:
    * how tall for how wide (1: a ball), ease: how it swells (1 evenly, less: fast then slow), step(s, dt): called
    * each frame (to move it) }. → the shell, or null.
    */

@@ -20,6 +20,7 @@ const ELEMENT = {
   lightning: { core: [0.8, 1.2, 1.8], edge: [0.04, 0.24, 1.6], dark: [0.02, 0.05, 0.45] },
   force: { core: [1.7, 1.3, 0.45], edge: [1.3, 0.45, 0.02], dark: [0.3, 0.1, 0.01] },
 };
+const CLOUD = { edge: [0.008, 0.01, 0.02], heart: [0.042, 0.05, 0.088] }; // a storm cloud: slate, nearly black where it is torn (light before the tone curve, like every colour here)
 
 const RING_VERT = /* glsl */ `
 in vec4 iRing; // rgb, and how visible
@@ -71,6 +72,7 @@ export class Fx {
     this.orbs = new Map(); // balls that roll, told where they are at each step of the rules: id → { … }
     this.beams = new Map(); // lashes held: who → { … }
     this.auras = []; // what stays with somebody for a while: { until, tick(dt), end() }
+    this.storms = new Map(); // the storms that ride over somebody: who → its aura (see storm)
     this.soon = []; // what is to happen in a moment: { at, fn }
     this.stops = null; // (s, how far it goes this frame) → does it meet something on the way? Given by the fight.
     // marks on the ground
@@ -266,20 +268,25 @@ export class Fx {
       this.chip(b[0], b[1], b[2], el, 4);
     }
   }
-  /** Lightning out of the sky on (x, y, z): the bolt, its branches, and what it does to the ground — `r` m. */
-  thunder(x, y, z, r, el = 'lightning') {
-    const c = ELEMENT[el] || ELEMENT.lightning, v = this.vfx, top = [x + rnd(-5, 5), y + 34, z + rnd(-5, 5)], foot = [x, y, z];
-    this._bolt(top, foot, 1.6, 2.4, c, 0.42);
-    for (let k = 0; k < 3; k++) {
+  /**
+   * Lightning out of the sky on (x, y, z): the bolt, its branches, and what it does to the ground — `r` m. `from`:
+   * [x, y, z] — it leaves from there instead (the cloud of a storm: a shorter bolt, one of many — the picture
+   * shakes less).
+   */
+  thunder(x, y, z, r, el = 'lightning', from = null) {
+    const c = ELEMENT[el] || ELEMENT.lightning, v = this.vfx, top = from || [x + rnd(-5, 5), y + 34, z + rnd(-5, 5)], foot = [x, y, z];
+    const tall = Math.min(1, Math.hypot(top[0] - x, top[1] - y, top[2] - z) / 34), k0 = 0.35 + 0.65 * tall; // (a short bolt strays less)
+    this._bolt(top, foot, from ? 1.1 : 1.6, 2.4 * k0, c, from ? 0.3 : 0.42);
+    for (let k = 0; k < (from ? 2 : 3); k++) {
       const u = rnd(0.25, 0.7), a = [top[0] + (x - top[0]) * u, top[1] + (y - top[1]) * u, top[2] + (z - top[2]) * u];
-      this._bolt(a, [a[0] + rnd(-7, 7), a[1] - rnd(3, 8), a[2] + rnd(-7, 7)], 0.5, 1, c, 0.3);
+      this._bolt(a, [a[0] + rnd(-7, 7) * k0, a[1] - rnd(3, 8) * k0, a[2] + rnd(-7, 7) * k0], 0.5, k0, c, 0.3);
     }
     v.shell({ x, y, z, r0: r * 1.3, r1: r * 0.6, kind: 3, colA: c.edge, colB: c.core, life: 0.22, ease: 1 });
     v.shell({ x, y, z, r0: 0.5, r1: r * 0.8, kind: 0, colA: c.dark, colB: c.core, life: 0.4, ease: 0.45 });
     v.shell({ x, y, z, r0: 0.5, r1: r * 1.7, kind: 1, sy: 0.4, colA: c.edge, colB: c.core, life: 0.32, ease: 0.7 });
-    for (let k = 0; k < 6; k++) { const a = rnd(0, TAU); this._bolt([x, y + 0.3, z], [x + Math.cos(a) * r * rnd(0.6, 1.1), y + rnd(0.1, 1.2), z + Math.sin(a) * r * rnd(0.6, 1.1)], 0.3, 0.5, c, rnd(0.2, 0.36)); } // (it runs along the ground)
+    for (let k = 0; k < (from ? 3 : 6); k++) { const a = rnd(0, TAU); this._bolt([x, y + 0.3, z], [x + Math.cos(a) * r * rnd(0.6, 1.1), y + rnd(0.1, 1.2), z + Math.sin(a) * r * rnd(0.6, 1.1)], 0.3, 0.5, c, rnd(0.2, 0.36)); } // (it runs along the ground)
     this.ring(x, y + 0.3, z, r, el);
-    this.shake = Math.max(this.shake, 0.4 * this._near(x, z));
+    this.shake = Math.max(this.shake, (from ? 0.14 : 0.4) * this._near(x, z));
   }
   /**
    * A lash held: from `from` to `to` (each a function → [x, y, z], asked every frame), and on to `also` when it leaps.
@@ -392,6 +399,75 @@ export class Fx {
         v.release(shield, 0.25); for (const r of tails) v.release(r, 0.35);
         v.shell({ x: p.x, y: p.y + 0.8, z: p.z, r0: 0.8, r1: 3.2, kind: 1, sy: 0.5, colA: c.edge, colB: c.core, life: 0.3, ease: 0.6 });
       } });
+  }
+  /**
+   * A storm rides over somebody for `T` s: dark clouds that boil over its head and go where it goes, small lightning
+   * crawling down from them to the ground round it (`r` m). `key`: whose it is; `pos`: () → its place. What falls
+   * out of it on the machines is thunder(), told to leave from stormAt(key).
+   */
+  storm(key, pos, T, r, el = 'lightning') {
+    this.calm(key);
+    const c = ELEMENT[el] || ELEMENT.lightning, v = this.vfx, p0 = pos(), up = 7, puffs = [];
+    for (let k = 0; k < 8; k++) {
+      // (one in the middle, the others round it — each turning slowly about the middle, each its own size and height;
+      // each its own second colour: lightning shows in it)
+      const s = v.shell({ x: p0.x, y: p0.y + up, z: p0.z, r0: 0.6, r1: k ? rnd(3, 4.2) : 4.6, grow: 0.8, sy: 0.5, kind: 4, colA: CLOUD.edge, colB: [...CLOUD.heart], held: true });
+      if (s) puffs.push({ s, a: (k / 7) * TAU, far: k ? rnd(3.6, 6.4) : 0, lift: rnd(-0.6, 0.6), lit: 0 });
+    }
+    const glow = v.shell({ x: p0.x, y: p0.y + up - 1, z: p0.z, r0: 2, r1: 8, grow: 0.7, sy: 0.4, kind: 3, colA: c.edge, colB: c.core, held: true, alpha: 0.3 });
+    const aura = { until: this.time + T, at: [p0.x, p0.y + up, p0.z], next: 0, puffs,
+      tick: (dt) => {
+        const p = pos(), t = this.time, at = aura.at;
+        at[0] = p.x; at[1] = p.y + up; at[2] = p.z;
+        for (const q of puffs) {
+          const a = q.a + t * 0.25, B = q.s.colB;
+          q.s.x = p.x + Math.cos(a) * q.far; q.s.y = at[1] + q.lift + Math.sin(t * 0.8 + q.a) * 0.25; q.s.z = p.z + Math.sin(a) * q.far;
+          q.lit = Math.max(0, q.lit - (dt || 0.016) * 5);
+          for (let k = 0; k < 3; k++) B[k] = CLOUD.heart[k] + (c.core[k] * 0.5 - CLOUD.heart[k]) * q.lit * q.lit;
+        }
+        if (glow) { glow.x = p.x; glow.y = at[1] - 1; glow.z = p.z; glow.alpha = 0.2 + 0.2 * Math.random(); }
+        if (t < aura.next) return;
+        // (now and then a thread of lightning from the clouds to the ground somewhere under them: it strikes nothing)
+        aura.next = t + rnd(0.12, 0.3);
+        const a = rnd(0, TAU), d = rnd(1.5, Math.max(3, r * 0.5)), gx = p.x + Math.cos(a) * d, gz = p.z + Math.sin(a) * d, from = this.stormAt(key);
+        if (from) this._bolt(from, [gx, this._ground(gx, gz, p.y), gz], 0.2, 0.8, c, rnd(0.1, 0.18));
+      },
+      end: () => { for (const q of puffs) v.release(q.s, 0.9); v.release(glow, 0.5); if (this.storms.get(key) === aura) this.storms.delete(key); } };
+    this.auras.push(aura);
+    this.storms.set(key, aura);
+    this.rise(p0.x, p0.y, p0.z, el, 4.5);
+    this.ring(p0.x, p0.y + 0.4, p0.z, Math.min(r, 8), el);
+  }
+  /** Where what falls out of the storm over `key` leaves from: a place in its clouds. → [x, y, z], or null when it has none */
+  stormAt(key) {
+    const a = this.storms.get(key), q = a && a.puffs.length ? a.puffs[Math.floor(Math.random() * a.puffs.length)] : null;
+    if (!q) return a ? [a.at[0], a.at[1] - 0.7, a.at[2]] : null;
+    q.lit = 1; // (the cloud it leaves is lit by it for an instant)
+    return [q.s.x + rnd(-1, 1), q.s.y - 0.9, q.s.z + rnd(-1, 1)];
+  }
+  /** The storm over `key` is over before its time. */
+  calm(key) { const a = this.storms.get(key); if (a) a.until = 0; }
+  /**
+   * Somebody is a giant for `T` s (a surge): light winds up round it, a glow stays with it, embers rise from under
+   * its feet. `pos`: () → its place. → what was made: setting its `until` to 0 ends it before its time.
+   */
+  surge(pos, T, el = 'force') {
+    const c = ELEMENT[el] || ELEMENT.force, p0 = pos();
+    this.rise(p0.x, p0.y, p0.z, el, 4.4);
+    this.ring(p0.x, p0.y + 0.4, p0.z, 4.5, el);
+    const glow = this.vfx.shell({ x: p0.x, y: p0.y + 1.7, z: p0.z, r0: 1, r1: 2.7, grow: 0.3, kind: 3, colA: c.edge, colB: c.core, held: true, alpha: 0.28 });
+    const aura = { until: this.time + T, next: 0,
+      tick: () => {
+        const p = pos(), t = this.time;
+        if (glow) { glow.x = p.x; glow.y = p.y + 1.7; glow.z = p.z; }
+        if (t < aura.next) return;
+        aura.next = t + 0.05;
+        const a = rnd(0, TAU), d = rnd(0.3, 1.5);
+        this.spark({ x: p.x + Math.cos(a) * d, y: p.y + 0.1, z: p.z + Math.sin(a) * d, vx: 0, vy: rnd(2, 4.8), vz: 0, life: rnd(0.5, 0.9), r: c.core[0], g: c.core[1], b: c.core[2], glow: 2.2, size: rnd(0.1, 0.24), drag: 0.6 });
+      },
+      end: () => { this.vfx.release(glow, 0.5); const p = pos(); this.ring(p.x, p.y + 0.4, p.z, 3, el); } };
+    this.auras.push(aura);
+    return aura;
   }
   /** Light that winds up round somebody (a ward that closes, a level gained). */
   rise(x, y, z, el = 'force', tall = 2.6) {

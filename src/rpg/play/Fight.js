@@ -58,6 +58,7 @@ export class Fight {
     this.aim = { dx: 0, dy: 0, dz: 1, px: 0, py: 0, pz: 0, target: null };
     this.pose = 0; this.poseYaw = 0; this.poseBoth = false;
     this.swing = null; // a swing of the hammer being shown: { n: which of the three, t }
+    this.giant = null; // a surge being shown: { left: s it still lasts, of: s it lasts in all, aura, base: the size the game wants, wrote: the size written here } — the robot is larger meanwhile
     this.rushing = false; this.rush = 0; this.rushSpeed = 0; this.rushTo = [0, 0]; this.rushDir = [0, 1]; // a charge that carries the robot: how long it should still take (s), how fast (times its run), where to, which way
     this._hand = new THREE.Vector3(); this._at = [0, 0, 0];
     this.dashT = 0; this.dashX = 0; this.dashY = 1; this.wantDash = false;
@@ -232,6 +233,17 @@ export class Fight {
       }
     }
 
+    // a surge: the robot is a giant for as long as it lasts (growing in a third of a second, shrinking back at the
+    // end). The game sets the size of its robot every frame, and this is laid over it — over the size the game
+    // wants, never over what was written here the frame before
+    if (this.giant) {
+      const G = this.giant;
+      G.left -= dt;
+      if (me.size !== G.wrote) G.base = me.size;
+      if (G.left <= 0 || h.dead) { me.size = G.base; G.aura.until = 0; this.giant = null; }
+      else me.size = G.wrote = G.base * (1 + 0.5 * Math.min(1, (G.of - G.left) / 0.3, G.left / 0.4));
+    }
+
     // machines on fire flame
     for (const v of link.monsters.values()) {
       if (!v.burning || v.dead) continue;
@@ -275,9 +287,20 @@ export class Fight {
           audio.play('shot', { volume: power.blast ? 0.6 : 0.32, rate: power.blast ? 0.7 : 1.3 + Math.random() * 0.2 });
         } else if (power.kind === 'cone') { fx.fan(ev.x, ev.y, ev.z, Math.atan2(ev.dx, ev.dz), (power.angle * Math.PI) / 180, power.reach, el); audio.play('jet', { volume: 0.7, rate: 1.3 }); }
         else if (power.kind === 'strike') {
-          fx.mark(0, ev.px, ev.py, ev.pz, ev.r, ev.delay, fx.colors(el).edge);
-          if (el === 'fire') fx.meteor(ev.px, ev.py, ev.pz, ev.delay);
+          const edge = fx.colors(el).edge, fall = (x, y, z, t) => { fx.mark(0, x, y, z, ev.r, t, edge); if (el === 'fire') fx.meteor(x, y, z, t); };
+          fall(ev.px, ev.py, ev.pz, ev.delay);
+          // (a rain: the others, each when its turn comes — every one seen coming for as long as the first)
+          for (const [x, y, z, t] of ev.rain || []) fx._after(t - ev.delay, () => { fall(x, y, z, ev.delay); audio.play('rocket', { volume: 0.3 * near(x, z), rate: 0.5 + Math.random() * 0.25 }); });
           audio.play('rocket', { volume: 0.6, rate: el === 'fire' ? 0.6 : 1.5 });
+          if (ev.rain) audio.play('rage', { volume: 0.5, rate: 0.6 });
+        } else if (power.kind === 'storm') {
+          fx.storm(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
+          audio.play('boom', { volume: 0.8, rate: 0.5 }); audio.play('teleport', { volume: 0.5, rate: 0.5 });
+        } else if (power.kind === 'surge') {
+          const aura = fx.surge(mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, el);
+          // (one's own robot is drawn a giant: see update — a surge cast over another takes its place, at the size it has)
+          if (mine) { const was = this.giant; if (was) was.aura.until = 0; this.giant = { left: ev.t, of: was ? ev.t + 0.3 : ev.t, aura, base: was ? was.base : this.me.size, wrote: was ? was.wrote : NaN }; }
+          audio.play('rage', { volume: 0.8, rate: 0.75 }); audio.play('rank', { volume: 0.6, rate: 0.7 });
         } else if (power.kind === 'detonate') audio.play('press', { volume: 0.5 });
         else if (power.kind === 'chain') audio.play('boost', { volume: 0.6, rate: 2 });
         else if (power.kind === 'beam') {
@@ -342,6 +365,13 @@ export class Fight {
         audio.play(ev.r > 5 ? 'boom' : 'bang', { volume: near(ev.x, ev.z), rate: ev.r > 5 ? 1 : 0.85 });
         break;
       }
+      case 'bolt': {
+        // lightning out of a storm, on a machine: it leaves from the clouds over who the storm rides
+        fx.thunder(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power]?.element || 'lightning', fx.stormAt(ev.who));
+        audio.play('bang', { volume: 0.45 * near(ev.x, ev.z), rate: 1.25 + Math.random() * 0.5 });
+        break;
+      }
+      case 'still': fx.calm(ev.who); if (ev.who === me && this.giant) this.giant.left = Math.min(this.giant.left, 0.4); break;
       case 'zone': fx.mark(1, ev.x, ev.y, ev.z, ev.r, ev.t); break;
       case 'hit': {
         const v = views.get(ev.m);

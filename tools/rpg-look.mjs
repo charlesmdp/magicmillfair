@@ -22,11 +22,13 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const only = (opt.only || '').split(',').filter(Boolean), want = (name) => !only.length || only.includes(name);
 const [W, H] = (opt.size || '960x600').split('x').map(Number);
 
-// What is looked at: a class, one of its powers (0 and 1: the two buttons of the mouse; 2 to 4: the keys 1 2 3), the
-// machines put in front of the robot (how far, how many), how slow the clock (a share of real time), and the
-// pictures: `shots` of them, one every `each` frames. `again`: the power is cast so many times in a row, pictured
-// each time (a lash that is held, the three swings of the hammer — with `rest` frames at full speed between two).
-// `first`: powers cast before, at full speed (a fire to set, for what makes burning machines burst).
+// What is looked at: a class, one of its powers (0 and 1: the two buttons of the mouse; 2 to 4: the keys 1 2 3; 5:
+// the key F), the machines put in front of the robot (how far, how many), how slow the clock (a share of real time),
+// and the pictures: `shots` of them, one every `each` frames. `again`: the power is cast so many times in a row,
+// pictured each time (a lash that is held, the three swings of the hammer — with `rest` frames at full speed between
+// two). `first`: powers cast before, at full speed (a fire to set, for what makes burning machines burst). `then`:
+// powers cast after, each [slot, slow, shots, each] and pictured too (what a power that lasts does to the others).
+// `back`: the camera stands that much further behind (what is tall, or wide).
 const SPOT = [-208, -63.5]; // open ground in the West Wilds: a meadow, nothing in the way of the camera
 const LOOKS = [
   { cls: 'pyro', slot: 0, far: 9, n: 3, slow: 0.12, again: 3, shots: 1, each: 2 },
@@ -34,16 +36,19 @@ const LOOKS = [
   { cls: 'pyro', slot: 2, far: 6, n: 3, slow: 0.1, shots: 4, each: 1 },
   { cls: 'pyro', slot: 3, far: 9, n: 3, slow: 0.12, shots: 8, each: 2 },
   { cls: 'pyro', slot: 4, far: 7, n: 4, slow: 0.1, shots: 4, each: 2, first: [1] },
+  { cls: 'pyro', slot: 5, far: 11, n: 5, slow: 0.25, shots: 12, each: 3, back: 4 },
   { cls: 'storm', slot: 0, far: 9, n: 3, slow: 0.15, again: 6, shots: 1, each: 3 },
   { cls: 'storm', slot: 1, far: 9, n: 5, slow: 0.1, shots: 3, each: 1 },
   { cls: 'storm', slot: 2, far: 7, n: 4, slow: 0.3, shots: 3, each: 7 },
   { cls: 'storm', slot: 3, far: 9, n: 3, slow: 0.1, shots: 7, each: 2 },
   { cls: 'storm', slot: 4, far: 9, n: 3, slow: 0.1, shots: 3, each: 1 },
+  { cls: 'storm', slot: 5, far: 7, n: 5, slow: 0.3, shots: 8, each: 2 },
   { cls: 'guard', slot: 0, far: 2.6, n: 3, slow: 0.025, again: 3, rest: 4, shots: 4, each: 1 },
   { cls: 'guard', slot: 1, far: 6, n: 3, slow: 0.12, shots: 4, each: 1 },
   { cls: 'guard', slot: 2, far: 6, n: 2, slow: 0.15, shots: 3, each: 2 },
   { cls: 'guard', slot: 3, far: 6, n: 2, slow: 0.2, shots: 3, each: 3 },
   { cls: 'guard', slot: 4, far: 6, n: 4, slow: 0.1, shots: 6, each: 2 },
+  { cls: 'guard', slot: 5, far: 2.6, n: 3, slow: 0.1, shots: 5, each: 2, then: [[0, 0.025, 4, 1], [0, 0.025, 4, 1]] },
 ];
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5216, strictPort: false, host: '127.0.0.1' } });
@@ -66,8 +71,8 @@ const frames = (n) => ev((n) => { const app = window.__mmf, target = app.frames 
 const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${name}.png`) }); };
 const slow = (k) => ev((k) => { window.__k = k; }, k);
 /** The robot of that class on the spot, the camera behind it, and `n` machines that stand still `far` m in front. → the names of its powers */
-const stand = async (cls, far, n) => {
-  await ev(([cls, spot]) => {
+const stand = async (cls, far, n, back = 0) => {
+  await ev(([cls, spot, back]) => {
     const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero;
     inst.camps.splice(0); // (the territory's own camps are put away: nothing else comes)
     for (const m of inst.monsters) m.dead = true;
@@ -75,8 +80,8 @@ const stand = async (cls, far, n) => {
     a.player.teleport(spot[0], spot[1], 0);
     const land = inst.land; inst.land = null; inst.setClass(1, cls); inst.land = land; // (out here the rules would refuse: by hand)
     h.integrityMax = h.integrity = 1e6; h.swings = 0;
-    a.rig.snap(a.player.pos, Math.PI / 2); a.rig.pitch = -0.22; a.rig.distance = 7.5;
-  }, [cls, SPOT]);
+    a.rig.snap(a.player.pos, Math.PI / 2); a.rig.pitch = -0.22; a.rig.distance = 7.5 + back;
+  }, [cls, SPOT, back]);
   await frames(5); // (the camera settles: the machines are put where it looks)
   return ev(([far, n]) => {
     const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, p = a.player.pos, d = a.engine.camera.getWorldDirection(a.engine.camera.position.clone());
@@ -132,7 +137,7 @@ if (ok) {
   for (const look of LOOKS) {
     const name = kits[look.cls]?.[look.slot];
     if (!name || !want(name)) continue;
-    await stand(look.cls, look.far, look.n);
+    await stand(look.cls, look.far, look.n, look.back);
     await slow(1); await frames(10);
     for (const before of look.first || []) { await cast(before); await frames(14); }
     let k = 0, last = null;
@@ -141,6 +146,12 @@ if (ok) {
       last = await cast(look.slot);
       for (let n = 0; n < look.shots; n++) { await frames(look.each); await shot(`${name}-${k++}`); }
       if (look.rest) { await slow(1); await frames(look.rest); } // (the next one: once this one is over)
+    }
+    for (const [slot, k2, shots, each] of look.then || []) {
+      await slow(1); await frames(4);
+      await slow(k2);
+      await cast(slot);
+      for (let n = 0; n < shots; n++) { await frames(each); await shot(`${name}-${k++}`); }
     }
     await slow(1);
     console.log(`${name}: ${last.ok ? `${k} pictures` : `refused (${last.why})`}`);

@@ -36,10 +36,11 @@ export class Bars {
     this.root.style.setProperty('--class', `#${(cls.color >>> 0).toString(16).padStart(6, '0')}`);
     this.row.textContent = '';
     this.slots = powers.map((p, i) => {
-      const s = el('div', `rpg-slot${p ? '' : ' empty'}`, `${p ? `<img class="rpg-icon" alt="" draggable="false" src="${iconOf(p)}">` : ''}<i class="cool"></i><kbd>${KEY[i]}</kbd>${p && p.cost ? `<small>${p.cost}</small>` : ''}`);
+      // (the sixth is the class's greatest: its slot says so; a power that waits long says how long it still has to)
+      const s = el('div', `rpg-slot${p ? '' : ' empty'}${i === 5 ? ' great' : ''}`, `${p ? `<img class="rpg-icon" alt="" draggable="false" src="${iconOf(p)}">` : ''}<i class="cool"></i><b class="left"></b><kbd>${KEY[i]}</kbd>${p && p.cost ? `<small>${p.cost}</small>` : ''}`);
       if (p) s.title = `${p.name} — ${p.says}${p.cost ? ` Energy ${p.cost}.` : ''} Every ${p.cooldown} s.`;
       this.row.append(s);
-      return { el: s, cool: s.querySelector('.cool'), power: p, was: -1, state: '' };
+      return { el: s, cool: s.querySelector('.cool'), left: s.querySelector('.left'), power: p, was: -1, secs: 0, state: '' };
     });
     this.row.append(this.dashes);
   }
@@ -57,6 +58,8 @@ export class Bars {
       if (!s.power) continue;
       const i = this.slots.indexOf(s), left = Math.max(0, hero.ready[i] - now), share = s.power.cooldown > 0.5 ? Math.round((left / s.power.cooldown) * 50) : 0;
       if (share !== s.was) { s.was = share; s.cool.style.height = `${share * 2}%`; }
+      const secs = s.power.cooldown >= 5 && left > 0.95 ? Math.ceil(left) : 0;
+      if (secs !== s.secs) { s.secs = secs; s.left.textContent = secs || ''; }
       const state = left > 0.05 && s.power.cooldown > 0.5 ? 'cooling' : hero.energy < s.power.cost ? 'poor' : '';
       if (state !== s.state) { s.el.classList.remove('cooling', 'poor'); if (state) s.el.classList.add(state); s.state = state; }
     }

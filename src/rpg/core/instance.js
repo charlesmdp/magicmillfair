@@ -57,6 +57,7 @@ export class Instance {
     this.echoes = []; // casts to be made again a moment later (a unique's doing)
     this.domes = []; // places that stop what the machines throw: { id, x, y, z, r, until, by, mend }
     this.bursts = []; // what is about to burst where a machine fell (a modifier): { at, x, y, z, r, dmg, by }
+    this.storms = []; // the storms that ride over heroes: { by, power, p, r, until, next }
     this.mods = tables.MODIFIERS || MODIFIERS;
     this.lootRng = rngOf(hash(this.seed, 0x100f)); // (what falls from the machines)
     this.events = [];
@@ -86,7 +87,7 @@ export class Instance {
     const c = this.classes[cls] || this.classes[(cls = Object.keys(this.classes)[0])];
     const h = { id, cls, level: Math.max(1, Math.min(50, Math.floor(level) || 1)), xp: Math.max(0, +xp || 0), x, y, z, yaw: 0, slots: (slots || c.slots).slice(0, 6), ready: [0, 0, 0, 0, 0, 0],
       hitAt: -99, safeUntil: 0, busyUntil: 0, dashes: this.T.dash.charges, dashAt: 0, dead: false, downAt: 0, integrity: 0, shield: 0, energy: 0, integrityMax: 0, shieldMax: 0, energyMax: 0, power: 1,
-      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99 };
+      gear: {}, bag: [], mod: null, fx: new Set(), phoenixAt: 0, guard: 0, guardUntil: 0, cores: [], beamOn: 0, beamAt: -99, beamHeat: 0, swings: 0, swungAt: -99, surgeUntil: 0, might: 1 };
     const copy = (item) => ({ b: item.b, l: item.l, r: item.r, a: item.a.map((a) => [a[0], a[1]]), ...(item.u && { u: item.u }) });
     for (const slot of SLOTS) { const item = gear?.[slot]; h.gear[slot] = validItem(item) && slotOf(item) === slot ? copy(item) : null; }
     for (const item of Array.isArray(bag) ? bag.slice(0, DROPS.bag) : []) if (validItem(item)) h.bag.push(copy(item));
@@ -123,6 +124,9 @@ export class Instance {
     h.cls = cls;
     h.slots = this.classes[cls].slots.slice(0, 6);
     h.ready.fill(0);
+    // (what the other class had going is over: the page is told, which shows it)
+    if (this.now < h.surgeUntil || this.storms.some((k) => k.by === id)) { this.storms = this.storms.filter((k) => k.by !== id); this.events.push({ e: 'still', who: id }); }
+    h.surgeUntil = 0;
     this._stats(h);
     h.integrity = h.integrityMax; h.shield = h.shieldMax; h.energy = h.energyMax;
     this.events.push({ e: 'class', who: id, cls });
@@ -220,6 +224,16 @@ export class Instance {
       const k = { id: this.nextId++, by: id, power: pid, p, x: px, y: this.ground.heightAt(px, pz, h.y), z: pz, at: now + p.delay };
       this.strikes.push(k);
       ev.px = k.x; ev.py = k.y; ev.pz = k.z; ev.delay = p.delay; ev.r = p.blast * h.mod.blast;
+      if (p.rain) {
+        // (a rain: the others fall round the first, one after the other — the page is told where and when)
+        ev.rain = [];
+        for (let n = 1; n < p.rain.n; n++) {
+          const a = this.rng() * TAU, far = Math.sqrt(this.rng()) * p.rain.spread, x = k.x + Math.cos(a) * far, z = k.z + Math.sin(a) * far;
+          const o = { id: this.nextId++, by: id, power: pid, p, x, y: this.ground.heightAt(x, z, k.y), z, at: now + p.delay + n * p.rain.every };
+          this.strikes.push(o);
+          ev.rain.push([o.x, o.y, o.z, o.at - now]);
+        }
+      }
     } else if (p.kind === 'detonate') this._detonate(h, p, pid);
     else if (p.kind === 'chain') this._chain(h, p, pid, ox, oy, oz, dx, dy, dz);
     else if (p.kind === 'beam') this._beam(h, p, slot, ev, ox, oy, oz, dx, dy, dz);
@@ -228,9 +242,10 @@ export class Instance {
       const C = p.combo;
       h.swings = C && now - h.swungAt <= C.keep ? (h.swings % 3) + 1 : 1;
       h.swungAt = now;
-      ev.n = h.swings;
+      const heavyNow = !!C && (h.swings === 3 || now < h.surgeUntil); // (a giant's every swing comes down on the ground: a surge)
+      ev.n = heavyNow ? 3 : h.swings;
       let struck;
-      if (C && h.swings === 3) {
+      if (heavyNow) {
         let hx = dx, hz = dz, l = Math.hypot(hx, hz);
         if (l < 0.05) { hx = Math.sin(h.yaw); hz = Math.cos(h.yaw); l = 1; }
         hx /= l; hz /= l;
@@ -305,6 +320,15 @@ export class Instance {
       const d = { id: this.nextId++, x: h.x, y: h.y, z: h.z, r: p.radius * h.mod.blast, until: now + p.time, by: id, mend: p.mend };
       this.domes.push(d);
       ev.dome = d.id; ev.r = d.r; ev.t = p.time;
+    } else if (p.kind === 'storm') {
+      // a storm rides over the hero from now on (one at a time: a second one takes the place of the first)
+      this.storms = this.storms.filter((k) => k.by !== id);
+      const k = { by: id, power: pid, p, r: p.radius * h.mod.blast, until: now + p.time, next: now + 0.3 };
+      this.storms.push(k);
+      ev.r = k.r; ev.t = p.time;
+    } else if (p.kind === 'surge') {
+      h.surgeUntil = now + p.time; h.might = p.might || 1;
+      ev.t = p.time;
     }
   }
   /** Lightning that leaps: the machine aimed at, then the nearest other one, and so on. */
@@ -403,6 +427,7 @@ export class Instance {
     let n = this.rng.range(p.damage[0], p.damage[1]) * h.power * share * (h.mod[p.element] || 1) * (basic ? h.mod.basic : 1);
     if (crit) n *= h.mod.critTimes;
     if (m && h.y - m.y > H.high) n *= H.highTimes;
+    if (this.now < h.surgeUntil) n *= h.might; // (a surge: everything it strikes is struck harder)
     return { n, crit };
   }
   /** A machine loses `n`. `by`: the hero who did it. `kind`: what with (for the page: the colour of the number). */
@@ -556,7 +581,7 @@ export class Instance {
       this._blast(h.x, h.y + 0.6, h.z, 6, h, { damage: [40, 60], element: 'fire', burn: 1, push: 8 });
       return;
     }
-    h.integrity = 0; h.dead = true; h.downAt = now;
+    h.integrity = 0; h.dead = true; h.downAt = now; h.surgeUntil = 0;
     this.events.push({ e: 'down', who: h.id });
   }
   /** The ground burns round a point for a while: `r` m, `time` s, `dps` a second (at level 1). */
@@ -941,6 +966,29 @@ export class Instance {
     }
   }
 
+  /** The storms that ride over heroes: now and then lightning falls on some of the machines round them, drawn by lot. */
+  _storms() {
+    const now = this.t;
+    for (let i = this.storms.length - 1; i >= 0; i--) {
+      const k = this.storms[i], h = this.heroes.get(k.by), p = k.p;
+      if (!h || h.dead || now >= k.until) {
+        this.storms.splice(i, 1);
+        if (now < k.until) this.events.push({ e: 'still', who: k.by }); // (over before its time: who it rode over fell, or left)
+        continue;
+      }
+      if (now < k.next) continue;
+      k.next += p.every;
+      const near = [];
+      for (const m of this.monsters) if (!m.dead && Math.hypot(m.x - h.x, m.z - h.z) - m.radius <= k.r && Math.abs(m.y - m.fly - h.y) < 14) near.push(m);
+      for (let n = 0; n < p.most && near.length; n++) {
+        const m = near.splice(this.rng.int(0, near.length - 1), 1)[0], roll = this._roll(h, p, m);
+        this.events.push({ e: 'bolt', who: h.id, power: k.power, m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r: p.blast || 2 });
+        this._shock(m, p.shock);
+        this._hurt(m, roll.n, h.id, p.element, roll.crit);
+      }
+    }
+  }
+
   /** What lies on the ground: picked up by who it is for when they walk over it (if their bag has room); gone after a while. */
   _loot() {
     const now = this.t, drops = this.drops;
@@ -971,6 +1019,7 @@ export class Instance {
     this._think();
     this._fly();
     this._fall();
+    this._storms();
     this._loot();
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];

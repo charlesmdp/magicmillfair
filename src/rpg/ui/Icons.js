@@ -277,6 +277,74 @@ const PAINT = {
       ctx.strokeStyle = rgb(P.bright, 0.8); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     }
   },
+  // a rain of burning rocks
+  firestorm(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 84);
+    blotch(ctx, 50, 98, 48, P.hot, 0.6);
+    for (const rx of [44, 26]) ring(ctx, 50, 93, rx, rx * 0.17, 1.5, P.bright, 0.55);
+    // (three of them, the nearest the largest: each a rock, and the flame it trails up and away)
+    for (const [x, y, k] of [[72, 26, 0.5], [26, 40, 0.68], [56, 66, 1]]) {
+      flameAt(ctx, x + 3 * k, y - 3 * k, 0.82, 36 * k, 84 * k, P, 0, 8);
+      const g = ctx.createRadialGradient(x - 5 * k, y + 5 * k, 1, x, y, 15 * k);
+      g.addColorStop(0, rgb(P.bright)); g.addColorStop(0.35, 'rgb(96,40,20)'); g.addColorStop(1, 'rgb(30,14,12)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 14 * k, 0, TAU); ctx.fill();
+    }
+    sparks(ctx, rnd, 12, 48, 58, 44, P);
+  },
+  // a storm overhead, lightning falling all round
+  storm(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 46);
+    blotch(ctx, 50, 96, 46, P.hot, 0.4);
+    // (the bolts first: they leave the clouds, which are painted over their heads)
+    forked(ctx, 25, 32, 13, 88, 4.4, P, rnd, 1, 0.3);
+    forked(ctx, 73, 32, 85, 86, 4.4, P, rnd, 1, 0.3);
+    bolt(ctx, way(50, 34, 57, 60, rnd, 0.35, 2), 2, P);
+    for (const [x, y] of [[13, 88], [85, 86]]) orb(ctx, x, y, 5.5, P, 2.6);
+    // (the clouds: one bank across the top, dark — its underside in billows, the furthest first, each lit from under
+    // by what it throws)
+    ctx.fillStyle = 'rgb(12,16,44)'; ctx.fillRect(0, 0, 100, 20);
+    for (const [x, y, r] of [[70, 15, 15], [28, 16, 15], [50, 19, 16], [8, 21, 13], [91, 21, 13], [39, 27, 10], [61, 27, 11], [80, 27, 9], [19, 28, 9]]) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+      const g = ctx.createLinearGradient(0, y - r, 0, y + r);
+      g.addColorStop(0, 'rgb(12,16,44)'); g.addColorStop(0.55, 'rgb(22,30,72)'); g.addColorStop(1, 'rgb(58,80,150)');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      blotch(ctx, x, y + r * 1.1, r * 0.8, P.bright, 0.75);
+      ctx.restore();
+    }
+    blotch(ctx, 50, 80, 20, P.bright, 0.5);
+    robot(ctx, 50, 84, 10, P.white);
+  },
+  // a giant
+  surge(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 44);
+    blotch(ctx, 50, 48, 54, P.hot, 0.7);
+    // (light behind it, in rays)
+    ctx.lineCap = 'round'; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 5;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU + 0.12, r0 = 31 + (k % 2) * 5, r1 = 52 + (k % 3) * 8;
+      ctx.strokeStyle = rgb(P.bright, 0.45 + 0.35 * (k % 2)); ctx.lineWidth = 1.8 + (k % 2) * 1.8;
+      ctx.beginPath(); ctx.moveTo(50 + Math.cos(a) * r0, 46 + Math.sin(a) * r0); ctx.lineTo(50 + Math.cos(a) * r1, 46 + Math.sin(a) * r1); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ring(ctx, 50, 87, 42, 8, 2.2, P.bright, 0.9);
+    // (the giant: edged with light, gold where the light falls and dark on its other side — and, at its feet, a shell
+    // of the usual size)
+    ctx.shadowColor = rgb(P.bright); ctx.shadowBlur = 12; robot(ctx, 50, 70, 27.5, P.white); ctx.shadowBlur = 0;
+    robot(ctx, 50, 70.5, 25, [52, 30, 8]);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(50, 39.25, 19.5, 0, TAU); ctx.closePath();
+    ctx.moveTo(36.25, 55.5); ctx.lineTo(63.75, 55.5); ctx.lineTo(60, 83); ctx.lineTo(40, 83); ctx.closePath(); ctx.clip();
+    const g = ctx.createLinearGradient(30, 0, 66, 0);
+    g.addColorStop(0, rgb(P.bright, 0.95)); g.addColorStop(0.5, rgb(P.hot, 0.75)); g.addColorStop(1, rgb(P.hot, 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 100, 100);
+    ctx.restore();
+    // (its visor, and the two lights in it)
+    ctx.fillStyle = 'rgb(30,17,5)'; ctx.fillRect(34, 36.5, 32, 6);
+    for (const x of [42, 58]) orb(ctx, x, 39.5, 2.6, P, 2.2);
+    robot(ctx, 86, 90, 5.5, P.white, 0.95);
+    sparks(ctx, rnd, 10, 50, 50, 46, P);
+  },
 };
 // (which painting a kind of power takes when the power has none of its own)
 const KIND = { bolt: 'ember', cone: 'flamewave', detonate: 'combust', beam: 'lash', orb: 'ball' };

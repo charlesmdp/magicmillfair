@@ -14,13 +14,16 @@
 //     walking over one picks it up — unless the bag is full; put on, a component changes what the shell is worth;
 //     taken off, it goes back; what a page claims to own is looked at, and what the tables do not know is left out;
 //     each unique does what it says;
-//   · classes: each wears its own five powers and is made its own way; one changes class in the town, never in a
+//   · classes: each wears its own six powers and is made its own way; one changes class in the town, never in a
 //     territory, and keeps its level and what it wears; lightning leaps from machine to machine, each hit weaker,
 //     and shocks — a shocked machine loses the blow it was winding up and takes more; a lash, held, strikes at
 //     once and harder each time it stays on the same machine; a ball of lightning rolls on through everything;
 //     a flash step puts the hero elsewhere, no further than the ground lets it; a hammer strikes what is in front,
 //     and every third swing all round, twice as hard; a charge strikes what stands in its way; a ward weakens
-//     every blow; a dome stops what the machines throw; a quake drags the machines in and slows them;
+//     every blow; a dome stops what the machines throw; a quake drags the machines in and slows them; the sixth
+//     power of each (the key F): a firestorm is a rain of meteors, one after the other, round where one points;
+//     a tempest rides over the hero and follows it, lightning falling on the machines round it, and ends with
+//     its time or with the hero; a colossus makes every swing of the hammer its third, and every blow harder;
 //   · heavy machines: a slam is told before it lands, with where — who has left the ring by then is not struck;
 //   · the Guardian of the territory holds the camp furthest from the way in, alone; it throws a volley at who keeps
 //     away and slams who comes near; at shares of its health it calls other machines to it, and rages at the end;
@@ -152,7 +155,10 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   h.energy = 3;
   const poor = inst.cast(1, 2, aimAt(h, m));
   check('a power that costs more than what is left is refused', poor.ok === false && poor.why === 'energy' && h.energy === 3);
-  check('an aim that is no direction is refused; so is a slot that wears nothing', inst.cast(1, 0, { dx: 0, dy: 0, dz: 0 }).why === 'aim' && inst.cast(1, 5, aimAt(h, m)).why === 'none' && inst.cast(9, 0, aimAt(h, m)).why === 'nobody');
+  const sixth = h.slots[5];
+  h.slots[5] = null;
+  check('an aim that is no direction is refused; so is a slot that wears nothing', inst.cast(1, 0, { dx: 0, dy: 0, dz: 0 }).why === 'aim' && inst.cast(1, 5, aimAt(h, m)).why === 'none' && inst.cast(1, 6, aimAt(h, m)).why === 'none' && inst.cast(9, 0, aimAt(h, m)).why === 'nobody');
+  h.slots[5] = sixth;
   run(inst, 30);
   // a blast: two machines side by side, one aimed at
   const put = (fam, px, pz, hp = 999) => { const o = inst.spawn(fam, px, pz, {}); o.hp = o.hpMax = hp; o.target = 0; o.next = 1e9; return o; };
@@ -383,7 +389,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   const dummy = (i, px, pz, hp = 1e6) => { const m = i.spawn('spider', px, pz, {}); m.hp = m.hpMax = hp; m.target = 0; m.next = 1e9; return m; };
   const fresh = (hero) => { hero.ready.fill(0); hero.busyUntil = 0; hero.energy = hero.energyMax; };
   const pyro = stand('pyro').hero, storm = stand('storm').hero, guard = stand('guard').hero;
-  check('each class wears its own five powers', [pyro, storm, guard].every((h) => h.slots.filter(Boolean).length === 5 && h.slots.filter(Boolean).every((id) => POWERS[id].cls === h.cls)) && new Set([...pyro.slots, ...storm.slots, ...guard.slots].filter(Boolean)).size === 15);
+  check('each class wears its own six powers — the sixth its greatest: the one that waits the longest', [pyro, storm, guard].every((h) => h.slots.filter(Boolean).length === 6 && h.slots.every((id) => POWERS[id].cls === h.cls) && POWERS[h.slots[5]].cooldown === Math.max(...h.slots.map((id) => POWERS[id].cooldown))) && new Set([...pyro.slots, ...storm.slots, ...guard.slots]).size === 18);
   check('…and is made its own way: the Guardian thicker and weaker of arm, the Stormcaller faster', guard.integrityMax > pyro.integrityMax * 1.25 && guard.shieldMax > pyro.shieldMax * 1.4 && guard.power < pyro.power && storm.mod.speed > pyro.mod.speed && storm.integrityMax < pyro.integrityMax, { guard: [guard.integrityMax, guard.shieldMax, guard.power], storm: [storm.integrityMax, storm.mod.speed] });
   check('a class the tables do not know is the first one', stand('wizard').hero.cls === 'pyro');
   // changing class: in the town only
@@ -536,6 +542,70 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   slowed.target = quick.target = 1; slowed.hp = quick.hp = 1e6; slowed.slowUntil = 1e9;
   run(race.i, 20);
   check('a slowed machine goes slower', (x + 40 - slowed.x) < (x + 40 - quick.x) * 0.75 && x + 40 - quick.x > 6, [x + 40 - slowed.x, x + 40 - quick.x]);
+
+  // ---- the sixth power of each class (the key F)
+  // a firestorm: a rain of meteors
+  const FS = POWERS.firestorm, RAIN = FS.rain, rainy = stand('pyro'), under = dummy(rainy.i, x + 20, z), clear = dummy(rainy.i, x + 20, z + 40);
+  under.speedTimes = clear.speedTimes = 0; // (held where they stand: a machine that is struck comes at once — out of the rain)
+  rainy.i.drain();
+  const rained = rainy.i.cast(1, 5, { dx: 1, dy: 0, dz: 0, px: x + 20, pz: z }), rainCast = rainy.i.drain().find((e) => e.e === 'cast');
+  const rainLog = run(rainy.i, Math.ceil((FS.delay + RAIN.n * RAIN.every) * 10) + 3), booms = rainLog.filter((e) => e.e === 'boom');
+  check(`a firestorm is a rain: ${RAIN.n} meteors — the first where one points, the others round it, one after the other`, rained.ok && rainCast.rain.length === RAIN.n - 1 && rainCast.rain.every((f, k) => Math.abs(f[3] - (FS.delay + (k + 1) * RAIN.every)) < 1e-6) && booms.length === RAIN.n
+    && Math.hypot(booms[0].x - (x + 20), booms[0].z - z) < 1e-6 && booms.every((b) => Math.hypot(b.x - (x + 20), b.z - z) <= RAIN.spread + 1e-6) && new Set(booms.map((b) => `${b.x},${b.z}`)).size === RAIN.n && rainy.i.strikes.length === 0, { rainCast: rainCast.rain, booms: booms.length });
+  const onIt = rainLog.filter((e) => e.e === 'hit' && e.m === under.id && e.k === 'fire').length;
+  check(`…what stands there is struck again and again (${onIt} times) and set on fire — not what stands far from it`, onIt >= 2 && under.burnUntil > 0 && !rainLog.some((e) => e.e === 'hit' && e.m === clear.id), onIt);
+  // a tempest: a storm that rides over the hero
+  const TP = POWERS.tempest, tp = stand('storm'), round = [0, 1, 2, 3].map((k) => dummy(tp.i, x + 6 + k * 2, z + 4)), apart = dummy(tp.i, x + 60, z);
+  tp.i.drain();
+  const stormed = tp.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 }), rides = tp.i.drain().find((e) => e.e === 'cast');
+  const bolts = run(tp.i, 30).filter((e) => e.e === 'bolt');
+  check(`a tempest rides over the hero: lightning falls on the machines round it (${bolts.length} bolts in three seconds), drawn by lot — never on what is out of its reach`, stormed.ok && rides.t === TP.time && rides.r === TP.radius && tp.i.storms.length === 1 && bolts.length >= 10 && bolts.length <= Math.ceil(3 / TP.every + 1) * TP.most
+    && new Set(bolts.map((b) => b.m)).size >= 3 && !bolts.some((b) => b.m === apart.id) && round.some((m) => m.shockUntil > 0), bolts.map((b) => b.m));
+  tp.i.move(1, x + 57, ground.heightAt(x + 57, z, y), z);
+  const followed = run(tp.i, 20).filter((e) => e.e === 'bolt');
+  check('…it follows the hero where it goes', followed.length >= 3 && followed.every((b) => b.m === apart.id), followed.map((b) => b.m));
+  run(tp.i, 35);
+  check('…and is over after its time', tp.i.storms.length === 0 && !run(tp.i, 8).some((e) => e.e === 'bolt' || e.e === 'still'));
+  const tf = stand('storm');
+  dummy(tf.i, x + 5, z);
+  tf.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
+  run(tf.i, 5);
+  tf.i._harm(tf.hero, 1e6, 0);
+  check('a storm ends with who it rode over — and the page is told', run(tf.i, 3).some((e) => e.e === 'still' && e.who === 1) && tf.i.storms.length === 0);
+  // a colossus: a surge
+  const CO = POWERS.colossus, co = stand('guard'), ahead = dummy(co.i, x + 3, z), behind2 = dummy(co.i, x - 3, z);
+  const blow = () => { co.hero.ready[0] = 0; co.hero.busyUntil = 0; co.i.drain(); co.i.cast(1, 0, { dx: 1, dy: 0, dz: 0 }); return co.i.drain(); };
+  const plainBlow = blow();
+  run(co.i, 20);
+  co.hero.ready.fill(0); co.hero.busyUntil = 0; co.i.drain();
+  const surged = co.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 }), giant = co.i.drain().find((e) => e.e === 'cast'), g1 = blow(), g2 = blow(), c1 = g1.find((e) => e.e === 'cast'), c2 = g2.find((e) => e.e === 'cast');
+  check('a colossus: for ten seconds every swing of the hammer comes down on the ground — all round, with its wave', surged.ok && giant.t === CO.time && c1.n === 3 && c2.n === 3 && c1.wave.length === 3 && c2.r === POWERS.hammer.combo.radius
+    && g1.some((e) => e.e === 'hit' && e.m === behind2.id) && plainBlow.find((e) => e.e === 'cast').n === 1 && !plainBlow.some((e) => e.e === 'hit' && e.m === behind2.id), { n: [c1.n, c2.n] });
+  const mean = () => { let sum = 0; for (let k = 0; k < 4000; k++) sum += co.i._roll(co.hero, POWERS.hammer, ahead).n; return sum / 4000; };
+  const strong = mean(), until = co.hero.surgeUntil;
+  co.hero.surgeUntil = 0;
+  const usual = mean();
+  co.hero.surgeUntil = until;
+  check(`…and everything it strikes is struck harder (${(strong / usual).toFixed(2)} times)`, Math.abs(strong / usual - CO.might) < 0.04, strong / usual);
+  run(co.i, CO.time * 10 + 2);
+  check('…then no more', blow().find((e) => e.e === 'cast').n === 1 && co.i.now >= until);
+  const changer = stand('storm');
+  changer.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
+  changer.i.drain();
+  check('a hero that changes class leaves its storm behind', changer.i.setClass(1, 'guard').ok && changer.i.storms.length === 0 && changer.i.drain().some((e) => e.e === 'still'));
+  // (…and what made it a giant: the page is told of that too, which draws it one)
+  changer.hero.ready.fill(0); changer.hero.energy = changer.hero.energyMax; changer.hero.busyUntil = 0; // (the slot still cools from the storm)
+  changer.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
+  changer.i.drain();
+  const wasGiant = changer.hero.surgeUntil > changer.i.now, turnedPyro = changer.i.setClass(1, 'pyro').ok, toldSo = changer.i.drain().some((e) => e.e === 'still');
+  check('…and a giant its size', wasGiant && turnedPyro && toldSo && changer.hero.surgeUntil === 0, { wasGiant, turnedPyro, toldSo });
+  check('a hero with nothing going changes class without a word of it', changer.i.setClass(1, 'storm').ok && !changer.i.drain().some((e) => e.e === 'still'));
+  const fallen = stand('guard');
+  fallen.i.cast(1, 5, { dx: 1, dy: 0, dz: 0 });
+  const giantThen = fallen.hero.surgeUntil > fallen.i.now;
+  fallen.hero.safeUntil = 0; fallen.hero.shield = 0;
+  fallen.i._harm(fallen.hero, 1e9);
+  check('a giant that falls is one no more', giantThen && fallen.hero.dead && fallen.hero.surgeUntil === 0, { giantThen, dead: fallen.hero.dead, surge: fallen.hero.surgeUntil });
 }
 
 // ---- heavy machines, and the Guardian

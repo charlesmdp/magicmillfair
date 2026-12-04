@@ -15,8 +15,10 @@
 //     handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again at the edge of the territory, whole;
-//   · classes (step M4): the panel offers three; chosen in the town, another class wears its own five powers and
-//     is kept; out in a territory the class is not changed;
+//   · classes (step M4): the panel offers three; chosen in the town, another class wears its own six powers and
+//     is kept; out in a territory the class is not changed; the sixth power of each (the key F): the Pyromancer's
+//     rain of meteors falls, the Stormcaller's storm rides over the robot and strikes, the Guardian is drawn a
+//     giant whose every swing is the heavy one — and is its own size again afterwards;
 //   · the Guardian of the territory: come near, it is there, its health across the top of the picture; fallen, its
 //     core is the hero's, and kept;
 //   · the owner's bench (an administrator's): F9 opens it; machines are put round the robot by the dozen and what
@@ -194,7 +196,7 @@ try {
         return best.id;
       });
       const f0 = await state();
-      check('the fight is there: five powers worn — each with its painting —, the three bars, a territory with its camps', !!f0 && f0.slots === 5 && f0.bars === 3 && f0.camps >= 8, f0);
+      check('the fight is there: six powers worn — each with its painting —, the three bars, a territory with its camps', !!f0 && f0.slots === 6 && f0.bars === 3 && f0.camps >= 8, f0);
       check('nothing hunts in the town', !!f0 && f0.monsters === 0 && !f0.inside, f0);
       if (f0) {
         // ---- classes: chosen in the town
@@ -207,7 +209,7 @@ try {
         await frames(3);
         const c1 = await who();
         await v.page.keyboard.press('KeyI');
-        check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own five powers — and is kept`, chips === 3 && c1.cls !== c0.cls && c1.slots.length === 5 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
+        check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own six powers — and is kept`, chips === 3 && c1.cls !== c0.cls && c1.slots.length === 6 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
         // to the camp nearest the way in, a sturdy shell for the time of the checks
         await v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, e = f.land.entry, c = [...f.link.camps].sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0], h = f.link.hero;
@@ -281,7 +283,7 @@ try {
         const lost = blows ? blows.map((b, k) => (k ? blows[k - 1][1] : hp0) - b[1]) : [];
         const g1 = await state();
         check('the Guardian swings a hammer at what stands before it: the button held, blow after blow — the third the heaviest', !!blows && blows.map((b) => b[0]).join() === '1,2,3' && lost.every((x) => x > 0) && lost[2] > lost[0] && g1.flying === 0, { blows, lost, quiet: g1.quiet, inside: g1.inside });
-        check('…wearing its own five powers, each with its painting', g0.slots === 5 && (await who()).cls === 'guard' && (await who()).titles[0] === 'Hammer', await who());
+        check('…wearing its own six powers, each with its painting', g0.slots === 6 && (await who()).cls === 'guard' && (await who()).titles[0] === 'Hammer', await who());
         await v.page.screenshot({ path: path.join(OUT, '6b-hammer.png') });
         // its charge: the right button
         await v.page.evaluate(() => { const a = window.__mmf, m = window.__dummy; m.dead = true; const h = a.rpg.fight.link.hero; h.energy = h.energyMax; h.ready.fill(0); h.busyUntil = 0; a.rig.pitch = -0.2; });
@@ -292,6 +294,70 @@ try {
         const r1 = await state(), ran = Math.hypot(r1.at[0] - r0.at[0], r1.at[1] - r0.at[1]);
         // (no further than the power reaches — and a little, for the pace of the pictures here)
         check(`…and charges where it aims with the right button (${ran.toFixed(1)} m in a moment)`, ran > 3 && ran < 13.5 && r1.ready[1] === true, { ran, ready: r1.ready, quiet: r1.quiet });
+        // ---- the sixth power of each class: the key F
+        // (each class is put on by hand, as above, with a machine that stands still in front of the robot; what the
+        // rules said happened is noted as the page hears of it — nothing here is timed by the pace of this machine)
+        const sixth = (cls) => v.page.evaluate((cls) => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, land = inst.land, p = a.player.pos;
+          inst.land = null; inst.setClass(1, cls); inst.land = land;
+          h.integrityMax = h.integrity = 1e6; h.energy = h.energyMax; h.ready.fill(0); h.busyUntil = 0; h.swings = 0; h.swungAt = -99;
+          for (const m of inst.monsters) m.dead = true;
+          inst.strikes.length = 0;
+          const yaw = a.rig.heading, m = inst.spawn('golem', p.x - Math.sin(yaw) * 3, p.z - Math.cos(yaw) * 3, {});
+          m.hp = m.hpMax = 1e6; m.next = 1e9; m.def = { ...m.def, speed: 0 };
+          window.__dummy = m;
+          if (!window.__heard) {
+            const heard = f._heard.bind(f);
+            window.__heard = {};
+            f._heard = (ev) => {
+              const H = window.__heard;
+              if (ev.e === 'cast') H.casts.push({ power: ev.power, n: ev.n || 0, t: ev.t || 0, rain: ev.rain ? ev.rain.length : 0, giant: h.surgeUntil > inst.now });
+              else if (ev.e === 'boom') H.booms++;
+              else if (ev.e === 'bolt') H.bolts++;
+              heard(ev);
+            };
+          }
+          Object.assign(window.__heard, { casts: [], booms: 0, bolts: 0 });
+          return m.hp;
+        }, cls);
+        const great = () => v.page.evaluate(() => {
+          const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, h = f.link.hero, slot = document.querySelectorAll('.rpg-slot')[5], H = window.__heard;
+          return { cls: h.cls, power: h.slots[5], key: slot.querySelector('kbd').textContent, great: slot.classList.contains('great'), cooling: slot.classList.contains('cooling'), left: +slot.querySelector('.left').textContent || 0,
+            casts: H.casts.slice(), booms: H.booms, bolts: H.bolts, marks: f.fx.marks.length, storms: inst.storms.length, over: f.fx.storms.size, clouds: f.fx.vfx.shells.filter((s) => s.kind === 4).length,
+            surge: h.surgeUntil > inst.now, giant: !!f.giant, size: a.me.root.scale.x, hp: window.__dummy.hp };
+        });
+        // the Pyromancer's Firestorm
+        const hpP = await sixth('pyro');
+        await frames(4); await look(); await frames(2);
+        await v.page.keyboard.press('KeyF');
+        let marks = 0;
+        const rained = await until(async () => { const s = await great(); marks = Math.max(marks, s.marks); return s.booms >= 8 ? s : null; }, 90000);
+        check('the key F casts the sixth power of the class — the Pyromancer\'s Firestorm: eight meteors, each marked on the ground then fallen, on what stands there', !!rained && rained.power === 'firestorm' && rained.key === 'F' && rained.great && rained.casts.length === 1 && rained.casts[0].power === 'firestorm' && rained.casts[0].rain === 7 && marks >= 1 && rained.hp < hpP, { marks, ...(rained || (await great())) });
+        check('…a power that waits long: its slot counts the seconds left', !!rained && rained.cooling && rained.left > 0 && rained.left <= 50, rained && { cooling: rained.cooling, left: rained.left });
+        await v.page.screenshot({ path: path.join(OUT, '6c-firestorm.png') });
+        // the Stormcaller's Tempest
+        const hpS = await sixth('storm');
+        await frames(4); await look(); await frames(2);
+        await v.page.keyboard.press('KeyF');
+        const stormy = await until(async () => { const s = await great(); return s.bolts >= 2 && s.clouds >= 6 ? s : null; }, 90000);
+        check('…the Stormcaller\'s Tempest: a storm rides over the robot, its clouds drawn, and its lightning falls on the machine near it', !!stormy && stormy.power === 'tempest' && stormy.casts[0]?.power === 'tempest' && stormy.casts[0].t === 8 && stormy.storms === 1 && stormy.over === 1 && stormy.hp < hpS, stormy || (await great()));
+        await v.page.screenshot({ path: path.join(OUT, '6d-tempest.png') });
+        // the Guardian's Colossus (the class changed, the storm is over: the page is told, and its clouds go)
+        const hpG = await sixth('guard');
+        const cleared = await until(async () => { const s = await great(); return s.over === 0 && s.clouds === 0 ? s : null; }, 30000);
+        await look(); await frames(2);
+        const size0 = (await great()).size;
+        await v.page.keyboard.press('KeyF');
+        const grown = await until(async () => { const s = await great(); return s.giant && s.size > size0 * 1.3 ? s : null; }, 30000);
+        await v.page.mouse.down();
+        const swung = await until(async () => { await look(); const s = await great(); return s.casts.filter((c) => c.power === 'hammer').length >= 2 || !s.surge ? s : null; }, 30000);
+        await v.page.mouse.up();
+        await v.page.screenshot({ path: path.join(OUT, '6e-colossus.png') });
+        const heavy = swung ? swung.casts.filter((c) => c.power === 'hammer' && c.giant) : [];
+        check('…the Guardian\'s Colossus: the robot is drawn a giant, and while it is one every swing of its hammer is the heavy one', !!cleared && !!grown && grown.power === 'colossus' && grown.casts[0]?.power === 'colossus' && grown.surge && heavy.length >= 1 && heavy.every((c) => c.n === 3) && swung.hp < hpG, { cleared: !!cleared, size0, grown, swung });
+        const shrunk = await until(async () => { const s = await great(); return !s.giant && !s.surge && s.size === size0 ? s : null; }, 120000);
+        check('…and its own size again once that is over', !!shrunk, await great());
+        await v.page.evaluate(() => { window.__dummy.dead = true; });
         // ---- components
         const loot = () => v.page.evaluate(() => {
           const a = window.__mmf, f = a.rpg.fight, h = f.link.hero;

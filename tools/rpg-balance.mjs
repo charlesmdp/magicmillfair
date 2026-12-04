@@ -4,7 +4,8 @@
 // the territory, then against its Guardian, by the game's own rules (src/rpg/core) on the real ground. Printed:
 // how long a camp takes, what it costs the hero, how often the hero falls, how fast it gains levels, how the
 // Guardian's fight goes. It plays worse than a person who aims and dodges well: read the figures as a floor.
-// usage: node tools/rpg-balance.mjs [--runs=24] [--level=1]
+// usage: node tools/rpg-balance.mjs [--runs=24] [--level=1] [--slots=6]
+// (--slots=5: the player leaves its sixth power alone — what that power changes is the difference between the two)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
-const RUNS = +(opt.runs || 24), LEVEL = +(opt.level || 1);
+const RUNS = +(opt.runs || 24), LEVEL = +(opt.level || 1), SLOTS = +(opt.slots || 6);
 const ground = await readGround(new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/assets/world/nav.bin'))));
 const LAND = TERRITORIES.west, RUN = 8.2;
 
@@ -44,7 +45,7 @@ function play(inst, h, mine, state) {
   }
   if (now < h.busyUntil) return;
   const aim = { dx: target.x - h.x, dy: target.y + target.height * 0.5 - (h.y + TUNING.hero.chest), dz: target.z - h.z, px: target.x, pz: target.z };
-  for (let slot = 4; slot >= 0; slot--) {
+  for (let slot = SLOTS - 1; slot >= 0; slot--) {
     const p = POWERS[h.slots[slot]];
     if (!p || now < h.ready[slot] || h.energy < p.cost * h.mod.thrift) continue;
     const close = alive.filter((m) => Math.hypot(m.x - h.x, m.z - h.z) < (p.reach || p.radius || 0) + m.radius).length;
@@ -57,6 +58,11 @@ function play(inst, h, mine, state) {
     if (p.kind === 'blink' || p.kind === 'dome') continue;
     if (p.kind === 'ward' && h.shield > h.shieldMax * 0.3) continue;
     if (p.kind === 'detonate' && !alive.some((m) => m.burnUntil > now)) continue;
+    // (the greatest powers are kept for a fight worth them: several machines round, or one that is hard to bring down)
+    const worth = alive.length >= 3 || alive.some((m) => m.rank || m.def.boss);
+    if (p.kind === 'storm' && (!worth || near > p.radius * 0.6)) continue;
+    if (p.kind === 'surge' && (!worth || near > 5)) continue;
+    if (p.rain && !worth) continue;
     if ((p.kind === 'bolt' || p.kind === 'chain' || p.kind === 'strike' || p.kind === 'beam') && near > (p.range || 30)) continue;
     if (inst.cast(1, slot, aim).ok) return;
   }
