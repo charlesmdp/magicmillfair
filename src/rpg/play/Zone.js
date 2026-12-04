@@ -101,7 +101,8 @@ export class ZoneView {
     this.group.add(this._land(), this._rocks());
     // given to the world: where one may be, what one stands on, what is in the way
     col.addArea(new Polygon(zone.outline, { name: look.name }));
-    col.addPlatform({ heightAt: (x, z) => (x >= zone.x0 && z >= zone.z0 && x <= zone.x0 + zone.size && z <= zone.z0 + zone.size ? zone.heightAt(x, z) : null), clearance: 1e9 });
+    // (`bounds`: what the fair's regulars look at to know that nothing of their map is under this floor)
+    col.addPlatform({ heightAt: (x, z) => (x >= zone.x0 && z >= zone.z0 && x <= zone.x0 + zone.size && z <= zone.z0 + zone.size ? zone.heightAt(x, z) : null), clearance: 1e9, bounds: [zone.x0, zone.z0, zone.x0 + zone.size, zone.z0 + zone.size] });
     for (const r of zone.rocks) col.addCircle(r.x, r.z, r.r * 0.84);
     // the two gates: one stands where the other leads
     const home = { x: look.gate.x, z: look.gate.z };
