@@ -95,7 +95,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   // out of reach, left alone: the shield comes back, integrity does not
   const lost = h.integrityMax - h.integrity;
   inst.move(1, camp.x + 300, 0, camp.z);
-  run(inst, 120);
+  run(inst, 220);
   check('left alone, the shield comes back — integrity does not', h.shield === h.shieldMax && h.integrityMax - h.integrity === lost, { shield: h.shield, lost });
   check('…and the machines, their target lost, have let go and walked back, whole', inst.monsters.every((m) => m.target === 0 && m.hp === m.hpMax && Math.hypot(m.x - m.homeX, m.z - m.homeZ) < 3), inst.monsters.map((m) => [m.state, Math.round(Math.hypot(m.x - m.homeX, m.z - m.homeZ))]));
 }
@@ -493,7 +493,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   // it throws a volley at who keeps away
   inst.move(1, boss.x + 18, ground.heightAt(boss.x + 18, boss.z, 0), boss.z);
   boss.volleyAt = 0;
-  const far = run(inst, 25), volley = far.filter((ev) => ev.e === 'shot');
+  const far = run(inst, 25), volley = far.filter((ev) => ev.e === 'shot' && ev.m === boss.id);
   check(`it throws a volley — ${volley.length} shots in a fan — at who keeps away`, volley.length === MONSTERS.warden.volley.n && new Set(volley.map((s) => `${s.dx.toFixed(2)} ${s.dz.toFixed(2)}`)).size === MONSTERS.warden.volley.n, volley.length);
   // …and slams who comes near
   let slammed = false;
@@ -507,12 +507,13 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   check('it is not thrown back, and shock does not stop it', boss.pushX === 0 && boss.pushZ === 0 && boss.state === STATE.windup && boss.x === at[0], [boss.pushX, boss.state]);
   boss.state = STATE.chase; boss.shockUntil = 0;
   // phases, rage
+  const count = (k) => MONSTERS.warden.phases[k].adds.filter((v) => typeof v === 'number').reduce((s, v) => s + v, 0); // (how many it calls, by the table)
   inst.drain();
   inst._hurt(boss, boss.hpMax * 0.36, 1);
   const p1 = inst.drain(), adds1 = mine().length - 1;
   inst._hurt(boss, boss.hpMax * 0.33, 1);
   const p2 = inst.drain(), adds2 = mine().length - 1 - adds1;
-  check(`at two thirds of its health it calls machines to it (${adds1}), at one third again (${adds2})`, p1.some((ev) => ev.e === 'phase' && ev.n === 1) && adds1 === 4 && p2.some((ev) => ev.e === 'phase' && ev.n === 2) && adds2 === 5 && !p1.some((ev) => ev.e === 'enrage'), { adds1, adds2 });
+  check(`at two thirds of its health it calls machines to it (${adds1}), at one third again (${adds2})`, p1.some((ev) => ev.e === 'phase' && ev.n === 1) && adds1 === count(0) && p2.some((ev) => ev.e === 'phase' && ev.n === 2) && adds2 === count(1) && !p1.some((ev) => ev.e === 'enrage'), { adds1, adds2 });
   inst._hurt(boss, boss.hpMax * 0.1, 1);
   check('under a quarter it rages: everything comes faster', inst.drain().some((ev) => ev.e === 'enrage') && boss.enraged && boss.haste > 1.2);
   // left alone, it is whole again

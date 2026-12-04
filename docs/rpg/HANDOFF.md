@@ -30,6 +30,7 @@ What is in the code:
 | `vite.rpg.config.js` | the RPG's own build: adds `rpg.html` and `assets/rpg-*` to `dist/`, touches nothing else |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
+| `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
 | `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
 
 As it stands: on `/rpg` the robot is one of **three classes**, chosen in the town from the shell's panel (`I`):
@@ -152,6 +153,24 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
 - The server keeps everything in one store behind `route(req, ctx)` (`server/routes.js`); its limits are in
   `server/api.js` (`LIMITS`).
 
+## How hard it is (a first pass — nobody has played it by hand yet)
+
+`node tools/rpg-balance.mjs` plays each class with a simple scripted player (it aims at the nearest machine, casts
+what is ready, backs away from what bites, dashes out of a slam's ring — it never misses and never hesitates, but
+it does not dodge shots nor use the ground). After the first pass on the numbers (machines made sturdier, packs
+larger and acting as one — when one of a camp wakes, all come), bare heroes with no component:
+
+| | Pyromancer | Stormcaller | Guardian |
+|---|---|---|---|
+| A camp (six machines on average), level 1 | 3.6 s, 1 % of integrity lost | 3.8 s, 2 % | 10 s, 0 % |
+| The Warden, hero of level 4 | wins 38 %, 38 s | wins 13 %, 41 s | wins 50 %, 97 s |
+| The Warden, hero of level 6 | wins 50 %, 43 s | wins 25 %, 46 s | wins 75 %, 93 s |
+
+Read: **ordinary camps are easy** for who opens with its strongest power on a sleeping camp (a person will be
+slower: it has to aim); **the Warden is a wall** for who does not dodge its volley and its machines — which is what
+a Guardian should be, but the Stormcaller looks too frail against one large target. None of this replaces an
+afternoon of play: the owner's tuning (F9) is there for that, and the tool tells at once what a change does.
+
 ## The owner's bench (`F9` on `/rpg`, for an administrator)
 
 - **Stress test.** Choose how many machines (20 to 160) and of which family, *Put them round me* (the robot is
@@ -184,6 +203,8 @@ are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's mod
   `tables/monsters.js`, a recipe in `play/shapes.js` and a pose in `play/Monsters.js` (`POSES`); a new way to attack
   is a branch in `Instance._think` / `_strike` (`bite`, `shot`, `slam`; a Guardian also has a `volley`, `phases`
   and an `enrage`).
+- **A camp is one pack**: when one of its machines wakes, all come. A machine is always put inside its
+  territory; one that cannot find its way back home is simply put back there after a while (`TUNING.monster.back`).
 - **The ground** is `nav.bin` (cells of 2.5 m). Walkers go cell to cell along its links, straight when they can,
   else along a way (A*, a few a step). Line of sight is the relief only — trees and walls do not stop a shot yet.
   The page puts each machine's feet on the real ground when it draws it.

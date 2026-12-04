@@ -10,14 +10,14 @@
 // away; at shares of its health (`phases`) it calls other machines to it (`adds`: [family, how many, …]); under a
 // last share (`enrage`) everything it does comes `times` as fast. It is not thrown back, and shock does not stop it.
 export const MONSTERS = {
-  spider: { name: 'Skitter', shape: 'spider', scale: 0.68, hp: 30, speed: 6.4, radius: 0.6, height: 0.62, xp: 8, aggro: 24,
+  spider: { name: 'Skitter', shape: 'spider', scale: 0.68, hp: 52, speed: 6.4, radius: 0.6, height: 0.62, xp: 8, aggro: 24,
     attack: { kind: 'bite', reach: 1.7, windup: 0.45, damage: [5, 8], every: 1.5 } },
-  drone: { name: 'Watcher', shape: 'drone', scale: 0.9, hp: 24, speed: 5.2, radius: 0.55, height: 0.8, fly: 2.1, xp: 10, aggro: 28,
+  drone: { name: 'Watcher', shape: 'drone', scale: 0.9, hp: 44, speed: 5.2, radius: 0.55, height: 0.8, fly: 2.1, xp: 10, aggro: 28,
     attack: { kind: 'shot', min: 9, max: 16, windup: 0.65, damage: [8, 11], every: 2.8, speed: 17, range: 32, radius: 0.35 } },
-  golem: { name: 'Crusher', shape: 'golem', scale: 1, hp: 95, speed: 3.6, radius: 0.95, height: 1.9, xp: 24, aggro: 22,
+  golem: { name: 'Crusher', shape: 'golem', scale: 1, hp: 190, speed: 3.6, radius: 0.95, height: 1.9, xp: 24, aggro: 22,
     attack: { kind: 'slam', reach: 3, radius: 3.8, windup: 0.95, damage: [16, 22], every: 2.8 } },
-  warden: { name: 'The Warden', shape: 'golem', scale: 2.3, boss: true, hp: 2600, speed: 3.2, radius: 2, height: 4.2, xp: 420, aggro: 30,
-    attack: { kind: 'slam', reach: 5.5, radius: 7.5, windup: 1.2, damage: [34, 44], every: 3.4 },
-    volley: { kind: 'volley', n: 5, spread: 0.5, min: 8, windup: 0.9, damage: [11, 15], every: 5.5, speed: 16, range: 42, radius: 0.45 },
-    phases: [{ at: 0.66, adds: ['spider', 4] }, { at: 0.33, adds: ['spider', 3, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
+  warden: { name: 'The Warden', shape: 'golem', scale: 2.3, boss: true, hp: 3000, speed: 3.2, radius: 2, height: 4.2, xp: 420, aggro: 30,
+    attack: { kind: 'slam', reach: 5.5, radius: 7.5, windup: 1.3, damage: [28, 36], every: 3.6 },
+    volley: { kind: 'volley', n: 5, spread: 0.6, min: 8, windup: 1, damage: [8, 11], every: 5.5, speed: 16, range: 42, radius: 0.45 },
+    phases: [{ at: 0.66, adds: ['spider', 3] }, { at: 0.33, adds: ['spider', 2, 'drone', 2] }], enrage: { at: 0.25, times: 1.35 } },
 };

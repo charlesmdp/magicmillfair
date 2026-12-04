@@ -24,7 +24,7 @@ export const POWERS = {
   // ---- the Pyromancer
   ember: { name: 'Ember', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 0, cooldown: 0.3, damage: [10, 14], speed: 52, range: 45, radius: 0.45, burn: 0.2, gain: 2,
     says: 'A dart of fire. Costs nothing; each hit gives a little energy back.' },
-  fireball: { name: 'Fireball', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 18, cooldown: 2.5, damage: [34, 46], speed: 32, range: 48, radius: 0.6, blast: 4.5, burn: 1, push: 3,
+  fireball: { name: 'Fireball', cls: 'pyro', kind: 'bolt', element: 'fire', cost: 18, cooldown: 2.5, damage: [32, 42], speed: 32, range: 48, radius: 0.6, blast: 4, burn: 1, push: 3,
     says: 'Bursts where it lands and sets everything there on fire.' },
   flamewave: { name: 'Flame Wave', cls: 'pyro', kind: 'cone', element: 'fire', cost: 16, cooldown: 6, damage: [28, 38], reach: 11, angle: 40, burn: 1, push: 8,
     says: 'A sheet of flame in front of you: burns and throws back what is close.' },
@@ -33,9 +33,9 @@ export const POWERS = {
   combust: { name: 'Combustion', cls: 'pyro', kind: 'detonate', element: 'fire', cost: 20, cooldown: 8, damage: [22, 30], range: 22, rest: 2.5, blast: 3,
     says: 'Every machine on fire near you bursts — the longer it still had to burn, the harder.' },
   // ---- the Stormcaller
-  spark: { name: 'Spark', cls: 'storm', kind: 'bolt', element: 'lightning', cost: 0, cooldown: 0.24, damage: [8, 12], speed: 90, range: 28, radius: 0.45, gain: 2, jump: { reach: 6, share: 0.6 },
+  spark: { name: 'Spark', cls: 'storm', kind: 'bolt', element: 'lightning', cost: 0, cooldown: 0.24, damage: [9, 13], speed: 90, range: 28, radius: 0.45, gain: 2, jump: { reach: 6, share: 0.6 },
     says: 'A quick dart of lightning that leaps on to a second machine. Costs nothing.' },
-  arc: { name: 'Chain Lightning', cls: 'storm', kind: 'chain', element: 'lightning', cost: 16, cooldown: 2.4, damage: [26, 34], range: 30, jumps: 4, reach: 7.5, fade: 0.8, shock: 2.5,
+  arc: { name: 'Chain Lightning', cls: 'storm', kind: 'chain', element: 'lightning', cost: 16, cooldown: 2.4, damage: [28, 37], range: 30, jumps: 4, reach: 7.5, fade: 0.8, shock: 2.5,
     says: 'Strikes what you aim at, then leaps from machine to machine — and shocks each.' },
   surge: { name: 'Static Surge', cls: 'storm', kind: 'nova', element: 'lightning', cost: 18, cooldown: 7, damage: [30, 40], radius: 6.5, push: 9, shock: 3,
     says: 'Everything round you is struck, shocked and thrown back.' },

@@ -468,7 +468,8 @@ export class Instance {
   /** Puts a machine of family `fam` near (x, z). `rng`: what draws it. → the machine */
   spawn(fam, x, z, { level = 1, rank = 0, camp = -1, rng = this.rng, spread = 0 } = {}) {
     const def = this.families[fam], g = this.ground, M = this.T.monster, R = M.ranks[rank] || M.ranks[0], L = level - 1;
-    const fits = (px, pz) => (def.fly ? g.kindAt(px, pz) !== NONE : g.walkable(g.cellAt(px, pz)));
+    // (on ground it can stand on — and, where there is a territory, inside it)
+    const fits = (px, pz) => !this._out(px, pz, 0) && (def.fly ? g.kindAt(px, pz) !== NONE : g.walkable(g.cellAt(px, pz)));
     let px = x, pz = z;
     for (let tries = 0; tries < 14; tries++) {
       const a = rng() * TAU, r = spread ? 1.5 + rng() * spread : 0;
@@ -480,7 +481,7 @@ export class Instance {
       hpMax: Math.round(def.hp * (1 + M.perLevel.hp * L) * R.hp), hp: 0, dmg: (1 + M.perLevel.damage * L) * R.damage, xp: Math.round(def.xp * (1 + M.perLevel.xp * L) * R.xp),
       radius: def.radius * R.size, height: def.height * R.size, fly: def.fly || 0,
       state: STATE.idle, until: 0, next: 0, target: 0, dead: false, pushX: 0, pushZ: 0, burnUntil: 0, burnDps: 0, burnBy: 0, burnTick: 0,
-      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste: 1, volleyAt: 0 };
+      way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste: 1, volleyAt: 0, homeAt: 0 };
     m.hp = m.hpMax;
     m.y = g.heightAt(px, pz, 0) + m.fly;
     this.monsters.push(m);
@@ -512,12 +513,12 @@ export class Instance {
     const far = Math.min(1, Math.hypot(c.x - land.entry.x, c.z - land.entry.z) / 220);
     const level = land.level[0] + Math.round((land.level[1] - land.level[0]) * Math.min(1, far * 0.8 + rng() * 0.35));
     c.state = AWAKE;
-    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rng.chance(M.rare) ? 1 : 0, camp: c.i, rng, spread: 6.5 });
+    for (const [fam, a, b] of pack) for (let n = rng.int(a, b); n > 0; n--) this.spawn(fam, c.x, c.z, { level, rank: rng.chance(M.rare) ? 1 : 0, camp: c.i, rng, spread: 10 });
   }
   /** Is a place out of the territory by more than `by` m? (never, on a ground with no territory) */
   _out(x, z, by) { const b = this.land?.box; return !!b && (x < b[0] - by || x > b[2] + by || z < b[1] - by || z > b[3] + by); }
   /** A machine lets go: it walks back to where it was put, whole again. */
-  _release(m) { m.target = 0; m.state = STATE.home; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = 1; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
+  _release(m) { m.target = 0; m.state = STATE.home; m.homeAt = this.t; m.hp = m.hpMax; m.burnUntil = 0; m.way = null; m.wayAt = -9; m.stuck = 0; m.phase = 0; m.enraged = false; m.haste = 1; m.atk = null; this.events.push({ e: 'calm', m: m.id, hp: m.hp }); }
 
   /** Moves a machine by (sx, sz) if the ground lets it — along one of the two otherwise. → did it move? */
   _shift(m, sx, sz) {
@@ -572,7 +573,11 @@ export class Instance {
       // it lets go: too far from where it was put, its target lost — or out of its territory (the town is safe)
       if (h && (fromHome > M.leash || Math.hypot(h.x - m.x, h.z - m.z) > M.lose || this._out(m.x, m.z, M.edge))) { this._release(m); h = null; }
       if (m.state === STATE.home) {
-        if (fromHome < 1.6) m.state = STATE.idle; else this._go(m, m.homeX, m.homeZ, speed);
+        if (fromHome < 1.6) m.state = STATE.idle;
+        else if (now - m.homeAt > M.back) {
+          // (it does not find its way back — a pocket of ground, something in the way —: it is put back where it was)
+          m.x = m.homeX; m.z = m.homeZ; m.y = g.heightAt(m.x, m.z, m.y - m.fly) + m.fly; m.state = STATE.idle;
+        } else this._go(m, m.homeX, m.homeZ, speed);
       } else {
         if (!h) {
           // who comes near wakes it
@@ -582,7 +587,11 @@ export class Instance {
             const d = Math.hypot(o.x - m.x, o.z - m.z);
             if (d < best && Math.abs(o.y - m.y) < 14 && !this._out(o.x, o.z, M.edge)) { best = d; h = o; }
           }
-          if (h && !m.target) m.next = now + 0.3 + this.rng() * 0.9; // (it does not strike the moment it wakes)
+          if (h && !m.target) {
+            m.next = now + 0.3 + this.rng() * 0.9; // (it does not strike the moment it wakes)
+            // (a pack is one: when one of a camp wakes, the others of that camp come too)
+            if (m.camp >= 0) for (const o of list) if (o !== m && o.camp === m.camp && !o.dead && !o.target && o.state !== STATE.home) { o.target = h.id; o.next = now + 0.4 + this.rng() * 1.2; }
+          }
         }
         m.target = h ? h.id : 0;
         if (!h) m.state = STATE.idle;

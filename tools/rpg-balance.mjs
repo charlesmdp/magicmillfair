@@ -31,6 +31,8 @@ function play(inst, h, mine, state) {
   const threat = slam || (near < 4.5 && !target.fly ? target : null);
   if (threat) { const d = Math.hypot(h.x - threat.x, h.z - threat.z) || 1; mx = (h.x - threat.x) / d; mz = (h.z - threat.z) / d; }
   if (slam && h.dashes > 0 && now >= state.dashAt) { inst.dash(1); state.dashAt = now + 0.6; state.boost = now + TUNING.dash.time; }
+  // (nothing within reach of its powers: it goes to the nearest)
+  if (!threat && near > 24) { mx = (target.x - h.x) / near; mz = (target.z - h.z) / near; }
   if (mx || mz) {
     const v = RUN * h.mod.speed * (now < state.boost ? TUNING.dash.speed : 1) * inst.dt, x = h.x + mx * v, z = h.z + mz * v;
     if (ground.walkable(ground.cellAt(x, z)) && !inst._out(x, z, 0)) inst.move(1, x, ground.heightAt(x, z, h.y), z, 0);

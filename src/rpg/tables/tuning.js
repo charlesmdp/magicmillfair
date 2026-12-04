@@ -22,6 +22,7 @@ export const TUNING = {
     lose: 62, // m: a target further away than that is lost
     edge: 7, // m: a machine goes no further than that out of its territory, and wakes for nobody who is further out — the town is safe
     stuck: 3, // s without being able to come any nearer its target: it gives up (and is whole again)
+    back: 12, // s walking back to where it was put: after that it is simply put back there
     wake: 30, // m: a camp wakes when somebody comes that near
     sleep: 80, respawn: 40, // a cleared camp is filled again once nobody has been within `sleep` m for `respawn` s
     ranks: [
