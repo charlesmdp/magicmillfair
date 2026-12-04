@@ -178,13 +178,13 @@ if (ok) {
   }
   // the machines themselves: each family, a plain one and one of each rank, come at the robot, strike it, and fall
   if (want('machines')) {
-    for (const [fam, far, back] of [['spider', 8, 0], ['drone', 11, 1], ['golem', 9, 2], ['warden', 14, 6]]) {
+    for (const [fam, far, back] of [['spider', 8, 0], ['drone', 11, 1], ['golem', 9, 2], ['warden', 14, 6], ['gunner', 12, 0], ['raider', 13, 1], ['icebreaker', 15, 6]]) {
       await stand('guard', 0, 0, back);
       await slow(1); await frames(4);
-      await ev(async () => { await window.__mmf.rpg.fight.monsters.loading; });
+      await ev(async (fam) => { const f = window.__mmf.rpg.fight; await f.monsters.loading; await f.monsters.want(f.link.inst.families[fam].shape); }, fam); // (a later land's family: its model is asked for)
       const put = await ev(([fam, far]) => {
         const a = window.__mmf, f = a.rpg.fight, inst = f.link.inst, p = a.player.pos, d = a.engine.camera.getWorldDirection(a.engine.camera.position.clone());
-        const l = Math.hypot(d.x, d.z), fx = d.x / l, fz = d.z / l, n = fam === 'warden' ? 1 : 4;
+        const l = Math.hypot(d.x, d.z), fx = d.x / l, fz = d.z / l, n = inst.families[fam].boss ? 1 : 4;
         for (let k = 0; k < n; k++) {
           const side = (k - (n - 1) / 2) * 3.2, m = inst.spawn(fam, p.x + fx * far - fz * side, p.z + fz * far + fx * side, n > 1 ? { rank: k, mods: [] } : {});
           m.hp = m.hpMax = 1e6;

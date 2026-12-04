@@ -16,6 +16,7 @@ import { RARITIES } from '../tables/items.js';
 import { itemName, itemScore, slotOf } from '../core/loot.js';
 import { TUNING } from '../tables/tuning.js';
 import { POWERS, CLASSES } from '../tables/powers.js';
+import { MONSTERS } from '../tables/monsters.js';
 import { TERRITORIES, CORES } from '../tables/territories.js';
 import { Lands } from './Zone.js';
 
@@ -116,6 +117,9 @@ export class Fight {
     this.bag.show(this.link.hero);
     this.aim.target = null;
     this._level = this.link.hero.level;
+    // (the models of the machines that land has, asked for now: they are there before the first camp wakes)
+    const T = L.land, boss = MONSTERS[T.boss.family], fams = new Set([T.boss.family, ...T.packs.flatMap(([, pack]) => pack.map(([fam]) => fam)), ...(boss?.phases || []).flatMap((p) => p.adds.filter((a) => typeof a === 'string'))]);
+    for (const fam of fams) this.monsters.want(MONSTERS[fam]?.shape);
   }
 
   /** Does what is thrown (`s`), going `adv` m further this frame, come within `r` of a point? */

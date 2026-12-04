@@ -296,7 +296,7 @@ try {
             campsOn: f.link.camps.filter((c) => view.holds(c.x, c.z)).length, rifts: L.rifts.list.map((g) => ({ key: g.key, x: +g.at.x.toFixed(1), z: +g.at.z.toFixed(1), seen: g.mesh.visible && !!g.mesh.parent, says: g.label.textContent, hard: g.label.classList.contains('hard') })),
             entry: [f.land.entry.x, f.land.entry.z].map((n) => +n.toFixed(1)), shown: [...L.made.values()].filter((m) => m.view.group.visible).map((m) => m.key),
             land: !!view.group.getObjectByName('rpg-land'), rocks: view.group.getObjectByName('rpg-rocks')?.count || 0, trees: view.zone.trees.length, standing: view.props.reduce((n, P) => n + (P.near?.count || 0) + P.rest.count, 0), lake: !!view.zone.lake,
-            hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length, h.cores]) };
+            hero: JSON.stringify([h.cls, h.level, h.gear, h.bag.length, h.cores]), models: Object.keys(f.monsters.rigs).sort().join() };
         });
         const t0 = await where();
         check(`no machine is in the Oasis: every camp (${t0.camps}) is on a land of its own, far out from the island, which is not drawn from here — a rift for each land (${t0.rifts.length}) stands in the town, in a row, its land's name and levels over it — as a warning where they are beyond the hero's`,
@@ -340,11 +340,12 @@ try {
         await v.page.evaluate(() => { const a = window.__mmf, g = a.rpg.fight.lands.rifts.list[1].at; a.player.teleport(g.x, g.z, 0); });
         const other = await until(async () => { const s = await where(); return s.onLand && s.on !== 'ash' && s.grounded && s.mark ? s : null; }, 30000);
         await v.page.evaluate(() => window.__mmf.rpg.fight.lands.cur.view.ready);
+        await v.page.evaluate(() => Promise.all(Object.values(window.__mmf.rpg.fight.monsters.asked))); // (the models of that land's own machines: asked for on the way in)
         await frames(14);
         const t4 = await where();
-        check(`the second rift leads to another land, made when one first goes there (${t4.name}, level ${t4.level?.join(' to ')}): its own ground, its trees (${t4.standing} of ${t4.trees} in the picture), its own machines — and the hero comes as it is`,
+        check(`the second rift leads to another land, made when one first goes there (${t4.name}, level ${t4.level?.join(' to ')}): its own ground, its trees (${t4.standing} of ${t4.trees} in the picture), its own machines — their models fetched on the way in, not before (${t4.models}) — and the hero comes as it is`,
           !!other && t3.made.join() === 'ash' && t4.made.join() === 'ash,frost' && t4.on === 'frost' && t4.name !== t1.name && t4.pill === t4.name && t4.level[0] > 1 && t4.shown.join() === 'frost' && t4.land && t4.trees >= 40 && t4.standing >= 10 && t4.lake
-          && Math.hypot(t4.x - t4.entry[0], t4.z - t4.entry[1]) < 3 && Math.abs(t4.y - t4.ground) < 0.3 && t4.camps >= 10 && t4.campsOn === t4.camps && Math.hypot(t4.x - t1.x, t4.z - t1.z) > 1000 && t4.hero === t3.hero && t4.quiet === 'town', { t3, t4 });
+          && Math.hypot(t4.x - t4.entry[0], t4.z - t4.entry[1]) < 3 && Math.abs(t4.y - t4.ground) < 0.3 && t4.camps >= 10 && t4.campsOn === t4.camps && Math.hypot(t4.x - t1.x, t4.z - t1.z) > 1000 && t4.hero === t3.hero && t4.quiet === 'town' && !/gunner|brute/.test(t3.models) && /brute/.test(t4.models) && /gunner/.test(t4.models), { t3, t4 });
         await v.page.screenshot({ path: path.join(OUT, '4-land-2.png') });
         const home2 = await goHome();
         const t5 = await where(), from2 = Math.hypot(t5.x - t5.rifts[1].x, t5.z - t5.rifts[1].z);

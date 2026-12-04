@@ -301,6 +301,7 @@ export class Monsters {
     }
     // the families that have a model: each is drawn with it from the moment it has come (and with its solids until then)
     this.rigs = {};
+    this.asked = {}; // the models asked for, by shape: the promise of each
     this.scene = scene;
     this.loading = this.load();
     // the shadows
@@ -322,16 +323,24 @@ export class Monsters {
     this.drawn = 0;
   }
 
-  /** Fetches the models of the families (../tables/models.js). One that does not come is told once, and its family stays as it was. */
-  async load() {
-    await Promise.all(Object.entries(MODELS).map(async ([shape, spec]) => {
+  /**
+   * Fetches the models of the families every land has (../tables/models.js: those that are not `late`). One that
+   * does not come is told once, and its family stays as it was.
+   */
+  load() { return Promise.all(Object.keys(MODELS).filter((shape) => !MODELS[shape].late).map((shape) => this.want(shape))); }
+
+  /** Asks for the model of a family, once: at the start, or when one goes to a land that has it. → the promise of it */
+  want(shape) {
+    const spec = MODELS[shape];
+    if (!spec) return null;
+    return (this.asked[shape] ||= (async () => {
       try {
         const rig = await loadRig(`${import.meta.env.BASE_URL}assets/rpg/machines/${spec.file}`, spec);
         const material = makeMaterial({ uniforms: { uGlowColor: this.material.uniforms.uGlowColor, uBones: { value: rig.bones } }, vertexShader: RIG_VERT, fragmentShader: FRAG, vertexColors: true });
         material.name = `rpg-model-${shape}`;
         this.rigs[shape] = new Rigged(rig, material, MAX, this.scene, `rpg-${shape}`);
       } catch (e) { console.warn(`the model of the ${shape} did not come (${e?.message || e}): it is drawn from solids`); }
-    }));
+    })());
   }
 
   /**
@@ -358,7 +367,9 @@ export class Monsters {
       v.gait += moved * (v.fly ? 0 : 3.4 / v.draw);
       if (v.state === STATE.windup) v.wind += dt; else v.wind = 0;
       v.glow += ((v.state === STATE.windup ? 2.6 : v.rank || v.boss ? 0.9 : 0.25) + 0.25 * Math.sin(time * 5 + v.vary[0] * 9) - v.glow) * Math.min(1, dt * 9);
-      const rigged = this.rigs[v.shape];
+      // (its model — or, until that has come, the solids of its own family or of the one it is like)
+      const rigged = this.rigs[v.shape], solid = rigged ? null : this.kinds[v.shape] ? v.shape : MODELS[v.shape]?.like;
+      if (!rigged && !this.asked[v.shape]) this.want(v.shape);
       // (a machine that has a model falls first — most of its fall is seen — and then is no more)
       if (v.dead) { v.deadFor += dt; if (!rigged || v.deadFor > rigged.rig.clips.fall.secs * 0.7) v.gone = Math.min(1, v.gone + dt * 2.6); }
       else if (v.born < 1) { v.born = Math.min(1, v.born + dt * 2.2); v.gone = 1 - v.born; } // (it comes out of nothing, the other way round)
@@ -374,7 +385,7 @@ export class Monsters {
         rigged.add(_b, v);
       } else {
         _b.compose(_p.set(x, v.ry, z), _q.setFromEuler(_e), _s.set(k, k, k));
-        POSES[v.shape](v, this.kinds[v.shape], time);
+        if (solid) POSES[solid](v, this.kinds[solid], time);
       }
       if (blobs < MAX * 2 && !v.dead) {
         const w = v.radius * (v.fly ? 2.0 : 3.1);

@@ -31,7 +31,7 @@ in today's Oasis: the fights go to new zones).
    robot is on that land — **the Ash Flats** (level 1 to 3) is the first, **the Silent City** (9 to 12) the last; no
    machine is in the Oasis. To judge a land without playing the ones before it: `F9`, *Fit my hero for this land*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the
    owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (199 checks). The game
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (200 checks). The game
    with the RPG in a real browser, twenty minutes without a graphics card: `node tools/rpg-test.mjs` (89
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
@@ -349,25 +349,26 @@ points from one run to the next):
 (These are on the Ash Flats. The Warden is beaten more often there than it was on the island's far shore — 63 %
 and 96 % for the first two: its camp stands on open ground, with nothing in the way of who shoots from afar.)
 
-**The four other lands: a first guess, measured once** (`--land=frost --fit --runs=24`, and so on: a hero of the
+**The four other lands: a first guess, measured once** (`--land=frost --fit --runs=72`, and so on: a hero of the
 land's first level — of its Guardian's level against the Guardian —, fitted as the owner's bench fits it: a rare
-component of its level in every place; 24 camps and 8 fights a class):
+component of its level in every place; 72 camps and 24 fights a class):
 
 | | Pyromancer | Stormcaller | Guardian |
 |---|---|---|---|
-| The Frost Hollow: a camp (5 machines), level 3 | 3.6 s, 0 % | 2.5 s, 0 % | 3.2 s, 0 % |
-| …the Icebreaker, hero of level 6 | wins 88 %, 37 s | wins 100 %, 27 s | wins 100 %, 42 s |
-| The Overgrowth: a camp (7 machines), level 5 | 4.1 s, 2 % | 2.6 s, 0 % | 3.1 s, 0 % |
-| …the Gardener, hero of level 8 | wins 38 %, 99 s | wins 100 %, 46 s | wins 100 %, 44 s |
-| The Shattered Peaks: a camp (5 machines), level 7 | 4.0 s, 0 % | 2.9 s, 0 % | 3.7 s, 0 % |
-| …the Quarrymaster, hero of level 10 | wins 88 %, 148 s | wins 100 %, 45 s | wins 100 %, 60 s |
-| The Silent City: a camp (8 machines), level 9 | 5.0 s, 6 % | 4.1 s, 0 % | 4.4 s, 0 % |
-| …the Overseer, hero of level 13 | wins 38 %, 75 s | wins 75 %, 68 s | wins 100 %, 96 s |
+| The Frost Hollow: a camp (5 machines), level 3 | 4.3 s, 0 % | 3.0 s, 0 % | 3.3 s, 0 % |
+| …the Icebreaker, hero of level 6 | wins 75 %, 36 s | wins 96 %, 28 s | wins 100 %, 45 s |
+| The Overgrowth: a camp (7 or 8 machines), level 5 | 4.3 s, 2 % | 2.7 s, 0 % | 3.2 s, 0 % |
+| …the Gardener, hero of level 8 | wins 46 %, 111 s | wins 88 %, 55 s | wins 100 %, 60 s |
+| The Shattered Peaks: a camp (4 or 5 machines), level 7 | 4.1 s, 0 % | 3.0 s, 0 % | 3.8 s, 0 % |
+| …the Quarrymaster, hero of level 10 | wins 63 %, 58 s | wins 83 %, 40 s | wins 100 %, 62 s |
+| The Silent City: a camp (7 machines), level 9 | 7.2 s, 8 % of integrity lost, falls 1 % | 4.4 s, 1 % | 4.9 s, 0 % |
+| …the Overseer, hero of level 13 | wins 29 %, 85 s | wins 79 %, 72 s | wins 96 %, 100 s |
 
 Read: **a land is not harder than the one before for a hero of its level** — the machines and the hero grow at the
-same pace, and a camp stays easy for who opens with its strongest power. What changes from land to land is the
+same pace, and a camp stays easy for who opens with its strongest power — only the Silent City's, with its
+Stalkers and Raiders shooting from every side, begin to cost something. What changes from land to land is the
 Guardian: the Gardener's swarms and the Overseer's wide fans are hard on the Pyromancer (this player stands still
-under fire), and the Quarrymaster's fight is long. Whether the later lands should bite harder — more machines a
+under fire), and the Guardian class is safe everywhere (as on the first land: it may want less). Whether the later lands should bite harder — more machines a
 camp, more of the rare ones, modifiers that only they have — is the tuning still to do, with the owner. A level
 asks six to nine camps from the third on, and a land (sixteen to twenty camps and its Guardian) gives two or
 three: what the steps between the lands are.
@@ -546,9 +547,10 @@ through the rift that stands on the land. The five are made, harder one after th
   the game — M5 — it is an administrator's request to it.)
 - **Not done**: **the balance of the lands after the first** — their packs, their Guardians' numbers and their
   levels are a first guess, written to be different from one another (`rpg-balance --land=… --fit` measures them:
-  the figures are in *How hard it is* — nobody has tuned from them yet); new families of machines (the same three
-  are everywhere, plated in each land's colours — see *The machines' bodies*: the kit has more models) and bodies
-  of their own for the Guardians (all five are the Crusher's, larger); a map of the land (a marker points at the
+  the figures are in *How hard it is* — nobody has tuned from them yet); more families of machines (the later
+  lands have two of their own, the Stalker and the Raider — see *The machines' bodies* — beside the first three,
+  plated in each land's colours) and a body of its own for each Guardian (three are the Crusher's, larger, two the
+  large one with a gun); a map of the land (a marker points at the
   nearest camp the machines still hold, then at the Guardian, then at the rift home); what another visitor sees of
   somebody who is on a land (the server keeps every position within two kilometres of the island's middle: seen
   from the fair they stand far out at sea, out of sight — M5 gives a land its own room); a sky of its own for each;
@@ -560,17 +562,22 @@ through the rift that stands on the land. The five are made, harder one after th
 The owner found the first machines — balls, boxes and tubes put together by a recipe — not pretty, and asked for
 existing models, "as for the main robot". The robot is *RobotExpressive* by Quaternius (Tomás Laulhé); the
 machines are now from his *Cyberpunk Game Kit*, public domain (CC0) like it: a walker on two legs (the Skitter), a
-flying eye with two claws (the Watcher), a large one (the Crusher — and, drawn larger, the Warden). The files are in
-`public/assets/rpg/machines/`, as their author made them, and credited in the README.
+flying eye with two claws (the Watcher), a large one (the Crusher — and, drawn larger, the Warden, the Gardener and
+the Quarrymaster) — and, for the later lands, the same three with a gun: the **Stalker** (a walker that shoots: it
+keeps its distance on foot — from the Frost Hollow on), the **Raider** (a flier with a gun: two quick shots — from
+the Shattered Peaks on), and the large one with a gun, which is the body of the Icebreaker and of the Overseer.
+The files are in `public/assets/rpg/machines/`, as their author made them, and credited in the README.
 
 - **Where they were found.** The author's own site cannot be reached from a sandbox. The public repository
   `trebeljahr/quaternius-showcase` holds his free packs as `.glb` (`public/glb/<pack>/`), and its `LICENSES.md`
   names the licence of each (all CC0-1.0 when this was written — look again before taking another: his newer
   packs are under a licence that does not allow handing the files on). A sandbox reads it through git:
   `git clone --depth 1 --filter=blob:none --no-checkout https://github.com/trebeljahr/quaternius-showcase`, then
-  `git sparse-checkout set '/public/glb/cyberpunk_pack/Enemy_*'` and `git checkout`. Still there, not used yet: the
-  same three with a gun (`Enemy_*_Gun`), four turrets (`Turret_*`), and the *Animated Mech Pack* (four mechs with
-  twenty animations each — textured, 2 to 3 MB: for the Guardians, once their pictures are made lighter).
+  `git sparse-checkout set '/public/glb/cyberpunk_pack/Enemy_*'` and `git checkout`. Still there, not used yet:
+  four turrets (`Turret_*`: they have no skeleton — the reader wants one — and the rules have no machine that
+  stands still), a spider on eight legs (the *Easy Enemy Pack*), and the *Animated Mech Pack* (four mechs with
+  twenty animations each — textured, 2 to 3 MB: bodies for the Guardians, once the reader takes a model's picture
+  as well as its flat colours).
 - **How one is drawn** (`play/Rigs.js`). A model is read once (`loadRig`): its meshes become ONE geometry — each
   vertex where it is in the model's own space, its colour (the models are painted in flat colours: what is red is
   an eye, and glows with the corruption's light; what is orange is the livery, which `main` in the table may
@@ -586,7 +593,10 @@ flying eye with two claws (the Watcher), a large one (the Crusher — and, drawn
 - **Its table** (`tables/models.js`, by the `shape` of a family): the file, how tall it stands for a machine whose
   `scale` is 1, whether it is hung by its middle (`afloat`), which animation is which, `strikeAt`. A family without
   a line there, or whose model has not come (it is told once in the console), is drawn from solids as before:
-  nothing waits for a model.
+  nothing waits for a model. The models of the first three families are fetched at the start; those of the later
+  lands (`late`) when one first goes through a rift to a land that has them (`Fight._enter` asks `Monsters.want`
+  for every family of that land, its Guardian's and what it calls) — and until one has come its machines are drawn
+  with the solids of the family it is `like`.
 - **To look at them**: `node tools/rpg-look.mjs --only=machines` — each family comes at the robot, strikes, falls: a
   plain one and one of each rank.
 

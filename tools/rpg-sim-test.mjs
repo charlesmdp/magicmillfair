@@ -183,6 +183,20 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
   const pavement = Ci.decor.every((d) => !Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw && Math.abs(d.z - o.z) < o.hl) && Ci.houses.some((o) => Math.abs(d.x - o.x) < o.hw + 2 && Math.abs(d.z - o.z) < o.hl + 2));
   check(`the Silent City has buildings (${Ci.houses.length}), each on whole cells that are nobody's, and streets between them: one runs from the way in to the middle (${street.toFixed(0)} m of it); what stands on its pavements (${Ci.decor.length}) is against a wall, never in one`,
     Ci.houses.length >= 60 && walls && street > 140 && Ci.decor.length >= 60 && pavement && Ci.rocks.length === 0 && Ci.trees.length === 0, { houses: Ci.houses.length, walls, street, pavement });
+  // the later lands' own machines: a walker that shoots, a flier with a gun — on the open ice, alone with a hero
+  {
+    const duel = (fam) => {
+      const inst = new Instance({ ground: g, seed: 21, territory: { ...F, box: z.box, entry: z.entry } });
+      inst.camps.splice(0);
+      const hx = lake.x + 10, hz = lake.z, h = inst.join(1, { cls: 'pyro', level: 4, x: hx, y: g.heightAt(hx, hz, 12), z: hz }), m = inst.spawn(fam, lake.x - 12, lake.z, { level: 4 });
+      const full = h.shield + h.integrity, log = run(inst, 90), shots = log.filter((ev) => ev.e === 'shot' && ev.m === m.id).length;
+      return { fly: m.fly, shots, lost: full - (h.shield + h.integrity), apart: Math.hypot(m.x - h.x, m.z - h.z), min: m.def.attack.min, max: m.def.attack.max, hunts: m.target === 1 };
+    };
+    const st = duel('gunner'), ra = duel('raider');
+    check(`the later lands have machines of their own: the Stalker walks and shoots (${st.shots} shots in nine seconds, from ${st.apart.toFixed(0)} m), the Raider flies and shoots faster (${ra.shots})`,
+      st.fly === 0 && st.hunts && st.shots >= 2 && st.lost > 0 && st.apart > st.min - 3 && st.apart < st.max + 6 && ra.fly > 0 && ra.hunts && ra.shots > st.shots && ra.lost > 0
+      && TERRITORIES.ash.packs.every(([, pack]) => pack.every(([fam]) => fam !== 'gunner' && fam !== 'raider')) && keys.slice(1).every((k) => TERRITORIES[k].packs.some(([, pack]) => pack.some(([fam]) => fam === 'gunner' || fam === 'raider'))), { st, ra });
+  }
   // from a land to another: the hero as it is, the machines of the land it comes to
   const A = { ...ASH, box: zones[0].box, entry: zones[0].entry }, B = { ...F, box: z.box, entry: z.entry };
   const here = new Instance({ ground: zones[0].ground, seed: 5, territory: A }), h = here.join(1, { cls: 'storm', level: 4, xp: 77, x: A.entry.x, y: A.entry.y, z: A.entry.z });
