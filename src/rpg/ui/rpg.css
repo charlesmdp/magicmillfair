@@ -1,41 +1,18 @@
-/* The RPG's own page (rpg.html). Nothing here is the fair's: its styles are src/ui/styles.css, which this page does not load. */
-:root { --ink: #f6f1e4; --ink-soft: rgba(246, 241, 228, 0.74); --gold: #f2c14e; --night: #1b1340; --glow: #c56bff; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; color: var(--ink); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
-#rpg { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
-#rpg a { color: var(--gold); pointer-events: auto; }
-
-/* the door: shown while the game is fetched — and all there is for who is not let in */
-.rpg-gate { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; background: radial-gradient(120% 90% at 50% 40%, #2a1d5c 0%, #0d0a1f 70%); transition: opacity 0.6s ease; pointer-events: auto; }
-.rpg-gate.gone { opacity: 0; pointer-events: none; }
-.rpg-gate h1 { margin: 0; font: 700 40px/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.01em; }
-.rpg-gate h1 em { font-style: normal; color: var(--gold); }
-.rpg-gate h1 small { font: 700 13px/1 system-ui, sans-serif; letter-spacing: 0.32em; vertical-align: 14px; padding: 4px 8px 4px 11px; margin-left: 6px; border: 1px solid var(--glow); border-radius: 999px; color: var(--glow); }
-.rpg-gate-line { margin: 0; color: var(--ink-soft); min-height: 2.9em; }
-.rpg-gate-bar { width: min(320px, 70vw); height: 4px; margin: 0 auto; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.rpg-gate-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--gold), var(--glow)); transition: width 0.25s ease; }
-.rpg-gate.shut .rpg-gate-bar { display: none; }
-
-/* what is over the picture once inside */
-.rpg-hud { position: absolute; inset: 0; }
-.rpg-pill { position: absolute; padding: 7px 13px; border-radius: 999px; background: rgba(12, 10, 28, 0.62); border: 1px solid rgba(246, 241, 228, 0.16); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.rpg-title { left: 14px; top: 12px; font: 600 15px/1 Georgia, serif; }
-.rpg-title b { color: var(--gold); font-weight: 600; }
-.rpg-title span { margin-left: 8px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.18em; color: var(--glow); }
-.rpg-hint { left: 50%; top: 74px; transform: translateX(-50%); font-size: 12.5px; line-height: 1.5; text-align: center; color: var(--ink-soft); white-space: nowrap; transition: opacity 0.8s ease; }
-.rpg-hint b { color: var(--ink); }
-.rpg-hint.gone { opacity: 0; }
-.rpg-back { right: 14px; top: 12px; font-size: 12.5px; pointer-events: auto; }
-.rpg-stats { position: absolute; left: 14px; top: 52px; margin: 0; padding: 8px 11px; border-radius: 10px; background: rgba(12, 10, 28, 0.62); font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; display: none; }
-.rpg-stats.on { display: block; }
-/* a name over another robot (the same two things the fair's HUD gives the avatars: a tag, a word said) */
-.rpg-tags { position: absolute; inset: 0; overflow: hidden; }
-.rpg-tags .tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 3px 9px; border-radius: 999px; background: rgba(12, 10, 28, 0.62); font-size: 12px; white-space: nowrap; will-change: transform; }
-.rpg-tags .tag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+/* The RPG, over the game: its own layer (src/rpg/rpg.js puts it first in the fair's #ui — the fair's HUD and panels
+   stay on top). This sheet comes with the RPG's code: nobody who does not get the RPG fetches it. It styles its own
+   things (.rpg-…) — and, while the bars of the fight show, lifts the fair's line of notes out of their way. */
+.rpg-layer { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; --gold: #f2c14e; --night: #1b1340; --glow: #c56bff; }
+html.rpg-fighting .note { bottom: calc(184px + var(--safe-b, 0px)); }
+/* the bars, the powers and the level show in a territory — and for as long as the hero is not whole; the cross while one aims */
+.rpg-vitals, .rpg-powers, .rpg-xp { opacity: 0; transition: opacity 0.35s; }
+html.rpg-fighting .rpg-vitals, html.rpg-fighting .rpg-powers, html.rpg-fighting .rpg-xp { opacity: 1; }
+html:not(.rpg-fighting) .rpg-slot { pointer-events: none; }
+.rpg-cross { opacity: 0; }
+html.rpg-aiming .rpg-cross { opacity: 1; }
 
 /* ---- the fight (ui/Bars.js, play/Fx.js) */
 .rpg-fight { position: absolute; inset: 0; pointer-events: none; --class: #ff7a2e; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); }
-.rpg-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); transition: transform 0.12s, border-color 0.12s; }
+.rpg-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); transition: transform 0.12s, border-color 0.12s, opacity 0.2s; }
 .rpg-cross i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
 .rpg-cross.on { border-color: #ff5a4d; transform: scale(0.8); }
 .rpg-cross.on i { background: #ff5a4d; }
@@ -106,9 +83,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-vignette.on { animation: rpg-flash 0.45s both; }
 @keyframes rpg-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
 
-.rpg-down { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(rgba(60, 0, 20, 0.2), rgba(20, 0, 10, 0.7)); font: 700 clamp(28px, 5vw, 52px) Georgia, serif; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity 0.3s; }
-.rpg-down small { display: block; margin-top: 8px; font: 400 15px system-ui, sans-serif; opacity: 0.85; }
-.rpg-down.on { opacity: 1; }
 
 .rpg-numbers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .rpg-numbers b { position: absolute; left: 0; top: 0; font: 800 19px system-ui, -apple-system, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 2px 0 rgba(0, 0, 0, 0.7); white-space: nowrap; will-change: transform, opacity; }
@@ -124,10 +98,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-bag-button { position: absolute; right: 14px; bottom: 60px; width: 46px; height: 46px; border: 0; border-radius: 12px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16); color: var(--ink); cursor: pointer; pointer-events: auto; }
 .rpg-bag-button svg { position: absolute; inset: 9px; width: 28px; height: 28px; opacity: 0.9; }
 .rpg-bag-button kbd { position: absolute; left: 4px; top: 3px; font: 700 9px system-ui, sans-serif; opacity: 0.85; }
+.rpg-bag-button b { position: absolute; right: 4px; bottom: 2px; font: 700 10px system-ui, sans-serif; color: #ffd27a; text-shadow: 0 1px 2px #000; }
 .rpg-bag-button i { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 8px #ffd23f; opacity: 0; }
 .rpg-bag-button.new i { opacity: 1; animation: rpg-pulse 1s infinite; }
 @keyframes rpg-pulse { 50% { transform: scale(1.35); } }
-.rpg-bag { position: absolute; right: 14px; top: 62px; width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 190px); padding: 12px 14px 10px; border-radius: 16px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: auto; overflow: visible; display: none; }
+.rpg-bag { position: absolute; right: 14px; top: 68px; width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 190px); padding: 12px 14px 10px; border-radius: 16px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: auto; overflow: visible; display: none; }
 .rpg-bag.on { display: block; }
 .rpg-bag header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .rpg-bag header b { font: 700 18px Georgia, serif; }
@@ -189,9 +164,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-totals small.cores { color: #ffb066; font-weight: 600; }
 
 /* ---- the owner's stress test (ui/Bench.js) */
-.rpg-bench-button { position: absolute; left: 14px; bottom: 60px; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.5); color: var(--ink); font: 600 11px system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.rpg-bench-button { position: absolute; left: 14px; top: 152px; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(18, 12, 40, 0.78); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.5); color: var(--ink); font: 600 11px system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
 .rpg-bench-button kbd { margin-left: 5px; opacity: 0.7; font: 700 9px system-ui, sans-serif; }
-.rpg-bench { position: absolute; left: 14px; top: 62px; width: 330px; padding: 11px 13px; border-radius: 14px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.4), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 12px system-ui, sans-serif; pointer-events: auto; display: none; }
+.rpg-bench { position: absolute; left: 14px; top: 186px; width: 330px; padding: 11px 13px; border-radius: 14px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(180, 107, 255, 0.4), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 12px system-ui, sans-serif; pointer-events: auto; display: none; }
 .rpg-bench.on { display: block; }
 .rpg-bench header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .rpg-bench header b { font: 700 16px Georgia, serif; }
@@ -206,4 +181,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1f; col
 .rpg-bench header.second { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .rpg-bench textarea.tune { font-size: 10.500px; }
 .rpg-bench .said { display: block; min-height: 14px; margin-top: 4px; color: #b9f3ff; font-size: 10.500px; }
-.rpg-bench { max-height: calc(100vh - 140px); overflow-y: auto; }
+.rpg-bench { max-height: calc(100vh - 210px); overflow-y: auto; }

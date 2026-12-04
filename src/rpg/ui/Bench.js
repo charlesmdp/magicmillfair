@@ -97,11 +97,11 @@ export class Bench {
   /** What differs from the game as delivered is kept in this browser. */
   _keep() { try { localStorage.setItem(KEEP, JSON.stringify(diffTuning(DELIVERED, TABLES) || {})); } catch { /* no storage */ } }
   /** Numbers changed: the hero is worked out again (what a machine was given when it appeared stays). */
-  _retune() { const link = this.app.fight.link; link.inst._stats(link.hero); }
+  _retune() { const link = this.app.rpg.fight.link; link.inst._stats(link.hero); }
 
   /** `n` machines round the robot — in the territory: out of it nothing fights. */
   spawn(n, of) {
-    const { fight, player } = this.app, inst = fight.link.inst, land = fight.land, p = player.pos;
+    const { player } = this.app, fight = this.app.rpg.fight, inst = fight.link.inst, land = fight.land, p = player.pos;
     if (inst._out(p.x, p.z, 0)) {
       // (to open ground in the territory first: the place of its first camp)
       const c = inst.camps.find((k) => !k.boss) || inst.camps[0];
@@ -113,9 +113,9 @@ export class Bench {
     for (let i = 0; i < n; i++) inst.spawn(fams[i % fams.length], player.pos.x, player.pos.z, { level: land.level[0], spread: 10 + Math.sqrt(n) * 2.2 });
   }
   clear() {
-    const inst = this.app.fight.link.inst;
+    const link = this.app.rpg.fight.link, inst = link.inst;
     for (const m of inst.monsters) { m.dead = true; m.hp = 0; }
-    inst.drops.length = 0; this.app.fight.link.drops.clear();
+    inst.drops.length = 0; link.drops.clear();
     if (this.camps) { inst.camps.push(...this.camps); this.camps = null; }
   }
   /** Measures `seconds` and keeps the result as one line. */
@@ -123,7 +123,7 @@ export class Bench {
 
   /** Each frame (by the entry, after the picture): `dt` s, and how long the frame took (ms: the engine's figure). */
   update(dt) {
-    const { engine, world, fight } = this.app, link = fight.link, inst = link.inst, perf = engine.perf, h = link.hero;
+    const { engine, world } = this.app, fight = this.app.rpg.fight, link = fight.link, inst = link.inst, perf = engine.perf, h = link.hero;
     if (this.auto) {
       // the robot fights by itself: whole again, it casts what is ready at the nearest machine
       h.integrity = h.integrityMax; h.shield = h.shieldMax; h.dead = false;

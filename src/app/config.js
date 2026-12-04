@@ -60,11 +60,12 @@ export const RELEASE = {
   // offered at all — a thing of the Game Pass: who holds the pass switches it on, the others are shown the pass —;
   // the administrator is offered it either way, to try it first.
   weather: false,
-  // The RPG: another game in the same world, on a page of its own — /rpg — with its own code (src/rpg, a build of
-  // its own: vite.rpg.config.js). The fair loads nothing of it and does nothing for it, whatever this switch says:
-  // it only says whether that page lets visitors in. Off — as delivered — the page opens for the administrator
-  // alone (docs/rpg).
+  // The RPG (src/rpg, docs/rpg): machines to fight west of the valley, components to find, a shell to build — laid
+  // over the game like an extra, its code fetched only by who gets it. `rpg`: everybody who opens the address /rpg
+  // gets it (off — as delivered —: the administrator alone, there, to try it first). `rpgEverywhere`: it is part of
+  // the fair — everybody gets it, at / too. With both off the fair fetches nothing of it and does nothing for it.
   rpg: false,
+  rpgEverywhere: false,
 };
 export const SKY_STAGES = ['hidden', 'soon', 'open'];
 /** Switches made clean: only those above, each of its kind; what is missing or wrong is as in `base`. */

@@ -2,8 +2,9 @@
 // through the link, and shows what the rules say happened — the machines, what flies and bursts, the numbers, the
 // bars. Nothing is decided here: a cast the rules refuse does not happen.
 //
-// The entry (../main.js) calls, each frame: before() — before the robot moves —, focus() — where the camera is to
-// look —, then update() once the robot and the camera have moved.
+// Mounted on the running game by ../rpg.js, which calls, each frame: before() — before the robot moves —, focus() —
+// where the camera is to look —, then update() once the world has turned. Out of a territory, and whenever something
+// of the fair has the hands (a menu, a game, a seat), the fight is off: nothing here reads a key or moves the robot.
 import * as THREE from 'three';
 import { LocalLink } from './Link.js';
 import { Monsters } from './Monsters.js';
@@ -22,8 +23,10 @@ const KEYS = { Digit1: 2, Digit2: 3, Digit3: 4, KeyF: 5 }; // (the two buttons o
 const _dir = new THREE.Vector3(), _v = new THREE.Vector3(), _t = new THREE.Vector3();
 
 export class Fight {
-  constructor({ engine, world, input, player, rig, me, audio, ui, canvas, ground, shell }) {
-    Object.assign(this, { engine, world, input, player, rig, me, audio, ground, shell });
+  /** @param app the running game (what it exposes: engine, world, input, player, rig, me, audio, hud…) @param layer where the RPG puts what it shows over the picture */
+  constructor(app, { ground, layer }) {
+    const { engine, world, input, player, rig, me, audio } = app, ui = layer, canvas = engine.renderer.domElement;
+    Object.assign(this, { app, engine, world, input, player, rig, me, audio, ground });
     const scene = engine.scene, p = player.pos;
     this.land = TERRITORIES.west;
     this.link = new LocalLink({ ground, seed: (Math.random() * 0x7fffffff) | 0, territory: this.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
@@ -46,7 +49,7 @@ export class Fight {
       onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
       onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
       onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
-      classes: CLASSES, cores: CORES,
+      classes: CLASSES, cores: CORES, may: () => !!app.ready && app.input.enabled,
       onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
     });
     this.bag.show(this.link.hero);
@@ -58,15 +61,25 @@ export class Fight {
     this.inside = false; // in the territory?
     this._focus = new THREE.Vector3();
     this._slow = 0;
-    player.canFly = () => false; // (no jetpack in the fights: one runs, jumps and dashes)
-    player.onRespawn = (x, z) => { this.link.revive(x, player.pos.y, z); this.bars.down(false); };
+    this.on = false; // is the fight on just now? (in a territory, and nothing in the way: see quiet)
+    this.shift = 0; // how far the camera has moved to the robot's shoulder (0 to 1)
+    this.been = false;
+    // (what the game already does with its walker is kept, and added to: no jetpack in a territory — one runs, jumps
+    // and dashes —; a hero that fell stands again where the game puts its robot)
+    const mayFly = player.canFly, up = player.onRespawn;
+    player.canFly = (pos) => !this.inside && mayFly(pos);
+    player.onRespawn = (x, z, yaw) => { up?.(x, z, yaw); if (this.link.hero.dead) this.link.revive(player.pos.x, player.pos.y, player.pos.z); };
 
-    // the hands
+    // the hands: the two buttons of the mouse, 1 2 3, Shift — while the fight is on only (out of it they are the fair's)
     const press = (slot, on) => { if (on && !this.held[slot]) this.fresh[slot] = true; this.held[slot] = on; };
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) press(0, true); else if (e.button === 2) press(1, true); });
+    canvas.addEventListener('mousedown', (e) => {
+      if (!this.on) return;
+      if (e.button === 0) press(0, true); else if (e.button === 2) press(1, true);
+      if (!input.locked && !input.isTouch) input.requestLock(); // (one click takes the pointer: the camera aims)
+    });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) press(0, false); else if (e.button === 2) press(1, false); });
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
+      if (!this.on || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code in KEYS) press(KEYS[e.code], true);
       else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.wantDash = true;
     });
@@ -80,10 +93,30 @@ export class Fight {
     return (s.x + s.dx * t - x) ** 2 + (s.y + s.dy * t - y) ** 2 + (s.z + s.dz * t - z) ** 2 < r * r;
   }
 
-  /** Before the robot moves: in the RPG one always runs; a dash carries it for a moment. */
-  before(dt) {
-    const input = this.input, player = this.player, D = TUNING.dash;
-    input.run = false;
+  /**
+   * Why the fight is not on just now — or '' when it is. It is on in a territory only, and not while something
+   * else has the hands: a menu, the chat, a game of the fair, a seat… (as the fair's own toys say: extras/weapons.js).
+   */
+  quiet() {
+    const { app, player } = this, hud = app.hud;
+    if (!this.inside) return 'town';
+    if (player.dead) return 'down';
+    if (!app.ready || !app.input.enabled || hud.root.classList.contains('free')) return 'menu';
+    if (app.fair?.session || player.driver || app.world.games?.run?.state === 'running') return 'game';
+    if (player.seat || player.riding || player.cross) return 'seat';
+    if (hud.chatOpen || hud.bigMapOpen || hud.rosterOpen || hud.panel?.classList.contains('on') || hud.emotes?.classList.contains('on') || app.busyNow?.() || this.bag.open) return 'menu';
+    return '';
+  }
+
+  /** Before the robot moves (`control`: the keys are the walker's just now): in a fight one always runs; a dash carries it for a moment. */
+  before(dt, control = true) {
+    const input = this.input, player = this.player, D = TUNING.dash, p = player.pos, b = this.land.box;
+    this.inside = p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
+    const on = control && !this.quiet();
+    if (on !== this.on) { this.on = on; document.documentElement.classList.toggle('rpg-aiming', on); if (!on) { this.held.fill(false); this.fresh.fill(false); this.wantDash = false; this.dashT = 0; } }
+    this.shift += ((on ? 1 : 0) - this.shift) * Math.min(1, dt * 5);
+    if (!on) return; // (out of the fight the walker is the fair's: its keys, its pace, its jetpack)
+    input.run = !player.autoRun; // (running, whichever way the visitor has set Shift)
     if (this.wantDash) {
       this.wantDash = false;
       if (!player.dead && !player.swimming && this.link.dash().ok) {
@@ -106,9 +139,10 @@ export class Fight {
   }
 
   /** Where the camera is to look: a little to the right of the robot, so that it does not stand in the way of the aim. */
-  focus() {
-    const p = this.player.pos, yaw = this.rig.yaw, k = this.player.dead ? 0 : 0.72;
-    return this._focus.set(p.x + Math.cos(yaw) * k, p.y + 0.12, p.z - Math.sin(yaw) * k);
+  focus(target) {
+    if (this.shift < 0.01) return target; // (out of a fight: where the game looks, as it is)
+    const yaw = this.rig.yaw, k = 0.72 * this.shift;
+    return this._focus.set(target.x + Math.cos(yaw) * k, target.y + 0.12 * this.shift, target.z - Math.sin(yaw) * k);
   }
 
   /** What the middle of the screen points at: a machine near the line, else the ground, else far ahead. */
@@ -145,9 +179,12 @@ export class Fight {
 
   update(dt) {
     const { link, fx, bars, player, me, audio } = this, h = link.hero, p = player.pos, time = this.engine.time;
-    this._aim();
+    if (!this.app.ready || !this.input.enabled && !this._told) return; // (the visitor has not walked in yet)
+    if (!this._told) { this._told = true; this.app.hud.note('Corrupted machines hold the wild land to the west — follow the marker.  I: your shell, its class, its bag', 11000); }
+    if (h.level !== this._level) { this._level = h.level; this.bag.show(h); }
+    if (this.on) this._aim(); else this.aim.target = null;
     // the casts: what is held is cast as soon as it may be (the strongest first)
-    if (!h.dead && !player.dead) {
+    if (this.on && !h.dead) {
       const now = link.now;
       for (let slot = 5; slot >= 0; slot--) {
         const fresh = this.fresh[slot];
@@ -164,7 +201,7 @@ export class Fight {
     for (const ev of link.update(dt, p.x, p.y, p.z, player.yaw)) this._heard(ev);
 
     // the robot turns to where it casts, an arm out — both for the large powers
-    if (this.pose > 0 && !player.dead) {
+    if (this.pose > 0 && this.on) {
       this.pose -= dt;
       player.yaw = this.poseYaw;
       me.root.rotation.y = this.poseYaw;
@@ -187,8 +224,10 @@ export class Fight {
     if (fx.shake > 0.01) { const c = this.engine.camera, s = fx.shake * 0.35; c.position.x += (Math.random() - 0.5) * s; c.position.y += (Math.random() - 0.5) * s; c.position.z += (Math.random() - 0.5) * s; }
 
     // the territory: said when one walks in or out; where it is, shown until one has been
-    const b = this.land.box, inside = p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
-    if (inside !== this.inside) { this.inside = inside; bars.banner(inside ? this.land.name : 'The Oasis', inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (inside) this.been = true; }
+    if (this.inside !== this._was) { this._was = this.inside; if (this.inside || this.been) bars.banner(this.inside ? this.land.name : 'The Oasis', this.inside ? `Corrupted machines — level ${this.land.level[0]} to ${this.land.level[1]}` : 'Nothing hunts here'); if (this.inside) this.been = true; }
+    // (the bars of the fight show in a territory — and for as long as the hero is not whole)
+    const show = this.inside || h.integrity < h.integrityMax || h.shield < h.shieldMax - 0.5;
+    if (show !== this._shown) { this._shown = show; document.documentElement.classList.toggle('rpg-fighting', show); }
     bars.set(h, link.now, this.aim.target);
     // (a Guardian near by: its health across the top)
     let guardian = null;
@@ -303,9 +342,7 @@ export class Fight {
       case 'dodge': if (ev.who === me) fx.number('dodged', p.x, p.y + 2.1, p.z, 'dodge'); break;
       case 'down':
         if (ev.who !== me) break;
-        player.die('Shell destroyed', [this.land.entry.x + 6, this.land.entry.z, this.land.entry.yaw]);
-        bars.down(true);
-        audio.play('wasted', { volume: 0.8 });
+        player.die('Shell destroyed', [this.land.entry.x + 6, this.land.entry.z, this.land.entry.yaw]); // (the game says so, and puts the robot back: its own way)
         break;
       case 'xp': if (ev.who === me) bars.gain(ev.n); break;
       case 'level':

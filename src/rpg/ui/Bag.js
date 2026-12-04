@@ -18,14 +18,14 @@ const ICON = {
 
 export class Bag {
   /** `classes`: { id: { name, color, says } } — the classes one may be; `onClass(id)`: asked when one is pressed. */
-  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, cores = {} }) {
-    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, cores }); // (`cores`: { id: its name })
+  constructor(root, { onEquip, onUnequip, onDiscard, onOpen, classes = {}, onClass = null, cores = {}, may = null }) {
+    Object.assign(this, { onEquip, onUnequip, onDiscard, onOpen, classes, onClass, cores, may }); // (`cores`: { id: its name }; `may()`: false while the panel is not to be opened — the visitor has not walked in)
     const p = (this.panel = el('div', 'rpg-bag'));
     p.innerHTML = '<header><b>Your shell</b><span class="who"></span><button class="x" type="button" aria-label="Close">×</button></header>'
       + '<div class="rpg-classes"></div><div class="rpg-bag-body"><div class="rpg-worn"></div><div class="rpg-totals"></div><div class="rpg-carried"></div></div>'
       + '<footer>Click a component to put it on or take it off · Right click twice to throw it away · <b>I</b> closes</footer><div class="rpg-tip"></div>';
     this.who = p.querySelector('.who'); this.worn = p.querySelector('.rpg-worn'); this.totals = p.querySelector('.rpg-totals'); this.carried = p.querySelector('.rpg-carried'); this.tip = p.querySelector('.rpg-tip');
-    this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><i></i>');
+    this.button = el('button', 'rpg-bag-button', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V5a4 4 0 0 1 8 0v2h3l1 14H4L5 7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg><kbd>I</kbd><b></b><i></i>');
     this.button.type = 'button';
     this.button.title = 'Your shell and its bag (I)';
     this.button.addEventListener('click', () => this.toggle());
@@ -33,11 +33,12 @@ export class Bag {
     p.addEventListener('contextmenu', (e) => e.preventDefault());
     root.append(p, this.button);
     this.open = false; this.hero = null; this.sure = -1; this.fresh = 0;
+    // (before the game's own keys are read: Escape closes this panel — and only it)
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
-      if (e.code === 'KeyI') this.toggle();
-      else if (e.code === 'Escape' && this.open) this.toggle(false);
-    });
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'KeyI') { if (this.may?.() !== false) this.toggle(); }
+      else if (e.code === 'Escape' && this.open) { this.toggle(false); e.stopImmediatePropagation(); }
+    }, true);
   }
 
   toggle(on = !this.open) {
@@ -48,7 +49,7 @@ export class Bag {
     this.onOpen?.(on);
   }
   /** The hero as the rules have it (its gear, its bag, what it is worth): shown again when it has changed. */
-  show(hero) { this.hero = hero; if (this.open) this.draw(); }
+  show(hero) { this.hero = hero; this.button.querySelector('b').textContent = hero.level; if (this.open) this.draw(); }
   /** Something new is in the bag: the button says so until the panel is opened. */
   found() { if (!this.open) { this.fresh++; this.button.classList.add('new'); } }
 

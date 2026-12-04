@@ -104,7 +104,7 @@ export class Presence {
     // Which room: the door of the server decides (server/door.js, rooms.js) — the common rooms are shared out
     // between the visitors; a room asked for by its name is the one, if it has room. `room` is the one in use
     // (before the door has answered: the one asked for), `label` what it is called on the screen.
-    this._want = cleanRoom(room) || cleanRoom(this._query.get('room')) || cleanRoom(this._page.pathname.replace(/\/index\.html?$/i, '').replace(/_/g, '-'));
+    this._want = cleanRoom(room) || cleanRoom(this._query.get('room')) || cleanRoom(this._page.pathname.replace(/\/(?:index\.html?|rpg(?:\.html)?\/?)$/i, '').replace(/_/g, '-')) // (/rpg is the game's page under a second name, not a room);
     this._back = cleanRoom(back);
     this.room = this._back || this._want || 'main';
     this._not = []; // rooms that have just said they were full

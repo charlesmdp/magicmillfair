@@ -1934,6 +1934,15 @@ async function boot() {
       .then((w) => w.set(weatherMay() && settings.weather, { key: who.admin ? who.key : '', device: deviceId() }))
       .catch((err) => { weather.loading = null; console.error('[weather]', err); });
   });
+  // ---------- the RPG (src/rpg, docs/rpg): laid over the game like an extra — fetched only by who gets it: everybody
+  // at the address /rpg once it is released there (the switch `rpg`), everybody everywhere once it is part of the
+  // fair (`rpgEverywhere`), and the administrator at /rpg before that, to try it first. Nobody else fetches a byte.
+  const rpg = { page: /\/rpg(?:\.html)?\/?$/i.test(location.pathname), released: false, everywhere: false, loading: null };
+  const rpgChoice = () => {
+    if (rpg.loading || !(rpg.everywhere || (rpg.page && (rpg.released || who.admin || import.meta.env.DEV)))) return; // (a development page gets it at /rpg too)
+    rpg.loading = import('./rpg/rpg.js').then((m) => m.attach(app)).catch((err) => { rpg.loading = null; console.error('[rpg]', err); });
+  };
+  rpgChoice();
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
@@ -1955,6 +1964,7 @@ async function boot() {
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
     building++; plaqueWall(release.plaqueWall === true).finally(() => { building--; }); // (the wall of the companions: built the first time, then shown or taken away at once)
     weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
+    rpg.released = release.rpg === true; rpg.everywhere = release.rpgEverywhere === true; rpgChoice(); // (the RPG: laid over the game for who gets it)
     // (the rooms that players make: their card in the shop and their corner of "Who is here" come and go with the switch)
     if (!before || before.userRooms !== release.userRooms) queueMicrotask(() => refreshMine(release.userRooms === true));
     // (the sky is built with the world: another stage of it is another world)
@@ -2801,6 +2811,7 @@ async function boot() {
     presence?.setBadge(badgeOn && who.admin);
     hud.setAdmin(who.admin);
     weatherChoice(); // (the administrator is offered the weather before it is released)
+    rpgChoice(); // (…and gets the RPG at /rpg before it is)
     pending = who.admin ? (await shop.all(who.key)) || {} : {};
     refreshShop();
     const said = who.admin ? `Administrator: on.${Object.values(pending).some((s) => s.draft) ? ' Sponsors await your approval: go and see their panels.' : ''}` : key ? why || 'That key was not recognised.' : 'Administrator: off.';

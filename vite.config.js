@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Which version a build is: its commit (from the build variables of the host, else from git) and when it was
 // made. Shown on the welcome screen and in the settings, so that one can tell what is online.
@@ -37,13 +39,23 @@ const shareTags = () => ({
   },
 });
 
+// The address /rpg is the game itself, under a second name: there the RPG is laid over it (src/rpg — asked for by
+// rpgChoice in src/main.js, never fetched otherwise). The hosts serve /rpg from rpg.html: a copy of the built page.
+let outDir = 'dist';
+const rpgPage = () => ({
+  name: 'rpg-page',
+  apply: 'build',
+  configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
+  closeBundle() { const page = path.join(outDir, 'index.html'); if (fs.existsSync(page)) fs.copyFileSync(page, path.join(outDir, 'rpg.html')); },
+});
+
 // Relative base: the built site works from any sub-path (GitHub Pages, itch.io, a CDN folder...).
 export default defineConfig({
   base: './',
   // (__LAB__, __TEST__: nobody's, in a build of the game — the lab's pages and the tools' own builds say
   // otherwise, and the game then leaves its app object on the page for them: see the top of src/main.js)
   define: { __BUILD__: JSON.stringify(BUILD), __LAB__: 'undefined', __TEST__: 'undefined' },
-  plugins: [versionFile(), shareTags()],
+  plugins: [versionFile(), shareTags(), rpgPage()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,

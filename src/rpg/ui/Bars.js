@@ -1,6 +1,6 @@
 // The fight's part of the HUD: what the hero has left (shield, integrity, energy), the six powers it wears and when
 // each may be cast again, its dashes, its level, the machine it aims at, and a few words in passing (a territory
-// entered, a level gained, the shell destroyed). Built here, in the RPG's own page; styled in rpg.css.
+// entered, a level gained). Built here, in the RPG's own layer over the game; styled in rpg.css.
 //
 // It is told everything (set() each frame, the others when something happens) and decides nothing. An element of
 // the page is only written to when what it shows has changed.
@@ -45,9 +45,8 @@ export class Bars {
     this.setClass(powers, cls);
     this.xp = el('div', 'rpg-xp', '<i></i><b></b>');
     this.vignette = el('div', 'rpg-vignette');
-    this.downEl = el('div', 'rpg-down', 'Shell destroyed<small>Restarting…</small>');
     this.note = el('div', 'rpg-note');
-    h.append(this.vignette, this.cross, this.target, this.bossEl, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp, this.downEl);
+    h.append(this.vignette, this.cross, this.target, this.bossEl, this.bannerEl, this.wayEl, this.note, vitals, row, this.xp);
     root.append(h);
     this._target = null; this._targetHp = -1; this._dashes = -1; this._level = 0; this._xp = -1; this._aimed = false;
   }
@@ -128,7 +127,6 @@ export class Bars {
     void v.offsetWidth;
     v.classList.add('on');
   }
-  down(on) { this.downEl.classList.toggle('on', on); }
   /** Experience gained: said small, by the bar. */
   gain(n) { this.say(`+${n} experience`, 'xp'); }
   level(level) { this.banner(`Level ${level}`, 'Integrity, shield and energy raised — and whole again'); }

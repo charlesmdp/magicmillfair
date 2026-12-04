@@ -1,8 +1,9 @@
 # Atomic Oasis RPG — architecture
 
-A multiplayer action RPG that lives at `/rpg`, beside the fair and never inside it. This document is the plan: what
-exists and is reused, what is built, how `/rpg` is kept away from `/`, and in which order things are delivered.
-`HANDOFF.md`, next to it, says where the work stands and what to do next.
+A multiplayer action RPG laid over the fair: at `/rpg` the whole game is there — the island, the attractions, the
+settings, the chat, the other visitors — and the RPG on top of it. This document is the plan: what exists and is
+reused, what is built, how the RPG is kept out of the way of whoever did not ask for it, and in which order things
+are delivered. `HANDOFF.md`, next to it, says where the work stands and what to do next.
 
 ## 1. What is asked, in one page
 
@@ -13,7 +14,10 @@ exists and is reused, what is built, how `/rpg` is kept away from `/`, and in wh
   afternoon. In the RPG, **fragments of that AI survived and corrupted machines of the island**. The world stays
   colourful and cheerful; nothing military, nothing grim for its own sake.
 - No riddles, no fetch quests: the fun is the fight, the loot and the build.
-- **The fair at `/` must not change**: no RPG code, asset, state or computation there; no regression; no weight.
+- **The fair at `/` must not change** while the RPG is being made: no RPG code, asset, state or computation
+  there; no regression; no weight. And **the RPG must be able to join the main game** one day: so it is a layer of
+  the fair, not a game apart (the owner's word, after seeing a first version on a page of its own: "too much
+  apart — one does not even see the mini-games any more").
 - Server-side validation of combat, loot, experience and inventories. Performance first. Tools for the owner to tune
   everything without code. Delivered in steps, each one playable or at least safe.
 
@@ -36,68 +40,90 @@ exists and is reused, what is built, how `/rpg` is kept away from `/`, and in wh
 | Release switches, the back office | `src/app/config.js`, `server/release.js`, `public/admin/` | the switch `rpg`; a tuning tab |
 | Test harness: real game in a headless browser, Node and Cloudflare servers | `tools/*-test.mjs`, `tools/net-test.mjs` | `tools/rpg-test.mjs`, `tools/rpg-sim-test.mjs` |
 
-What the fair's entry (`src/main.js`, 3,200 lines) does **not** give: it is one large `boot()` that wires the fair's
-own HUD, shop, games and extras. The RPG does not import it. It has its own entry that composes the same building
-blocks (about a hundred lines to get a robot walking in the island: engine → world → collision → character →
-controller → camera → presence).
+The fair's entry (`src/main.js`, 3,200 lines) is one large `boot()` that wires the fair's own HUD, shop, games and
+extras, and hands the lot to its lazy modules as `app` (`src/extras/`: each has an `attach(app)` and plugs itself
+into the running game). **The RPG is one more such module**: `src/rpg/rpg.js`, `attach(app)`. It builds nothing the
+fair already has — no engine, no world, no robot, no camera, no chat of its own.
 
-## 3. Keeping `/rpg` away from `/`
+## 3. A layer of the fair, loaded only when asked
 
-**The page.** `rpg.html` at the root of the repository, served as `/rpg` (a clean URL: Cloudflare does it by itself;
-the Node server learns that `/name` may be `name.html`). Because the page sits at the root, every relative address
-the shared modules use (`assets/world/…`, `api/…`, `ws`) is the same as on `/`: nothing is duplicated, nothing is
-re-rooted.
+*(The first versions had a page and a bundle of their own — `rpg.html`, a second build, an entry that composed the
+engine, the world and the robot once more. It kept `/` safe, but it made a second game: no attractions, no
+settings, no chat, and no way to bring the RPG into the main game later without doing the work again. It was
+replaced by what follows.)*
 
-**The bundle.** A second build, `vite.rpg.config.js`: input `rpg.html`, output into the same `dist/` without
-emptying it, no copy of `public/`, files named `assets/rpg-*.js|css`. `npm run build` runs the fair's build, then
-this one. The fair's build is not told about the RPG: its config, its entry and its chunks are untouched, so its
-files are byte for byte what they were. (Sharing chunks between the two pages would save the RPG a megabyte of
-three.js but would re-cut the fair's bundle: not worth the risk. The static assets — maps, textures, the robot —
-are shared, they are the heavy part.)
+**The page.** `/rpg` is the fair's own page: the build writes `rpg.html` as a copy of `index.html` (`rpgPage()` in
+`vite.config.js`), Cloudflare serves it as `/rpg` by itself, and the Node server learns that `/name` may be
+`name.html`. One build, one entry, the same files.
+
+**The layer.** The fair's entry has one seam (`rpgChoice()` in `src/main.js`): it fetches `src/rpg/rpg.js` — a lazy
+chunk, `assets/rpg-*.js` and `assets/rpg-*.css`, about 110 kB and 14 kB — and calls its `attach(app)`:
+
+- at `/rpg`, when the owner's switch **`rpg`** is on — or for an administrator, or on a development page;
+- everywhere (at `/` too), when the switch **`rpgEverywhere`** is on. *This is "adding it to the main game": a
+  switch in the back office, no code.*
+
+Both are off as delivered. A visitor at `/`, or at `/rpg` while it is closed, fetches nothing of the RPG and runs
+none of its code: the page is the fair, as it was.
+
+**What `attach(app)` does.** It reads the map of the ground, starts the fight (`play/Fight.js`), and puts itself in
+the game's frame by wrapping four things the fair exposes — the same way the fair's own extras do:
+
+| Wrapped | Why |
+|---|---|
+| `player.update` | just before the robot walks: is the fight on? (then `Shift` dashes, the gait is the fight's) |
+| `rig.update` | the camera looks a little over the robot's shoulder while the fight is on — and follows as the visitor set it |
+| `world.update` | once a frame: the rules advance, machines, shots and effects are drawn; the owner's bench |
+| `player.canFly`, `player.onRespawn` | no jetpack inside a territory; destroyed, the shell stands again where the RPG says |
+
+Its own HUD goes in one element of its own (`.rpg-layer`), under the fair's.
+
+**Who has the hands.** In the town — everywhere out of a territory — the RPG is quiet: the mouse, the keys, the
+camera, the attractions and the HUD are the fair's, untouched; the only thing the RPG shows is the button of the
+shell's panel. Inside a territory the fight is on: the two buttons of the mouse and `1 2 3` cast, `Shift` dashes,
+the bars and the powers show, the fair's flight is refused. A game of the fair in progress, a seat, an open panel
+or the chat always come first (`Fight.quiet()`).
 
 **The code.** Everything of the RPG is in folders of its own:
 
 ```
-rpg.html                    the page
-vite.rpg.config.js          its build
-src/rpg/                    the game in the page (entry: src/rpg/main.js)
+src/rpg/                    the layer (entry: src/rpg/rpg.js — attach(app))
   tables/                   the numbers, shared with the server: classes, powers, monsters, items, territories, balance
   core/                     combat, statuses, stats, loot rolls — pure functions, no three.js (the server runs them too)
-  world/                    territories, spawns, monsters' bodies (instanced), projectiles, effects
-  ui/                       HUD: bars, skill bar, inventory, build, inspection, party
-  net/                      the RPG's own messages on top of Presence
-server/rpg/                 the server's side: instance simulation, validation, characters, tuning (no three.js)
-public/admin/rpg.*          the owner's tuning tab and the stress tool
+  play/                     the page's side: the link to an instance, the fight, machines, effects, loot
+  ui/                       its HUD: bars, powers, the shell and its bag, the owner's bench
+server/rpg/                 the server's side (M5): instance simulation, validation, characters, tuning (no three.js)
 tools/rpg-*.mjs             tests and tools
 docs/rpg/                   this document, the handoff
 ```
 
-**The rule for shared files.** The RPG may *import* any shared module; it may not *change what one does*. Where a
-seam is needed, it is an optional hook that does nothing unless the RPG uses it. Every such seam is listed in
-`HANDOFF.md` (section *Seams*) with the test that proves `/` is unchanged. Planned seams, all tiny:
+**The rule for shared files.** The RPG may *import* any shared module and *wrap* what the fair exposes on `app`; it
+may not change what a shared file does for a page that has not attached it. Every seam is listed in `HANDOFF.md`
+(section *Seams*) with the test that covers it. Made so far: the page (`vite.config.js`, `server/index.js`,
+`public/_headers`), the choice (`src/main.js`), the switches (`src/app/config.js`, `public/admin/admin.js`), and one
+line of `src/net/Presence.js` (`/rpg` is not the name of a room: a visitor there is in the same rooms as at `/`).
+Planned, for the server (M5):
 
-1. `server/index.js`: `/rpg` → `rpg.html` (a path with no extension that is a built page).
-2. `src/app/config.js` + `public/admin/admin.js`: the switch `rpg` (off as delivered; the administrator gets in).
 3. `server/routes.js`: one line handing `/api/rpg/*` to `server/rpg/routes.js`.
 4. `server/protocol.js`: a room may carry a `mod` (a game module): two calls, `mod.receive(p, m)` for messages the
    relay does not know and `mod.flush(now)` at its tick. A room without one behaves exactly as today.
 5. The two hosts (`server/index.js`, `cloudflare/worker.js`): rooms named `rpg-…` are given the RPG module; the door
    opens them only while the switch is on. **No new Durable Object class** (same `Room`, another behaviour by name).
-6. `public/_headers`, `package.json`: the cache rule of the new bundle, the build script.
 
 **State.** Browser storage keys `rpg.*`; server keys `rpg:*`; rooms `rpg-*`. The fair reads none of them.
 
-**Proof, kept as tests** (`tools/rpg-test.mjs`): the fair's built files are identical with and without the RPG
-build; no chunk the fair's page fetches contains a module of `src/rpg`; `/` fetches nothing named `rpg`; the fair's
-own tests (smoke, duo, walk, net, cf) pass unchanged; frame time of `/` before/after is within noise (`npm run bench`).
+**Proof, kept as tests** (`tools/rpg-test.mjs`): `rpg.html` is `index.html`, byte for byte; what marks the RPG is
+found in the files `assets/rpg-*` only; a visitor at `/`, and one at `/rpg` while it is closed, fetch none of
+them and stand in the fair's room; the switches open it live; with the layer on, in the town, a click and a key
+cast nothing and the fair's settings hold. And the fair's own tests (smoke, duo, walk, net, cf) pass unchanged.
 
 ## 4. The world
 
 **The Oasis is the town.** The valley's heart — the mill, the ponds, the fields, the seafront, the pier — is safe:
-no monster ever spawns or walks there. Town rooms (`rpg-oasis`, `rpg-oasis-2`…) are shared like the fair's rooms.
-The attractions stand there as they are; in the first versions they are *played* in the fair (a signpost at the
-pier links to `/`), because their logic lives in the fair's entry. Bringing them into `/rpg` means cutting that
-entry into modules — worthwhile later, never at the price of a regression on `/`.
+no monster ever spawns or walks there. The town's rooms are the fair's own rooms: who plays the RPG and who does
+not walk the same Oasis and talk in the same chat.
+The attractions are there and are played as in the fair — it is the same page (§3). Until the server runs the
+fights (M5), the rooms are the fair's own: visitors see each other, but each page fights its own machines.
 
 **Expeditions are instances** (Guild Wars 1): a party of one to eight leaves the town through a gate; the page stays
 in the same loaded world and only changes room (`rpg-x-<territory>-<id>`), about a second. Monsters, loot and bosses
@@ -231,7 +257,7 @@ the robot's. **Inspecting** another player in town opens their six components an
 
 ## 8. Multiplayer and the server's word
 
-**Rooms.** Town rooms relay as the fair's do (same door, same sharing between rooms). An expedition room carries
+**Rooms.** The town is the fair's rooms, as they are (same door, same sharing between rooms). An expedition room carries
 the RPG module: the relay's `Room` with a simulation attached (seam 4). On Cloudflare that is the same Durable
 Object class; it wakes while somebody acts in the instance and sleeps otherwise.
 
@@ -272,12 +298,12 @@ server (`rpg:tuning`) laid over them, validated, versioned; pages and instances 
 
 | | Target (Balanced quality, a laptop) |
 |---|---|
-| The fair at `/` | unchanged: same files, same frame time |
-| RPG page, in town | within 1 ms of the fair in the same place |
+| The fair, the layer not attached | unchanged: nothing of the RPG fetched, nothing run |
+| The layer attached, in town | within 1 ms of the fair in the same place (sleeping camps cost nothing) |
 | A fight: 40 monsters, 8 players, 60 projectiles | ≥ 50 frames a second; ≤ 60 more draw calls; ≤ 2 ms of script for the RPG |
 | Server step, 60 monsters awake | ≤ 2 ms of work every 100 ms |
 | Network, in a fight | ≤ 12 KB/s down, ≤ 2 KB/s up per player |
-| Download to play | the island (shared, cached) + the RPG bundle; Act I adds no asset |
+| Download to play | the fair's own + the RPG's chunk (about 110 kB, fetched when the layer is asked for); Act I adds no asset |
 
 Means: instancing and shared materials; pools for projectiles, numbers and effects; nothing allocated per frame;
 monsters asleep away from players (server) and undrawn away from the camera (page); the spatial hash of the
@@ -294,7 +320,8 @@ collisions for hits; levels of detail by distance; the engine's own adaptive res
 - **Aiming on phones.** Action combat on a touch screen needs aim assist and its own layout; desktop first.
 - **Latency.** Ten steps a second and prediction feel fine for powers with travel time and areas; instant
   precise hits need lag compensation. Kept simple first: generous areas, cones and travelling projectiles.
-- **Attractions inside `/rpg`.** Not in the first versions (see §4).
+- **Two games in one page.** The fair's keys, mouse and HUD and the fight's must never both answer: one rule
+  decides who has the hands (§3), and it is tested. Every new thing the fair gains must be thought of there.
 - **Cheating.** Movement is the page's; a cheater can move fast until the speed check bites, but cannot grant
   themselves damage, loot or experience.
 
@@ -305,7 +332,7 @@ Each step ends with tests, a push, and `HANDOFF.md` brought up to date.
 | # | Step | Done when |
 |---|---|---|
 | M0 | These documents | they are in the repository |
-| M1 | **`/rpg` exists, alone**: page, bundle, switch, the robot walking in the island, the proof that `/` is untouched | `tools/rpg-test.mjs` passes; the fair's tests pass |
+| M1 | **`/rpg` exists**: the page, the switch, the proof that `/` is untouched *(first as a page of its own; since, as a layer of the fair — §3)* | `tools/rpg-test.mjs` passes; the fair's tests pass |
 | M2 | **The fight, in the page**: data tables, one class, basic power + three powers + dash, shield/integrity/energy, two monster families drawn instanced with their behaviour, hits, numbers, sound — offline, no server yet | it is fun for five minutes against a pack |
 | M3 | **Loot and the character**: drops, the six slots, affixes, uniques, the bag, equipping, the robot shows it — kept in the browser for now | an item found is still there at the next visit |
 | M4 | **The slice complete**: three classes, eight powers each, four families, ranks and modifiers, the West Wilds and the Lost Stair, the Warden and its core, the build screen | the first playable version asked for |
@@ -327,6 +354,6 @@ twice. Until M5 the page is its own referee: the switch `rpg` stays off, the gam
 3. **Six powers equipped**; one robot level shared by the classes, one mastery per class.
 4. Shield over Integrity; energy plus cooldowns.
 5. Act I uses the island as it is; the five new zones are Act II.
-6. The attractions are played in the fair for now; `/rpg` shows them.
+6. The RPG is a layer of the fair (§3): `/rpg` is the whole game plus the RPG; a switch adds it to `/`.
 7. Characters are saved like the fair's belongings: by browser, or by account when signed in.
 8. Nothing is sold in the RPG's first versions.

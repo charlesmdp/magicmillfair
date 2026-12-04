@@ -8,32 +8,34 @@ the plan. This file is brought up to date at every delivery.
 | Step (see ARCHITECTURE §12) | State |
 |---|---|
 | M0 Documents | **done** |
-| M1 `/rpg` exists, alone | **done** |
+| M1 `/rpg` exists | **done** — and since remade: `/rpg` is the whole fair with the RPG laid over it (ARCHITECTURE §3), no longer a page apart |
 | M2 The fight, in the page | **done** (first cut: one class, two families, one territory) |
 | M3 Loot and the character | **done** (kept in the browser until the server takes it: M5) |
 | M4 The slice complete (first playable) | **the first playable version is there**: three classes, three families with ranks and modifiers, a Guardian, a territory, loot, a hero that is kept. Left of M4: a fourth family, the build screen, the Lost Stair |
 | M5 The server's word | — |
-| M6 The owner's tools | **begun**: the stress test and the tuning, on the RPG's page, for an administrator (in the browser: the server-wide tuning and the tab in `/admin` come with M5) |
+| M6 The owner's tools | **begun**: the stress test and the tuning, in the game, for an administrator (in the browser: the server-wide tuning and the tab in `/admin` come with M5) |
 | M7, M8 | — |
 
 What is in the code:
 
 | File | What it is |
 |---|---|
-| `rpg.html` | the page `/rpg`: a canvas, the loading card, one script (the door) |
-| `src/rpg/gate.js` | the door: asks `api/status`, lets in if the switch `rpg` is on, or an administrator (the key the fair keeps in this browser, `mmf.admin`), or on a development page; only then fetches the game |
-| `src/rpg/main.js` | the game: `start({ canvas, ui, admin, progress })` composes the fair's engine, world, robot, walker and camera (never the fair's entry), loads the ground, starts the fight; the frame; `window.__rpg` in development and test builds |
+| `src/rpg/rpg.js` | **the layer's entry**: `attach(app)` — given the running game, reads the ground, starts the fight and wraps what the fair exposes (`player.update`, `rig.update`, `world.update`; `Fight` wraps `player.canFly` and `player.onRespawn`); `app.rpg = { fight, link, bench, layer }` |
+| `src/main.js` (`rpgChoice`) | the one seam in the fair's entry: fetches the layer when it is asked for (see *Seams*) |
+| `vite.config.js` (`rpgPage`) | the build writes `rpg.html`, a copy of `index.html`: `/rpg` is the fair's own page |
 | `src/rpg/tables/` | **the numbers, as plain data**: `tuning.js` (the hero, the dash, experience, ranks, fire), `powers.js` (powers and classes), `monsters.js` (families), `modifiers.js` (what makes a machine out of the ordinary), `territories.js`, `items.js` (slots, rarities, stats, bases, affixes, uniques, drop rates) |
 | `src/rpg/core/` | **the rules, in pure JavaScript** (no three.js, nothing of the browser — they will run in the server's rooms as they are): `rng.js` (seeded draws), `ground.js` (reads `nav.bin`: heights, links, ways, line of sight over the relief, places for camps), `loot.js` (drawing a component, its name, its lines, what a shell is worth with what it wears, what is a valid component), `instance.js` (heroes, machines, shots, strikes, burning ground, components on the ground; `join / move / cast / dash / revive / equip / unequip / discard`, `character()`, `step()`, `drain()` → events) |
 | `src/rpg/play/` | **the page's side**: `Link.js` (the page's link to an instance — for now the instance is in the page), `Fight.js` (hands, aim, casts, what the events look and sound like), `Monsters.js` + `shapes.js` (machines assembled from solids, instanced), `Fx.js` (what flies and bursts, marks on the ground, numbers), `Loot.js` (components on the ground; the pieces the robot wears, hung from its bones) |
-| `src/rpg/ui/` | the RPG's own HUD: `Shell.js` (title, keys, way back, figures on `P`), `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
-| `vite.rpg.config.js` | the RPG's own build: adds `rpg.html` and `assets/rpg-*` to `dist/`, touches nothing else |
+| `src/rpg/ui/` | the RPG's own HUD, in one element of its own (`.rpg-layer`, under the fair's): `Bars.js` (shield / integrity / energy, the six powers, dashes, level, the machine aimed at, banners), `Bag.js` (the shell and its bag: the key `I`), `rpg.css` |
 | `src/rpg/ui/Bench.js`, `src/rpg/core/tune.js` | the owner's bench (`F9`, an administrator's only): the stress test, and the tuning of the tables without the code |
 | `tools/rpg-sim-test.mjs` | the rules without a browser (a few seconds): see below |
 | `tools/rpg-balance.mjs` | how hard the game is, in figures: a simple scripted player goes through camps and the Guardian with each class (`node tools/rpg-balance.mjs`) |
-| `tools/rpg-test.mjs` | the page in a real browser, and the proof that the fair knows nothing of it: see below |
+| `tools/rpg-test.mjs` | the game with the layer in a real browser, and the proof that a visitor who did not ask for it gets nothing of it: see below |
 
-As it stands: on `/rpg` the robot is one of **three classes**, chosen in the town from the shell's panel (`I`):
+As it stands: `/rpg` is the fair — its attractions, settings, chat, visitors — with the RPG over it. In the town
+nothing changes but one more button (the shell's panel, `I`); the fight begins when one walks into a territory:
+the bars and the powers appear, the camera comes over the shoulder, the jetpack is refused. The robot is one of
+**three classes**, chosen in the town from the shell's panel:
 the **Pyromancer** (fire: Ember, Fireball, Flame Wave, Meteor, Combustion), the **Stormcaller** (lightning: Spark
 that leaps on, Chain Lightning, Static Surge, Thunderbolt, Flash Step — shocked machines lose the blow they were
 winding up) and the **Guardian** (force: Pulse, Shield Bash, Bulwark, Aegis Dome that stops shots, Quake that
@@ -42,7 +44,8 @@ slows — a thicker shell). The two buttons of the mouse and `1 2 3` cast; `Shif
 West of the valley, in **The West Wilds**, camps of **Skitters** (spiders: fast, they bite) and **Watchers**
 (drones: they keep their distance and shoot) wake when one comes near; packs are drawn from a seed, never twice
 the same; a cleared camp fills again when left alone. Shield over integrity, energy, experience and levels.
-Destroyed, the shell starts again at the edge of the territory. Nothing hunts in the town.
+Destroyed, the shell goes down as it does in the fair (the same screen) and stands again at the edge of the
+territory. Nothing hunts in the town.
 
 Most machines are ordinary; now and then one is **Rare**, **Elite** or **Legendary** — larger, sturdier, and with
 one, two or three **modifiers** drawn from the seed, which combine and show in its name (*Hasted Volatile Skitter*):
@@ -67,9 +70,12 @@ the rules before it is believed. Everything is decided by the rules in `core/`; 
 
 ## Rules of this work (the owner's, not to be bent)
 
-- **Work on `/rpg`, never on `/`.** The fair must stay exactly what it is: no RPG code, asset, state or computation
-  on its page; no regression; no weight. A shared file may be imported; it may only be *changed* through a seam that
-  does nothing unless the RPG uses it — and each seam is written down below with the test that covers it.
+- **Work on `/rpg`, never on `/`.** The fair must stay exactly what it is for who did not ask for the RPG: none of
+  its code fetched or run, no regression, no weight. A shared file may be imported, and what the fair exposes on
+  `app` may be wrapped; a shared file may only be *changed* through a seam that does nothing unless the RPG is
+  attached — and each seam is written down below with the test that covers it.
+- **The RPG is to join the main game one day** (the owner's word): it is a layer of the fair, never a game apart.
+  What the fair has — settings, camera, chat, attractions — is used, not made again.
 - **Deliver as you go.** Every step is small, tested, pushed, and written down here, so that the work can be picked
   up by somebody else at any moment. A push to the deployed branch goes online: it must be safe each time.
 - **Keep the lore** (ARCHITECTURE §1): players are humans in robot shells; the enemy is what is left of the AI. The
@@ -88,17 +94,18 @@ the rules before it is believed. Everything is decided by the rules in `core/`; 
 
 ```bash
 npm install
-npm run dev            # the fair and its server, for development — the RPG is at /rpg.html there (always open)
-npm run build          # what is put online: the fair's build, then the RPG's on top (vite.rpg.config.js)
+npm run dev            # the fair and its server, for development — the RPG is at /rpg there (always open)
+npm run build          # what is put online: one build; /rpg is the same page as / (rpg.html, a copy)
 npm start              # the built site on the Node server: / and /rpg
 npm test               # the server, without a browser
 node tools/smoke.mjs   # the fair in a headless browser (needs Playwright's Chromium)
-node tools/rpg-test.mjs  # the RPG in a headless browser, and the proof that the fair knows nothing of it
+node tools/rpg-test.mjs  # the game with the RPG in a headless browser, and the proof that a visitor gets nothing of it
 ```
 
-To see `/rpg` on the deployed site while the switch is off: say `/admin <key>` once in the chat of the fair (the
-browser then keeps the key), and open `/rpg`. The switch is in the back office (`/admin` → what is released → "The
-RPG").
+To see the RPG on the deployed site while the switches are off: say `/admin <key>` once in the chat of the fair
+(the browser then keeps the key), and open `/rpg`. The two switches are in the back office (`/admin` → what is
+released): **"The RPG"** opens it to everybody at `/rpg`; **"The RPG, in the main game"** adds it at `/` too. Both
+act at once on the pages that are open.
 
 The tests of the fair that must keep passing whatever the RPG does: `tools/smoke.mjs`, `tools/duo.mjs`,
 `tools/walk-test.mjs`, `npm test`, `npm run test:cf`. Those that drive a browser take minutes on a machine without a
@@ -109,43 +116,64 @@ ways; camps from a seed; a pack that wakes, comes and hurts; every kind of power
 time of a gesture, no aim); falling, experience, levels; **the same seed and the same doings give the same fight,
 event for event**; what a step costs (sixty machines awake: about a quarter of a millisecond).
 
-`tools/rpg-test.mjs` (about a quarter of an hour on a machine without a graphics card) holds the RPG to its promise: the RPG's build adds its own files and
-writes none of the fair's (every file compared, byte for byte); no file of the fair holds or names anything of the
-RPG; the fair's page fetches nothing of it; `/rpg` is served by the Node server and by Cloudflare's local runtime;
-the switch gates it; the administrator's robot stands, runs and is drawn; then the fight, with the real mouse and
-keys (the classes; a camp wakes, a machine is hit, falls, gives experience; a power costs and cools; a dash; a
-component dropped, picked up, put on, still there after the page is loaded again; the Guardian and its core; the
-owner's bench; destroyed and up again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the second.
-`npm run test:rpg` runs both.
+`tools/rpg-test.mjs` (about a quarter of an hour on a machine without a graphics card) holds the RPG to its
+promise: `rpg.html` is `index.html`, byte for byte; what marks the RPG is in the files `assets/rpg-*` and nowhere
+else; `/rpg` is served by the Node server and by Cloudflare's local runtime; a visitor at `/`, and one at `/rpg`
+as delivered, fetch nothing of it and stand in the fair's room; the two switches open it live, one after the
+other; then an administrator at `/rpg`: the layer is there, the fair's settings hold (the camera follows), a click
+and a key cast nothing in the town; then the fight, with the real mouse and keys (the classes; a camp wakes, a
+machine is hit, falls, gives experience; a power costs and cools; a dash; a component dropped, picked up, put on,
+still there after the page is loaded again; the Guardian and its core; the owner's bench; destroyed and up
+again). **Add to both at every step** — a new rule gets its check in the first, what is seen and done in the
+second. `npm run test:rpg` runs both.
 
 ## Seams (shared files the RPG touches)
 
-Each one: *file — what was added — why it changes nothing for `/` — the test that says so.* The planned ones that
-are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's module; 5: the door for `rpg-…` rooms).
+Each one: *file — what was added — why it changes nothing for who did not ask for the RPG — the test that says so.*
+The planned ones that are not made yet are in ARCHITECTURE §3 (3: the API's routes; 4: the room's module; 5: the
+door for `rpg-…` rooms).
 
 1. `server/index.js`, `serveStatic` — a path that is not found and has no extension is served from `<path>.html`
    (`/rpg` → `rpg.html`), and `<path>/` is sent to `<path>`; Cloudflare does both by itself. — Only requests that
-   were answered "not found" before come to these lines. — `rpg-test` ("/rpg is the page of the RPG", "/ is the
-   fair, as it was", "an address of nothing is still not found"); `npm test` (the static files).
-2. `src/app/config.js`, `RELEASE.rpg` (off), and its line in `public/admin/admin.js` — the owner's switch. — The
-   fair reads no such switch: its bundle gains the name of a switch, nothing else. — `rpg-test` ("the switch is off
-   as delivered", "the owner switches the RPG on"); `npm test` (the release switches).
-6. `public/_headers` — the RPG's bundle is kept for good, its page never (`/assets/rpg-*`, `/rpg`). `package.json`
-   — `build` runs the fair's build then the RPG's (`build:fair`: the fair's alone). — The fair's files are made by
-   the same command as before, first; the second only adds. — `rpg-test` ("writes none of the fair's").
+   were answered "not found" before come to these lines. — `rpg-test` ("/rpg is the game's page, as / is",
+   "/rpg/ sends to /rpg", "an address of nothing is still not found"); `npm test` (the static files).
+2. `src/app/config.js`, `RELEASE.rpg` and `RELEASE.rpgEverywhere` (both off), and their lines in
+   `public/admin/admin.js` — the owner's switches. — Off, they do nothing. — `rpg-test` ("the two switches of the
+   RPG are off as delivered", "the owner switches the RPG on at /rpg…", "made part of the fair (the second
+   switch), it comes at / too"); `npm test` (the release switches).
+6. `public/_headers` — the RPG's chunk is kept for good, its page never (`/assets/rpg-*`, `/rpg`).
+7. `vite.config.js`, `rpgPage()` — after the build, `rpg.html` is written as a copy of `index.html`. — It adds a
+   file, changes none. — `rpg-test` ("the page of /rpg is the game's own page").
+8. `src/main.js`, `rpgChoice()` — fetches `./rpg/rpg.js` and calls `attach(app)`, when the page is `/rpg` and the
+   switch `rpg` is on (or an administrator, or a development page), or anywhere when `rpgEverywhere` is on; called
+   at the start, when the switches arrive or change, and when the visitor becomes an administrator. — For anybody
+   else it is one test of the address and nothing more: no fetch, no code of the RPG. — `rpg-test` ("the fair's page
+   loads… having fetched nothing of the RPG", "as delivered, /rpg is the fair for a visitor… not a byte fetched");
+   the fair's own tests.
+9. `src/net/Presence.js` — the room is read from the address of the page; `/rpg` is now taken off it like
+   `/index.html` is (it is a page, not a room's name). — At any other address the line gives what it gave. —
+   `rpg-test` ("as delivered, /rpg is the fair for a visitor… in the fair's own room"); `tools/duo.mjs` (rooms by address).
+
+**What `attach(app)` wraps** (nothing of it happens unless the layer is attached — and the fair's own extras wrap
+the same way, so the order matters little: each calls what was there before): `player.update` (→ `fight.before`),
+`rig.update` (→ `fight.focus`), `world.update` (→ `fight.update`, the bench), `player.canFly` (no flight inside a
+territory), `player.onRespawn` (the hero stands again in the rules too). `Fight.quiet()` says why the fight keeps
+its hands off: `'town'`, `'down'`, `'menu'` (the chat, a panel, the map, the roster), `'game'` (an attraction in
+progress), `'seat'`.
 
 ## Useful facts about the existing code
 
-- The fair's entry is `src/main.js` (one large `boot()`); the RPG does not import it. The smallest composition that
-  gives a robot walking in the island is: `new Engine(canvas)` → `new World(engine)` → `await world.load()` →
-  `world.buildCollision()`; `world.bakeShadows()` → `await new CharacterFactory({...}).load()` → `factory.create(color)`
-  → `new PlayerController(character, world.collision, world.data, input)` → `new CameraRig(engine.camera, input,
-  world.collision, world.data)`; each frame: `input.update()`, `player.update(dt, rig.heading, true)`,
-  `rig.update(dt, player.pos, player)`, `world.update(dt, camera)`, `engine.renderer.render(scene, camera)`
-  (`engine.start(fn)` runs the loop). See the top of `src/main.js` and its `engine.start(...)`.
+- The fair's entry is `src/main.js` (one large `boot()`). It hands the running game to its lazy modules as `app`:
+  `engine, world, input, hud, audio, who, player, rig, me, presence, avatars, regulars, fair, shop, interact…`
+  (`hud.root` is `#ui`, `hud.note(text, ms)` the line of text at the bottom, `who.admin` the administrator,
+  `fair.session` an attraction in progress, `input.enabled` false until the visitor walked in). Each frame:
+  `input.update()`, `player.update(dt, rig.heading, true)`, `rig.update(dt, player.pos, player)`, … ,
+  `world.update(dt, camera)`, `avatars.update(…)`, the render. `player.boost` is set back by the fair every frame.
+- The fair's settings are the RPG's: `mmf.follow` (the camera follows the robot: `rig.follow`), `mmf.run`,
+  `mmf.behind`, `mmf.sound`, `mmf.music`, `mmf.quality`. The fair uses no digit key; `1 2 3` are the fight's.
+- `app.bench` is the fair's own benchmark: the RPG's is `app.rpg.bench`.
 - Shared modules build their addresses from `import.meta.env.BASE_URL` relative to the page: a page at the root of
   the site (`/rpg` ← `rpg.html`) finds the maps, the robot, the API and the relay where the fair does.
-- `Presence` picks its room from the address of the page unless told: give it `room` explicitly.
 - The relay (`server/protocol.js`) has no authority over the game: it hands states on. Both hosts (Node:
   `server/index.js`; Cloudflare: `cloudflare/worker.js`, where a room hibernates when nobody moves) drive the same
   `Room` class.
@@ -179,7 +207,7 @@ slower: it has to aim); **the Warden is a wall** for who does not dodge its voll
 a Guardian should be, but the Stormcaller looks too frail against one large target. None of this replaces an
 afternoon of play: the owner's tuning (F9) is there for that, and the tool tells at once what a change does.
 
-## The owner's bench (`F9` on `/rpg`, for an administrator)
+## The owner's bench (`F9` with the RPG on, for an administrator)
 
 - **Stress test.** Choose how many machines (20 to 160) and of which family, *Put them round me* (the robot is
   taken to open ground in the territory first; the territory's own camps sleep meanwhile), tick *The robot fights
@@ -225,21 +253,25 @@ afternoon of play: the owner's tuning (F9) is there for that, and the tool tells
   `blink`, `phoenix`). What a hero wears becomes factors in `h.mod` (`Instance._stats`): a new stat is a line in
   `STATS`, a field of `h.mod`, and the place where it is used.
 - **Things used from the fair as they are** (no change to them): `world.sparks._spawn` (all the bright points),
-  `Character._reach` (the arm stretched out when casting), `PlayerController.die / onRespawn / boost / canFly`,
-  `Input.move / run` (written by the fight just before the walker reads them), `CameraRig.update` (given a point a
-  little to the right of the robot), the sounds of `audio/Effects.js` by name.
+  `Character._reach` (the arm stretched out when casting), `PlayerController.die / onRespawn / boost / canFly`
+  (destroyed in a fight, the robot goes down with the fair's own screen), `Input.run` (written by the fight just
+  before the walker reads it), `CameraRig.update` (given a point a little to the right of the robot), `hud.note`,
+  the sounds of `audio/Effects.js` by name.
 
 ## Known limits of this first cut (none is hidden work: each is a later step)
 
-- No server: a visitor fights alone, and its hero is kept in its own browser — a page can cheat itself (it can
-  only claim components the tables know: `validItem`). M5 moves the instance and the character to the server.
-  **Until then the switch `rpg` must stay off for visitors.**
+- No server: each page fights its own machines — visitors see each other (the rooms are the fair's), but not each
+  other's machines nor powers: another robot looks like it is fighting the air. The hero is kept in its own
+  browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
+  instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
+  visitors.**
 - Three classes of five powers each, all worn at once (no choice of build yet); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian's camp is simply the one furthest from the way in — in a wood, on a slope: an arena of its own,
   on open ground, would be better (a fixed place in `tables/territories.js`).
 - Components cannot be sold, traded or broken down yet; nothing is done with a full bag but throwing away.
-- No phones: the fight has no touch controls yet (the page loads and one can walk).
+- No phones: the fight has no touch controls yet (one can walk, the fair is all there).
+- The fair's regulars (the stand-in robots) walk through the territories as if nothing was there.
 - Shots go through trees and walls (the rules only know the relief): a baked layer of cover is planned with M5.
 - The town is "everything out of the territory's box": there is no gate yet (M5: expeditions start at a gate).
 
@@ -282,9 +314,14 @@ The same `Instance`, in a room of the server; two pages see the same fight; a fo
    sends each player the events and the machines near it (small integers; only what changed); writes the
    character back in batches and on leaving.
 3. `src/rpg/play/Link.js`: a `RemoteLink` with the same face as `LocalLink` (`hero`, `monsters`, `drops`, `update`,
-   `cast`, `dash`, `revive`, `equip`…, `alpha`, `now`), over `net/Presence.js` given the room explicitly; the page
-   shows its own casts at once and takes the server's word for what they did. `LocalLink` stays (offline, tests).
-4. Other players: `net/RemoteAvatars.js` with `Shell.tag / say`; their casts drawn from the events; their gear.
+   `cast`, `dash`, `revive`, `equip`…, `alpha`, `now`); the page shows its own casts at once and takes the server's
+   word for what they did. `LocalLink` stays (offline, tests). **To decide first, now that the RPG lives in the
+   fair's page**: the visitor's connection is the fair's (`app.presence`, in the fair's room). Either the fight's
+   messages ride on it and the fair's rooms carry the RPG module (machines shared by everybody in the room, no
+   instances: simplest, and the world looks alive), or walking into a territory changes room (instances by party,
+   as ARCHITECTURE §4 says: see how the fair's private rooms change room). The first is the smaller step.
+4. Other players are already drawn, named and heard by the fair (`app.avatars`): add their casts, drawn from the
+   events, and what they wear.
 5. Speed and reach of a hero checked by the room (a hero that moves faster than a dash allows is put back).
 6. Tests: `tools/rpg-net-test.mjs` (two scripted clients in one RPG room: same events; a cast on cooldown, without
    energy, or from a player who is not there, is refused; a component the server did not give is not worn), on
