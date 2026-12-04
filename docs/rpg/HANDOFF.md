@@ -6,17 +6,20 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 
 ## Start here
 
-**Everything described in this file is in the repository** (nothing is left on somebody's machine) — **but not all
-of it is online yet.** Online (the production branch, at `3ce99d7`): the RPG laid over the fair, three classes
-that play three ways, powers drawn as surfaces, painted icons. **Waiting for the owner's word** on the branch
-`claude/optimistic-ritchie-xi2mys`, each tested there on a fresh clone (the rules, the browser, the fair's smoke
-test): a sixth power for each class, its greatest, on the key `F`; the build — the six powers worn are chosen in
-the town, in the shell's panel; one line for where a territory ends; a seventh power for each class, to be put
-on a key in the town — the Pyromancer's Flame Wall, the Stormcaller's Lightning Rod, the Guardian's Whirlwind.
-They change nothing outside `src/rpg`, `tools/` and `docs/`; a session may not push them to production by itself
-(the project's rule, and the session's own guard refuses it): ask the owner, then fast-forward production to that
-branch and look at the deploy's outcome. Both owner's switches are **off**: only an administrator sees the RPG,
-at `/rpg`.
+**Everything described in this file is in the repository and online** (production at `687acc4`, the deploy
+succeeded): the RPG laid over the fair, three classes that play three ways, powers drawn as surfaces, painted
+icons, a sixth power for each class on the key `F`, the build chosen in the town, a seventh power for each class.
+Both owner's switches are **off**: only an administrator sees the RPG, at `/rpg`.
+
+**The owner's word on publishing**, given on 2026-12-04 when asked in so many words: *each step of the RPG, once
+tested, is put online without asking again — the two switches staying off.* "Tested" is the fresh clone of the
+commit (the rules, the browser, the fair's smoke test) and a look at the deploy's outcome afterwards. It covers
+the RPG's own steps (`src/rpg`, `tools/`, `docs/`); what changes the main game, what is sold, and turning a
+switch on are still asked first.
+
+**The owner has played it, and what they said is the work to do**: see *Next: what the owner's second look asked
+for* below — it comes before everything else in this file, and it overrules one decision of the plan (no machine
+in today's Oasis: the fights go to new zones).
 
 1. **Run it** — `npm install`, then `npm run dev` and open `/rpg` on the address it prints (a development page
    always gets the RPG). In the town press `I` to choose a class and its powers, then walk west to the marker: the
@@ -38,7 +41,8 @@ at `/rpg`.
 3. **Look at it** — `node tools/rpg-look.mjs` writes pictures of every power, slowed down, and of every icon
    (`--only=meteor,hammer,icons` for a few): the only way to judge an effect of a third of a second. `node
    tools/rpg-balance.mjs` prints how hard the game is for a scripted player.
-4. **What to do next** is the owner's choice between three things, in the order that seems best:
+4. **What to do next** is *what the owner's second look asked for* (below). Still open beside it, the owner's
+   choice:
    - **Play it and tune it.** Nobody has played by hand yet. The figures say the Guardian is too safe (see *How
      hard it is*); the tuning needs no code (`F9`, then the tables in `src/rpg/tables/`).
    - **A glow after the picture is drawn (bloom).** Asked of the owner, not answered yet: the demo they showed owes
@@ -465,6 +469,19 @@ The owner found the first effects — dots of light — not impressive, and poin
   round it (see *As it stands*); camps keep `camps.inside` (6 m) from the edge of the box, but a machine sees a
   hero from 22 to 30 m: the pack nearest the way in wakes as one walks in, and a step back over the line lets it
   go — whole again. A gate, a line drawn on the ground, or a first camp further in would say where the line is.
+
+## Next: what the owner's second look asked for (2026-12-04), in this order
+
+The owner played the version online at `3ce99d7` as an administrator, then gave the brief the RPG was started from
+(it is ARCHITECTURE §1, in their words) and said: continue.
+
+| What was said | What it asks for | Where it stands |
+|---|---|---|
+| "No place to see what a spell is for, what it costs in mana, and so on" | a card for every power — what it does, its energy, how long it takes to come back, its figures — on the bar and in the panel | open |
+| "One understands nothing of the components, and it is not pretty enough" | the shell's panel made again: the six places named and drawn, painted tiles, rarity one can read, what a component changes in plain words and against what is worn, what the shell is worth in all | open |
+| "I cannot use the greatest power: F puts me in the free view" | it was not online yet | online since `687acc4`: in a fight `F` is the fight's key |
+| "The monsters are not very pretty — can you not find existing things online, as you did for the main robot?" | free models by the robot's own author (Quaternius, CC0): the *Cyberpunk Game Kit* (a walker on two legs, a flying one, a large one, turrets, each also with a gun) for the families, the *Animated Mech Pack* (four mechs) for the Guardians. Found in the public repository `trebeljahr/quaternius-showcase` (`public/glb/`; its `LICENSES.md` names every pack CC0-1.0), which a sandbox reaches through git — the author's own site is not reachable from one. To be drawn as the machines are today — one instanced mesh a family — skinned on the graphics card from a texture of baked bone matrices; credited in the README | the models are chosen and shown to the owner; open |
+| "I do not want the monsters where the Oasis is today: only in the new zones we are going to make" (the brief: at least five new zones — more arid, more frozen, more mountain, more jungle, an abandoned city…) | **overrules decision 5 of ARCHITECTURE §13**: no Act I on the island. The whole island is the town; every territory is a new zone, generated from a seed, reached through a gate in the town, fetched with the RPG only | open — the largest piece; until it is done the West Wilds stay where they are, for administrators only |
 
 ## Next: what the owner's first look asked for, and where each stands
 

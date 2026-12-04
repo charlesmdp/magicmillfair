@@ -353,7 +353,9 @@ twice. Until M5 the page is its own referee: the switch `rpg` stays off, the gam
 2. First three classes: **Pyromancer, Stormcaller, Guardian**; Cryomancer next.
 3. **Six powers equipped**; one robot level shared by the classes, one mastery per class.
 4. Shield over Integrity; energy plus cooldowns.
-5. Act I uses the island as it is; the five new zones are Act II.
+5. ~~Act I uses the island as it is; the five new zones are Act II.~~ **Overruled by the owner (2026-12-04):** no
+   machine in today's Oasis — the whole island is the town, and every territory is a new zone (`HANDOFF.md`,
+   *what the owner's second look asked for*). §4's table of Act I is kept for its ideas, not as the plan.
 6. The RPG is a layer of the fair (§3): `/rpg` is the whole game plus the RPG; a switch adds it to `/`.
 7. Characters are saved like the fair's belongings: by browser, or by account when signed in.
 8. Nothing is sold in the RPG's first versions.
