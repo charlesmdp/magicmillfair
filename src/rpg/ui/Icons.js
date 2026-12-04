@@ -3,6 +3,7 @@
 // in the colours of what the power is made of, its subject in light on it, a frame. No image file.
 //
 // A power is painted by its own name when it has a painting here, else by its kind.
+// A component is painted by its place on the shell (PART), in the colour of its rarity.
 
 const S = 128; // how large one is painted (it is shown smaller: it stays sharp on dense screens)
 const TAU = Math.PI * 2;
@@ -408,7 +409,139 @@ function frame(ctx, P) {
   ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(8.2, 8.2, 83.6, 83.6);
 }
 
+// ---- the components: the six places of a shell, each a thing of steel with a light of its own in it. The light —
+// and the thin line of the frame — is the colour of its rarity (or of what it is made for: fire, lightning, force).
+const rr = (x, y, w, h, r) => { const p = new Path2D(); p.moveTo(x + r, y); p.arcTo(x + w, y, x + w, y + h, r); p.arcTo(x + w, y + h, x, y + h, r); p.arcTo(x, y + h, x, y, r); p.arcTo(x, y, x + w, y, r); p.closePath(); return p; };
+/** Steel: a shape lit from above, edged in dark. */
+function steel(ctx, path, y0 = 14, y1 = 90) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, rgb(STEEL.light)); g.addColorStop(0.42, rgb(STEEL.mid)); g.addColorStop(1, rgb(STEEL.dark));
+  ctx.fillStyle = g; ctx.fill(path);
+  ctx.strokeStyle = 'rgba(8,8,14,0.9)'; ctx.lineWidth = 1.5; ctx.stroke(path);
+}
+/** A limb of steel from one joint to the next, `w` thick. */
+function limb(ctx, x1, y1, x2, y2, w) {
+  ctx.save(); ctx.translate(x1, y1); ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+  steel(ctx, rr(-w * 0.3, -w / 2, Math.hypot(x2 - x1, y2 - y1) + w * 0.6, w, w * 0.4), -w / 2, w / 2);
+  ctx.restore();
+}
+/** A joint: a disc of dark steel with the light of the component in it. */
+function joint(ctx, x, y, r, P) {
+  ctx.fillStyle = rgb(STEEL.dark); ctx.strokeStyle = rgb(STEEL.light); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+  orb(ctx, x, y, r * 0.48, P, 2.4);
+}
+const PART = {
+  /** A chip: its pins all round, a dark die, traces of light to its heart. */
+  processor(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 50);
+    ctx.fillStyle = rgb(STEEL.light, 0.92);
+    for (let k = 0; k < 5; k++) { const t = 28 + k * 11; ctx.fillRect(t - 2, 13, 4, 12); ctx.fillRect(t - 2, 75, 4, 12); ctx.fillRect(13, t - 2, 12, 4); ctx.fillRect(75, t - 2, 12, 4); }
+    steel(ctx, rr(22, 22, 56, 56, 7), 22, 78);
+    ctx.fillStyle = 'rgb(15,15,25)'; ctx.fill(rr(30, 30, 40, 40, 4));
+    ctx.strokeStyle = rgb(P.hot, 0.95); ctx.lineWidth = 1.3; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 4;
+    ctx.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.moveTo(50, 50); ctx.lineTo(50 + sx * 8, 50 + sy * 8); ctx.lineTo(50 + sx * 8, 50 + sy * 15); ctx.lineTo(50 + sx * 15, 50 + sy * 15); }
+    ctx.moveTo(34, 50); ctx.lineTo(66, 50); ctx.moveTo(50, 34); ctx.lineTo(50, 66);
+    ctx.stroke(); ctx.shadowBlur = 0;
+    orb(ctx, 50, 50, 6.5, P, 2.6);
+  },
+  /** A bank of memory: three sticks, their chips, their contacts of gold — some of the chips alight. */
+  memory(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 46);
+    for (let k = 0; k < 3; k++) {
+      const y = 19 + k * 21;
+      steel(ctx, rr(15, y, 70, 15, 3), y, y + 15);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = 'rgb(15,15,25)'; ctx.fillRect(21 + i * 15.5, y + 3.5, 11, 8);
+        if (rnd() < 0.7) { ctx.fillStyle = rgb(P.bright); ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 5; ctx.fillRect(24.5 + i * 15.5, y + 6, 4, 3); ctx.shadowBlur = 0; }
+      }
+      ctx.fillStyle = 'rgb(222,178,64)';
+      for (let i = 0; i < 9; i++) ctx.fillRect(19.5 + i * 7.2, y + 15, 4.2, 3.4);
+    }
+  },
+  /** A reactor: a heart of light held in two rings of steel. */
+  reactor(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 50);
+    blotch(ctx, 50, 50, 46, P.hot, 0.5);
+    const hoop = (tilt, from, to, col, w) => { ctx.beginPath(); ctx.ellipse(50, 50, 34, 12, tilt, from, to); ctx.strokeStyle = 'rgba(8,8,14,0.9)'; ctx.lineWidth = w + 2.4; ctx.stroke(); ctx.strokeStyle = rgb(col); ctx.lineWidth = w; ctx.stroke(); };
+    hoop(0.62, Math.PI, TAU, STEEL.mid, 4.5); hoop(-0.62, Math.PI, TAU, STEEL.mid, 4.5); // (behind the heart)
+    orb(ctx, 50, 50, 15, P, 2.2);
+    hoop(0.62, 0, Math.PI, STEEL.light, 4.5); hoop(-0.62, 0, Math.PI, STEEL.light, 4.5); // (before it)
+    sparks(ctx, rnd, 9, 50, 50, 36, P);
+  },
+  /** A chassis: a breastplate, a seam down it, rivets, and the heart's light behind a small window. */
+  chassis(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 38);
+    const p = new Path2D();
+    p.moveTo(50, 11); p.lineTo(83, 23); p.lineTo(79, 58); p.quadraticCurveTo(71, 80, 50, 91); p.quadraticCurveTo(29, 80, 21, 58); p.lineTo(17, 23); p.closePath();
+    steel(ctx, p, 11, 91);
+    ctx.strokeStyle = 'rgba(8,8,14,0.5)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(50, 46); ctx.lineTo(50, 89); ctx.moveTo(20, 46); ctx.quadraticCurveTo(50, 56, 80, 46); ctx.stroke();
+    ctx.fillStyle = rgb(STEEL.light);
+    for (const [x, y] of [[27, 28], [73, 28], [30, 64], [70, 64], [50, 80]]) { ctx.beginPath(); ctx.arc(x, y, 1.9, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = 'rgb(15,15,25)'; ctx.beginPath(); ctx.arc(50, 31, 10, 0, TAU); ctx.fill();
+    orb(ctx, 50, 31, 7, P, 2.4);
+  },
+  /** An arm: shoulder, elbow, wrist — and a claw open on a light. */
+  arms(ctx, P, rnd) {
+    ground(ctx, P, rnd, 66, 32);
+    limb(ctx, 22, 78, 45, 47, 15); limb(ctx, 45, 47, 70, 33, 12);
+    joint(ctx, 22, 78, 8.5, P); joint(ctx, 45, 47, 7.5, P);
+    ctx.lineCap = 'round';
+    for (const [w, col] of [[6.6, 'rgba(8,8,14,0.9)'], [4.2, rgb(STEEL.light)]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(70, 33); ctx.quadraticCurveTo(80, 16, 90, 22); ctx.moveTo(70, 33); ctx.quadraticCurveTo(90, 34, 88, 46); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    orb(ctx, 83, 31, 4.6, P, 2.8);
+    sparks(ctx, rnd, 5, 83, 31, 11, P);
+  },
+  /** A leg: hip, knee, a spring along the shin, a foot flat on the ground. */
+  legs(ctx, P, rnd) {
+    ground(ctx, P, rnd, 46, 42);
+    limb(ctx, 40, 16, 56, 44, 15); limb(ctx, 56, 44, 44, 72, 11);
+    steel(ctx, rr(29, 73, 38, 12, 4), 73, 85);
+    ctx.strokeStyle = rgb(P.bright); ctx.lineWidth = 1.8; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 4;
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) { const t = k / 8, x = 62 - t * 12 + (k % 2 ? 5 : -5) * 0.9, y = 47 + t * 23; if (k) ctx.lineTo(x + 8, y); else ctx.moveTo(x + 8, y); }
+    ctx.stroke(); ctx.shadowBlur = 0;
+    joint(ctx, 40, 16, 8.5, P); joint(ctx, 56, 44, 7.5, P);
+  },
+};
+/** The colours of a painting from one colour (a number): its light, and the ground that goes with it. */
+function paletteOf(color) {
+  const c = [(color >> 16) & 255, (color >> 8) & 255, color & 255], mix = (k, w) => c.map((v) => Math.round(v * k + 255 * w));
+  return { deep: mix(0.13, 0.01), mid: mix(0.36, 0.02), hot: c, bright: mix(0.55, 0.45), white: mix(0.12, 0.88) };
+}
+
 const made = new Map();
+/**
+ * The picture of a component: `slot` (one of the six places), the colour of its rarity (a number), `better`: how
+ * much is made of it (0 a plain one … 4 the rarest: more light round it), `element`: what it is made for, if anything
+ * ('fire' | 'lightning' | 'force': its light is of that colour, its frame still of its rarity).
+ */
+export function partIconOf(slot, color, better = 0, element = '') {
+  const name = `part/${slot}/${color}/${better}/${element}`;
+  if (made.has(name)) return made.get(name);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const ctx = canvas.getContext('2d'), R = paletteOf(color), P = PAL[element] || R;
+  let seed = 11;
+  for (const ch of name) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  ctx.scale(S / 100, S / 100);
+  ctx.save();
+  (PART[slot] || PART.processor)(ctx, { ...P, deep: R.deep, mid: R.mid }, draws(seed));
+  ctx.restore();
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  // (the better it is, the more light: a glow from below, then rays)
+  if (better >= 2) { const g = ctx.createLinearGradient(0, 100, 0, 40); g.addColorStop(0, rgb(R.hot, 0.16 + better * 0.07)); g.addColorStop(1, rgb(R.hot, 0)); ctx.fillStyle = g; ctx.fillRect(0, 40, 100, 60); }
+  if (better >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = rgb(R.bright, 0.22); ctx.lineWidth = 2.2; ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU + 0.2; ctx.moveTo(50 + Math.cos(a) * 30, 50 + Math.sin(a) * 30); ctx.lineTo(50 + Math.cos(a) * 70, 50 + Math.sin(a) * 70); } ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+  frame(ctx, R);
+  const url = canvas.toDataURL('image/png');
+  made.set(name, url);
+  return url;
+}
 /** The picture of a power ({ id, kind, element }): an address to give an image (it is painted the first time it is asked for). */
 export function iconOf(power) {
   const key = PAINT[power.id] ? power.id : PAINT[power.kind] ? power.kind : KIND[power.kind] || 'ember', name = `${key}/${power.element}`;

@@ -227,9 +227,11 @@ try {
         const s0 = await spare();
         // ---- every power has its card: what it does, what it costs, how long it waits — read by pointing at it
         const card = (sel = '.rpg-bag .rpg-card') => v.page.evaluate((sel) => {
-          const c = document.querySelector(sel), r = c.getBoundingClientRect(), panel = document.querySelector('.rpg-bag').getBoundingClientRect(), h = window.__mmf.rpg.fight.link.hero;
+          const c = document.querySelector(sel), r = c.getBoundingClientRect(), h = window.__mmf.rpg.fight.link.hero;
+          // (seen: the whole of it in the picture — on a low screen it stands beside the panel, not cut by it — and what is at its middle is itself)
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { leaf: document.querySelector('.rpg-leaf.on')?.dataset.tab, tabs: [...document.querySelectorAll('.rpg-tabs button')].map((b) => b.dataset.tab).join(), power: c.dataset.power || '', text: c.innerText, on: c.classList.contains('on'),
-            seen: r.height > 60 && r.left >= panel.left && r.right <= panel.right && r.bottom <= panel.bottom + 1, thrift: h.mod.thrift, haste: h.mod.haste };
+            seen: r.height > 60 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && !!top && c.contains(top), box: [r.left, r.top, r.right, r.bottom].map(Math.round), thrift: h.mod.thrift, haste: h.mod.haste };
         }, sel);
         // (as the rules have them for this hero: what it costs and how long it waits, written the way the card writes them)
         const says = (k, id) => k.text.includes(POWERS[id].name) && k.text.includes(POWERS[id].says) && new RegExp(`Energy\\s*${Math.round(POWERS[id].cost * k.thrift)}\\b`).test(k.text) && k.text.includes(`in ${+(POWERS[id].cooldown * k.haste).toFixed(2)} s`);
@@ -531,10 +533,28 @@ try {
         await frames(2);
         const opened = await loot();
         check('the key I opens the shell — on its components, since there is a new one: it is there', opened.panel && opened.leaf === 'items' && opened.cells === opened.bag, opened);
+        // the leaf of the components says what one is looking at: the six places — an empty one, what goes there —, what the shell is worth, the bag and what its colours mean; each component is a painting
+        const leafOf = () => v.page.evaluate(() => {
+          const h = window.__mmf.rpg.fight.link.hero, q = (s) => [...document.querySelectorAll(s)], tip = document.querySelector('.rpg-tip');
+          return { how: (document.querySelector('.rpg-items-how')?.innerText || '').length, places: q('.rpg-worn-row').map((r) => r.dataset.slot).join(), empty: q('.rpg-worn-row.none .rpg-worn-name i').map((e) => e.innerText.length), ghosts: q('.rpg-worn-row.none .rpg-item svg').length,
+            painted: q('.rpg-carried .rpg-item:not(.none) img, .rpg-worn .rpg-item:not(.none) img').map((i) => i.complete && i.naturalWidth > 0), worth: document.querySelector('.rpg-totals').innerText, vitals: [h.integrityMax, h.shieldMax, h.energyMax],
+            head: document.querySelector('.rpg-bag-head').innerText, bag: h.bag.length, tip: tip.classList.contains('on'), said: tip.innerText };
+        });
+        const lf0 = await leafOf();
+        await v.page.hover('.rpg-carried .rpg-item:not(.none)');
+        await frames(2);
+        const lf1 = await leafOf();
+        check('…that leaf shows the six places of the shell — an empty one says what goes there —, what the shell is worth, how full the bag is and what the colours of rarity mean; every component is a painting',
+          lf0.how > 40 && lf0.places === 'processor,memory,reactor,chassis,arms,legs' && lf0.empty.length + opened.worn === 6 && lf0.empty.every((n) => n > 10) && lf0.ghosts === lf0.empty.length && lf0.painted.length === opened.bag + opened.worn && lf0.painted.every(Boolean)
+          && lf0.vitals.every((n) => lf0.worth.includes(String(n))) && lf0.head.includes(`${lf0.bag} / `) && ['Common', 'Tuned', 'Rare', 'Legendary', 'Mythic'].every((r) => lf0.head.includes(r)), lf0);
+        check('…and a component pointed at has its card: its name, what it gives, against what is worn in its place, and what a click does', !lf0.tip && lf1.tip && lf1.said.length > 40 && /Click: put it on/.test(lf1.said) && /(Nothing worn in that place yet|Against what you wear there)/.test(lf1.said), { before: lf0.tip, said: lf1.said });
         await v.page.click('.rpg-carried .rpg-item:not(.none)');
         await frames(2);
         const wore = await loot();
-        check('a click puts it on: the shell is worth what it gives, and the robot shows it', wore.worn === opened.worn + 1 && wore.worth !== opened.worth && wore.pieces === wore.worn, { before: opened, after: wore });
+        await v.page.hover('.rpg-worn-row:not(.none)');
+        await frames(2);
+        const lf2 = await leafOf();
+        check('a click puts it on: the shell is worth what it gives, the robot shows it — and its place in the panel holds it, and says a click takes it off', wore.worn === opened.worn + 1 && wore.worth !== opened.worth && wore.pieces === wore.worn && lf2.tip && /Click: take it off/.test(lf2.said) && lf2.empty.length === lf0.empty.length - 1, { before: opened, after: wore, said: lf2.said });
         await v.page.screenshot({ path: path.join(OUT, '8-shell.png') });
         await v.page.keyboard.press('KeyI');
         // the page loaded again: the hero is as it was left

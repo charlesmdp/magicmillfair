@@ -43,7 +43,7 @@ import { TERRITORIES } from '../src/rpg/tables/territories.js';
 import { TUNING, xpFor } from '../src/rpg/tables/tuning.js';
 import { POWERS, CLASSES } from '../src/rpg/tables/powers.js';
 import { MONSTERS } from '../src/rpg/tables/monsters.js';
-import { SLOTS, RARITIES, BASES, AFFIXES, UNIQUES, DROPS } from '../src/rpg/tables/items.js';
+import { SLOTS, SLOT_NAMES, SLOT_SAYS, RARITIES, BASES, AFFIXES, UNIQUES, DROPS } from '../src/rpg/tables/items.js';
 import { rollItem, validItem, itemName, itemLines, itemStats, slotOf, gearTotals, dropsFor } from '../src/rpg/core/loot.js';
 import { rngOf } from '../src/rpg/core/rng.js';
 import { applyTuning, diffTuning } from '../src/rpg/core/tune.js';
@@ -295,6 +295,7 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
 
 // ---- components
 {
+  check('a shell has six places, each with its name and a few words on what it is good for — and every base goes in one of them', SLOTS.length === 6 && SLOTS.every((k) => SLOT_NAMES[k] && SLOT_SAYS[k]?.length > 10) && Object.values(BASES).every((b) => SLOTS.includes(b.slot)));
   const rng = rngOf(77), count = [0, 0, 0, 0, 0], lucky = [0, 0, 0, 0, 0];
   let valid = true, named = true, inRange = true, slotsOk = true;
   const seen = new Set();

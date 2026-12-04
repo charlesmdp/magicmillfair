@@ -4,8 +4,9 @@
 // page's clock slowed down. (The engine's clock is performance.now: slowed, everything is — the rules, the effects,
 // the world. It is the only way to judge something that lasts a third of a second, above all on a machine without a
 // graphics card, where the game makes ten pictures a second.)
-// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons] [--size=960x600] [--q=low]
-// Output: tools/preview/rpg-look/<power>-<n>.png, and icons.png (every icon, large and at the size of the bar)
+// usage: node tools/rpg-look.mjs [--only=fireball,meteor,icons,parts] [--size=960x600] [--q=low]
+// Output: tools/preview/rpg-look/<power>-<n>.png, icons.png (every icon, large and at the size of the bar) and
+// parts.png (the pictures of the components: every place of the shell in every rarity)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -140,6 +141,26 @@ if (ok) {
     await ev(() => document.getElementById('icons-sheet').remove());
     if (tall > H) { await page.setViewportSize({ width: W, height: H }); await frames(2); }
     console.log(`icons: ${n} of them → icons.png`);
+  }
+  // the components: each place of the shell in each rarity, large and at the size of the bag — then what is made for fire, lightning, force
+  if (want('parts')) {
+    const { n, tall } = await ev(async () => {
+      const { partIconOf } = await import('/src/rpg/ui/Icons.js'), { SLOTS, SLOT_NAMES, RARITIES } = await import('/src/rpg/tables/items.js');
+      const sheet = document.createElement('div');
+      sheet.id = 'parts-sheet';
+      sheet.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#2a2d3a;display:grid;grid-template-columns:repeat(6,1fr);gap:8px 6px;padding:8px;align-content:start;color:#fff;font:10.5px system-ui';
+      const cell = (src, label) => { const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;align-items:flex-end'; box.innerHTML = `<img src="${src}" width="84" height="84"><div><img src="${src}" width="44" height="44"><br>${label}</div>`; sheet.append(box); };
+      RARITIES.forEach((r, i) => { for (const slot of SLOTS) cell(partIconOf(slot, r.color, i), `${r.name}<br>${SLOT_NAMES[slot]}`); });
+      for (const element of ['fire', 'lightning', 'force']) for (const slot of ['reactor', 'arms']) cell(partIconOf(slot, RARITIES[2].color, 2, element), `Rare, ${element}<br>${SLOT_NAMES[slot]}`);
+      document.body.append(sheet);
+      return { n: sheet.children.length, tall: sheet.scrollHeight };
+    });
+    if (tall > H) await page.setViewportSize({ width: W, height: tall });
+    await frames(2);
+    await shot('parts');
+    await ev(() => document.getElementById('parts-sheet').remove());
+    if (tall > H) { await page.setViewportSize({ width: W, height: H }); await frames(2); }
+    console.log(`parts: ${n} of them → parts.png`);
   }
   // (which power is which is read in the game's own tables: this follows them when they change)
   const kits = await ev(async () => { const { CLASSES } = await import('/src/rpg/tables/powers.js'); return Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.slots])); });

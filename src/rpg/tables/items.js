@@ -9,6 +9,15 @@
 /** The six slots of a shell, in the order they are shown. */
 export const SLOTS = ['processor', 'memory', 'reactor', 'chassis', 'arms', 'legs'];
 export const SLOT_NAMES = { processor: 'Processor', memory: 'Memory', reactor: 'Reactor', chassis: 'Chassis', arms: 'Arms', legs: 'Legs' };
+/** What each place is good for, in a few words (said of a place that is empty). */
+export const SLOT_SAYS = {
+  processor: 'Thinks for the shell: critical hits, powers back sooner',
+  memory: 'Holds energy, and brings it back',
+  reactor: 'Feeds the powers: more damage',
+  chassis: 'Takes the blows: integrity, shield',
+  arms: 'Strike: the basic power, critical damage',
+  legs: 'Carry it: speed, the shield back sooner',
+};
 
 /** Rarities, from the plainest. `affixes`: how many are drawn [at least, at most]; `weight`: how often, before luck. */
 export const RARITIES = [

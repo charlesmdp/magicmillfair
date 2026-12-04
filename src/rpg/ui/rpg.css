@@ -107,45 +107,80 @@ html.rpg-aiming .rpg-cross { opacity: 1; }
 .rpg-bag-button i { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 8px #ffd23f; opacity: 0; }
 .rpg-bag-button.new i { opacity: 1; animation: rpg-pulse 1s infinite; }
 @keyframes rpg-pulse { 50% { transform: scale(1.35); } }
-.rpg-bag { position: absolute; right: 14px; top: 68px; width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 190px); padding: 12px 14px 10px; border-radius: 16px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: auto; overflow: visible; display: none; }
+.rpg-bag { position: absolute; right: 14px; top: 68px; width: min(560px, calc(100vw - 28px)); max-height: calc(100vh - 190px); padding: 12px 14px 10px; border-radius: 16px; background: rgba(20, 14, 44, 0.94); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 14px 40px rgba(0, 0, 0, 0.5); color: var(--ink); font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: auto; overflow: visible; display: none; }
 .rpg-bag.on { display: block; }
 .rpg-bag header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .rpg-bag header b { font: 700 18px Georgia, serif; }
 .rpg-bag header span { opacity: 0.7; flex: 1; }
 .rpg-bag header .x { border: 0; background: none; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; opacity: 0.7; }
-.rpg-bag-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; min-height: 110px; max-height: calc(100vh - 330px); overflow-y: auto; padding: 2px; } /* (on a low screen the bag scrolls: the panel never goes under the powers) */
+.rpg-items-how { margin: 0 0 10px; font-size: 12px; line-height: 1.35; opacity: 0.78; }
+.rpg-bag-body { max-height: calc(100vh - 350px); overflow-y: auto; padding: 3px; } /* (on a low screen the components scroll: the panel never goes under the powers) */
+html:not(.rpg-fighting) .rpg-bag-body { max-height: calc(100vh - 262px); } /* (…which do not show in the town: the panel may go further down there) */
+html:not(.rpg-fighting) .rpg-bag { max-height: calc(100vh - 100px); }
 .rpg-leaf[data-tab='powers'] { max-height: calc(100vh - 290px); overflow-y: auto; padding: 2px; }
-.rpg-worn { display: grid; gap: 5px; }
-.rpg-worn-row { display: flex; align-items: center; gap: 8px; padding: 2px; border-radius: 9px; cursor: pointer; }
+/* the six places of the shell, two by two: what is worn in each — or what goes there */
+.rpg-worn { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+.rpg-worn-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 3px; border-radius: 9px; cursor: pointer; }
 .rpg-worn-row:hover { background: rgba(255, 255, 255, 0.07); }
+.rpg-worn-row.none { cursor: default; }
+.rpg-worn-row.none:hover { background: none; }
+.rpg-worn-name { min-width: 0; }
 .rpg-worn-name small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
-.rpg-worn-name b { font-size: 12.5px; }
-.rpg-worn-name i { opacity: 0.45; }
-.rpg-totals small { display: block; opacity: 0.8; margin-bottom: 4px; }
+.rpg-worn-name b { display: block; font-size: 12.5px; line-height: 1.2; }
+.rpg-worn-name i { display: block; font-size: 11px; line-height: 1.25; font-style: normal; opacity: 0.5; }
+/* what all of it is worth */
+.rpg-totals { margin-top: 10px; padding: 8px 10px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.rpg-totals small { display: block; opacity: 0.8; }
+.rpg-totals small.head { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
 .rpg-totals small.fx { margin-top: 6px; color: #ff8a2a; }
+.rpg-vital { display: flex; gap: 8px; margin: 5px 0 7px; }
+.rpg-vital span { flex: 1; display: flex; align-items: baseline; gap: 6px; padding: 3px 9px 4px; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font-size: 11px; }
+.rpg-vital b { font: 700 17px/1.2 Georgia, 'Times New Roman', serif; }
+.rpg-vital .integrity b { color: #7be07a; }
+.rpg-vital .shield b { color: #7fd6ff; }
+.rpg-vital .energy b { color: #ffd27a; }
 .rpg-totals ul, .rpg-tip ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 12px; }
+.rpg-totals ul { grid-template-columns: 1fr 1fr; column-gap: 14px; }
 .rpg-totals li { color: #b9d9ff; }
-.rpg-totals li.none { color: var(--ink-soft); font-style: italic; }
-.rpg-carried { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
-.rpg-item { position: relative; aspect-ratio: 1; min-width: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 2px var(--rarity, rgba(255, 255, 255, 0.08)); color: var(--rarity, #777); cursor: pointer; }
-.rpg-worn .rpg-item { width: 40px; flex: none; }
+.rpg-totals li.none { grid-column: 1 / -1; color: var(--ink-soft); font-style: italic; }
+/* the bag: how full it is, what the colours mean, then its tiles */
+.rpg-bag-head { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 6px; font-size: 12px; }
+.rpg-bag-head b { font: 700 14px Georgia, 'Times New Roman', serif; }
+.rpg-bag-head span { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-left: auto; font-size: 10.5px; }
+.rpg-bag-head i { font-style: normal; font-weight: 600; }
+.rpg-carried { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; }
+/* (a component: its painting — see Icons.js —, its level; the line round it is the colour of its rarity) */
+.rpg-item { position: relative; aspect-ratio: 1; min-width: 30px; border-radius: 4px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.26); cursor: pointer; }
+.rpg-worn .rpg-item { width: 46px; flex: none; }
 .rpg-item.none { cursor: default; }
-.rpg-item svg { position: absolute; inset: 18%; width: 64%; height: 64%; }
-.rpg-item small { position: absolute; right: 3px; bottom: 1px; font: 700 9px system-ui, sans-serif; color: var(--ink); opacity: 0.8; }
-.rpg-item:not(.none):hover { background: rgba(255, 255, 255, 0.14); }
-.rpg-item.better::after { content: '▲'; position: absolute; left: 3px; top: 1px; font-size: 9px; color: #7be07a; }
-.rpg-item.sure { box-shadow: inset 0 0 0 2px #ff5a5a; background: rgba(255, 60, 60, 0.25); }
-.rpg-item.sure::before { content: 'again?'; position: absolute; inset: auto 0 100% 0; font: 700 9px system-ui, sans-serif; color: #ff8a8a; text-align: center; }
-.rpg-item[data-rarity='3'], .rpg-item[data-rarity='4'] { background: radial-gradient(color-mix(in srgb, var(--rarity) 35%, transparent), rgba(255, 255, 255, 0.05)); }
+.rpg-item img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; display: block; user-select: none; }
+.rpg-item svg { position: absolute; inset: 20%; width: 60%; height: 60%; }
+.rpg-item:not(.none) { background: #0b0a10; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px color-mix(in srgb, var(--rarity) 62%, transparent); }
+.rpg-item small { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: 3px; background: rgba(8, 6, 14, 0.8); font: 700 9px/12px system-ui, sans-serif; color: #f1e7cf; }
+.rpg-item:not(.none):hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px #fff; }
+.rpg-item.better::after { content: '▲'; position: absolute; left: 2px; top: 2px; padding: 0 2px; border-radius: 3px; background: rgba(8, 6, 14, 0.8); font: 700 8px/11px system-ui, sans-serif; color: #7be07a; }
+.rpg-item.sure { box-shadow: 0 0 0 2px #ff5a5a; }
+.rpg-item.sure img { filter: grayscale(0.6) brightness(0.6); }
+.rpg-item.sure::before { content: 'again?'; position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 9px system-ui, sans-serif; color: #ff9a9a; text-shadow: 0 1px 2px #000; }
+.rpg-item[data-rarity='3'], .rpg-item[data-rarity='4'] { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px var(--rarity), 0 0 10px color-mix(in srgb, var(--rarity) 60%, transparent); }
+@media (max-width: 580px) { .rpg-carried { grid-template-columns: repeat(8, 1fr); } .rpg-worn, .rpg-totals ul { grid-template-columns: 1fr; } }
 .rpg-bag footer { margin-top: 8px; font-size: 11px; opacity: 0.6; }
-.rpg-tip { position: absolute; z-index: 3; width: 262px; padding: 9px 11px; border-radius: 11px; background: rgba(8, 5, 22, 0.97); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 8px 24px rgba(0, 0, 0, 0.6); pointer-events: none; display: none; }
+.rpg-tip { position: absolute; z-index: 5; width: 272px; padding: 9px 11px; border-radius: 11px; background: rgba(8, 5, 22, 0.97); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 8px 24px rgba(0, 0, 0, 0.6); pointer-events: none; display: none; }
 .rpg-tip.on { display: block; }
-.rpg-tip b { display: block; font-size: 14px; }
+.rpg-tip b { display: block; font-size: 14px; line-height: 1.2; }
 .rpg-tip small { display: block; margin: 1px 0 5px; font-size: 11px; opacity: 0.7; }
+.rpg-tip-top { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
+.rpg-tip-top img { width: 40px; height: 40px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7); }
+.rpg-tip-top small { margin: 2px 0 0; }
+.rpg-tip em { font-style: normal; font-weight: 700; font-size: 10.5px; }
+.rpg-tip .down { color: #ff7a7a; }
+.rpg-tip li.lost { color: #9aa3b8; text-decoration: line-through; text-decoration-color: rgba(255, 122, 122, 0.6); }
+.rpg-tip li.lost em { display: inline-block; text-decoration: none; }
+.rpg-tip small.rpg-tip-do { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); opacity: 0.6; }
 .rpg-tip li { color: #b9d9ff; }
 .rpg-tip li.does { margin-top: 4px; color: #ffb066; font-style: italic; }
-.rpg-tip-worn { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); opacity: 0.8; }
-.rpg-tip-worn li { color: #9aa3b8; }
+.rpg-tip small.rpg-tip-worn { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); opacity: 0.85; }
+.rpg-tip small.rpg-tip-worn b { display: inline; font-size: 11px; }
 .rpg-tip .up { color: #7be07a; font-style: normal; }
 .rpg-note .got { font-weight: 600; }
 .rpg-numbers .found { font-size: 15px; }
@@ -178,6 +213,9 @@ html.rpg-aiming .rpg-cross { opacity: 1; }
 .rpg-card dt { opacity: 0.62; }
 .rpg-card dd { margin: 0; color: #b9d9ff; }
 .rpg-card .also { display: block; margin-top: 7px; color: #ffcf8a; font-size: 11.5px; }
+/* (on a low screen the card stands beside the panel, where there is room for it: the leaf of the powers stays whole) */
+@media (max-height: 780px) and (min-width: 920px) { .rpg-bag .rpg-card { position: absolute; right: calc(100% + 10px); top: 0; width: 310px; margin: 0; box-sizing: border-box; background: rgba(8, 5, 22, 0.96); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.6); } }
+@media (max-height: 780px) and (min-width: 920px) and (max-width: 1099px) { .rpg-bag .rpg-card { top: 124px; } } /* (…lower where the window is narrow: clear of the fair's notes in the corner) */
 .rpg-slot-card { position: absolute; z-index: 4; width: 310px; margin: 0; box-sizing: border-box; background: rgba(8, 5, 22, 0.96); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.6); pointer-events: none; display: none; }
 .rpg-slot-card.on { display: block; }
 .rpg-power.read { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
