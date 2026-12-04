@@ -610,12 +610,13 @@ try {
         const back = await enter(v).then(() => v.page.waitForFunction(() => window.__mmf && window.__mmf.rpg, null, { timeout: 60000 })).then(() => true, () => false);
         const after = back ? await loot() : null;
         check('the page loaded again, the hero is as it was left: its class, the powers it chose, what it wears, what it carries, its experience', !!after && after.worn === wore.worn && after.bag === wore.bag && after.worth === wore.worth && after.xp === wore.xp && after.level === wore.level && after.pieces === wore.worn, { before: wore, after });
-        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps[0]; a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); });
+        // (to the land again — the camera with the robot: it is six kilometres away, and a machine the camera is far from is not drawn)
+        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps[0]; a.player.teleport(Math.min(c.x + 15, f.land.box[2] - 1), c.z, 0); a.rig.snap(a.player.pos, Math.PI / 2); });
         await frames(5);
         // ---- the Guardian of the territory
-        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps.find((k) => k.boss), b = f.land.box; a.player.teleport(Math.max(b[0] + 2, Math.min(b[2] - 2, c.x + 12)), Math.max(b[1] + 2, Math.min(b[3] - 2, c.z - 12)), 0); });
+        await v.page.evaluate(() => { const a = window.__mmf, f = a.rpg.fight, c = f.link.camps.find((k) => k.boss), b = f.land.box; a.player.teleport(Math.max(b[0] + 2, Math.min(b[2] - 2, c.x + 12)), Math.max(b[1] + 2, Math.min(b[3] - 2, c.z - 12)), 0); a.rig.snap(a.player.pos, Math.PI / 2); });
         const guardian = () => v.page.evaluate(() => { const f = window.__mmf.rpg.fight, h = f.link.hero, b = [...f.link.monsters.values()].find((m) => m.boss && !m.dead); return { there: !!b, name: b ? b.name : '', bar: document.querySelector('.rpg-boss').classList.contains('on'), title: document.querySelector('.rpg-boss b').textContent, cores: h.cores.slice(), kept: (() => { try { return JSON.parse(localStorage.getItem('rpg.char')).cores; } catch { return null; } })(), golem: !!window.__mmf.engine.scene.children.find((o) => (o.name === 'rpg-golem' || o.name === 'rpg-golem-torso') && o.visible && o.count > 0) }; }); // (drawn: with its model — or, had the model not come, from solids)
-        const met = await until(async () => { const s = await guardian(); return s.there && s.bar ? s : null; }, 30000);
+        const met = await until(async () => { const s = await guardian(); return s.there && s.bar && s.golem ? s : null; }, 30000);
         check(`the Guardian of the territory is there (${met?.name}), drawn, its health across the top of the picture`, !!met && met.title === met.name && met.golem && met.cores.length === 0, await guardian());
         await v.page.screenshot({ path: path.join(OUT, '9-guardian.png') });
         await v.page.evaluate(() => { const inst = window.__mmf.rpg.fight.link.inst, b = inst.monsters.find((m) => m.def.boss); inst._hurt(b, 1e9, 1); });
