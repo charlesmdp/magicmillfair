@@ -20,6 +20,8 @@ const ELEMENT = {
   lightning: { core: [0.8, 1.2, 1.8], edge: [0.04, 0.24, 1.6], dark: [0.02, 0.05, 0.45] },
   force: { core: [1.7, 1.3, 0.45], edge: [1.3, 0.45, 0.02], dark: [0.3, 0.1, 0.01] },
   mend: { core: [0.7, 1.7, 0.6], edge: [0.06, 1.1, 0.16], dark: [0.0, 0.22, 0.04] },
+  frost: { core: [1.5, 1.75, 1.9], edge: [0.3, 0.8, 1.55], dark: [0.05, 0.16, 0.42] },
+  void: { core: [0.55, 1.75, 1.25], edge: [0.02, 0.75, 0.55], dark: [0.0, 0.14, 0.11] },
 };
 export const WHIRL = 13; // how fast who turns on itself turns, radians a second (its blades of light, and the robot: see Fight)
 const CLOUD = { edge: [0.008, 0.01, 0.02], heart: [0.042, 0.05, 0.088] }; // a storm cloud: slate, nearly black where it is torn (light before the tone curve, like every colour here)
@@ -488,6 +490,22 @@ export class Fx {
     this.rise(p0.x, p0.y, p0.z, el, 4.5);
     this.ring(p0.x, p0.y + 0.4, p0.z, Math.min(r, 8), el);
   }
+  /**
+   * A blizzard over a place for `T` s, `r` m round it: the clouds of a storm that stays where it is, the edge of it
+   * on the ground, and snow driven down out of it. `key`: its own name.
+   */
+  blizzard(key, x, y, z, T, r) {
+    const c = ELEMENT.frost, at = { x, y, z };
+    this.storm(key, () => at, T, r, 'frost');
+    if (this.marks.length < MAX_RINGS) this.marks.push({ kind: 1, x, y, z, r, t: 0, T, col: c.edge, cold: true });
+    const aura = { until: this.time + T, tick: (dt) => {
+      for (let n = Math.random() < (dt || 0.016) * 60 ? 2 : 0; n > 0; n--) {
+        const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * r;
+        this.spark({ x: x + Math.cos(a) * d, y: y + rnd(3, 6.5), z: z + Math.sin(a) * d, vx: rnd(2, 5), vy: rnd(-9, -5), vz: rnd(-1, 1), life: rnd(0.5, 0.9), r: c.core[0], g: c.core[1], b: c.core[2], glow: 1.5, size: rnd(0.07, 0.18), drag: 0.2 });
+      }
+    }, end: () => {} };
+    this.auras.push(aura);
+  }
   /** Where what falls out of the storm over `key` leaves from: a place in its clouds. → [x, y, z], or null when it has none */
   stormAt(key) {
     const a = this.storms.get(key), q = a && a.puffs.length ? a.puffs[Math.floor(Math.random() * a.puffs.length)] : null;
@@ -748,7 +766,7 @@ export class Fx {
       this.ringKind.set([k.kind, k.t / k.T], n * 2);
       n++;
       // (ground that burns: flames stand on it, embers rise from it)
-      if (k.kind === 1 && k.T - k.t > 0.5) {
+      if (k.kind === 1 && !k.cold && k.T - k.t > 0.5) {
         if (Math.random() < dt * 16) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * k.r * 0.92, px = k.x + Math.cos(a) * r, pz = k.z + Math.sin(a) * r; this._flame(px, this._ground(px, pz, k.y), pz, rnd(1.2, 2.4)); }
         if (Math.random() < dt * 9) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * k.r; sparks._spawn({ x: k.x + Math.cos(a) * r, y: k.y + 0.3, z: k.z + Math.sin(a) * r, vx: 0, vy: rnd(1.5, 3.2), vz: 0, life: rnd(0.5, 0.9), r: 1, g: rnd(0.4, 0.7), b: 0.08, glow: 2, size: rnd(0.08, 0.2), drag: 0.4 }); }
       }

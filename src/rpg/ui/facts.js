@@ -25,7 +25,7 @@ export function powerFacts(p, hero = null) {
   if (p.range) row('Range', `${tidy(p.range)} m`);
   if (p.reach) row(k === 'blink' || k === 'charge' ? 'Distance' : k === 'chain' ? 'Leaps' : k === 'orb' ? 'Strikes within' : 'Reach', k === 'chain' ? `to ${p.jumps} more, ${tidy(p.reach)} m apart` : `${tidy(p.reach)} m`);
   if (p.length) row('Length', `${tidy(p.length)} m`);
-  if (p.radius && k !== 'bolt' && k !== 'charge') row(k === 'dome' ? 'Size' : k === 'blink' ? 'Strikes round where you were' : 'All round', `${tidy(p.radius)} m`);
+  if (p.radius && k !== 'bolt' && k !== 'charge') row(k === 'dome' ? 'Size' : k === 'blink' ? (p.arrive ? 'Strikes round where you leave and arrive' : 'Strikes round where you were') : 'All round', `${tidy(p.radius)} m`);
   if (p.blast && k !== 'storm') row('Bursts over', `${tidy(p.blast)} m`);
   if (p.every) row('Strikes', `${p.most >= 99 ? 'everything in reach' : p.most > 1 ? `${p.most} machines` : 'one machine'}, every ${tidy(p.every)} s`);
   if (p.delay) row('Falls after', `${tidy(p.delay)} s`);
@@ -37,6 +37,8 @@ export function powerFacts(p, hero = null) {
   if (p.burn) also.push(p.burn >= 1 ? 'sets on fire' : `${round(p.burn * 100)} % to set on fire`);
   if (p.shock) also.push(`shocks for ${tidy(p.shock)} s`);
   if (p.slow) also.push(`slows for ${tidy(p.slow)} s`);
+  if (p.freeze) also.push(`freezes for ${tidy(p.freeze)} s`);
+  if (p.siphon) also.push(`+${p.siphon} shield for each machine a swing lands on`);
   if (p.pull) also.push('drags machines in');
   if (p.push) also.push('throws back');
   if (p.jump) also.push('leaps on to a second machine');

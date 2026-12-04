@@ -35,6 +35,7 @@ export const TUNING = {
   },
   shock: { times: 1.15 }, // a machine that is shocked takes so many times what it would
   slow: { times: 0.55 }, // a machine that is slowed goes so many times as fast
+  freeze: { times: 1.25 }, // a machine that is frozen takes so many times what it would
   burn: { time: 4, tick: 0.5, dps: 6 }, // s a fire lasts, s between two bites of it, and what it takes a second (at level 1)
 };
 

@@ -8,7 +8,7 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 
 **Everything described in this file is in the repository, and production follows the work branch a tested step
 at a time** (the owner's word, below; `git log origin/claude/busy-ptolemy-7mspwe -1` says where it stands): the RPG
-laid over the fair, three classes that play three ways, powers drawn as surfaces, painted icons, a sixth power for
+laid over the fair, five classes that play five ways, powers drawn as surfaces, painted icons, a sixth power for
 each class on the key `F`, the build chosen in the town, a seventh power for each class, a card for every power, the
 components made plain, the machines drawn with models — and no machine in the Oasis any more: lands of their
 own, each reached through its rift — five of them: the Ash Flats, the Shattered Peaks, the Frost Hollow, the
@@ -37,8 +37,8 @@ third look asked for*, just below it: it comes before everything else in this fi
    ledges only the Spring Legs take. To judge without playing it all: `F9`, *Fit my hero for this land* and *Open
    every rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons
    of the mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (215 checks). The game
-   with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (97
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (220 checks). The game
+   with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (99
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
    ```bash
@@ -119,8 +119,9 @@ What is in the code:
 As it stands: `/rpg` is the fair — its attractions, settings, chat, visitors — with the RPG over it. In the town
 nothing changes but one more button (the shell's panel, `I`); the fight begins when one walks into a territory:
 the bars and the powers appear, the camera comes over the shoulder, the jetpack is refused. The robot is one of
-**three classes**, chosen in the town from the shell's panel:
-each played its own way (the owner found the first three "too much alike": each had a bolt for a first power):
+**five classes**, chosen in the town from the shell's panel:
+each played its own way (the owner found the first three "too much alike": each had a bolt for a first power; the
+two last came with their third look — "make other classes of robot"):
 
 - the **Pyromancer** — *from afar, with things that fly and ground that burns*: Ember (a dart of fire), Fireball
   (it bursts), Flame Wave (a fan of flame in front), Meteor (falls where one points; the ground keeps burning),
@@ -140,7 +141,29 @@ each played its own way (the owner found the first three "too much alike": each 
   (shield back, blows weaker), Aegis Dome (stops what is thrown), Quake (drags the machines to its feet, slows
   them — to be hammered); and on `F`, **Colossus** (ten seconds a giant: the robot is drawn half as large again,
   every swing of the hammer is the heavy one, every blow harder). Its seventh: **Whirlwind** (five seconds turning
-  on itself, wherever it goes: everything within reach is struck, again and again). A thicker shell.
+  on itself, wherever it goes: everything within reach is struck, again and again). A thicker shell;
+- the **Cryomancer** — *the one who decides who moves*: Ice Shard (a dart that **slows**), Glacial Spike (it bursts
+  and **freezes** what it reaches), Cone of Cold (in front: struck, slowed for long), Frost Nova (everything round
+  it frozen where it stands), Blizzard (planted where one points for eight seconds: everything in it struck again
+  and again, and slowed); and on `F`, **Absolute Zero** (everything within fifteen metres frozen for more than four
+  seconds). Its seventh: **Ice Armour** (shield back, blows weaker). A frozen machine neither moves nor strikes,
+  loses the blow it was winding up, **takes a quarter more** from every hit (`TUNING.freeze`), and is drawn under
+  ice, in the pose it was caught in; a Guardian is not frozen: slowed, for as long (`Instance._cold`);
+- the **Voidwalker** — *in and out*: Rift Blade (quick cuts hand to hand; **each that lands mends its shield** —
+  `siphon`; every third sends a rift running on ahead), Rift Step (thirteen metres through nothing, every three
+  seconds and a half: what stands where it leaves **and where it arrives** is struck and slowed — `arrive`),
+  Entropy (leaps from machine to machine, slowing each), Singularity (a hole in the world where one points:
+  everything near is **dragged into it**), Phase (two seconds and a half when blows barely reach it); and on `F`,
+  **Event Horizon** (five holes in the world, one after the other). Its seventh: **Devourer** (a slow sphere that
+  hunts). Faster, a little frailer.
+
+Their elements are two more: `frost` (pale blue) and `void` (teal — violet is the corruption's own colour: what a
+machine is about to do is told in it, so no hero's power may be). Components give them as they give fire (a *Rime
+Cell*, a *Void Cell*, the words *Freezing* and *Abyssal*). A power of a known kind needs nothing but its line in
+`tables/powers.js`: its card writes itself (`ui/facts.js`), its icon is the painting of its kind in its element's
+colours (`ui/Icons.js`: seven of the fourteen have a painting of their own), its effect the kind's in those colours
+(`ELEMENT` in `play/Fx.js`) — a planted storm of frost is drawn as a blizzard (`Fx.blizzard`: clouds that stay,
+snow), what falls and drags in as a hole in the world (`Fx.quake`).
 
 The two buttons of the mouse, `1 2 3` and `F` cast; `Shift` dashes — twice. The sixth power (`F`) is the class's
 greatest and waits the longest — close to a minute: its slot is larger, lit in the class's colour when it is
@@ -794,7 +817,7 @@ The owner found the first effects — dots of light — not impressive, and poin
   browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
   instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
   visitors.**
-- Three classes: the build chooses among the powers a class knows — seven each for now, of which one basic
+- Five classes: the build chooses among the powers a class knows — seven each for now, of which one basic
   and one great (those two tiles do not move); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The
@@ -821,7 +844,7 @@ The owner played the five lands online and said (in their words, translated):
 | "The other zones must be more fun: it is flat, there is nothing to do but kill monsters" — "more fun, more complicated, more of an adventure" | ground one climbs, things to find, ways that open: an adventure, not a row of camps | **begun**: see *The adventure* — ledges, ramps, table rocks and a mountain of terraces, chests, a vault. Done on the Ash Flats and the Shattered Peaks; the three other lands are still open ground |
 | "It must not be by level: some zones are not reachable until others are finished, because some zones give legs that jump further, which let one finish the ascent of the mountain" | no level on a rift; lands sealed until others are finished; abilities won in one land that open something in another | **done for the first of them**: rifts open with cores (`needs`), no level is shown; the Ash Flats' vault gives the Spring Legs, and the upper half of the Peaks cannot be climbed without them. More abilities are to make, one a land |
 | "Can you not put in ten new types of monster? I feel I see the same three on a loop, and there is nothing to do but kill the next wave" | ten new families: other bodies, and above all other ways to fight (a charge, a leap, a mortar, a turret, one that bursts, one that mends the others, a nest…) | **done**: fifteen families, ten ways to fight — see *Ten machines that fight each their own way*. Their numbers are a first guess: nobody has played them by hand |
-| "Make other classes of robot" | the classes of the brief that are not made (a Cryomancer, a Voidwalker, a Necrobot…) | **not begun** (three exist) |
+| "Make other classes of robot" | the classes of the brief that are not made (a Cryomancer, a Voidwalker, a Necrobot…) | **two made**: the Cryomancer and the Voidwalker (five classes; see *State*). The Necrobot is not: it wants allies that fight beside the hero, which the rules do not have |
 
 ## Next: what the owner's second look asked for (2026-12-04), in this order
 

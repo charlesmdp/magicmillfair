@@ -366,6 +366,10 @@ export class Fight {
           fx.whirl(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
           if (mine) this.spin = { left: ev.t };
           audio.play('jet', { volume: 0.6, rate: 1.3 });
+        } else if (power.kind === 'storm' && ev.rod && el === 'frost') {
+          // (planted, and of frost: a blizzard — clouds that stay over the place, and snow driven out of them)
+          fx.blizzard(`rod${ev.rod}`, ev.px, ev.py, ev.pz, ev.t, ev.r);
+          audio.play('jet', { volume: 0.6 * near(ev.px, ev.pz), rate: 0.5 }); audio.play('teleport', { volume: 0.4, rate: 0.5 });
         } else if (power.kind === 'storm' && ev.rod) {
           // (planted: it stays where it was put)
           fx.rod(ev.rod, ev.who, ev.px, ev.py, ev.pz, ev.t, ev.r, el);
@@ -402,9 +406,12 @@ export class Fight {
           audio.play('boost', { volume: 0.7, rate: 0.8 });
         } else if (power.kind === 'nova') {
           if (power.pull) fx.quake(ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, el); else fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, el);
+          // (a cold that freezes: a second wave behind the first, and frost rising where one stands)
+          if (power.freeze) { fx._after(0.12, () => fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r * 0.7, el)); fx.rise(ev.x, ev.y - TUNING.hero.chest, ev.z, el, 3.2); fx.shake = Math.max(fx.shake, power.great ? 0.5 : 0.25); }
           audio.play(power.pull ? 'boom' : 'bang', { volume: 0.7, rate: power.pull ? 0.7 : 1.4 });
         } else if (power.kind === 'blink') {
           fx.ring(ev.x, ev.y - 0.5, ev.z, ev.r, el);
+          if (ev.both) fx.ring(ev.to[0], ev.to[1] + 0.6, ev.to[2], ev.r, el); // (it strikes where it arrives too)
           if (ev.to) fx.streak([ev.x, ev.y - TUNING.hero.chest, ev.z], ev.to, el);
           if (mine && ev.to) player.teleport(ev.to[0], ev.to[2], player.yaw);
           audio.play('teleport', { volume: 0.7 });
@@ -446,6 +453,7 @@ export class Fight {
       case 'boom': {
         const el = POWERS[ev.power]?.element || 'fire';
         if (el === 'lightning') fx.thunder(ev.x, ev.y, ev.z, ev.r, el); // (it comes down from the sky)
+        else if (POWERS[ev.power]?.pull) { fx.quake(ev.x, ev.y, ev.z, ev.r, el); fx.burst(ev.x, ev.y + 0.6, ev.z, Math.min(3, ev.r * 0.4), el); } // (a hole in the world: everything is drawn in)
         else fx.burst(ev.x, ev.y + 0.4, ev.z, ev.r, el);
         audio.play(ev.r > 5 ? 'boom' : 'bang', { volume: near(ev.x, ev.z), rate: ev.r > 5 ? 1 : 0.85 });
         break;
@@ -453,6 +461,8 @@ export class Fight {
       case 'bolt': {
         // (struck by who turns on itself: a clash of light — the blow itself is told, and heard, as any other)
         if (POWERS[ev.power]?.spin) { fx.clang(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power].element); break; }
+        // (out of a blizzard: ice bursts on the machine — no thunder)
+        if (POWERS[ev.power]?.element === 'frost') { fx.pop(ev.x, ev.y + 0.7, ev.z, 'frost', 0.5); fx.chip(ev.x, ev.y + 0.7, ev.z, 'frost', 3); break; }
         // lightning out of a storm, on a machine: it leaves from the clouds over who the storm rides — or from the
         // rod, when the storm was planted
         fx.thunder(ev.x, ev.y, ev.z, ev.r, POWERS[ev.power]?.element || 'lightning', ev.rod ? fx.rodAt(ev.rod) : fx.stormAt(ev.who));
@@ -504,6 +514,12 @@ export class Fight {
         fx.rise(b.rx, b.ry - b.fly, b.rz, 'mend', b.height * b.size + 0.6);
         if (ev.n) fx.number(`+${ev.n}`, b.rx, b.ry + (b.fly ? 0.6 : b.height * b.size + 0.3), b.rz, 'mend');
         audio.play('boost', { volume: 0.5 * near(b.rx, b.rz), rate: 1.4 });
+        break;
+      }
+      case 'frozen': {
+        // (a machine freezes where it stands: frost closes on it — the link says for how long it is drawn so)
+        const v = views.get(ev.m);
+        if (v) { fx.rise(v.rx, v.ry - v.fly, v.rz, 'frost', v.height * v.size + 0.5); audio.play('tick', { volume: 0.5 * near(v.rx, v.rz), rate: 2.4 }); }
         break;
       }
       case 'rush': { const v = views.get(ev.m); if (v) audio.play('jet', { volume: 0.7 * near(v.rx, v.rz), rate: 1.3 }); break; }

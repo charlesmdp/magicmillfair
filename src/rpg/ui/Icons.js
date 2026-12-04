@@ -13,6 +13,8 @@ const PAL = {
   fire: { deep: [46, 9, 6], mid: [128, 30, 8], hot: [255, 112, 18], bright: [255, 200, 64], white: [255, 247, 214] },
   lightning: { deep: [7, 12, 48], mid: [24, 52, 140], hot: [64, 146, 255], bright: [168, 220, 255], white: [240, 250, 255] },
   force: { deep: [40, 24, 6], mid: [116, 74, 14], hot: [240, 168, 36], bright: [255, 226, 122], white: [255, 251, 226] },
+  frost: { deep: [8, 26, 50], mid: [36, 104, 156], hot: [118, 200, 250], bright: [204, 240, 255], white: [246, 252, 255] },
+  void: { deep: [3, 28, 26], mid: [8, 92, 80], hot: [34, 214, 166], bright: [150, 255, 222], white: [236, 255, 248] },
 };
 const STEEL = { dark: [38, 40, 52], mid: [112, 118, 136], light: [214, 220, 232] };
 
@@ -102,6 +104,25 @@ function crescent(ctx, cx, cy, r, a0, a1, w, P) {
 function ring(ctx, cx, cy, rx, ry, w, col, a = 1, blur = 5) {
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
   ctx.shadowColor = rgb(col); ctx.shadowBlur = blur; ctx.strokeStyle = rgb(col, a); ctx.lineWidth = w; ctx.stroke(); ctx.shadowBlur = 0;
+}
+/** A crystal of frost: six arms, each with its two barbs. */
+function flake(ctx, x, y, r, P, w = 3) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = rgb(P.white); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 2 + w * 2;
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r); ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.24, -r * 0.8); ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.24, -r * 0.8); ctx.stroke();
+  }
+  ctx.restore(); ctx.shadowBlur = 0;
+}
+/** A hole in the world: nothing in the middle, a rim of light round it, brighter on one side. */
+function hole(ctx, x, y, r, P) {
+  const g = ctx.createRadialGradient(x, y, r * 0.7, x, y, r * 1.9);
+  g.addColorStop(0, rgb(P.hot, 0.75)); g.addColorStop(1, rgb(P.hot, 0));
+  ctx.fillStyle = g; ctx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
+  ctx.fillStyle = 'rgb(2,3,4)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ring(ctx, x, y, r, r, Math.max(1.2, r * 0.16), P.bright, 1, 6);
+  ctx.strokeStyle = rgb(P.white); ctx.lineWidth = Math.max(1, r * 0.12); ctx.beginPath(); ctx.arc(x, y, r, 3.4, 4.9); ctx.stroke();
 }
 /** Sparks. */
 function sparks(ctx, rnd, n, x, y, r, P) {
@@ -389,6 +410,68 @@ const PAINT = {
     ctx.fillStyle = 'rgb(30,17,5)'; ctx.fillRect(34, 36.5, 32, 6);
     for (const x of [42, 58]) orb(ctx, x, 39.5, 2.6, P, 2.2);
     robot(ctx, 86, 90, 5.5, P.white, 0.95);
+    sparks(ctx, rnd, 10, 50, 50, 46, P);
+  },
+  // ---- the Cryomancer's and the Voidwalker's own (their other powers take the painting of their kind, in their colours)
+  // a spear of ice: a long crystal, thrown
+  spike(ctx, P, rnd) {
+    ground(ctx, P, rnd, 62, 38);
+    ctx.save(); ctx.translate(52, 50); ctx.rotate(-Math.PI / 4);
+    const g = ctx.createLinearGradient(-36, 0, 40, 0);
+    g.addColorStop(0, rgb(P.hot, 0.15)); g.addColorStop(0.55, rgb(P.bright)); g.addColorStop(1, rgb(P.white));
+    ctx.fillStyle = g; ctx.shadowColor = rgb(P.hot); ctx.shadowBlur = 9;
+    ctx.beginPath(); ctx.moveTo(42, 0); ctx.lineTo(10, -10); ctx.lineTo(-34, -5); ctx.lineTo(-40, 0); ctx.lineTo(-34, 5); ctx.lineTo(10, 10); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = rgb(P.white, 0.85); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(-32, 0); ctx.moveTo(10, -10); ctx.lineTo(18, 0); ctx.lineTo(10, 10); ctx.stroke();
+    ctx.restore();
+    sparks(ctx, rnd, 9, 36, 66, 28, P);
+  },
+  // everything round the robot freezes: a crystal of frost, a wave on the ground
+  frostnova(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 54);
+    ring(ctx, 50, 66, 40, 13, 3, P.hot, 0.9); ring(ctx, 50, 66, 27, 8.5, 2, P.bright, 0.8);
+    flake(ctx, 50, 46, 26, P, 3.2);
+    sparks(ctx, rnd, 10, 50, 50, 44, P);
+  },
+  // the whole pack stops where it stands: a great crystal of frost, a machine caught in it
+  zero(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 50);
+    ring(ctx, 50, 76, 44, 12, 3, P.hot, 0.9);
+    flake(ctx, 50, 46, 38, P, 4);
+    robot(ctx, 50, 60, 7, P.deep, 0.9);
+    ring(ctx, 50, 46, 14, 14, 2, P.white, 0.9, 6);
+    sparks(ctx, rnd, 12, 50, 50, 46, P);
+  },
+  // clouds that stay over a place, and snow driven out of them
+  blizzard(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 70);
+    for (const [x, y, r] of [[22, 20, 20], [48, 14, 24], [76, 20, 20], [36, 26, 16], [64, 27, 16]]) blotch(ctx, x, y, r, P.mid, 0.95);
+    for (const [x, y, r] of [[30, 22, 12], [56, 18, 14], [74, 24, 10]]) blotch(ctx, x, y, r, P.hot, 0.35);
+    ctx.strokeStyle = rgb(P.white, 0.85); ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (let k = 0; k < 16; k++) { const x = 8 + rnd() * 84, y = 36 + rnd() * 50, l = 4 + rnd() * 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y + l * 1.5); ctx.stroke(); }
+    ring(ctx, 50, 84, 40, 9, 2.4, P.hot, 0.85);
+    for (const [x, y, r] of [[28, 62, 5], [62, 54, 6.5], [76, 72, 4.5]]) flake(ctx, x, y, r, P, 1.3);
+  },
+  // quick cuts of a blade of nothing: two of them, crossing
+  riftblade(ctx, P, rnd) {
+    ground(ctx, P, rnd, 52, 50);
+    crescent(ctx, 30, 78, 52, -1.45, -0.1, 15, P);
+    crescent(ctx, 78, 84, 50, -3.0, -1.75, 13, P);
+    sparks(ctx, rnd, 10, 54, 46, 34, P);
+  },
+  // a hole in the world: nothing in the middle, light bent round it, everything drawn in
+  singularity(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 50);
+    ctx.strokeStyle = rgb(P.bright, 0.7); ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU + rnd() * 0.3, r0 = 30 + rnd() * 6, r1 = 43 + rnd() * 6; ctx.beginPath(); ctx.moveTo(50 + Math.cos(a) * r1, 50 + Math.sin(a) * r1); ctx.lineTo(50 + Math.cos(a + 0.35) * r0, 50 + Math.sin(a + 0.35) * r0); ctx.stroke(); }
+    hole(ctx, 50, 50, 21, P);
+    sparks(ctx, rnd, 8, 50, 50, 44, P);
+  },
+  // five of them, one after the other
+  horizon(ctx, P, rnd) {
+    ground(ctx, P, rnd, 50, 46);
+    for (const [x, y, r] of [[24, 30, 9], [76, 28, 10], [20, 72, 8], [80, 72, 9]]) hole(ctx, x, y, r, P);
+    hole(ctx, 50, 50, 19, P);
     sparks(ctx, rnd, 10, 50, 50, 46, P);
   },
 };

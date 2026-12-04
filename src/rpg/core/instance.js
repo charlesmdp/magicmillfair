@@ -123,7 +123,7 @@ export class Instance {
     h.integrityMax = Math.round((H.integrity + H.perLevel.integrity * L) * (C.integrity || 1) + (s.integrity || 0)); h.shieldMax = Math.round((H.shield + H.perLevel.shield * L) * (C.shield || 1) + (s.shield || 0)); h.energyMax = Math.round(H.energy + H.perLevel.energy * L + (s.energy || 0));
     h.power = (1 + H.perLevel.damage * L) * (1 + pct('damage')) * (C.damage || 1);
     // (each a factor, or a chance, ready to be used)
-    h.mod = { fire: 1 + pct('fire'), lightning: 1 + pct('lightning'), force: 1 + pct('force'), basic: 1 + pct('basic'), crit: H.crit + pct('crit'), critTimes: H.critTimes + pct('critTimes'), haste: 1 - pct('haste', 50), thrift: 1 - pct('thrift', 50),
+    h.mod = { fire: 1 + pct('fire'), lightning: 1 + pct('lightning'), force: 1 + pct('force'), frost: 1 + pct('frost'), void: 1 + pct('void'), basic: 1 + pct('basic'), crit: H.crit + pct('crit'), critTimes: H.critTimes + pct('critTimes'), haste: 1 - pct('haste', 50), thrift: 1 - pct('thrift', 50),
       regen: 1 + pct('regen'), recharge: 1 + pct('recharge'), speed: (1 + pct('speed', 40)) * (C.speed || 1), blast: 1 + pct('blast'), burn: 1 + pct('burn'), xp: 1 + pct('xp'), luck: s.luck || 0 };
     h.fx = fx;
     h.integrity = Math.min(h.integrity, h.integrityMax); h.shield = Math.min(h.shield, h.shieldMax); h.energy = Math.min(h.energy, h.energyMax);
@@ -308,7 +308,7 @@ export class Instance {
       h.swungAt = now;
       const heavyNow = !!C && (h.swings === 3 || now < h.surgeUntil); // (a giant's every swing comes down on the ground: a surge)
       ev.n = heavyNow ? 3 : h.swings;
-      let struck;
+      let struck, landed;
       if (heavyNow) {
         let hx = dx, hz = dz, l = Math.hypot(hx, hz);
         if (l < 0.05) { hx = Math.sin(h.yaw); hz = Math.cos(h.yaw); l = 1; }
@@ -326,13 +326,16 @@ export class Instance {
             if (!g.sees(h.x, h.y + chest, h.z, m.x, m.y + m.height * 0.5, m.z)) continue;
             const roll = this._roll(h, p, m, C.times * W.share, slot === 0);
             this._shock(m, C.shock);
+            this._cold(m, p);
             this._hurt(m, roll.n, id, p.element, roll.crit);
             this._push(m, h.x, h.z, C.push * 0.6);
           }
         }
-        struck = this._blast(ev.at[0], h.y + 0.6, ev.at[2], ev.r, h, heavy, null, C.times, slot === 0) + (W ? 1 : 0);
-      } else struck = this._cone(h, p, dx, dz, slot === 0);
+        landed = this._blast(ev.at[0], h.y + 0.6, ev.at[2], ev.r, h, heavy, null, C.times, slot === 0);
+        struck = landed + (W ? 1 : 0);
+      } else struck = landed = this._cone(h, p, dx, dz, slot === 0);
       if (struck && p.gain) h.energy = Math.min(h.energyMax, h.energy + p.gain);
+      if (landed && p.siphon) h.shield = Math.min(h.shieldMax, h.shield + p.siphon * Math.min(3, landed)); // (a blade that mends the shell as it cuts — on what it cuts)
     } else if (p.kind === 'charge') {
       // the hero rushes where it aims, as far as the ground lets it: what stands in its way is struck and thrown aside
       let hx = dx, hz = dz, l = Math.hypot(hx, hz);
@@ -347,6 +350,7 @@ export class Instance {
         if (Math.hypot(vx - hx * along, vz - hz * along) > p.radius + m.radius) continue;
         const roll = this._roll(h, p, m);
         this._shock(m, p.shock);
+        this._cold(m, p);
         this._hurt(m, roll.n, id, p.element, roll.crit);
         if (p.push) this._push(m, h.x + hx * (along - 2), h.z + hz * (along - 2), p.push); // (aside, and on)
       }
@@ -376,6 +380,8 @@ export class Instance {
       h.x += hx * far; h.z += hz * far; h.y = g.heightAt(h.x, h.z, h.y);
       h.safeUntil = Math.max(h.safeUntil, now + 0.3);
       ev.to = [h.x, h.y, h.z];
+      // (…and what stands where it arrives — if that is somewhere else)
+      if (p.arrive && far > ev.r) { ev.both = 1; this._blast(h.x, h.y + 0.6, h.z, ev.r, h, p); }
     } else if (p.kind === 'ward') {
       h.shield = Math.min(h.shieldMax, h.shield + p.shield);
       h.guard = p.guard; h.guardUntil = now + p.time;
@@ -421,6 +427,7 @@ export class Instance {
       pts.push([at.x, at.y + at.height * 0.5, at.z]);
       const roll = this._roll(h, p, at, share);
       this._shock(at, p.shock);
+      this._cold(at, p);
       this._hurt(at, roll.n, h.id, p.element, roll.crit);
       share *= p.fade;
       // the nearest that was not struck yet
@@ -477,6 +484,22 @@ export class Instance {
     if (m.state === STATE.windup && !m.def.boss) { m.state = STATE.recover; m.until = now + 0.6; m.next = now + 0.6 + m.def.attack.every * 0.5; m.aim = null; this.events.push({ e: 'stun', m: m.id }); }
   }
 
+  /**
+   * What the cold of a power does to a machine: slower for `p.slow` s — or, for `p.freeze` s, it neither moves nor
+   * strikes, and the blow it was winding up is lost. (A Guardian is not frozen, nor a machine in the middle of its
+   * charge or its leap: slowed, for as long.)
+   */
+  _cold(m, p) {
+    if (m.dead || !(p.slow || p.freeze)) return;
+    const now = this.now;
+    if (p.slow) m.slowUntil = Math.max(m.slowUntil, now + p.slow);
+    if (!p.freeze) return;
+    if (m.def.boss || m.state === STATE.rush) { m.slowUntil = Math.max(m.slowUntil, now + p.freeze); return; }
+    if (!(m.frozenUntil > now)) this.events.push({ e: 'frozen', m: m.id, t: p.freeze });
+    m.frozenUntil = Math.max(m.frozenUntil, now + p.freeze);
+    if (m.state === STATE.windup) { m.state = STATE.recover; m.until = m.frozenUntil; m.next = m.frozenUntil + m.def.attack.every * 0.5; m.aim = null; m.atk = null; }
+  }
+
   /** A hero dashes: nothing hits it for a moment. (The move itself is its page's.) → { ok } */
   dash(id) {
     const h = this.heroes.get(id), D = this.T.dash, now = this.now;
@@ -514,6 +537,7 @@ export class Instance {
   _hurt(m, n, by, kind = '', crit = false) {
     if (m.dead) return;
     if (m.shockUntil > this.now) n *= this.T.shock.times; // (shocked: it takes more)
+    if (m.frozenUntil > this.now) n *= this.T.freeze.times; // (frozen: more still)
     if (m.resist) n *= 1 - m.resist; // (plated: it takes less)
     // (a shell in front: what comes from where it faces is turned aside — but not while it strikes or is shocked:
     // then it is open; and what burns it already burns on)
@@ -612,7 +636,7 @@ export class Instance {
       struck++;
       const roll = this._roll(h, p, m, share * (1 - 0.5 * Math.max(0, d) / r), basic);
       this._shock(m, p.shock);
-      if (p.slow) m.slowUntil = Math.max(m.slowUntil, this.now + p.slow);
+      this._cold(m, p);
       this._hurt(m, roll.n, h.id, p.element, roll.crit);
       this._lit(m, h, p);
       if (p.push) this._push(m, x, z, p.push * (1 - 0.5 * Math.max(0, d) / r));
@@ -638,6 +662,7 @@ export class Instance {
       struck++;
       const roll = this._roll(h, p, m, 1, basic);
       this._shock(m, p.shock);
+      this._cold(m, p);
       this._hurt(m, roll.n, h.id, p.element, roll.crit);
       this._lit(m, h, p);
       if (p.push) this._push(m, h.x, h.z, p.push);
@@ -713,7 +738,7 @@ export class Instance {
       radius: def.radius * size, height: def.height * size, fly: def.fly || 0, mods, speedTimes, resist, regen, haste0: haste,
       state: STATE.idle, until: 0, next: 0, target: 0, dead: false, pushX: 0, pushZ: 0, burnUntil: 0, burnDps: 0, burnBy: 0, burnTick: 0,
       way: null, wayAt: -9, wayI: 0, side: rng.chance(0.5) ? 1 : -1, turn: 0, stuck: 0, shockUntil: 0, slowUntil: 0, atk: null, phase: 0, enraged: false, haste, volleyAt: 0, homeAt: 0,
-      aim: null, rush: null, maker: 0, mendTo: 0, spent: false, short: 0 };
+      aim: null, rush: null, maker: 0, mendTo: 0, spent: false, short: 0, frozenUntil: 0 };
     m.hp = m.hpMax;
     m.y = g.heightAt(px, pz, 0) + m.fly;
     this.monsters.push(m);
@@ -854,6 +879,8 @@ export class Instance {
       if (m.dead) continue;
       // (carried — a charge, a leap —: nothing else happens to it until that is over)
       if (m.state === STATE.rush) { this._rush(m, m.def.attack); m.pushX = m.pushZ = 0; continue; }
+      // (frozen: it neither moves nor strikes — nor is thrown back — until it thaws)
+      if (m.frozenUntil > now) { m.pushX = m.pushZ = 0; continue; }
       const A = m.atk || m.def.attack, speed = m.def.speed * m.speedTimes * (m.slowUntil > now ? this.T.slow.times : 1) * (m.enraged ? 1.15 : 1), yaw0 = m.yaw;
       let h = m.target ? this.heroes.get(m.target) : null;
       if (h && h.dead) h = null;
@@ -1006,7 +1033,7 @@ export class Instance {
         if (Math.abs(dx) > min || Math.abs(dz) > min) continue;
         const d = Math.hypot(dx, dz);
         if (d >= min) continue;
-        const fa = a.def.fixed || a.state === STATE.rush, fb = b.def.fixed || b.state === STATE.rush;
+        const fa = a.def.fixed || a.state === STATE.rush || a.frozenUntil > now, fb = b.def.fixed || b.state === STATE.rush || b.frozenUntil > now;
         if (fa && fb) continue;
         const k = ((min - d) * (fa || fb ? 1 : 0.5)) / (d || 1), ux = d ? dx : 1, uz = d ? dz : 0;
         if (!fa) this._shift(a, -ux * k, -uz * k);
@@ -1174,6 +1201,7 @@ export class Instance {
             const m = near[k][1], roll = this._roll(h, p, m);
             this.events.push({ e: 'arc', who: h.id, power: s.power, s: s.id, pts: [[s.x, s.y, s.z], [m.x, m.y + m.height * 0.5, m.z]] });
             this._shock(m, p.shock);
+            this._cold(m, p);
             this._hurt(m, roll.n, h.id, p.element, roll.crit);
           }
         }
@@ -1218,6 +1246,7 @@ export class Instance {
         if (!h) continue;
         if (hit) {
           const roll = this._roll(h, p, hit, s.share || 1, s.slot === 0);
+          if (!p.blast) this._cold(hit, p); // (what bursts chills all it reaches, a line below: the one it hit among them)
           this._hurt(hit, roll.n, h.id, p.element, roll.crit);
           this._lit(hit, h, p, s.power === 'ember' && h.fx.has('pilot'));
           if (p.push) this._push(hit, s.x, s.z, p.push);
@@ -1300,6 +1329,7 @@ export class Instance {
         const m = k.id ? near.shift() : near.splice(this.rng.int(0, near.length - 1), 1)[0], roll = this._roll(h, p, m);
         this.events.push({ e: 'bolt', who: h.id, power: k.power, m: m.id, x: m.x, y: m.y - m.fly, z: m.z, r: p.blast || 2, ...(k.id ? { rod: k.id } : null) });
         this._shock(m, p.shock);
+        this._cold(m, p);
         this._hurt(m, roll.n, h.id, p.element, roll.crit);
       }
     }

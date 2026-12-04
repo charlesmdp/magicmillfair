@@ -17,7 +17,7 @@
 //     each a pose of its family's model — drawn in a handful of draw calls whatever their number; aimed at with the camera and shot with the real mouse, a machine
 //     loses health and a number flies off it; brought to zero it falls and gives experience; a power costs its
 //     energy and cools; Shift dashes; destroyed, the shell starts again by the rift of that land, whole;
-//   · classes (step M4): the panel offers three; chosen in the town, another class wears its own six powers and
+//   · classes (step M4): the panel offers five; chosen in the town, another class wears its own six powers and
 //     is kept; the six powers worn are chosen there too — a click on one, then on another, and they change places,
 //     on the bar as in the panel, kept for the next visit; out in a territory the class is not changed; the sixth power of each (the key F): the Pyromancer's
 //     rain of meteors falls, the Stormcaller's storm rides over the robot and strikes, the Guardian is drawn a
@@ -255,7 +255,7 @@ try {
         await frames(3);
         const c1 = await who();
         await v.page.keyboard.press('KeyI');
-        check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own six powers — and is kept`, chips === 3 && c1.cls !== c0.cls && c1.slots.length === 6 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
+        check(`the shell's panel offers the classes (${chips}); chosen in the town, another wears its own six powers — and is kept`, chips === 5 && c1.cls !== c0.cls && c1.slots.length === 6 && c1.slots.every((id) => !c0.slots.includes(id)) && c1.titles.join() !== c0.titles.join() && c1.kept === c1.cls, { c0, c1 });
         // ---- the build: the six powers worn are chosen among those of the class, in the town
         const build = () => v.page.evaluate(() => {
           const a = window.__mmf, h = a.rpg.fight.link.hero;
@@ -492,8 +492,9 @@ try {
           return out;
         }, TEN);
         await v.page.screenshot({ path: path.join(OUT, '4-ten.png') });
-        // (put away again: what follows was written for the three first families)
-        await v.page.evaluate(() => { const inst = window.__mmf.rpg.fight.link.inst; for (const m of inst.monsters) { m.dead = true; m.hp = 0; } inst.shots.length = 0; inst.bursts.length = 0; });
+        // (put away again — those that were put here, and what one of them made: a camp that woke meanwhile keeps its
+        // own, or it would stand awake and empty for the checks below)
+        await v.page.evaluate(() => { const inst = window.__mmf.rpg.fight.link.inst; for (const m of inst.monsters) if (m.camp < 0) { m.dead = true; m.hp = 0; } inst.shots.length = 0; inst.bursts.length = 0; });
         await frames(8);
         check(`ten more machines, each drawn with its own model (${Object.entries(ten.posed || {}).filter(([, n]) => n > 0).length} of ten seen), and what each is about to do is told: a lane on the ground before a charge or a ray, rings where shells will come down (${ten.rings}), a leap seen in the air (${(ten.air || 0).toFixed(1)} m up), a mending, plating that turns a blow aside`,
           !!ten.spot && TEN.every((fam) => ten.posed[fam] >= 1) && ten.lane && ten.rings >= 3 && ten.air > 1.5 && ten.mended && ten.turned && ten.plated && ten.burst && ten.brood >= 2, ten);
@@ -678,6 +679,21 @@ try {
         check('…the Guardian\'s Colossus: the robot is drawn a giant, and while it is one every swing of its hammer is the heavy one', !!cleared && !!grown && grown.power === 'colossus' && grown.casts[0]?.power === 'colossus' && grown.surge && heavy.length >= 1 && heavy.every((c) => c.n === 3) && swung.hp < hpG, { cleared: !!cleared, size0, grown, swung });
         const shrunk = await until(async () => { const s = await great(); return !s.giant && !s.surge && s.size === size0 ? s : null; }, 120000);
         check('…and its own size again once that is over', !!shrunk, await great());
+        // ---- the two later classes. The Cryomancer's Absolute Zero: what stands near freezes where it is, and is
+        // drawn under ice; the Voidwalker's Event Horizon: five holes in the world, one after the other, where one points
+        const hpC = await sixth('cryo');
+        await frames(4); await look(); await frames(2);
+        await v.page.keyboard.press('KeyF');
+        const cold = () => v.page.evaluate(() => { const f = window.__mmf.rpg.fight, m = window.__dummy, view = f.link.monsters.get(m.id); return { cls: f.link.hero.cls, power: f.link.hero.slots[5], frozen: m.frozenUntil > f.link.inst.t, drawn: !!view?.frozen, hp: m.hp, casts: window.__heard.casts.map((c) => c.power), bar: [...document.querySelectorAll('.rpg-slot:not(.empty)')].map((s) => s.dataset.name) }; });
+        const iced = await until(async () => { const s = await cold(); return s.frozen && s.drawn ? s : null; }, 60000);
+        await v.page.screenshot({ path: path.join(OUT, '6f-zero.png') });
+        check('…the Cryomancer\'s Absolute Zero: the machine near the robot freezes where it stands, and is drawn under ice', !!iced && iced.cls === 'cryo' && iced.power === 'zero' && iced.casts[0] === 'zero' && iced.hp < hpC && iced.bar.length === 6 && iced.bar[0] === 'Ice Shard', iced || (await cold()));
+        const hpV = await sixth('void');
+        await frames(4); await look(); await frames(2);
+        await v.page.keyboard.press('KeyF');
+        const holes = await until(async () => { const s = await great(); return s.booms >= 5 ? s : null; }, 90000);
+        await v.page.screenshot({ path: path.join(OUT, '6g-horizon.png') });
+        check('…the Voidwalker\'s Event Horizon: five holes in the world, one after the other, on what stands where one points', !!holes && holes.cls === 'void' && holes.power === 'horizon' && holes.casts[0]?.power === 'horizon' && holes.casts[0].rain === 4 && holes.hp < hpV, holes || (await great()));
         // ---- a power that is not among the usual six: the Pyromancer's Flame Wall, put on the key 2 in the town above
         const hpW = await sixth('pyro');
         await frames(4); await look(); await frames(2);

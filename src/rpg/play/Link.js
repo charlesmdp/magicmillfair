@@ -88,7 +88,7 @@ export class LocalLink {
       if (!v) { v = viewOf(inst.brief(m), m.def, this.land.look?.tint); views.set(m.id, v); }
       v.px = v.x; v.py = v.y; v.pz = v.z; v.pyaw = v.yaw;
       v.x = m.x; v.y = m.y; v.z = m.z; v.yaw = m.yaw;
-      v.hp = m.hp; v.state = m.state; v.burning = m.burnUntil > now; v.seen = true;
+      v.hp = m.hp; v.state = m.state; v.burning = m.burnUntil > now; v.frozen = m.frozenUntil > now; v.seen = true;
     }
     // (one that is no longer there has fallen: it is shown falling apart, then forgotten)
     for (const v of views.values()) { if (!v.seen) { if (!v.dead) { v.dead = true; v.hp = 0; } else if (v.gone >= 1) views.delete(v.id); } }

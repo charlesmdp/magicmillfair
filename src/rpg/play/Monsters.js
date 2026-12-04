@@ -20,7 +20,7 @@ ${GLSL_COMMON}
 ${GLSL_SHADOW}
 ${GLSL_LIGHTING}
 in float aGlow;
-in vec4 iFx; // x: the flash of a hit (0 to 1), y: how strong its glow, z: how far gone (0 whole, 1 nothing left), w: on fire
+in vec4 iFx; // x: the flash of a hit (0 to 1), y: how strong its glow, z: how far gone (0 whole, 1 nothing left), w: 1 on fire, -1 frozen
 out vec3 vCol;
 out vec3 vLight;
 out float vFog;
@@ -87,7 +87,8 @@ void main() {
   if (vFx.z > 0.0 && grain(floor(gl_FragCoord.xy * 0.5)) < vFx.z) discard;
   vec3 c = vCol * vLight;
   c = mix(c, uGlowColor * (0.75 + vFx.y * 0.7), vGlow);               // the corruption: a light of its own in the seams
-  c = mix(c, vec3(1.0, 0.3, 0.04), vFx.w * (0.16 + 0.1 * sin(uTime * 17.0 + gl_FragCoord.y * 0.2))); // on fire: it glows red
+  if (vFx.w < -0.5) c = mix(c, vec3(0.55, 0.85, 1.25) * (0.75 + 0.5 * vLight.g), 0.62);               // frozen: under ice
+  else c = mix(c, vec3(1.0, 0.3, 0.04), vFx.w * (0.16 + 0.1 * sin(uTime * 17.0 + gl_FragCoord.y * 0.2))); // on fire: it glows red
   c = mix(c, vec3(1.5, 1.4, 1.3), vFx.x * 0.85);                       // hit: a flash
   gl_FragColor = vec4(outputColor(mix(c, vFogCol, vFog)), 1.0);
 }
@@ -169,7 +170,7 @@ class Part {
     const col = this.mesh.instanceColor.array;
     col[i * 3] = v.tint[0]; col[i * 3 + 1] = v.tint[1]; col[i * 3 + 2] = v.tint[2];
     const fx = this.fx;
-    fx[i * 4] = v.flash; fx[i * 4 + 1] = v.glow; fx[i * 4 + 2] = v.gone; fx[i * 4 + 3] = v.burning ? 1 : 0;
+    fx[i * 4] = v.flash; fx[i * 4 + 1] = v.glow; fx[i * 4 + 2] = v.gone; fx[i * 4 + 3] = v.frozen ? -1 : v.burning ? 1 : 0;
   }
   end() {
     const mesh = this.mesh;
@@ -204,7 +205,7 @@ class Rigged {
     const col = this.mesh.instanceColor.array;
     col[i * 3] = v.livery[0]; col[i * 3 + 1] = v.livery[1]; col[i * 3 + 2] = v.livery[2];
     const fx = this.fx, a = this.anim;
-    fx[i * 4] = v.flash; fx[i * 4 + 1] = v.glow; fx[i * 4 + 2] = v.gone; fx[i * 4 + 3] = v.burning ? 1 : 0;
+    fx[i * 4] = v.flash; fx[i * 4 + 1] = v.glow; fx[i * 4 + 2] = v.gone; fx[i * 4 + 3] = v.frozen ? -1 : v.burning ? 1 : 0;
     a[i * 3] = v.row; a[i * 3 + 1] = v.rowB; a[i * 3 + 2] = v.mix;
   }
   end() {
@@ -222,6 +223,7 @@ class Rigged {
  * changes, it goes from the pose it was in to the new one in a moment, not at once.
  */
 function animate(v, rig, dt, time) {
+  if (v.frozen && !v.dead && v.clip) return; // (frozen: it holds the pose it was caught in)
   const C = rig.clips;
   const want = v.dead ? C.fall : v.state === STATE.rush && C.rush ? C.rush : v.state === STATE.windup || v.struck > 0 ? C.strike : v.stride > 0.45 ? C.move : C.idle;
   if (want !== v.clip) { v.rowFrom = v.row; v.blend = v.clip ? 1 : 0; v.clip = want; v.clipT = 0; }
@@ -431,7 +433,7 @@ export function viewOf(brief, def, land = null) {
   // (`size`: what its rank makes of it; `draw`: how large the recipe is drawn for it)
   return { id: brief.id, fam: brief.fam, shape: def.shape, name: def.name, mods: (brief.mods || []).map((id) => MODIFIERS[id]?.name || id), boss: !!def.boss, rank, level: brief.level, seed, size: brief.size || 1, draw: (def.scale || 1) * (brief.size || 1), radius: def.radius * (brief.size || 1), height: def.height, fly: def.fly || 0,
     x: brief.x, y: brief.y, z: brief.z, yaw: brief.yaw, px: brief.x, py: brief.y, pz: brief.z, pyaw: brief.yaw, rx: brief.x, ry: brief.y, rz: brief.z, ryaw: brief.yaw,
-    hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, dead: false,
+    hp: brief.hp, hpMax: brief.hpMax, state: 0, burning: false, frozen: false, dead: false,
     tint, vary: [a, b, c], flash: 0, glow: 0.3, gone: 1, born: 0, gait: a * 6, stride: 0, wind: 0, lunge: 0, bar: 0, turns: a * 6, leaps: def.attack?.kind === 'leap',
     // (for a family drawn with a model — see animate(): the model keeps its own colours, a little of its own shade on
     // each machine; a rare one is blue with it, an elite gold, a legendary red, a Guardian violet)

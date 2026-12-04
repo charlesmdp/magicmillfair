@@ -12,8 +12,8 @@ import { powerCard } from './facts.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
-/** The picture of a component (./Icons.js): its place on the shell, its rarity, and what it is made for — fire, lightning, force — if anything. */
-const pictureOf = (item) => partIconOf(slotOf(item), RARITIES[item.r].color, item.r, ['fire', 'lightning', 'force'].find((e) => BASES[item.b].gives[e] || (item.u && UNIQUES[item.u].gives[e])) || '');
+/** The picture of a component (./Icons.js): its place on the shell, its rarity, and what it is made for — fire, lightning, force, frost, the void — if anything. */
+const pictureOf = (item) => partIconOf(slotOf(item), RARITIES[item.r].color, item.r, ['fire', 'lightning', 'force', 'frost', 'void'].find((e) => BASES[item.b].gives[e] || (item.u && UNIQUES[item.u].gives[e])) || '');
 // (a drawing for each slot, 24 × 24: the ghost of what goes in a place that is empty)
 const ICON = {
   processor: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" fill="none" stroke="currentColor" stroke-width="2"/>',

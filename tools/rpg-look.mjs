@@ -55,6 +55,18 @@ const LOOKS = [
   { cls: 'guard', slot: 4, far: 6, n: 4, slow: 0.1, shots: 6, each: 2 },
   { cls: 'guard', slot: 5, far: 2.6, n: 3, slow: 0.1, shots: 5, each: 2, then: [[0, 0.025, 4, 1], [0, 0.025, 4, 1]] },
   { cls: 'guard', slot: 2, power: 'whirl', far: 3, n: 5, slow: 0.25, shots: 8, each: 2 },
+  { cls: 'cryo', slot: 0, far: 9, n: 3, slow: 0.12, again: 3, shots: 1, each: 2 },
+  { cls: 'cryo', slot: 1, far: 9, n: 3, slow: 0.1, shots: 6, each: 2 },
+  { cls: 'cryo', slot: 2, far: 6, n: 3, slow: 0.1, shots: 4, each: 1 },
+  { cls: 'cryo', slot: 3, far: 5, n: 4, slow: 0.15, shots: 5, each: 2 },
+  { cls: 'cryo', slot: 4, far: 9, n: 5, slow: 0.3, shots: 8, each: 3, back: 3 },
+  { cls: 'cryo', slot: 5, far: 6, n: 5, slow: 0.2, shots: 6, each: 2, back: 3 },
+  { cls: 'void', slot: 0, far: 2.6, n: 3, slow: 0.025, again: 3, rest: 4, shots: 4, each: 1 },
+  { cls: 'void', slot: 1, far: 8, n: 3, slow: 0.12, shots: 4, each: 1 },
+  { cls: 'void', slot: 2, far: 9, n: 5, slow: 0.1, shots: 3, each: 1 },
+  { cls: 'void', slot: 3, far: 10, n: 5, slow: 0.2, shots: 7, each: 2, back: 3 },
+  { cls: 'void', slot: 5, far: 11, n: 5, slow: 0.25, shots: 12, each: 3, back: 4 },
+  { cls: 'void', slot: 4, power: 'devourer', far: 9, n: 4, slow: 0.3, shots: 6, each: 5 },
 ];
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5216, strictPort: false, host: '127.0.0.1' } });

@@ -1146,6 +1146,95 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
     run(si, Math.ceil(WH.time * 10) - 32 + 2);
     check('…and is over after its time', si.storms.length === 0 && !run(si, 8).some((e) => e.e === 'bolt' || e.e === 'still'));
   }
+  // ---- two more classes: the Cryomancer (cold: what is slowed, what is frozen) and the Voidwalker (in and out)
+  {
+    const cryo = stand('cryo').hero, vw = stand('void').hero, five = Object.keys(CLASSES);
+    check(`five classes (${five.map((k) => CLASSES[k].name).join(', ')}): each knows seven powers of its own and wears six, the sixth its greatest; each power is of a kind the rules know, and has its card`,
+      five.length === 5 && five.every((k) => { const c = CLASSES[k]; return c.powers.length === 7 && c.slots.length === 6 && c.slots.every((id) => c.powers.includes(id)) && c.powers.every((id) => POWERS[id] && POWERS[id].cls === k) && POWERS[c.slots[0]].basic && POWERS[c.slots[5]].great && c.powers.filter((id) => POWERS[id].great).length === 1; })
+      && new Set(Object.values(POWERS).map((p) => p.element)).size === 5 && cryo.slots.join() === CLASSES.cryo.slots.join() && vw.slots.join() === CLASSES.void.slots.join() && vw.mod.speed > cryo.mod.speed && cryo.shieldMax > pyro.shieldMax,
+      five.map((k) => [k, CLASSES[k].powers.length, CLASSES[k].slots.length]));
+    // what a component gives frost and the void
+    {
+      const s = stand('cryo'), before = s.hero.mod.frost;
+      s.hero.gear.reactor = { b: 'rime', l: 3, r: 1, a: [['freezing', 8]] };
+      s.i._stats(s.hero);
+      const v = stand('void');
+      v.hero.gear.reactor = { b: 'hollow', l: 3, r: 0, a: [] };
+      v.i._stats(v.hero);
+      check('components give frost and the void as they give fire: a cell of each, a word before a name for each', before === 1 && s.hero.mod.frost > 1.14 && s.hero.mod.void === 1 && v.hero.mod.void > 1.06 && validItem(s.hero.gear.reactor) && validItem(v.hero.gear.reactor) && /frost/.test(itemLines(s.hero.gear.reactor).join()) && /Void Cell/.test(itemName(v.hero.gear.reactor)), { frost: s.hero.mod.frost, void: v.hero.mod.void, lines: itemLines(s.hero.gear.reactor) });
+    }
+    // cold: a shard slows what it hits; a nova freezes what is round — it neither moves nor strikes, loses the blow
+    // it was winding up, and takes more; a Guardian is only slowed
+    {
+      const s = stand('cryo'), far = dummy(s.i, x + 12, z);
+      far.target = 1; far.next = 0; far.def = { ...far.def, aggro: 40 };
+      run(s.i, 2);
+      const d0 = Math.hypot(far.x - x, far.z - z);
+      run(s.i, 5);
+      const quick = d0 - Math.hypot(far.x - x, far.z - z); // (what it covers in half a second, coming at the hero)
+      fresh(s.hero);
+      s.i.cast(1, 0, aimAt(s.hero, far));
+      let n = 0;
+      while (!(far.slowUntil > s.i.t) && n++ < 12) run(s.i, 1);
+      const d1 = Math.hypot(far.x - x, far.z - z);
+      run(s.i, 5);
+      const slowed = d1 - Math.hypot(far.x - x, far.z - z);
+      // (a nova: the machine is brought beside the hero, winding up its bite)
+      const t = stand('cryo'), near = t.i.spawn('spider', x + 2, z, {}), boss = t.i.spawn('warden', x - 5, z, {});
+      near.hp = near.hpMax = 1e6; boss.hp = boss.hpMax = 1e6; boss.target = 0; boss.def = { ...boss.def, aggro: 0 };
+      let m = 0;
+      while (near.state !== STATE.windup && m++ < 60) run(t.i, 1);
+      const winding = near.state === STATE.windup, full = t.hero.shield + t.hero.integrity;
+      fresh(t.hero);
+      const slot = t.hero.slots.indexOf('frostnova');
+      t.i.cast(1, slot, { dx: 1, dy: 0, dz: 0 });
+      const ev = t.i.drain(), at = [near.x, near.z], F = POWERS.frostnova.freeze;
+      const log = run(t.i, Math.round(F * 10) - 2), still = near.x === at[0] && near.z === at[1] && !log.some((e) => e.e === 'hurt' && e.by === near.id) && near.frozenUntil > t.i.t;
+      const plain = (() => { near.frozenUntil = 0; near.hp = near.hpMax; t.i._hurt(near, 100, 1); return near.hpMax - near.hp; })();
+      const iced = (() => { near.frozenUntil = t.i.t + 1; near.hp = near.hpMax; t.i._hurt(near, 100, 1); return near.hpMax - near.hp; })();
+      near.frozenUntil = 0;
+      const thawed = run(t.i, 40).some((e) => e.e === 'hurt' && e.by === near.id);
+      check(`cold: an Ice Shard slows what it hits (${slowed.toFixed(1)} m in half a second instead of ${quick.toFixed(1)}); a Frost Nova freezes what is round the hero for ${F} s — it neither moves nor strikes, the blow it was winding up is lost, and it takes more (${iced} for ${plain}); it thaws, and bites again; a Guardian is not frozen, only slowed`,
+        quick > 1.5 && slowed < quick * 0.75 && slowed > 0 && winding && ev.some((e) => e.e === 'frozen' && e.m === near.id && e.t === F) && !ev.some((e) => e.e === 'frozen' && e.m === boss.id) && still && iced === Math.round(100 * TUNING.freeze.times) && plain === 100 && thawed
+        && !(boss.frozenUntil > 0) && boss.slowUntil > 0 && t.hero.shield + t.hero.integrity <= full, { quick, slowed, winding, still, plain, iced, thawed, boss: [boss.frozenUntil, boss.slowUntil] });
+    }
+    // a blizzard: planted where one points, it strikes everything in it again and again, and slows it
+    {
+      const s = stand('cryo'), B = POWERS.blizzard, a = dummy(s.i, x + 14, z), b = dummy(s.i, x + 17, z + 2), out = dummy(s.i, x + 14, z + B.radius + 6);
+      for (const m of [a, b, out]) m.def = { ...m.def, fixed: true }; // (they stand where they are: what is struck comes at who struck it)
+      s.hero.slots[4] = 'blizzard'; fresh(s.hero);
+      const r = s.i.cast(1, 4, { dx: 1, dy: 0, dz: 0, px: x + 15, pz: z });
+      const cast = s.i.drain().find((e) => e.e === 'cast'), log = run(s.i, Math.round(B.time * 10) + 4), bolts = log.filter((e) => e.e === 'bolt');
+      check(`a Blizzard stays where one points for ${B.time} s: everything in it is struck again and again (${bolts.filter((e) => e.m === a.id).length} and ${bolts.filter((e) => e.m === b.id).length} times), and slowed — what is outside is not; then it is over`,
+        r.ok && !!cast.rod && Math.abs(cast.px - (x + 15)) < 4 && bolts.filter((e) => e.m === a.id).length >= 12 && bolts.filter((e) => e.m === b.id).length >= 12 && !bolts.some((e) => e.m === out.id) && a.slowUntil > 0 && !(out.slowUntil > 0) && s.i.storms.length === 0, { r, bolts: bolts.length });
+    }
+    // the Voidwalker: a blade that mends the shield on what it cuts; a step that strikes where it leaves and where it
+    // arrives; a hole in the world that drags in what is near
+    {
+      const s = stand('void'), R = POWERS.riftblade, near = dummy(s.i, x + 2, z);
+      s.hero.shield = 10;
+      fresh(s.hero);
+      s.i.cast(1, 0, aimAt(s.hero, near));
+      const cut = s.hero.shield;
+      fresh(s.hero);
+      near.dead = true; s.i.drain();
+      s.i.cast(1, 0, { dx: 1, dy: 0, dz: 0 }); // (a swing at nothing: nothing mended)
+      const air = s.hero.shield;
+      // the step
+      const t = stand('void'), P = POWERS.riftstep, here = dummy(t.i, x + 1.5, z), there = dummy(t.i, x + P.reach + 1.5, z), between = dummy(t.i, x + P.reach / 2, z + 0.5);
+      fresh(t.hero);
+      const slotStep = t.hero.slots.indexOf('riftstep'), r = t.i.cast(1, slotStep, { dx: 1, dy: 0, dz: 0 });
+      const ev = t.i.drain(), struck = ev.filter((e) => e.e === 'hit').map((e) => e.m), went = Math.hypot(t.hero.x - x, t.hero.z - z);
+      // the hole in the world
+      const u = stand('void'), S = POWERS.singularity, edge = dummy(u.i, x + 20 + S.blast - 1.5, z), slotS = u.hero.slots.indexOf('singularity');
+      fresh(u.hero);
+      u.i.cast(1, slotS, { dx: 1, dy: 0, dz: 0, px: x + 20, pz: z });
+      const e0 = Math.hypot(edge.x - (x + 20), edge.z - z), log = run(u.i, 16), e1 = Math.hypot(edge.x - (x + 20), edge.z - z);
+      check(`the Voidwalker: each cut of its blade that lands mends its shield (+${cut - 10}; a swing at nothing: +${air - cut}); its step strikes what stands where it leaves and where it arrives, ${went.toFixed(0)} m on — not what is between; its hole in the world drags in what is near (from ${e0.toFixed(1)} m to ${e1.toFixed(1)}), strikes and slows it`,
+        cut === 10 + R.siphon && air === cut && r.ok && Math.abs(went - P.reach) < 1.01 && struck.includes(here.id) && struck.includes(there.id) && !struck.includes(between.id) && ev.find((e) => e.e === 'cast').both === 1 && here.slowUntil > 0
+        && log.some((e) => e.e === 'hit' && e.m === edge.id) && e1 < e0 - 3 && edge.slowUntil > 0, { cut, air, went, struck, e0, e1 });
+    }
+  }
 }
 
 // ---- heavy machines, and the Guardian

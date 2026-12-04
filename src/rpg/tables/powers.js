@@ -16,7 +16,7 @@
 //             the one before, each hit `fade` times as hard as the one before
 //   nova      at once, all within `radius` m of the hero
 //   blink     the hero is somewhere else at once: up to `reach` m where it aims, as far as the ground lets it —
-//             and what was within `radius` m of where it left is hit
+//             and what was within `radius` m of where it left is hit (`arrive`: and of where it arrives)
 //   ward      the hero itself: `shield` back at once, and `guard` (a share) less of every blow for `time` s
 //   dome      a place that stops what the machines throw, `radius` m round where the hero stands, for `time` s;
 //             who stands in it gets `mend` shield a second
@@ -41,7 +41,9 @@
 //
 // damage: [from, to] at level 1. burn: the chance (0 to 1) to set on fire. gain: energy back when it hits.
 // shock: s — a machine that is shocked loses the blow it was winding up and takes more from every hit meanwhile.
-// slow: s — it goes slower. jump: { reach, share } — what it hits passes some of it on to the nearest other machine.
+// slow: s — it goes slower. freeze: s — it neither moves nor strikes, loses the blow it was winding up, and takes
+// more from every hit meanwhile (a Guardian is not frozen: slowed, for as long). siphon: (a melee power's) shield
+// back for each machine a swing lands on, three at the most. jump: { reach, share } — what it hits passes some of it on to the nearest other machine.
 // pull: (a nova's) 0 to 1 — how much of the way to the hero what is struck is dragged. busy: s — how long before
 // another power may be cast (the usual: TUNING.hero.busy).
 // basic: it costs nothing and is what a class does all the time — worn on the first button, and only there.
@@ -92,6 +94,36 @@ export const POWERS = {
     says: 'For ten seconds your shell is a giant: every swing of the hammer comes down on the ground and sends its wave, and everything you strike is struck harder.' },
   whirl: { name: 'Whirlwind', cls: 'guard', kind: 'storm', element: 'force', spin: true, cost: 24, cooldown: 14, damage: [12, 16], radius: 4.5, time: 5, every: 0.4, most: 99, blast: 1.2,
     says: 'You spin, hammer out, for five seconds, wherever you go: everything within reach is struck, again and again.' },
+  // ---- the Cryomancer
+  shard: { name: 'Ice Shard', cls: 'cryo', kind: 'bolt', element: 'frost', basic: true, cost: 0, cooldown: 0.34, damage: [10, 13], speed: 46, range: 42, radius: 0.45, slow: 1.5, gain: 2,
+    says: 'A dart of ice: what it hits goes slower for a moment. Costs nothing; each hit gives a little energy back.' },
+  spike: { name: 'Glacial Spike', cls: 'cryo', kind: 'bolt', element: 'frost', cost: 20, cooldown: 4, damage: [36, 46], speed: 30, range: 46, radius: 0.7, blast: 3.5, freeze: 2,
+    says: 'A spear of ice that bursts where it lands: everything there is frozen where it stands for two seconds.' },
+  coldsnap: { name: 'Cone of Cold', cls: 'cryo', kind: 'cone', element: 'frost', cost: 16, cooldown: 6, damage: [26, 34], reach: 10, angle: 45, slow: 4, push: 3,
+    says: 'A breath of cold in front of you: what is close is struck, and slowed for a long while.' },
+  frostnova: { name: 'Frost Nova', cls: 'cryo', kind: 'nova', element: 'frost', cost: 22, cooldown: 10, damage: [24, 32], radius: 8, freeze: 2.5,
+    says: 'Everything round you freezes where it stands. A frozen machine takes more from every hit.' },
+  blizzard: { name: 'Blizzard', cls: 'cryo', kind: 'storm', element: 'frost', plant: true, cost: 30, cooldown: 16, damage: [13, 18], range: 34, radius: 8, time: 8, every: 0.5, most: 99, blast: 1.4, slow: 1.5,
+    says: 'A blizzard where you point, for eight seconds: everything in it is struck again and again, and slowed.' },
+  zero: { name: 'Absolute Zero', cls: 'cryo', kind: 'nova', element: 'frost', great: true, cost: 50, cooldown: 55, damage: [70, 95], radius: 15, freeze: 4.5,
+    says: 'Everything within fifteen metres freezes for more than four seconds: the whole pack stops where it stands.' },
+  icearmor: { name: 'Ice Armour', cls: 'cryo', kind: 'ward', element: 'frost', cost: 18, cooldown: 14, shield: 50, guard: 0.35, time: 5,
+    says: 'Ice closes round your shell: your shield comes back, and for five seconds every blow is weaker.' },
+  // ---- the Voidwalker
+  riftblade: { name: 'Rift Blade', cls: 'void', kind: 'melee', element: 'void', basic: true, cost: 0, cooldown: 0.3, damage: [15, 20], reach: 3.4, angle: 70, gain: 3, siphon: 4, push: 0.5, combo: { keep: 1.2, times: 1.8, radius: 3.8, push: 2, shock: 0, wave: { reach: 12, width: 1.6, share: 0.7 } },
+    says: 'Quick cuts at what is in front of you: each one that lands mends your shield a little. Every third opens the ground and sends a rift running on ahead. Costs nothing.' },
+  riftstep: { name: 'Rift Step', cls: 'void', kind: 'blink', element: 'void', cost: 10, cooldown: 3.5, damage: [20, 27], reach: 13, radius: 3.2, arrive: true, slow: 1.5,
+    says: 'A step through the void: thirteen metres where you aim. What stood where you left — and where you arrive — is struck and slowed.' },
+  entropy: { name: 'Entropy', cls: 'void', kind: 'chain', element: 'void', cost: 16, cooldown: 3, damage: [26, 34], range: 28, jumps: 5, reach: 8, fade: 0.85, slow: 2,
+    says: 'Strikes what you aim at, then leaps from machine to machine: each goes slower.' },
+  singularity: { name: 'Singularity', cls: 'void', kind: 'strike', element: 'void', cost: 28, cooldown: 11, damage: [48, 62], range: 34, blast: 8, delay: 0.7, pull: 1, slow: 2,
+    says: 'A hole in the world where you point: everything near is dragged into it, struck and slowed.' },
+  phase: { name: 'Phase', cls: 'void', kind: 'ward', element: 'void', cost: 16, cooldown: 12, shield: 30, guard: 0.75, time: 2.5,
+    says: 'Half out of the world for a moment: some shield back, and for two and a half seconds blows barely reach you.' },
+  horizon: { name: 'Event Horizon', cls: 'void', kind: 'strike', element: 'void', great: true, cost: 50, cooldown: 55, damage: [50, 66], range: 36, blast: 7, delay: 0.8, pull: 1, slow: 3, rain: { n: 5, every: 0.45, spread: 7 },
+    says: 'Five holes in the world, one after the other, round where you point: each drags in what is near, and bursts.' },
+  devourer: { name: 'Devourer', cls: 'void', kind: 'orb', element: 'void', cost: 22, cooldown: 10, damage: [12, 16], speed: 5, range: 28, reach: 6, every: 0.4, most: 4, seek: 16, turn: 2.2, slow: 1,
+    says: 'A slow sphere of nothing that hunts: it drifts through the machines, gnawing at the nearest again and again.' },
 };
 
 /**
@@ -106,4 +138,8 @@ export const CLASSES = {
     says: 'Lightning. No waiting: a lash held on its target, bolts that leap from machine to machine — and gone in a flash.' },
   guard: { name: 'Guardian', color: 0xffd54a, powers: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus', 'whirl'], slots: ['hammer', 'charge', 'bulwark', 'aegis', 'quake', 'colossus'], stats: { integrity: 1.3, shield: 1.5, damage: 0.9 },
     says: 'Force. In the thick of it: a hammer, a charge through the pack, a thick shell and a dome that stops shots.' },
+  cryo: { name: 'Cryomancer', color: 0xc8f4ff, powers: ['shard', 'spike', 'coldsnap', 'frostnova', 'blizzard', 'zero', 'icearmor'], slots: ['shard', 'spike', 'coldsnap', 'frostnova', 'blizzard', 'zero'], stats: { shield: 1.15 },
+    says: 'Ice. The one who decides who moves: machines slowed, machines frozen where they stand — and a frozen machine takes more.' },
+  void: { name: 'Voidwalker', color: 0x35e0b0, powers: ['riftblade', 'riftstep', 'entropy', 'singularity', 'phase', 'horizon', 'devourer'], slots: ['riftblade', 'riftstep', 'entropy', 'singularity', 'phase', 'horizon'], stats: { speed: 1.08, integrity: 0.95, shield: 1.1 },
+    says: 'The void. In and out: a blade that mends your shield as it cuts, a step through nothing, holes in the world that drag the pack together.' },
 };

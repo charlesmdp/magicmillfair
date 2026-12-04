@@ -67,13 +67,13 @@ function play(inst, h, mine, state) {
     if (p.kind === 'melee' && !close && !(p.combo?.wave && near <= p.combo.wave.reach)) continue;
     if (p.kind === 'charge' && (near < 4 || near > p.reach + 3)) continue;
     if (p.kind === 'orb' && near > 18) continue;
-    if (p.kind === 'nova' && close < 2) continue;
+    if (p.kind === 'nova' && close < (alive.length < 2 && alive[0].def.boss ? 1 : 2)) continue; // (round it: for two machines at least — or a Guardian alone)
     if (p.kind === 'blink' || p.kind === 'dome') continue;
     if (p.kind === 'ward' && h.shield > h.shieldMax * 0.3) continue;
     if (p.kind === 'detonate' && !alive.some((m) => m.burnUntil > now)) continue;
     // (the greatest powers are kept for a fight worth them: several machines round, or one that is hard to bring down)
     const worth = alive.length >= 3 || alive.some((m) => m.rank || m.def.boss);
-    if (p.kind === 'storm' && (!worth || near > p.radius * 0.6)) continue;
+    if (p.kind === 'storm' && (!worth || near > (p.plant ? p.range - 2 : p.radius * 0.6))) continue; // (one that rides wants the pack round it; one that is planted is thrown from afar)
     if (p.kind === 'surge' && (!worth || near > 5)) continue;
     if (p.rain && !worth) continue;
     if ((p.kind === 'bolt' || p.kind === 'chain' || p.kind === 'strike' || p.kind === 'beam') && near > (p.range || 30)) continue;
