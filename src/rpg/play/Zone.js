@@ -138,6 +138,21 @@ void main() {
 `;
 const NEAR = 46; // m: nearer than this a tree casts its shadow (where the computer draws those)
 const FAR = { trees: 270, decor: 95 }; // m: further away what stands on a land is not drawn (it shrinks to nothing over the last steps) — unless its table says (`look.far`)
+// What dresses the places of a land (zone.dress, by its `kind` — and `v`, where a kind has several sorts): free models
+// too, the same on every land and in their own colours, but for what `paint` says: the machines' violet on the flag
+// of their towers and in the crystals of the corruption, a screen that is lit, a fire that burns, a tent one sees.
+const VIOLET = [0.62, 0.14, 1.1];
+const DRESS = {
+  tower: [{ file: 'tower.glb', tall: 9, paint: { Tower: [0.15, 0.13, 0.17], Tower_Dark: [0.09, 0.08, 0.11], Flag: VIOLET } }],
+  console: [{ file: 'console.glb', tall: 2.5, paint: { Screen: [0.3, 1.2, 1.3] } }],
+  cooler: [{ file: 'cooler.glb', tall: 1.7 }],
+  lamp: [{ file: 'street-light.glb', tall: 5 }],
+  crystal: [{ file: 'crystal-a.glb', tall: 1.3, paint: { Purple: VIOLET } }, { file: 'crystal-b.glb', tall: 0.8, paint: { Cyan: VIOLET } }],
+  fire: [{ file: 'bonfire.glb', tall: 1.5, paint: { Fire: [2.4, 0.9, 0.15] } }],
+  tent: [{ file: 'tent.glb', tall: 3.1, paint: { Green: [0.85, 0.4, 0.1], LightGreen: [0.95, 0.72, 0.3] } }],
+  tank: [{ file: 'tank.glb', tall: 1.3 }],
+  radio: [{ file: 'radio.glb', tall: 0.7 }],
+};
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _d = new THREE.Vector3(), _c = new THREE.Color();
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -413,12 +428,12 @@ export class ZoneView {
    */
   async _props() {
     const z = this.zone, L = this.look;
-    const sort = async (models, things, far, casts) => {
+    const sort = async (models, things, far, casts, paint = L.paint) => {
       if (!models?.length || !things.length) return;
       await Promise.all(models.map(async (model, v) => {
         const mine = things.filter((t) => t.v % models.length === v);
         if (!mine.length) return;
-        const geometry = await loadProp(`/assets/rpg/lands/${model.file}`, { tall: model.tall, paint: L.paint });
+        const geometry = await loadProp(`/assets/rpg/lands/${model.file}`, { tall: model.tall, paint: model.paint || paint });
         const mesh = (shadow) => {
           const m = new THREE.InstancedMesh(geometry, this.propMaterial, mine.length);
           m.name = 'rpg-prop'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0;
@@ -432,7 +447,9 @@ export class ZoneView {
       }));
       this._seen[0] = 1e9; // (drawn from the next frame)
     };
-    await Promise.all([sort(L.trees, z.trees, L.far?.trees || FAR.trees, true), sort(L.decor, z.decor, L.far?.decor || FAR.decor, false)]);
+    await Promise.all([sort(L.trees, z.trees, L.far?.trees || FAR.trees, true), sort(L.decor, z.decor, L.far?.decor || FAR.decor, false),
+      // (what dresses its places: seen as far as its trees are)
+      ...Object.entries(DRESS).map(([kind, models]) => sort(models, z.dress.filter((t) => t.kind === kind), L.far?.trees || FAR.trees, true, null))]);
   }
 
   /**

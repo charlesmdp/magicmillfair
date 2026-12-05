@@ -82,10 +82,11 @@ export class Instance {
       }
     }
     // the places of the land (../core/zone.js, `sites`): one that is held — an outpost — has a camp of its own, its
-    // garrison, where the place is; none of the land's own camps stands on a place, nor near one that is held
+    // garrison, where the place is; none of the land's own camps stands on a place, nor near one that is held —
+    // and none within sight of the fire of a camp of survivors: nothing wakes for who rests there
     this.sites = (territory?.sites || []).map((o) => ({ ...o }));
     for (const o of this.sites) {
-      this.camps = this.camps.filter((k) => k.boss || Math.hypot(k.x - o.x, k.z - o.z) >= o.r + (o.camp ? 12 : 0));
+      this.camps = this.camps.filter((k) => k.boss || Math.hypot(k.x - o.x, k.z - o.z) >= o.r + (o.kind === 'camp' ? this.T.monster.wake : o.camp ? 12 : 0));
       const cell = o.camp ? ground.cellAt(o.camp.x, o.camp.z) : -1;
       if (cell >= 0 && ground.walkable(cell)) this.camps.push({ x: ground.cx(cell), z: ground.cz(cell), y: ground.hgt[cell], cell, visit: 0, state: ASLEEP, alive: 0, quiet: 0, site: o.id });
     }
@@ -774,6 +775,24 @@ export class Instance {
     return m;
   }
 
+  /**
+   * By the fire of a camp of survivors a hero is whole again in a few seconds — its integrity, its shield, its
+   * energy —, unless something has just hurt it: one does not rest in a fight.
+   */
+  _rest() {
+    const R = this.T.rest;
+    for (const o of this.sites) {
+      if (o.kind !== 'camp') continue;
+      for (const h of this.heroes.values()) {
+        const by = !h.dead && Math.hypot(h.x - o.x, h.z - o.z) <= R.reach && this.t - h.hitAt >= R.calm;
+        if (by !== (h.rest === o.id)) { h.rest = by ? o.id : -1; this.events.push({ e: 'rest', who: h.id, site: o.id, on: by ? 1 : 0 }); }
+        if (!by) continue;
+        h.integrity = Math.min(h.integrityMax, h.integrity + h.integrityMax * R.rate * this.dt);
+        h.shield = Math.min(h.shieldMax, h.shield + h.shieldMax * R.rate * this.dt);
+        h.energy = Math.min(h.energyMax, h.energy + h.energyMax * R.rate * this.dt);
+      }
+    }
+  }
   _camps() {
     const M = this.T.monster;
     for (const c of this.camps) {
@@ -1433,6 +1452,7 @@ export class Instance {
       if (now - h.hitAt >= H.shieldDelay && h.shield < h.shieldMax) h.shield = Math.min(h.shieldMax, h.shield + H.shieldRate * h.mod.recharge * dt);
       if (h.dashes < D.charges && now >= h.dashAt) { h.dashes++; h.dashAt = now + D.recharge; }
     }
+    this._rest();
     this._camps();
     this._finds();
     this._think();

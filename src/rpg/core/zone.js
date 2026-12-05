@@ -154,13 +154,14 @@ export function makeZone(def) {
   // An outpost is a walled yard with one gate — a garrison holds it, and its cache opens once the garrison has
   // fallen; a beacon is a stepped tower one hops up, round and round, to be lit at its top; a ruin is what is left
   // of walls, with a cache among them; a cage holds a survivor, freed once its guards have fallen; a node is a root
-  // of the corruption — a machine that stands there, to be destroyed. Each stands on level ground a hero walks or
-  // hops to, well away from the others and from the way in. Numbers of their own: a land without any is the land it was.
+  // of the corruption — a machine that stands there, to be destroyed; a camp is the survivors' own: a fire one rests
+  // by. Each stands on level ground a hero walks or hops to, well away from the others and from the way in. Numbers
+  // of their own: a land without any is the land it was.
   const sites = [], walls = [], built = new Set(), finds = [], spot = rngOf((def.seed | 0) ^ 0x517e5);
   {
     // (a site may stand on the floor of the land — or, on a mountain, on a terrace reached without stronger legs)
     const free = V?.kind === 'peak' ? (V.ways.indexOf('spring') < 0 ? V.ways.length : V.ways.indexOf('spring')) * V.rise : 0;
-    const HALF = { outpost: 5, beacon: 5, ruin: 5, cage: 3, node: 3 }; // (cells from its middle to its edge)
+    const HALF = { outpost: 5, beacon: 5, ruin: 5, cage: 3, node: 3, camp: 4 }; // (cells from its middle to its edge)
     /** The lift of a cell when its four corners agree — NaN on a ramp. */
     const levelCell = (i, j) => { const o = (j * N + i) * 4; return lift[o] === lift[o + 1] && lift[o] === lift[o + 2] && lift[o] === lift[o + 3] ? lift[o] : NaN; };
     /** Is the square of cells round (si, sj), `half` cells each way, level ground of the land — all at one height it may stand at, off the ice? → that height, or NaN */
@@ -180,7 +181,7 @@ export function makeZone(def) {
       for (let j = sj - half; j <= sj + half + 1; j++) for (let i = si - half; i <= si + half + 1; i++) { sum += heights[j * (N + 1) + i]; n++; }
       const mean = sum / n, ease = 5;
       for (let j = sj - half - ease; j <= sj + half + 1 + ease; j++) for (let i = si - half - ease; i <= si + half + 1 + ease; i++) {
-        if (i < 0 || j < 0 || i > N || j > N) continue;
+        if (i < 0 || j < 0 || i > N || j > N || onLake(x0 + i * CELL, z0 + j * CELL, CELL)) continue; // (the ice stays as flat as it is)
         const d = Math.max(sj - half - j, j - (sj + half + 1), si - half - i, i - (si + half + 1), 0), t = Math.min(1, d / ease), o = j * (N + 1) + i;
         heights[o] = mean + (heights[o] - mean) * t * t * (3 - 2 * t);
       }
@@ -192,13 +193,24 @@ export function makeZone(def) {
       const i1 = i0 + di * (len - 1), j1 = j0 + dj * (len - 1);
       walls.push({ x: x0 + ((i0 + i1) / 2 + 0.5) * CELL, z: z0 + ((j0 + j1) / 2 + 0.5) * CELL, hw: ((Math.abs(i1 - i0) + 1) * CELL) / 2, hl: ((Math.abs(j1 - j0) + 1) * CELL) / 2, h, v, wall: 1 });
     };
+    /** Every other cell of the land, the nearest to a point first. */
+    const nearest = (tx, tz) => {
+      const list = [];
+      for (let j = 8; j < N - 8; j += 2) for (let i = 8; i < N - 8; i += 2) list.push([i, j, Math.hypot(x0 + (i + 0.5) * CELL - tx, z0 + (j + 0.5) * CELL - tz)]);
+      return list.sort((p, q) => p[2] - q[2] || p[1] - q[1] || p[0] - q[0]);
+    };
     (def.sites || []).forEach((want, id) => {
-      const half = HALF[want.kind] || 5, span = (half + 0.5) * CELL;
-      for (let tries = 0; tries < 700; tries++) {
-        const a = spot() * TAU, d = (0.16 + spot() * 0.7) * R, turn = Math.floor(spot() * 4), sx = cx + Math.cos(a) * d, sz = cz + Math.sin(a) * d;
-        const si = Math.floor((sx - x0) / CELL), sj = Math.floor((sz - z0) / CELL), x = x0 + (si + 0.5) * CELL, z = z0 + (sj + 0.5) * CELL;
-        if (Math.hypot(x - entryX, z - cz) < span + 58 || sites.some((o) => Math.hypot(o.x - x, o.z - z) < o.span + span + 32)) continue;
-        const lv = plain(si, sj, half + 3);
+      const half = HALF[want.kind] || 5, span = (half + 0.5) * CELL, camp = want.kind === 'camp';
+      // (a camp of survivors is not put by chance: it stands as near as there is room to a third of the way from the
+      // middle of the land to its way in — one comes by it —, and it may stand a little nearer the other places)
+      const near = camp ? nearest(cx + (entryX - cx) * 0.35, cz) : null;
+      for (let tries = 0; tries < (camp ? near.length : 700); tries++) {
+        let si, sj, turn = 0;
+        if (camp) [si, sj] = near[tries];
+        else { const a = spot() * TAU, d = (0.16 + spot() * 0.7) * R; turn = Math.floor(spot() * 4); si = Math.floor((cx + Math.cos(a) * d - x0) / CELL); sj = Math.floor((cz + Math.sin(a) * d - z0) / CELL); }
+        const x = x0 + (si + 0.5) * CELL, z = z0 + (sj + 0.5) * CELL;
+        if (Math.hypot(x - entryX, z - cz) < span + (camp ? 44 : 58) || sites.some((o) => Math.hypot(o.x - x, o.z - z) < o.span + span + (camp ? 26 : 32))) continue;
+        const lv = plain(si, sj, half + (camp ? 2 : 3));
         if (Number.isNaN(lv)) continue;
         flatten(si, sj, half);
         const site = { id, kind: want.kind, name: want.name || '', x, z, i: si, j: sj, half, span, r: span * 1.2, level: lv };
@@ -234,6 +246,10 @@ export function makeZone(def) {
           site.gate = { x: x + side * (half + 2) * CELL, z, f: side > 0 ? 0 : 2 };
           site.camp = { x: x + side * (want.kind === 'cage' ? 2 : 0) * CELL, z };
           if (want.kind === 'cage') finds.push({ kind: 'survivor', site: id, sealed: 1, i: si, j: sj });
+        } else if (want.kind === 'camp') {
+          // a camp of survivors: a fire, a tent — nothing of the machines' is there, and one rests by its fire
+          const side = cx > x ? 1 : -1;
+          site.gate = { x: x + side * (half + 2) * CELL, z, f: side > 0 ? 0 : 2 };
         } else {
           // what is left of two or three rooms: runs of wall of all heights, gaps between them — and a way in
           for (let room = 0, rooms = 2 + Math.floor(spot() * 2); room < rooms; room++) {
@@ -259,6 +275,48 @@ export function makeZone(def) {
     });
   }
   const inSite = (x, z, by = 0) => sites.some((o) => Math.abs(x - o.x) < o.span + by && Math.abs(z - o.z) < o.span + by);
+  // ---- what stands at the places, to be looked at (../play/Zone.js draws it: DRESS). In the yard of an outpost a
+  // watchtower, a console and a cooler, lamps at its gate; a console and a lamp at the foot of a beacon; a lamp over
+  // a cage; crystals of the corruption round a root, and creeping into a ruin; a fire, a tent and what a camp needs
+  // where survivors hold out. Numbers of their own: more or less of it changes nothing else. What is big stands on
+  // cells that are nobody's.
+  const dressed = [], trim = rngOf((def.seed | 0) ^ 0xd2e55);
+  {
+    /** One of them: `kind`, on the cell (ci, cj) — `dx`, `dz` m from its middle —, turned `turn`, `s` times its size, the `v`-th of its sort; `block`: its cell is nobody's. */
+    const put = (kind, ci, cj, turn, { s = 1, v = 0, dx = 0, dz = 0, block = false } = {}) => {
+      if (ci < 3 || cj < 3 || ci > N - 4 || cj > N - 4 || built.has(cj * N + ci)) return;
+      if (block) built.add(cj * N + ci);
+      dressed.push({ kind, v, i: ci, j: cj, dx, dz, turn, s });
+    };
+    for (const o of sites) {
+      // (the side one comes to it from; across it; turned that way)
+      const [gi, gj] = FOUR[o.gate.f], ai = gj ? 1 : 0, aj = gi ? 1 : 0, face = Math.atan2(gi, gj);
+      if (o.kind === 'outpost') {
+        put('tower', o.i - gi * 3 + ai * 3, o.j - gj * 3 + aj * 3, face, { block: true });
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) built.add((o.j - gj * 3 + aj * 3 + j) * N + o.i - gi * 3 + ai * 3 + i); // (it is three cells across)
+        put('console', o.i - gi * 4, o.j - gj * 4, face, { block: true });
+        put('cooler', o.i - gi * 4 - ai * 3, o.j - gj * 4 - aj * 3, face, { block: true });
+        for (const t of [-2, 2]) put('lamp', o.i + gi * 6 + ai * t, o.j + gj * 6 + aj * t, face);
+      } else if (o.kind === 'beacon') {
+        put('console', o.i + gi * 7 + ai * 3, o.j + gj * 7 + aj * 3, face, { block: true });
+        put('lamp', o.i + gi * 7 - ai * 3, o.j + gj * 7 - aj * 3, face);
+      } else if (o.kind === 'cage') {
+        put('lamp', o.i + ai, o.j + aj, face);
+      } else if (o.kind === 'node') {
+        for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + trim() * 0.5, d = 3.4 + trim() * 3.6; put('crystal', o.i, o.j, trim() * TAU, { v: k % 2, dx: Math.cos(a) * d, dz: Math.sin(a) * d, s: 0.8 + trim() * 1.9 }); }
+      } else if (o.kind === 'ruin') {
+        for (let k = 0, n = 4 + Math.floor(trim() * 3); k < n; k++) put('crystal', o.i + Math.round((trim() - 0.5) * 8), o.j + Math.round((trim() - 0.5) * 8), trim() * TAU, { v: k % 2, dx: (trim() - 0.5) * 1.6, dz: (trim() - 0.5) * 1.6, s: 0.6 + trim() * 1.1 });
+      } else if (o.kind === 'camp') {
+        // (the fire in the middle; the tent behind it, three cells long, its mouth to the fire; the rest round them)
+        put('fire', o.i, o.j, 0);
+        put('tent', o.i - gi * 3, o.j - gj * 3, face, { block: true });
+        for (const t of [-1, 1]) built.add((o.j - gj * (3 + t)) * N + o.i - gi * (3 + t));
+        put('tank', o.i - gi * 3 + ai * 2, o.j - gj * 3 + aj * 2, trim() * TAU, { block: true });
+        put('radio', o.i - gi + ai * 2, o.j - gj + aj * 2, face - 0.5);
+        put('lamp', o.i + gi * 2 - ai * 3, o.j + gj * 2 - aj * 3, face);
+      }
+    }
+  }
   const tiered = !!V || sites.some((o) => o.kind === 'beacon');
   const liftAt = (x, z) => {
     const u = Math.min(N - 1e-6, Math.max(0, (x - x0) / CELL)), v = Math.min(N - 1e-6, Math.max(0, (z - z0) / CELL)), i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, o = (j * N + i) * 4;
@@ -447,6 +505,8 @@ export function makeZone(def) {
   }
   const outline = [];
   for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU, r = edgeAt(a) - 2.5; outline.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+  // (what dresses the places, where it stands in the world)
+  const dress = dressed.map((t) => { const x = x0 + (t.i + 0.5) * CELL + t.dx, z = z0 + (t.j + 0.5) * CELL + t.dz; return { kind: t.kind, v: t.v, x, y: heightAt(x, z), z, turn: t.turn, s: t.s }; });
   return { def, N, cell: CELL, x0, z0, size, R, cx, cz, heights, heightAt, edgeAt, inside, ground, box, entry, outline, rocks, trees, decor, houses, lake, hills, noise,
-    tiered, lift, ledge, reach, ways, chests, bossAt, depth: depthOf, sites, trail };
+    tiered, lift, ledge, reach, ways, chests, bossAt, depth: depthOf, sites, trail, dress };
 }

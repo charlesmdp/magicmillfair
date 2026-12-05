@@ -2,7 +2,8 @@
 // one is in the Oasis. Its ground is painted once, when one arrives — the land's outline, what rises on it, its
 // walls, the trails between its places —, and over it, a few times a second: its places (a square for an outpost, a
 // triangle for a beacon, a diamond for a ruin, a disc for a survivor's cage, six sides for a root of the corruption:
-// dim while nobody has been near, bright once known, gold once done),
+// dim while nobody has been near, bright once known, gold once done — and a green cross for a camp of survivors,
+// where one rests; how many of them are done is said beside the land's name),
 // what is still to be found, the Guardian's ground, the rift home — and the robot, with the way it looks.
 //
 // A place is known once the robot has come near it — or all at once, when a beacon of the land is lit: that is what
@@ -32,6 +33,7 @@ export class LandMap {
     const N = zone.N, b = this.base, g = zone.ground;
     this.zone = zone;
     this.vein = `rgb(${look.vein.map((v) => Math.round(Math.min(1, v) * 255)).join(',')})`;
+    this.title = name; this.said = '';
     this.name.textContent = name;
     b.width = b.height = N;
     const ctx = b.getContext('2d'), img = ctx.createImageData(N, N), d = img.data;
@@ -67,11 +69,18 @@ export class LandMap {
     }
     ctx.fillStyle = '#ffd23f';
     for (const f of finds) { ctx.beginPath(); ctx.arc(X(f.x), Z(f.z), 1.7 * k, 0, 6.2832); ctx.fill(); }
-    this.last = { known: 0, done: 0, finds: finds.length }; // (what was drawn last: how many places known, done; how many finds)
+    this.last = { known: 0, done: 0, of: 0, finds: finds.length }; // (what was drawn last: how many places known, done, of how many to do; how many finds)
     for (const { site: o, known, done } of sites) {
       const x = X(o.x), y = Z(o.z), r = 4.6 * k;
       if (known) this.last.known++;
       if (done) this.last.done++;
+      if (o.kind === 'camp') {
+        // (a camp of survivors: a cross — nothing is to be done there)
+        ctx.fillStyle = known ? '#7dffb0' : 'rgba(125,255,176,0.4)'; ctx.strokeStyle = 'rgba(8,6,20,0.9)';
+        ctx.beginPath(); ctx.rect(x - r * 0.3, y - r, r * 0.6, r * 2); ctx.rect(x - r, y - r * 0.3, r * 2, r * 0.6); ctx.fill();
+        continue;
+      }
+      this.last.of++;
       ctx.fillStyle = done ? '#ffd23f' : known ? '#f4f1ff' : 'rgba(244,241,255,0.38)';
       ctx.strokeStyle = 'rgba(8,6,20,0.9)';
       ctx.beginPath();
@@ -82,6 +91,9 @@ export class LandMap {
       else { ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.85, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.85, y); ctx.closePath(); }
       ctx.fill(); ctx.stroke();
     }
+    // (beside the land's name: how many of its places are done)
+    const said = this.last.of ? `${this.title} · ${this.last.done}/${this.last.of}` : this.title;
+    if (said !== this.said) { this.said = said; this.name.textContent = said; }
     // the robot: an arrow, the way it looks
     ctx.save();
     ctx.translate(X(at.x), Z(at.z)); ctx.rotate(-yaw);

@@ -34,7 +34,9 @@
 //          an `outpost` (a walled yard held by the land's `garrison`, a cache in it), a `beacon` (a stepped tower
 //          to climb and light), a `ruin` (what is left of walls, a cache among them), a `cage` (a survivor held
 //          by a pack of the land: its name is the survivor's), a `node` (a root of the corruption — a machine that
-//          stands there with a pack round it: destroyed, the Guardian is the weaker). Trails join them.
+//          stands there with a pack round it: destroyed, the Guardian is the weaker), a `camp` (survivors hold out
+//          there: one rests by its fire — written last, it is put near the way in without moving the others).
+//          Trails join them.
 // The order they are written in is the order of their rifts.
 export const TERRITORIES = {
   ash: {
@@ -42,7 +44,7 @@ export const TERRITORIES = {
     zone: { seed: 7, size: 400, at: [6000, 0], floor: 12, dunes: 2.6, hills: 7, rocks: 26, trees: { groves: 22, each: [1, 4], spread: 22, kinds: 4 }, decor: { n: 120, kinds: 4 },
       relief: { kind: 'mesas', n: 6, wide: [13, 20], rise: 4.8, ways: ['hop', 'ramp', 'spring', 'hop', 'ramp', 'spring'] }, gift: 'spring',
       sites: [{ kind: 'outpost', name: 'Cinder Redoubt' }, { kind: 'beacon', name: 'The Ember Relay' }, { kind: 'ruin', name: 'The Glass Works' }, { kind: 'outpost', name: 'Slagwatch' }, { kind: 'beacon', name: 'The Ashfall Mast' }, { kind: 'ruin', name: 'The Dry Cistern' },
-        { kind: 'cage', name: 'Pim' }, { kind: 'node', name: 'The Cinder Root' }, { kind: 'cage', name: 'Old Rivet' }] },
+        { kind: 'cage', name: 'Pim' }, { kind: 'node', name: 'The Cinder Root' }, { kind: 'cage', name: 'Old Rivet' }, { kind: 'camp', name: 'Shade Camp' }] },
     look: {
       palette: { sand: [0.34, 0.2, 0.1], pale: [0.5, 0.36, 0.2], ash: [0.14, 0.13, 0.14], rock: [0.2, 0.12, 0.09], stone: [0.22, 0.13, 0.1] },
       fog: [0.6, 0.44, 0.33, 1.3], vein: [0.75, 0.12, 1], gate: { x: -176, z: -52 },
@@ -73,7 +75,7 @@ export const TERRITORIES = {
     zone: { seed: 43, size: 400, at: [8600, 0], floor: 14, dunes: 1.1, hills: 0, rocks: 44, trees: { groves: 18, each: [2, 5], spread: 18, kinds: 3 }, decor: { n: 110, kinds: 4 },
       relief: { kind: 'peak', at: [-66, 0], radii: [88, 66, 45, 25], rise: 4.8, ways: ['ramp', 'hop', 'spring', 'spring'] },
       sites: [{ kind: 'outpost', name: 'Scree Gate' }, { kind: 'beacon', name: 'The Windward Mast' }, { kind: 'ruin', name: "Miners' Rest" }, { kind: 'outpost', name: 'The Quarry Fort' }, { kind: 'beacon', name: 'The High Relay' }, { kind: 'ruin', name: 'The Broken Lift' },
-        { kind: 'cage', name: 'Tock' }, { kind: 'node', name: 'The Stone Root' }, { kind: 'cage', name: 'Pebble' }] },
+        { kind: 'cage', name: 'Tock' }, { kind: 'node', name: 'The Stone Root' }, { kind: 'cage', name: 'Pebble' }, { kind: 'camp', name: 'Cairn Camp' }] },
     look: {
       palette: { sand: [0.1, 0.09, 0.09], pale: [0.19, 0.17, 0.16], ash: [0.055, 0.055, 0.065], rock: [0.085, 0.08, 0.095], stone: [0.15, 0.14, 0.16], cap: [0.6, 0.63, 0.7], top: [0.64, 0.67, 0.74], crest: [7, 13] },
       fog: [0.5, 0.56, 0.68, 0.9], vein: [1, 0.35, 0.08], gate: { x: -176, z: -62 }, tint: [1.2, 0.8, 0.7],
@@ -104,7 +106,7 @@ export const TERRITORIES = {
     name: 'The Frost Hollow', says: 'Snow, and a lake of ice', level: [4, 6], needs: ['ember'],
     zone: { seed: 19, size: 400, at: [6000, 2600], floor: 12, dunes: 1.7, hills: 5, high: [4, 9], rocks: 12, lake: { r: 44 }, trees: { groves: 40, each: [3, 7], spread: 26, kinds: 4 }, decor: { n: 130, kinds: 5 },
       sites: [{ kind: 'outpost', name: 'Rimewatch' }, { kind: 'beacon', name: 'The Lake Relay' }, { kind: 'ruin', name: 'The Sunken Depot' }, { kind: 'outpost', name: 'The Cold Stockade' }, { kind: 'beacon', name: 'The Whiteout Mast' }, { kind: 'ruin', name: 'The Frozen Pumps' },
-        { kind: 'cage', name: 'Flake' }, { kind: 'node', name: 'The Rime Root' }, { kind: 'cage', name: 'Mitten' }] },
+        { kind: 'cage', name: 'Flake' }, { kind: 'node', name: 'The Rime Root' }, { kind: 'cage', name: 'Mitten' }, { kind: 'camp', name: 'Hearth Camp' }] },
     look: {
       palette: { sand: [0.5, 0.54, 0.62], pale: [0.72, 0.75, 0.8], ash: [0.24, 0.27, 0.34], rock: [0.2, 0.22, 0.28], stone: [0.2, 0.23, 0.3], cap: [0.66, 0.7, 0.78], lake: [0.2, 0.4, 0.52] },
       fog: [0.62, 0.7, 0.8, 1.7], vein: [0.15, 0.8, 1], gate: { x: -176, z: -72 }, tint: [0.6, 0.9, 1.4],
@@ -135,7 +137,7 @@ export const TERRITORIES = {
     name: 'The Overgrowth', says: 'A jungle in the haze', level: [6, 8], needs: ['stone'],
     zone: { seed: 31, size: 400, at: [6000, -2600], floor: 12, dunes: 3, hills: 8, high: [4, 9], rocks: 14, trees: { groves: 54, each: [4, 8], spread: 28, kinds: 5 }, decor: { n: 240, kinds: 6 },
       sites: [{ kind: 'outpost', name: 'Thornwall' }, { kind: 'beacon', name: 'The Canopy Relay' }, { kind: 'ruin', name: 'The Greenhouse' }, { kind: 'outpost', name: 'The Mossed Bastion' }, { kind: 'beacon', name: 'The Vine Mast' }, { kind: 'ruin', name: 'Rootbound Hall' },
-        { kind: 'cage', name: 'Sprout' }, { kind: 'node', name: 'The Thorn Root' }, { kind: 'cage', name: 'Tendril' }] },
+        { kind: 'cage', name: 'Sprout' }, { kind: 'node', name: 'The Thorn Root' }, { kind: 'cage', name: 'Tendril' }, { kind: 'camp', name: 'Canopy Camp' }] },
     look: {
       palette: { sand: [0.09, 0.16, 0.06], pale: [0.17, 0.27, 0.08], ash: [0.13, 0.1, 0.06], rock: [0.11, 0.12, 0.09], stone: [0.15, 0.17, 0.14], cap: [0.1, 0.24, 0.07] },
       fog: [0.34, 0.48, 0.34, 5], vein: [0.55, 1, 0.1], gate: { x: -176, z: -82 }, tint: [0.6, 1.15, 0.5], far: { trees: 125, decor: 65 },
@@ -164,7 +166,7 @@ export const TERRITORIES = {
     name: 'The Silent City', says: 'A city nobody lives in', level: [8, 11], needs: ['frost', 'bloom'],
     zone: { seed: 59, size: 400, at: [8600, 2600], floor: 12, dunes: 0.5, hills: 0, rocks: 0, city: { block: 6, street: 4, open: 0.2, plaza: 30, high: [9, 34] }, decor: { n: 150, kinds: 4 },
       sites: [{ kind: 'outpost', name: 'The Barricade' }, { kind: 'beacon', name: 'The Signal Tower' }, { kind: 'ruin', name: 'The Old Arcade' }, { kind: 'outpost', name: 'The Transit Guard' }, { kind: 'beacon', name: 'The Rooftop Relay' }, { kind: 'ruin', name: 'The Fallen Hall' },
-        { kind: 'cage', name: 'Dot' }, { kind: 'node', name: 'The Signal Root' }, { kind: 'cage', name: 'Widget' }] },
+        { kind: 'cage', name: 'Dot' }, { kind: 'node', name: 'The Signal Root' }, { kind: 'cage', name: 'Widget' }, { kind: 'camp', name: 'Lantern Camp' }] },
     look: {
       palette: { sand: [0.045, 0.045, 0.055], pale: [0.1, 0.1, 0.12], ash: [0.022, 0.022, 0.028], rock: [0.08, 0.075, 0.09], stone: [0.14, 0.14, 0.16], walls: [[0.14, 0.14, 0.17], [0.18, 0.14, 0.12], [0.1, 0.13, 0.16], [0.16, 0.16, 0.14]] },
       fog: [0.42, 0.38, 0.5, 2.4], vein: [1, 0.12, 0.6], gate: { x: -176, z: -92 }, tint: [1.1, 0.6, 1.2],

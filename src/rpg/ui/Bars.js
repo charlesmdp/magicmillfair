@@ -154,8 +154,8 @@ export class Bars {
     if (v.z > 1) { x = -x; y = -y; } // (behind: on the other side)
     const out = v.z > 1 || Math.abs(x) > 0.92 || Math.abs(y) > 0.86;
     if (out) { const k = Math.max(Math.abs(x) / 0.92, Math.abs(y) / 0.86) || 1; x /= k; y /= k; if (v.z > 1 && Math.abs(y) < 0.5) y = -0.86; }
-    // (the whole of it stays in the picture)
-    const px = Math.max(90, Math.min(w - 90, (x * 0.5 + 0.5) * w)), py = Math.max(60, Math.min(h - 190, (-y * 0.5 + 0.5) * h));
+    // (the whole of it stays in the picture — and off the map, which has the corner at the bottom left)
+    const px = Math.max(90, Math.min(w - 90, (x * 0.5 + 0.5) * w)), py = Math.max(60, Math.min(h - (px < 206 ? 218 : 190), (-y * 0.5 + 0.5) * h));
     e.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px) translate(-50%, -50%)`;
     e.children[2].textContent = `${Math.round(to.far)} m`;
   }

@@ -117,6 +117,7 @@ export class Fight {
   _site(o) {
     const inst = this.link.inst, find = inst.chests.find((c) => c.site === o.id), camp = o.kind === 'outpost' ? inst.camps.find((c) => c.site === o.id) : null;
     if (o.kind === 'node') { const gone = !!inst.sites.find((s) => s.id === o.id)?.gone; return { taken: gone, done: gone }; }
+    if (o.kind === 'camp') return { taken: true, done: false }; // (nothing is to be done there: one rests)
     if (o.kind === 'cage') { const guards = inst.camps.find((c) => c.site === o.id); return { taken: !guards || guards.state === 2, done: !!find?.open }; }
     return { taken: !camp || camp.state === 2, done: !!find?.open };
   }
@@ -129,6 +130,7 @@ export class Fight {
     if (o.kind === 'beacon') return s.done ? 'Beacon — lit' : 'Beacon — climb it, and light it';
     if (o.kind === 'cage') return s.done ? 'A survivor — gone home' : s.taken ? 'A survivor — open its cage' : 'A survivor, caged — machines guard it';
     if (o.kind === 'node') return s.done ? 'A root of the corruption — destroyed' : 'A root of the corruption — destroy it: the Guardian is the weaker for it';
+    if (o.kind === 'camp') return 'A camp of survivors — rest by its fire: whole again in a moment';
     return s.done ? 'Ruin — searched' : 'Ruin — something is left in it';
   }
   /**
@@ -619,6 +621,7 @@ export class Fight {
         break;
       }
       case 'node': bars.banner('A root of the corruption is destroyed', `The Guardian of this land has ${Math.round(ev.weak * 100)} % less health`); fx.burst(ev.x, ev.y + 1.2, ev.z, 5, 'corrupt'); audio.play('rage', { volume: 0.7, rate: 0.6 }); break;
+      case 'rest': if (ev.who === me && ev.on) { bars.say('By the fire: your shell mends', 'mend'); audio.play('checkpoint', { volume: 0.4, rate: 1.2 }); } break;
       case 'beacon': {
         // (a beacon is lit: its light stays — and the land is on the map of who lit it)
         const c = link.inst.chests[ev.chest], o = this._siteOf(ev.site);

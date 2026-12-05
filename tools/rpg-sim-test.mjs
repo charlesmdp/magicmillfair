@@ -265,13 +265,13 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
     // every land has the places its table names, each on ground a hero walks or hops to, apart from the others, the way in and the Guardian's ground
     const placed = all.map(({ k, T, z, g }) => {
       const S = z.sites, want = T.zone.sites, again = makeZone(T.zone);
-      const apart = S.every((a, i) => S.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.z - b.z) > 45) && Math.hypot(a.x - z.entry.x, a.z - z.entry.z) > 60 && (!z.bossAt || Math.hypot(a.x - z.bossAt.x, a.z - z.bossAt.z) > 25));
+      const apart = S.every((a, i) => S.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.z - b.z) > 45) && Math.hypot(a.x - z.entry.x, a.z - z.entry.z) > (a.kind === 'camp' ? 50 : 60) && (!z.bossAt || Math.hypot(a.x - z.bossAt.x, a.z - z.bossAt.z) > 25));
       const clean = S.every((o) => !z.rocks.some((r) => Math.abs(r.x - o.x) < o.span + r.r && Math.abs(r.z - o.z) < o.span + r.r) && !z.trees.some((t) => Math.abs(t.x - o.x) < o.span && Math.abs(t.z - o.z) < o.span) && !z.houses.some((h) => !h.wall && Math.abs(h.x - o.x) < o.span + h.hw && Math.abs(h.z - o.z) < o.span + h.hl));
       return { k, n: S.length, all: S.length === want.length && S.every((o, i) => o.kind === want[i].kind && o.name === want[i].name && o.id === i), apart, clean, reach: S.every((o) => o.needs === 1 || o.needs === 2), same: JSON.stringify(S) === JSON.stringify(again.sites) && again.trail.every((v, c) => v === z.trail[c]),
         kinds: new Set(S.map((o) => o.kind)).size, names: new Set(S.map((o) => o.name)).size === S.length && S.every((o) => o.name.length >= 3) };
     });
-    check(`every land has places of its own (${placed.map((p) => `${p.k}: ${p.n}`).join(', ')}): those its table names, of five kinds — an outpost, a beacon, a ruin, a cage, a root —, each on level ground a hero walks or hops to, well apart, away from the way in — and nothing of the land stands on them; the same seed, the same places`,
-      placed.every((p) => p.n >= 9 && p.all && p.apart && p.clean && p.reach && p.same && p.kinds === 5 && p.names) && new Set(all.flatMap(({ z }) => z.sites.map((o) => o.name))).size === all.reduce((n, { z }) => n + z.sites.length, 0), placed);
+    check(`every land has places of its own (${placed.map((p) => `${p.k}: ${p.n}`).join(', ')}): those its table names, of six kinds — an outpost, a beacon, a ruin, a cage, a root, a camp of survivors —, each on level ground a hero walks or hops to, well apart, away from the way in — and nothing of the land stands on them; the same seed, the same places`,
+      placed.every((p) => p.n >= 10 && p.all && p.apart && p.clean && p.reach && p.same && p.kinds === 6 && p.names) && new Set(all.flatMap(({ z }) => z.sites.map((o) => o.name))).size === all.reduce((n, { z }) => n + z.sites.length, 0), placed);
     // trails: from the way in to every place the machines' ways lead to
     const trails = all.map(({ k, z, g }) => {
       const N = z.N, seen = new Uint8Array(N * N), start = g.cellAt(z.entry.x - 4, z.entry.z), todo = [start];
@@ -301,8 +301,8 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
       const shut = run(inst, 3), was = inst.chests[cache ? z.chests.indexOf(cache) : 0].open;
       for (const m of garrison) inst._hurt(m, 1e9, 1);
       const fell = run(inst, 3), got = run(inst, 3);
-      check(`an outpost (${post.name}) is a walled yard: ${walls.length} runs of wall, a gate ${gates.length} cells wide and no other way in; a garrison holds it (${woke.join(', ')}) — and its cache is sealed while the garrison stands, open once it has fallen`,
-        ring.length === post.half * 8 && gates.length === 3 && gates.every((c) => Math.abs((c % N) - post.i - gi * post.half) + Math.abs(Math.floor(c / N) - post.j - gj * post.half) <= 1) && yard.every((c) => g.type[c] === LAND) && through.length > 3 && through.some((c) => gates.includes(c))
+      check(`an outpost (${post.name}) is a walled yard: ${walls.length} runs of wall, a gate ${gates.length} cells wide and no other way in — a watchtower, a console and a cooler stand in it, the rest is open; a garrison holds it (${woke.join(', ')}) — and its cache is sealed while the garrison stands, open once it has fallen`,
+        ring.length === post.half * 8 && gates.length === 3 && gates.every((c) => Math.abs((c % N) - post.i - gi * post.half) + Math.abs(Math.floor(c / N) - post.j - gj * post.half) <= 1) && yard.filter((c) => g.type[c] !== LAND).length === 11 && through.length > 3 && through.some((c) => gates.includes(c))
         && walls.length >= 8 && walls.every((w) => w.h > 2 && w.h < 6) && !!cache && cache.sealed === 1 && held && !!camp && woke.includes('sentry') && woke.length >= 4 && inYard
         && shut.some((e) => e.e === 'sealed' && e.chest === z.chests.indexOf(cache)) && !shut.some((e) => e.e === 'chest') && !was && [...fell, ...got].some((e) => e.e === 'chest' && e.chest === z.chests.indexOf(cache)) && [...fell, ...got].filter((e) => e.e === 'drop').length >= 2,
         { ring: ring.length, gates: gates.length, through: through.length, walls: walls.length, held, woke, inYard, shut: shut.map((e) => e.e), after: [...fell, ...got].map((e) => e.e) });
@@ -342,14 +342,14 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
       const h = inst.join(1, { level: 2, x: find.x + 1, y: find.y, z: find.z });
       h.integrityMax = h.integrity = 1e6;
       const held = run(inst, 4), guards = inst.monsters.filter((m) => m.camp === camp.i);
-      for (const m of guards) inst._hurt(m, 1e9, 1);
-      const freed = run(inst, 4), kept = inst.character(1);
+      // (they fall — and what one of them leaves standing where it fell, or made, falls too)
+      const fell = (I, c, log = []) => { for (let k = 0; k < 4; k++) { for (const m of I.monsters.filter((q) => !q.dead && q.camp === c.i)) I._hurt(m, 1e9, 1); run(I, 2, log); } return log; };
+      const freed = run(inst, 4, fell(inst, camp)), kept = inst.character(1);
       const next = new Instance({ ground: g, seed: 72, territory: land }), h2 = next.join(1, { ...kept, x: find.x + 1, y: find.y, z: find.z });
       h2.integrityMax = h2.integrity = 1e6;
       const camp2 = next.camps.find((c) => c.site === cage.id);
       run(next, 3);
-      for (const m of next.monsters.filter((q) => q.camp === camp2.i)) next._hurt(m, 1e9, 1);
-      const later = run(next, 4);
+      const later = run(next, 4, fell(next, camp2));
       check(`a survivor (${cage.name}) is held in a cage, with machines to guard it (${guards.length}): the cage does not open while they stand; once they have fallen, who comes to it sets the survivor free — experience, components, and it is kept: freed for good, thanked once`,
         find.kind === 'survivor' && find.sealed === 1 && guards.length >= 2 && held.some((e) => e.e === 'sealed' && e.chest === fi) && !held.some((e) => e.e === 'freed')
         && freed.some((e) => e.e === 'freed' && e.first === 1 && e.site === cage.id) && freed.filter((e) => e.e === 'drop' && e.who === 1).length >= 2 && kept.rescued.join() === `ash:${cage.id}`
@@ -390,6 +390,46 @@ const run = (inst, n, log = []) => { for (let i = 0; i < n; i++) { inst.step(); 
       const got = run(inst, 3);
       check(`a ruin (${ruin.name}) is what is left of walls (${walls.length} runs, from ${Math.min(...walls.map((w) => w.h)).toFixed(1)} to ${Math.max(...walls.map((w) => w.h)).toFixed(1)} m) with a cache among them: one walks in, and it opens`,
         walls.length >= 4 && new Set(walls.map((w) => w.h.toFixed(1))).size >= 3 && !!cache && !cache.sealed && cache.needs === 1 && g.kindAt(cache.x, cache.z) === LAND && got.some((e) => e.e === 'chest') && got.filter((e) => e.e === 'drop').length === 2, { walls: walls.length, got: got.map((e) => e.e) });
+    }
+    // a camp of survivors: not far from the way in, nothing of the machines' within sight of its fire — and by that
+    // fire a hero is whole again in a few seconds, unless something has just hurt it
+    {
+      const camps = all.map(({ k, T, z, g }) => {
+        const o = z.sites.find((q) => q.kind === 'camp'), land = landOf(T, z, k);
+        const quiet = [81, 82, 83].every((seed) => new Instance({ ground: g, seed, territory: land }).camps.every((c) => c.boss || Math.hypot(c.x - o.x, c.z - o.z) >= o.r + TUNING.monster.wake));
+        return { k, name: o.name, far: Math.round(Math.hypot(o.x - z.entry.x, o.z - z.entry.z)), quiet, walked: o.needs === 1 };
+      });
+      const { T, z, g } = all[0], o = z.sites.find((q) => q.kind === 'camp'), R = TUNING.rest;
+      const inst = new Instance({ ground: g, seed: 84, territory: landOf(T, z, 'ash') });
+      const h = inst.join(1, { level: 5, x: o.x + 2, y: g.heightAt(o.x + 2, o.z, 0), z: o.z });
+      run(inst, 2);
+      // (hurt a moment ago: nothing mends yet — then it does)
+      inst._harm(h, h.integrityMax * 0.8 + h.shieldMax, 0);
+      h.energy = 0;
+      const low = h.integrity, soon = run(inst, Math.round((R.calm - 1) / inst.dt)), still = h.integrity;
+      const rested = run(inst, Math.round(6 / inst.dt)), whole = h.integrity === h.integrityMax && h.shield === h.shieldMax && h.energy === h.energyMax, woke = inst.monsters.length;
+      // (away from the fire: nothing of the kind)
+      inst._harm(h, h.integrityMax * 0.5 + h.shieldMax, 0);
+      const half = h.integrity;
+      inst.move(1, o.x + R.reach + 8, g.heightAt(o.x + R.reach + 8, o.z, 0), o.z);
+      const left = run(inst, Math.round(8 / inst.dt));
+      check(`every land has a camp of survivors (${camps.map((c) => `${c.name}, ${c.far} m from the way in`).join('; ')}) one walks to, and no camp of the machines within sight of its fire; by the fire a hero is whole again in a few seconds — integrity, shield, energy — once ${R.calm} s have passed since the last blow, and not away from it`,
+        camps.every((c) => c.quiet && c.walked && c.far > 50 && c.far < 150) && low < h.integrityMax * 0.25 && still === low && !soon.some((e) => e.e === 'rest' && e.on) && rested.some((e) => e.e === 'rest' && e.on === 1 && e.who === 1 && e.site === o.id) && whole && woke === 0
+        && left.some((e) => e.e === 'rest' && e.on === 0) && h.integrity === half && half < h.integrityMax * 0.6, { camps, low, still, whole, woke, half, now: h.integrity, left: left.filter((e) => e.e === 'rest') });
+    }
+    // what dresses the places: a watchtower, a console and a cooler in the yard of each outpost, lamps, a console at
+    // the foot of a beacon, crystals of the corruption round the root and in the ruins, a fire and a tent at the camp
+    {
+      const dressed = all.map(({ k, T, z, g }) => {
+        const D = z.dress, n = (kind) => D.filter((t) => t.kind === kind).length, S = z.sites, of = (kind) => S.filter((o) => o.kind === kind).length;
+        const at = D.every((t) => z.inside(t.x, t.z, 2) && S.some((o) => Math.abs(t.x - o.x) < o.span + 8 && Math.abs(t.z - o.z) < o.span + 8) && Math.abs(t.y - z.heightAt(t.x, t.z)) < 1e-9);
+        const blocks = D.filter((t) => ['tower', 'console', 'cooler', 'tent', 'tank'].includes(t.kind)).every((t) => g.kindAt(t.x, t.z) !== LAND);
+        return { k, n: D.length, towers: n('tower'), consoles: n('console'), coolers: n('cooler'), lamps: n('lamp'), crystals: n('crystal'), fires: n('fire'), tents: n('tent'), at, blocks,
+          ok: n('tower') === of('outpost') && n('console') >= of('outpost') && n('console') <= of('outpost') + of('beacon') && n('cooler') === of('outpost') && n('lamp') >= 6 && n('crystal') >= 10 && n('fire') === 1 && n('tent') === 1 && at && blocks,
+          same: JSON.stringify(makeZone(T.zone).dress) === JSON.stringify(D) };
+      });
+      check(`the places are dressed (${dressed.map((d) => `${d.k}: ${d.n} things`).join(', ')}): a watchtower, a console and a cooler in each outpost, lamps, crystals of the corruption round the root and in the ruins, a fire and a tent at the camp — each on the land, at its place, what is big on a cell that is nobody's; the same seed, the same things`,
+        dressed.every((d) => d.ok && d.same), dressed);
     }
   }
   // ---- ten machines that fight each its own way (tables/monsters.js): alone with a hero on the open ice — and at
