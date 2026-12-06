@@ -274,9 +274,20 @@ html, body {
 @media (max-height: 520px) and (min-width: 600px) {
   #ui .pitch:is([data-kind="sponsor"], [data-kind="pass"]) .perks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* (a small window on a computer: the card of the Game Pass a little tighter, so that its button is in sight without scrolling) */
-@media (min-height: 521px) and (max-height: 600px) and (min-width: 641px) {
-  #ui .pitch[data-kind="pass"] .words { padding-top: 18px; padding-bottom: 16px; }
+/* (a small window on a computer: the card of the Game Pass a little tighter, so that all of it is in sight without scrolling) */
+@media (min-height: 521px) and (max-height: 650px) and (min-width: 641px) {
+  #ui .pitch[data-kind="pass"] .words { padding-top: 18px; padding-bottom: 16px; gap: 6px; }
+  #ui .pitch[data-kind="pass"] .perks { gap: 6px; }
+  #ui .pitch[data-kind="pass"] .perks li { padding-top: 5px; padding-bottom: 5px; }
+  #ui .pitch[data-kind="pass"] .perks li::before { top: 6px; }
+}
+/* (…and on a small telephone held upright) */
+@media (max-width: 640px) and (max-height: 700px) {
+  #ui .pitch[data-kind="pass"] .words { padding-top: 13px; padding-bottom: 12px; gap: 5px; }
+  #ui .pitch[data-kind="pass"] .perks { gap: 4px; margin-top: 4px; }
+  #ui .pitch[data-kind="pass"] .perks li { padding-top: 4px; padding-bottom: 4px; }
+  #ui .pitch[data-kind="pass"] .perks li::before { top: 4px; }
+  #ui .pitch[data-kind="pass"] .lead { font-size: 13px; line-height: 1.4; }
 }
 #ui .legal-links button { padding: 0; border: 0; background: none; color: var(--ink); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 #ui .legal-links button:hover { color: var(--accent); }
