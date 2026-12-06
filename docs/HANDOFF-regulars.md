@@ -43,7 +43,7 @@ the other tests the change touches, a look in a browser, publishing** — see *W
      otherwise.
    - **The middle of a counter is the visitor's.** One regular in three stood on the very spot a visitor plays a
      booth from — in the booths seen in first person, half a metre in front of the camera. They now stand two on
-     either side of it (`[-1.8, -0.9, 0.9, 1.8][who.i % 4]`, from the middle itself), on their own rounds as when
+     either side of it (`[-2.1, -1.1, 1.1, 2.1][who.i % 4]`, from the middle itself), on their own rounds as when
      one follows somebody. The test holds it (*at a counter they stand on either side of its middle*).
    - Whether a visitor is followed (the draw of 45 in a hundred) and what the follower does there are now drawn
      from the visitor's number in the room and the ten minutes — the same in every page; before, a page drew for

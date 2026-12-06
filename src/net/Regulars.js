@@ -928,7 +928,7 @@ function* planChapter(world, nav, places, who, visit, c, memo, lead = null, span
       // (the middle of a counter is the visitor's: a game is played from there, and seen from just behind it — none of
       // them stands in it. Each has its place along the counter, two on either side, so that who plays the same game
       // stand side by side)
-      const slot = [-1.8, -0.9, 0.9, 1.8][who.i % 4];
+      const slot = [-2.1, -1.1, 1.1, 2.1][who.i % 4]; // (a good step from the visitor, and from each other: nobody plays shoulder to shoulder with a stranger)
       walkOn([[p.x + Math.cos(p.yaw) * slot, p.z - Math.sin(p.yaw) * slot]]); // (from the middle itself, not from where the walk there ended)
       const T = Math.min(room, between(r, 28, 55)), emotes = [];
       // at the counter, looking in: a throw now and then, and what one thinks of one's score at the end (seldom much)

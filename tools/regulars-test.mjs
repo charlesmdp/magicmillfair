@@ -429,7 +429,7 @@ try {
     offers.rest >= 40 && offers.view > 100 && offers.swim > 20 && offers.wheel === 1 && offers.quad === 1 && offers.booth >= 6 && offers.climb === 1 && offers.dive === 1 && offers.wing === 1 && ['temple', 'cove', 'statue'].every((n) => offers.visit.includes(n)) && offers.visit.length >= 8, JSON.stringify(offers));
   check('between them they walk, rest, swim, stop, see the sights and play — each does several things', ['walk', 'rest', 'swim', 'stand', 'booth'].every((k) => plans.kinds[k] > 0) && ['wheel', 'quad', 'climb', 'dive', 'fly'].filter((k) => plans.kinds[k] > 0).length >= 3 && plans.fewest >= 2,
     JSON.stringify({ kinds: plans.kinds, fewest: plans.fewest }));
-  check('at a counter they stand on either side of its middle — where a visitor plays from, and the game is seen from —, never in it', plans.counter.n > 0 && plans.counter.least >= 0.6 && plans.counter.most <= 2.2, JSON.stringify(plans.counter));
+  check('at a counter they stand on either side of its middle — where a visitor plays from, and the game is seen from —, never in it', plans.counter.n > 0 && plans.counter.least >= 0.8 && plans.counter.most <= 2.4, JSON.stringify(plans.counter));
   check('two of them do not go the same way between the same two places', plans.ways.one > 100 && plans.ways.two > 100 && plans.ways.shared < 0.85, JSON.stringify(plans.ways));
   check('a chapter is not the last one again — and ends where the next begins, after its five minutes', plans.chapters.s1.length > 0 && plans.chapters.same < Math.max(2, plans.chapters.s1.length) && plans.chapters.gap < 1.6 && Math.abs(plans.chapters.T1 - 300) <= 2, JSON.stringify(plans.chapters));
   // (who they are, by the rule: its names, and what it has them wear)
@@ -637,7 +637,7 @@ try {
   await ada.shot('follow.png');
   if (follow?.led) console.log(`      (${follow.name} followed her to ${booth.name}: asked ${Math.round(apart(follow.from, counter))} m from the counter, its errand planned in ${follow.work} ms of the page's time, at the counter ${follow.play ? follow.play.eta : '?'} s later for ${follow.play ? follow.play.T : '?'} s — at try ${tries}; on the other page: ${!elsewhere?.asked ? 'nobody was asked' : !elsewhere.led ? `${elsewhere.name} was asked, and could not` : elsewhere.id === follow.id ? 'the same one went' : `${elsewhere.name} went`}${read?.asked ? ` (that page had read what she was at ${read.after} s after it set off on hers)` : ''})`);
   check('the owner\'s switch on, one of them follows her there — one, never a band —: from where it stands it runs to that counter, plays beside her, and is back on its own round at the turn of a chapter',
-    !!follow?.led && one.led === 1 && one.now === 1 && follow.kinds[0] === 'way' && apart(follow.start, follow.from) < 30 && !!follow.play && apart([follow.play.x, follow.play.z], counter) < 4 && apart([follow.play.x, follow.play.z], counter) >= 0.6 && follow.play.anim === 0 && follow.play.emotes.filter((e) => e === 5).length >= 2
+    !!follow?.led && one.led === 1 && one.now === 1 && follow.kinds[0] === 'way' && apart(follow.start, follow.from) < 30 && !!follow.play && apart([follow.play.x, follow.play.z], counter) < 4 && apart([follow.play.x, follow.play.z], counter) >= 0.8 && follow.play.anim === 0 && follow.play.emotes.filter((e) => e === 5).length >= 2
     && Math.abs(follow.T - 300 * follow.span) <= 2 && follow.gap >= 0 && follow.gap < 3,
     JSON.stringify({ tries, follow, one }));
   check('…seen frame after frame: it is never thrown anywhere, and it is at that counter when its plan says, throwing', !!got && got.visible && got.jump <= 6 && apart(got.at, counter) < 4.5 && got.emotes.includes(5), JSON.stringify(got));
@@ -701,7 +701,7 @@ try {
     JSON.stringify({ plain: theirsOn(plain), wrong: wrong.slice(0, 6), withTheirs: withTheirs.length, stand: !!shown.stand }));
   check('…none of it is the server\'s: its lists hold what visitors scored — here, nothing', !!kept?.boards && Object.keys(shown.boards).every((id) => kept.boards[id]?.tops) && served.length === 0, JSON.stringify({ boards: Object.keys(kept?.boards || {}).length, shown: Object.keys(shown.boards).length, served: served.slice(0, 3) }));
   await ada.page.evaluate(() => { const m = window.__mmf, b = m.fair.stands.shoot.board.mesh, yaw = b.rotation.y, x = b.position.x + Math.sin(yaw) * 4.6, z = b.position.z + Math.cos(yaw) * 4.6; m.setCam(x, b.position.y + 0.1, z, (Math.atan2(-(b.position.x - x), -(b.position.z - z)) * 180) / Math.PI, 0); });
-  await sleep(2500);
+  await sleep(4500); // (the word about the free camera has gone from the screen)
   await ada.shot('board.png');
   await ada.page.evaluate(() => window.__mmf.setMode('walk', true));
   await api('/api/release', { set: { regularScores: false } });
