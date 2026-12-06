@@ -48,11 +48,23 @@ export const RELEASE = {
   dive: false, // diving under the water — where it is deep one goes under and swims in three dimensions — and a secret cave under the sea, to be found (an extra; a place, not a game)
   weapons: false, // toy weapons: a cork gun and a spark zapper anybody can draw (C) — a robot that is hit falls as after a strange mushroom, and stands again where it fell (an extra; not a game)
   bar: false, // The Velvet Gasket: a hidden cabaret of robots in a cave of its own under the southern slopes — one pays in flowers, one drinks "Alcooil", and what comes off on the stage is hardware (an extra; a place, not a game)
-  // The regulars: about sixty robots the fair runs itself in the common rooms — they walk, sit, swim, ride the wheel,
-  // race quads, try the booths, climb, dive, see the sights, each its own way —, so that nobody arrives in an empty
-  // valley; fewer as visitors come; never in a room a player made nor in a private village; the administrator is shown
-  // which they are (net/Regulars.js)
+  // The regulars: robots the fair runs itself in the common rooms — they walk, sit, swim, ride the wheel, race quads,
+  // try the booths, climb, dive, see the sights, each its own way —, so that nobody arrives in an empty valley; fewer
+  // as visitors come; never in a room a player made nor in a private village; the administrator is shown which they
+  // are (net/Regulars.js)
   regulars: false,
+  // …how many of them: at the quietest hour of the valley, and at its busiest — the room goes between the two as the
+  // hours go, a few at night, the most of an evening, and who they are changes all the time (net/RegularCast.js).
+  // Two numbers (RELEASE_NUMBERS: what each may be)
+  regularsLeast: 10,
+  regularsMost: 110,
+  // …the boards of the games show what they scored — nothing anybody would envy — among the visitors' scores: worked
+  // out by each page (net/RegularScores.js), never kept by the server, whose own lists (the page /admin) hold the
+  // visitors' alone
+  regularScores: false,
+  // …and now and then one of them — one, never a band — follows a visitor to the game the visitor goes to play, and
+  // plays it too
+  regularsFollow: false,
   under: false, // Still Humming: a cave under the oasis in two dimensions, down Service Lift No. 3 by the valley path — what one finds opens new ways — and a big screen by the lift where the others watch it live (an extra)
   // The weather where one is: a setting each visitor may switch on for themselves — the valley under the weather and
   // the hour of their own place (MET Norway's forecast, asked by the server: server/weather.js; the light, the rain,
@@ -68,12 +80,16 @@ export const RELEASE = {
   rpgEverywhere: false,
 };
 export const SKY_STAGES = ['hidden', 'soon', 'open'];
+/** The switches that are numbers: [the least, the most] each may be — whole numbers. */
+export const RELEASE_NUMBERS = { regularsLeast: [0, 120], regularsMost: [0, 120] };
 /** Switches made clean: only those above, each of its kind; what is missing or wrong is as in `base`. */
 export function cleanRelease(given, base = RELEASE) {
   const out = { ...base };
   if (!given || typeof given !== 'object') return out;
   for (const k of Object.keys(RELEASE)) {
-    if (k === 'sky') { if (SKY_STAGES.includes(given[k])) out[k] = given[k]; } else if (typeof given[k] === 'boolean') out[k] = given[k];
+    if (k === 'sky') { if (SKY_STAGES.includes(given[k])) out[k] = given[k]; }
+    else if (RELEASE_NUMBERS[k]) { const [least, most] = RELEASE_NUMBERS[k]; if (Number.isInteger(given[k]) && given[k] >= least && given[k] <= most) out[k] = given[k]; }
+    else if (typeof given[k] === 'boolean') out[k] = given[k];
   }
   return out;
 }

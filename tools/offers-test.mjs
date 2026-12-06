@@ -35,17 +35,17 @@ check('each card says something of its own: a line over its title, a title, a se
   PASS_LINES.every((l) => l.eyebrow && l.title && l.lead && l.no) && titles.size === 6 && leads.size === 6 && nos.size === 6 && new Set(PASS_LINES.map((l) => l.eyebrow)).size === 6, [...titles].join(' / '));
 check('they are short enough for the card: a title of 60 letters at most, a sentence of 200, a way to say no of 24',
   PASS_LINES.every((l) => l.title.length <= 60 && l.lead.length <= 200 && l.no.length <= 24 && l.eyebrow.length <= 40), PASS_LINES.map((l) => `${l.title.length}/${l.lead.length}`).join(' '));
-check('what the card says the pass gives is what the pass gives: its five lines, in a few words each',
-  PASS.summary.length === PASS.perks.length && PASS.summary.every(([what, more]) => what && more && what.length <= 20 && more.length <= 26), PASS.summary.map(([w]) => `${w} (${w.length})`).join(', ')); // (20 letters: "4 sizes, 16 colours" has 19 — that none is cut off on the banner is measured in the page, tools/shop-test.mjs)
+check('what the card says the pass gives is what the pass gives: its six lines, in a few words each — a quad of one\'s own among them',
+  PASS.summary.length === PASS.perks.length && PASS.perks.length === 6 && /quad of your own/i.test(PASS.perks[4]) && PASS.summary[4][0] === 'Your own quad' && PASS.summary.every(([what, more]) => what && more && what.length <= 20 && more.length <= 26), PASS.summary.map(([w]) => `${w} (${w.length})`).join(', ')); // (20 letters: "4 sizes, 16 colours" has 19 — that none is cut off on the banner is measured in the page, tools/shop-test.mjs)
 check('its last argument is asked, not given — "Help me win the hackathon!" —: last on the card and on the banner, marked as a plea, and not in what the mail of thanks lists',
-  passLines().length === 6 && passLines()[5] === 'Help me win the hackathon!' && passLines().slice(0, 5).join() === PASS.perks.join() && !PASS.perks.some((p) => /hackathon/i.test(p))
-  && passTiles().length === 6 && passTiles()[5].join(' ') === 'Help me win the hackathon! plea' && passTiles().slice(0, 5).every((t) => t.length === 2) && passTiles()[5][0].length <= 20 && passTiles()[5][1].length <= 26,
-  JSON.stringify(passTiles()[5]));
-check('the pass: its fifth line is "coming" until the owner switches the weather on — then it is given: in the shop, on the cards, in the mail (the other lines, and their number, do not change)',
-  /^Coming: /.test(passLines()[4]) && passTiles()[4][1] === 'coming soon' && !/coming/i.test(passLines(true)[4]) && /weather/.test(passLines(true)[4]) && passLines(true).length === passLines().length && passLines(true).slice(0, 4).join() === passLines().slice(0, 4).join()
-  && passLines(true)[5] === passLines()[5] && passPerks(true).length === 5 && passPerks().join() === PASS.perks.join() && passTiles(true).length === 6 && passTiles(true)[4].join() === 'Your own weather,rain, snow, night' && passTiles(true)[4][0].length <= 20 && passTiles(true)[4][1].length <= 26
+  passLines().length === 7 && passLines()[6] === 'Help me win the hackathon!' && passLines().slice(0, 6).join() === PASS.perks.join() && !PASS.perks.some((p) => /hackathon/i.test(p))
+  && passTiles().length === 7 && passTiles()[6].join(' ') === 'Help me win the hackathon! plea' && passTiles().slice(0, 6).every((t) => t.length === 2) && passTiles()[6][0].length <= 20 && passTiles()[6][1].length <= 26,
+  JSON.stringify(passTiles()[6]));
+check('the pass: its sixth line is "coming" until the owner switches the weather on — then it is given: in the shop, on the cards, in the mail (the other lines, and their number, do not change)',
+  /^Coming: /.test(passLines()[5]) && passTiles()[5][1] === 'coming soon' && !/coming/i.test(passLines(true)[5]) && /weather/.test(passLines(true)[5]) && passLines(true).length === passLines().length && passLines(true).slice(0, 5).join() === passLines().slice(0, 5).join()
+  && passLines(true)[6] === passLines()[6] && passPerks(true).length === 6 && passPerks().join() === PASS.perks.join() && passTiles(true).length === 7 && passTiles(true)[5].join() === 'Your own weather,rain, snow, night' && passTiles(true)[5][0].length <= 20 && passTiles(true)[5][1].length <= 26
   && WEATHER_PASS.title.length <= 60 && WEATHER_PASS.lead.length <= 200 && WEATHER_PASS.no.length <= 24 && WEATHER_PASS.eyebrow.length <= 40 && /Game Pass/.test(WEATHER_PASS.lead),
-  JSON.stringify([passLines(true)[4], passTiles(true)[4], WEATHER_PASS.lead.length]));
+  JSON.stringify([passLines(true)[5], passTiles(true)[5], WEATHER_PASS.lead.length]));
 
 // ---- the cards of an account: six too, each between two of the Game Pass
 // (the first comes five minutes in — "au bout de 5mn de jeu", asked the owner: it is the question itself, "How should we call you?")

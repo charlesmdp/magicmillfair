@@ -13,8 +13,9 @@
 //
 // The Game Pass (PASS) is not owned: it is held by the month. While it lasts its holder has every hat and every
 // paint job of the "rare" shelf (those that come later too) and the Jetpack — the real one, and the light one with
-// it —, picks the size of their robot among four, and its colour among two more rows (passGives). And everybody has
-// the light jetpack for a day after their first visit (TRIAL): a taste of it.
+// it —, picks the size of their robot among four, and its colour among two more rows (passGives), and has a quad of
+// their own to ride anywhere in the valley (the K key, the emotes: main.js rideQuad). And everybody has the light
+// jetpack for a day after their first visit (TRIAL): a taste of it.
 export const ITEMS = [
   { id: 'jetpack', name: 'Jetpack', price: 3000, group: 'gear', rarity: 'legendary', blurb: 'Jump again in the air and fly: a second and a half of thrust, refilled every time you land. For the rooftops, the cliffs and the showing off.' },
   { id: 'jetlite', name: 'Jetpack Lite', price: 500, group: 'gear', rarity: 'rare', blurb: 'The same idea with a small tank: a third of a second of thrust, and fifteen seconds to get its breath back. Enough for a ledge, a wall, a second thought.' },
@@ -72,7 +73,7 @@ export const ITEMS = [
  * The Game Pass: held by the month. `perks`: what the shop says it gives (the order of the card). `plea`: the last
  * argument of its card and of its banner while the hackathon lasts — not a thing the pass gives, so the mail that
  * thanks for it (which lists `perks`) leaves it out. `line`: the whole of it; `tile`: the same in two halves. Take
- * `plea` away once the hackathon is over: the card and the banner go back to their five lines by themselves.
+ * `plea` away once the hackathon is over: the card and the banner go back to their six lines by themselves.
  */
 export const PASS = {
   id: 'pass', name: 'Game Pass', price: 1900,
@@ -81,21 +82,22 @@ export const PASS = {
     'Every rare paint job — nine of them, and those to come',
     'The Jetpack — the real one — for as long as you hold the pass',
     'Four sizes and two more rows of colours for your robot, black included',
+    'A quad of your own: ride it anywhere in the valley',
     'Coming: the weather of where you live, with its day and its night',
   ],
   plea: { line: 'Help me win the hackathon!', tile: ['Help me win', 'the hackathon!'] },
   why: 'It keeps the servers on and pays one entrepreneur: Atomic Oasis is not made by a multinational, but by a guy on a couch. Thank you for real.',
-  // (the same five, in a few words each — [what, a word more]: the card that offers it, its banner in the shop)
-  summary: [['Every hat', 'and every hat to come'], ['Every rare paint', 'nine, and those to come'], ['The Jetpack', 'the real one'], ['4 sizes, 16 colours', 'black included'], ['Your own weather', 'coming soon']],
-  // (the fifth, once it is no longer to come: where the owner's switch `weather` is on, the pass gives "The weather
+  // (the same six, in a few words each — [what, a word more]: the card that offers it, its banner in the shop)
+  summary: [['Every hat', 'and every hat to come'], ['Every rare paint', 'nine, and those to come'], ['The Jetpack', 'the real one'], ['4 sizes, 16 colours', 'black included'], ['Your own quad', 'anywhere in the valley'], ['Your own weather', 'coming soon']],
+  // (the last, once it is no longer to come: where the owner's switch `weather` is on, the pass gives "The weather
   // where you are" of the settings — src/weather/, server/weather.js)
   weather: { perk: 'The weather of where you live, over the valley — its rain, its snow, its night', tile: ['Your own weather', 'rain, snow, night'] },
 };
-/** What the pass gives, in the words of the shop. `weather`: the owner's switch `weather` is on — the fifth is there, no longer to come. */
-export const passPerks = (weather = false) => (weather ? [...PASS.perks.slice(0, 4), PASS.weather.perk] : PASS.perks);
+/** What the pass gives, in the words of the shop. `weather`: the owner's switch `weather` is on — the last is there, no longer to come. */
+export const passPerks = (weather = false) => (weather ? [...PASS.perks.slice(0, -1), PASS.weather.perk] : PASS.perks);
 /** What the card of the pass argues, in order: what it gives, then the plea. `passTiles`: the same in a few words each — [what, a word more, its kind]. */
 export const passLines = (weather = false) => (PASS.plea ? [...passPerks(weather), PASS.plea.line] : passPerks(weather));
-export const passTiles = (weather = false) => { const five = weather ? [...PASS.summary.slice(0, 4), PASS.weather.tile] : PASS.summary; return PASS.plea ? [...five, [...PASS.plea.tile, 'plea']] : five; };
+export const passTiles = (weather = false) => { const six = weather ? [...PASS.summary.slice(0, -1), PASS.weather.tile] : PASS.summary; return PASS.plea ? [...six, [...PASS.plea.tile, 'plea']] : six; };
 /**
  * What a holder of the pass has without owning it: every hat, the two jetpacks (the real one, and the light one with
  * it), and the paint jobs of the "rare" shelf — `rarity: 'rare'` above: one added there later comes with the pass too.

@@ -5,6 +5,9 @@ at atomicoasis.io. Everything about it is in `README.md` (long; its outline is i
 is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDOFF.md` says where it stands and
 starts with what to do first**. Read those before touching the RPG.
 
+Work in hand on the main game — the regulars made to ring true, a quad in the Game Pass —: **`docs/HANDOFF-regulars.md`**.
+It is written, it builds, it is on the work branch only: to be tested, then published with the owner's word.
+
 ## The owner
 
 - Writes in French: **answer in French**. Is not a developer: explain choices simply, and say plainly what was

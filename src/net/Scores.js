@@ -1,7 +1,12 @@
 // The leaderboards of the fair's games: kept by the server when there is one (/api/scores, see
 // server/scores.js), in this browser otherwise (a site served as plain files has nowhere to write).
 // Four lists per board — today, this week, this month, all time — each [{ name, score }], best first.
-import { BOARDS, periodKeys } from '../../server/scores.js';
+//
+// Where the owner wants it (the switch `regularScores`), the lists of the common boards also show what the fair's
+// own robots scored (net/RegularScores.js: lines marked `regular`, worked out by the page — the server knows
+// nothing of them): the page hands this file a mixer, and every list the server gives goes through it. Where a
+// player stands is then counted with them. The lists of a room a player made are never mixed.
+import { BOARDS, periodKeys, SHOWN } from '../../server/scores.js';
 import { callApi, hasApi } from './api.js';
 import { deviceId } from './device.js';
 
@@ -26,6 +31,18 @@ const unsent = {
 const queue = [];
 let heard = null, timer = 0, draining = false;
 
+// The mixer (see above), and the lists as the server last gave them — so that the boards can be told again, as
+// the hours go, without asking the server.
+let mixer = null;
+const raw = new Map(); // board → { day, week, month, all }, the visitors' alone
+const mixed = (board, tops) => { if (!tops) return tops; raw.set(board, tops); return mixer ? mixer.blend(board, tops) : tops; };
+/** The page says who mixes the regulars' scores into the lists ({ blend(board, tops) }), or nobody (null). */
+export const setMixer = (m) => { mixer = m && typeof m.blend === 'function' ? m : null; };
+/** The lists of every board this page has been given, as they stand now: { board: { day, week, month, all } } — the server is not asked. */
+export const boardsAgain = () => Object.fromEntries([...raw].map(([board, tops]) => [board, mixer ? mixer.blend(board, tops) : tops]));
+// (where a score stands once theirs are counted: so many of their lines above it in the list of ten)
+const above = (board, list, score) => { const asc = BOARDS[board].order === 'asc'; return (list || []).filter((e) => e.regular && (asc ? e.score < score : e.score > score)).length; };
+
 /** Sends a score: { status, said, wait } — `wait`: the server is busy or out of reach, ask again in so many seconds (0: it answered). */
 async function send(body) {
   try {
@@ -46,7 +63,11 @@ async function outcome(sent, { status, said }, again = false) {
   if (again && status === 400 && /already counted/.test(said?.error || '')) return { board, score, tops: await new Scores(board).tops(), shared: true, counted: true };
   if (status >= 200 && status < 300 && said && (said.tops || said.top)) {
     if (said.guest && typeof said.claim === 'string') claims.set([...claims.get().filter((c) => c.board !== board), { board, note: said.claim, until: Date.now() + 29 * 60_000 }]);
-    return { board, score, tops: Scores._tops(said), rank: said.rank, best: said.best, shared: true, ...(said.guest && { guest: true, day: said.day || 0, would: said.would || {} }), ...(said.room?.tops && { room: Scores._tops(said.room) }) };
+    const tops = mixed(board, Scores._tops(said));
+    // (where it stands, the regulars' lines counted: as many places further down as there are of theirs above it)
+    const down = (p, n) => (n ? n + above(board, tops[p], score) : 0), ten = (n) => (n && n <= SHOWN ? n : 0), w = said.would || {};
+    return { board, score, tops, rank: down('all', said.rank), best: said.best, shared: true,
+      ...(said.guest && { guest: true, day: down('day', said.day || 0), would: { week: ten(down('week', w.week)), month: ten(down('month', w.month)), all: ten(down('all', w.all)) } }), ...(said.room?.tops && { room: Scores._tops(said.room) }) };
   }
   if (status === 409 && said?.taken === true) return { board, score, tops: await new Scores(board).tops(), rank: 0, best: false, shared: true, taken: true };
   return { board, score, tops: null, refused: reasonOf(said?.error) };
@@ -126,7 +147,7 @@ export class Scores {
     const asked = where, body = await callApi(`api/scores?board=all&device=${deviceId()}${roomQuery()}`), world = {};
     // (a server that did not answer this time: world null — what the boards show stays, never this browser's own lists in its place)
     if (!body && (await hasApi())) return { world: null, room: null };
-    for (const id of Object.keys(BOARDS)) world[id] = body && body.boards && body.boards[id] ? Scores._tops(body.boards[id]) : new Scores(id)._local();
+    for (const id of Object.keys(BOARDS)) world[id] = body && body.boards && body.boards[id] ? mixed(id, Scores._tops(body.boards[id])) : new Scores(id)._local();
     const theirs = asked && body?.room?.id === asked.id && body.room.boards ? Object.fromEntries(Object.entries(body.room.boards).map(([id, b]) => [id, Scores._tops(b)])) : null;
     return { world, room: theirs };
   }
@@ -137,7 +158,7 @@ export class Scores {
   async both() {
     const asked = where, body = await callApi(`api/scores?board=${this.board}&device=${deviceId()}${roomQuery()}`);
     if (!body && (await hasApi())) return { tops: null, room: null }; // (see everywhere())
-    return { tops: body ? Scores._tops(body) : this._local(), room: asked && body?.room?.id === asked.id ? Scores._tops(body.room) : null };
+    return { tops: body ? mixed(this.board, Scores._tops(body)) : this._local(), room: asked && body?.room?.id === asked.id ? Scores._tops(body.room) : null };
   }
 
   /**
@@ -185,7 +206,7 @@ export class Scores {
     const body = await callApi('api/scores/claim', { method: 'POST', body: { device: deviceId(), claims: kept.map((c) => c.note) } });
     if (!body || !Array.isArray(body.claimed)) return { claimed: [], boards: {} };
     claims.set([]);
-    return { claimed: body.claimed, boards: Object.fromEntries(Object.entries(body.boards || {}).map(([id, b]) => [id, Scores._tops(b)])) };
+    return { claimed: body.claimed, boards: Object.fromEntries(Object.entries(body.boards || {}).map(([id, b]) => [id, mixed(id, Scores._tops(b))])) };
   }
 
   /**

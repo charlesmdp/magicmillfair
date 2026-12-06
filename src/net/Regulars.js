@@ -1,10 +1,11 @@
-// The regulars: robots the fair runs itself, so that nobody arrives in an empty valley. About sixty of them walk
-// and run about the valley, sit on the benches, lie on the towels of the beach, swim, ride the big wheel, race
+// The regulars: robots the fair runs itself, so that nobody arrives in an empty valley. A few at night, a hundred
+// or so of an evening (how many, and who: net/RegularCast.js), they walk and run about the valley, sit on the benches, lie on the towels of the beach, swim, ride the big wheel, race
 // quads round the fields, try the booths of the pier, hop up the stones of the climb as far as they get, dive from
 // the tower, fly in the little theatre, and go and see what there is to see — the temple, the secret cove, the
-// golden statue, the falls, the clearing… None of them is good enough to be on a board: they send nothing to the
-// server, post no score, say nothing in the chat, and count in none of the fair's figures (visits, clicks, the
-// page of the game in figures: those are the server's, and it never hears of them).
+// golden statue, the falls, the clearing… They send nothing to the server: no score of theirs is kept there, they
+// say nothing in the chat, and count in none of the fair's figures (visits, clicks, the page of the game in
+// figures: those are the server's, and it never hears of them). Where the owner wants it, the boards of the games
+// show what they scored — worked out by each page, as they are (net/RegularScores.js).
 //
 // They are peers like the others for whatever draws or lists the visitors (net/RemoteAvatars.js, the maps, "Who is
 // here"): each is handed to the presence layer (Presence.adopt), which asks this file where it is, every frame,
@@ -25,7 +26,7 @@
 // to see them there, or on the maps); nobody else is told in the game. The owner's switch `regulars`
 // (src/app/config.js, the page /admin) brings them or sends them away at once. They only come to the common rooms
 // — never to a room a player made, a room by address or a private sky village: those are for who was invited —
-// and there are fewer of them as visitors come: the room is kept at about TARGET in all.
+// and there are fewer of them as visitors come: a visitor more, one of them less.
 //
 // What it costs: nothing on the server. In the page, a robot drawn like any visitor (the nearest fourteen in
 // full, the others light, none beyond 240 m: RemoteAvatars), and a few numbers a frame for each to find where it
@@ -33,27 +34,22 @@
 // first come; their chapters are worked out a few milliseconds a frame, a little before they are needed.
 import { Vector3 } from 'three';
 import { ANIM, packLook, emoteIndex } from '../player/Character.js';
-import { packKit, PAINTS, FREE_COLORS } from '../../server/items.js';
 import { commonIndex } from '../../server/rooms.js';
+import { SLOTS, CHAPTER, LEAST, MOST, hash, rng, pick, makeSlots, crowdOf, visitOf, isThere, personOf, wanted, cleanRange } from './RegularCast.js';
 import { PROMENADE, SPAWN, pierToWorld, NORTH, STAIRWAY, FALLS, GLADE, VILLAGE, COVE, CAMP, ISLAND, ACID, POND_DECK, TRADING, CLIMB, WING, NOTICES, THANKS_WALL, WORLD_DIR } from '../world/layout/layout.js';
 
-export const TARGET = 60; // how many are in a common room in all at the most, visitors included: fewer regulars as visitors come
-const EBB = 12; // …and how many fewer when the valley is at its quietest: the room goes between the two as the hours go
-const CAST = 88; // those who may come: about two in three are there at any time
-const FIRST_ID = 9_000_001; // (the relay numbers its visitors from 1: no visitor ever has such a number)
 const WALK = 4.4, RUN = 8.2, SWIM = 3.1, WADE = 2.6, JUMP = 5.4, GRAVITY = 15; // as a visitor's robot (player/PlayerController.js)
 const AIR = (2 * JUMP) / GRAVITY; // s: how long a jump lasts on level ground
 const QUAD = 11.5; // m/s: a quad driven without hurry (a good lap is run at 17)
 const CELL = 2.5; // m: the mesh of the map of where one can go
 const STEP = 1.5; // m between two points kept of a way
-const CHAPTER = 300; // s: every so often a regular is at a place drawn for it alone — what it does between two is drawn anew each time
 const WHEEL_TURN = (Math.PI * 2) / 0.055; // s: one turn of the big wheel (zones/pier/PierZone.js: SPEED)
 const TAU = Math.PI * 2;
+const QUAD_FLAG = packLook({ quad: true }) & ~packLook({}); // (how a peer on a quad is told of: player/Character.js)
+const FOLLOWS = 45; // in a hundred: how often a visitor who goes to a game is followed there
+const LAG = 3; // s: an errand is taken up that long after it was thought of — from where the robot will then stand
 
-// ---- numbers drawn from a seed: the same in every page ---------------------------------------------------------
-const hash = (...n) => { let h = 0x811c9dc5; for (const v of n) { h ^= v | 0; h = Math.imul(h, 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; } return h >>> 0; };
-const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
+// ---- numbers drawn from a seed: the same in every page (hash, rng, pick: net/RegularCast.js) --------------------
 const between = (r, a, b) => a + (b - a) * r();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A number between 0 and 1 that changes smoothly from place to place, another for every seed. */
@@ -62,53 +58,6 @@ function drift(x, z, seed) {
   const at = (a, b) => hash(a, b, seed) / 4294967296;
   const top = at(ix, iz) + (at(ix + 1, iz) - at(ix, iz)) * sx, bot = at(ix, iz + 1) + (at(ix + 1, iz + 1) - at(ix, iz + 1)) * sx;
   return top + (bot - top) * sz;
-}
-
-// ---- who they are -------------------------------------------------------------------------------------------------
-// Names as visitors choose them — and, for one in four, the name the game gives who chooses none ("Visitor 47").
-const NAMES = ['Nova', 'Pixel', 'Moss', 'Juno', 'Tinker', 'Bolt', 'Echo', 'Sprocket', 'Luma', 'Rusty', 'Olive', 'Kiwi', 'Dash', 'Mango', 'Pebble', 'Ziggy',
-  'Sunny', 'Nori', 'Cricket', 'Fable', 'Tofu', 'Wren', 'Biscuit', 'Comet', 'Mika', 'Otto', 'Pip', 'Sable', 'Tango', 'Yuzu', 'Clover', 'Gizmo',
-  'Atlas', 'Bean', 'Cosmo', 'Dottie', 'Ember', 'Fig', 'Gus', 'Hazel', 'Indy', 'Jinx', 'Koda', 'Lark', 'Milo', 'Noodle', 'Onyx', 'Peach',
-  'Quill', 'Remy', 'Scout', 'Taro', 'Uma', 'Vega', 'Waffle', 'Xan', 'Zuzu', 'Archie', 'Birdie', 'Chip', 'Dune', 'Finn', 'Goose', 'Hopper', 'Iggy', 'Jelly'];
-// One in ten wears something that is paid for (a hat, a rare paint, a size or a colour of the Game Pass); the others
-// are as a newcomer is: a free colour, nothing else.
-const PAID_HATS = [1, 2, 3, 5, 6, 11, 16]; // (cap, straw hat, beanie, cowboy hat, crown, propeller cap, sombrero: player/Cosmetics.js)
-const PAID_PAINTS = ['gold', 'chrome', 'galaxy', 'tiger', 'frost'].map((p) => PAINTS.indexOf(p)).filter((i) => i > 0);
-// What one does with one's time: so many chances of each (every one walks between two of them). Some rest and
-// look, some swim, some are there for the games, some to see the whole valley.
-const LIKES = [
-  { rest: 5, view: 3, swim: 1, wheel: 1, booth: 1, visit: 1 },
-  { swim: 4, rest: 2, wheel: 1, view: 1, visit: 1, dive: 2 },
-  { quad: 2, booth: 3, climb: 3, wing: 2, dive: 1, wheel: 1, rest: 1 },
-  { booth: 3, wheel: 2, climb: 2, quad: 1, wing: 2, rest: 2, view: 1 },
-  { visit: 5, view: 3, rest: 2, swim: 1, climb: 1, booth: 1 },
-  { visit: 4, dive: 1, swim: 2, view: 2, wheel: 1, booth: 1, rest: 2 },
-];
-
-/** The cast: for each its name, its colours, what it wears, how it likes to spend its time, how it moves. */
-function makeCast() {
-  const taken = new Set(), cast = [];
-  for (let i = 0; i < CAST; i++) {
-    const r = rng(hash(0x5eed, i)), paid = i % 10 === 3; // (no. 3, 13, 23…: one in ten)
-    let name = r() < 0.27 ? `Visitor ${10 + Math.floor(r() * 90)}` : `${NAMES[i % NAMES.length]}${i >= NAMES.length || r() < 0.2 ? String(2 + Math.floor(r() * 97)) : ''}`;
-    if (!name.startsWith('Visitor') && r() < 0.22) name = name.toLowerCase();
-    while (taken.has(name)) name = name.startsWith('Visitor') ? `Visitor ${10 + Math.floor(r() * 90)}` : `${name.replace(/\d+$/, '')}${2 + Math.floor(r() * 97)}`;
-    taken.add(name);
-    const color = paid && r() < 0.5 ? FREE_COLORS + Math.floor(r() * 16) : Math.floor(r() * FREE_COLORS);
-    const hat = paid && r() < 0.7 ? pick(r, PAID_HATS) : 0, paint = paid && (hat === 0 || r() < 0.5) && PAID_PAINTS.length ? pick(r, PAID_PAINTS) : 0;
-    const size = paid && r() < 0.25 ? 1 + Math.floor(r() * 2) : 0; // (pocket, jumbo: sizes of the Game Pass)
-    cast.push({
-      i, id: FIRST_ID + i, name, color, kit: packKit({ paint }), look: { hat, size }, likes: LIKES[i % LIKES.length], seed: hash(0xbeef, i),
-      runs: 0.45 + r() * 0.5, // how often it runs rather than walks (most visitors run nearly all the time)
-      hops: 0.45 + r() * 1.2, // how fond it is of jumping as it runs
-      stops: 0.3 + r() * 1.2, // how often it stops on its way to look about
-      sway: 0.4 + r() * 1.0, // how far it wanders to either side of its way (m)
-      road: 0.5 + r() * 0.55, // what a metre of path costs it, when a metre of grass costs 1: some keep to the paths, some cut across
-      period: (46 + r() * 38) * 60, phase: r() * 7200, duty: 0.56 + r() * 0.24,
-      rank: hash(0x7151, i) / 4294967296, // 0…1, its own for good: a device that draws only a share of them draws those under that share
-    });
-  }
-  return cast;
 }
 
 // ---- where one can go: a map of the whole world, made once ----------------------------------------------------------
@@ -778,10 +727,10 @@ function findPlaces(world, nav) {
     if (Math.hypot(nav.px[cell] - e[0], nav.pz[cell] - e[1]) > 0.5 && !layWay(world, [[nav.px[cell], nav.pz[cell]], e], nav.hgt[cell], { nav })) continue; // (something stands between it and where one can walk)
     places.rest.push({ kind: 'rest', cell, seat: s, x: e[0], z: e[1], w: nearHeart(s.x, s.z) });
   }
-  // (so that no two of them ever sit on the same seat, each seat has its regular: dealt round the cast from the best
-  // placed down — everyone has a seat or two near where visitors are, and one or two further off)
+  // (so that no two of them ever sit on the same seat, each seat is one place's — whoever has that place: dealt round
+  // the places of the room from the best placed down)
   places.rest.sort((a, b) => b.w - a.w || a.cell - b.cell);
-  places.rest.forEach((p, rank) => { p.owner = rank % CAST; });
+  places.rest.forEach((p, rank) => { p.owner = rank % SLOTS; });
   // the booths of the pier: at their counters
   for (const b of world.games?.booths?.list || []) { const cell = Array.isArray(b.stand) ? spot(b.stand[0], b.stand[1], 6) : -1; if (cell >= 0) places.booth.push({ kind: 'booth', cell, x: b.stand[0], z: b.stand[1], yaw: b.stand[2] }); }
   // the big wheel: from the planks under it, where its cars pass
@@ -882,15 +831,20 @@ function anchorOf(nav, places, who, visit, c, memo) {
  * hand back after each way it has found): from its place at the turn of the chapter to the next one's, by a few
  * things to do drawn anew — and what is left of the five minutes is spent at that next place. Returns
  * { legs: [{ …, t0 }], flags } — null when the world offers nothing.
+ *
+ * `lead`: it follows a visitor to a game instead ({ kind, place, from: { x, y, z, cell }, t0, n }): from where it
+ * stands `t0` s into the chapter it runs to that place, plays there as the visitor does, and only then goes on as
+ * above — to the place where the chapter `c + span` begins (`span`: one chapter, or two when the first is nearly
+ * over). Null when there is no time for it, or no way.
  */
-function* planChapter(world, nav, places, who, visit, c, memo) {
-  const r = rng(hash(0xfa1, who.i, visit, c)), col = world.collision;
-  const A = anchorOf(nav, places, who, visit, c, memo), B = anchorOf(nav, places, who, visit, c + 1, memo);
+function* planChapter(world, nav, places, who, visit, c, memo, lead = null, span = 1) {
+  const r = rng(lead ? hash(0xf011, who.i, visit, c, lead.n) : hash(0xfa1, who.i, visit, c)), col = world.collision, END = CHAPTER * span;
+  const A = lead ? lead.from : anchorOf(nav, places, who, visit, c, memo), B = anchorOf(nav, places, who, visit, c + span, memo);
   if (!A || !B || A.cell < 0 || B.cell < 0) return null;
   const look = (flags = {}) => packLook({ ...who.look, ...flags }), E = (id) => emoteIndex(id);
   const mine = places.rest.filter((p) => p.owner === who.i);
   const legs = [];
-  let at = { x: A.x, z: A.z, cell: A.cell, y: A.seat ? A.seat.y : nav.hgt[A.cell] }, t = 0, why = '';
+  let at = { x: A.x, z: A.z, cell: A.cell, y: A.seat ? A.seat.y : lead ? A.y : nav.hgt[A.cell] }, t = lead ? lead.t0 : 0, why = '';
   if (!A.seat) at.y = col.groundAt(at.x, at.z, at.y + 0.9);
   const pace = () => (r() < who.runs ? RUN : WALK);
   const push = (leg) => { leg.t0 = t; t += leg.T; legs.push(leg); };
@@ -918,14 +872,16 @@ function* planChapter(world, nav, places, who, visit, c, memo) {
   const kinds = Object.keys(who.likes).filter((k) => (k === 'rest' ? mine.length : k === 'view' || k === 'swim' ? places[k].cells.length : places[k].length));
   const drawKind = (not) => { let total = 0; for (const k of kinds) if (k !== not) total += who.likes[k]; let x = r() * total; for (const k of kinds) { if (k === not) continue; x -= who.likes[k]; if (x <= 0) return k; } return kinds[0]; };
   // how long is left once one is at the next place, were one to go there now (s, roughly: as the crow runs)
-  const left = (x, z) => CHAPTER - t - (Math.hypot(B.x - x, B.z - z) * 1.5) / RUN - 12;
+  const left = (x, z) => END - t - (Math.hypot(B.x - x, B.z - z) * 1.5) / RUN - 12;
   let lastKind = '';
   const marks = []; // (before each thing done: how far the chapter had got — to undo it, should the time run short)
-  for (let tries = 0; tries < 11 && kinds.length && left(at.x, at.z) > 26; tries++) {
+  for (let tries = 0; tries < 11 && (kinds.length || (lead && !tries)) && left(at.x, at.z) > 26; tries++) {
     const mark = { n: legs.length, t, at: { ...at }, lastKind };
-    const kind = drawKind(lastKind);
+    // (following somebody: the game they went to first, whatever one likes oneself)
+    const led = !!lead && tries === 0, kind = led ? lead.kind : drawKind(lastKind);
     let p = null;
-    if (kind === 'rest') p = pick(r, mine);
+    if (led) p = lead.place;
+    else if (kind === 'rest') p = pick(r, mine);
     else if (kind === 'view' || kind === 'swim') { const cell = drawCell(r, places[kind]); if (cell >= 0) p = { kind, cell, x: nav.px[cell], z: nav.pz[cell] }; }
     else if (kind === 'visit') { let w = r() * places.visit.reduce((s, v) => s + v.w, 0); for (const v of places.visit) { w -= v.w; p = v; if (w <= 0) break; } }
     else p = pick(r, places[kind]);
@@ -934,12 +890,13 @@ function* planChapter(world, nav, places, who, visit, c, memo) {
     // few dozen steps one way or another, to look at something)
     const need = (Math.hypot(p.x - at.x, p.z - at.z) * 1.6) / (WALK + (RUN - WALK) * who.runs) + { rest: 45, view: 12, swim: 40, visit: 30, booth: 35, wheel: WHEEL_TURN + 25, quad: 80, wing: 25, climb: 30, dive: 45 }[kind];
     let stroll = false;
+    if (led && left(p.x, p.z) < need) return null; // (no time to follow)
     if (left(p.x, p.z) < need) {
       const a = r() * TAU, d = between(r, 18, 60), cell = nav.nearest(at.x + Math.sin(a) * d, at.z + Math.cos(a) * d, 9, true, false, true);
       if (cell < 0 || left(nav.px[cell], nav.pz[cell]) < d / WALK + 12) continue;
       p = { kind: 'view', cell, x: nav.px[cell], z: nav.pz[cell] }; stroll = true;
     }
-    if (!(yield* goTo(p.cell, p.x, p.z))) { yield; continue; }
+    if (!(yield* goTo(p.cell, p.x, p.z, led ? { pace: RUN, stops: 0 } : {}))) { yield; if (led) return null; continue; }
     yield;
     lastKind = stroll ? lastKind : kind;
     marks.push(mark);
@@ -984,7 +941,8 @@ function* planChapter(world, nav, places, who, visit, c, memo) {
       push({ kind: 'wheel', T: WHEEL_TURN + (3 * WHEEL_TURN) / cars + 1, ride: WHEEL_TURN, side: r() < 0.5 ? 0 : 1, seat: 0, x: at.x, y: at.y, z: at.z, yaw: Math.atan2(hub.x - at.x, hub.z - at.z), car: -1, from: 0, on: 0 });
     } else if (kind === 'quad') {
       // a lap or two, never fast: walked to from the paddock to the line, and left there
-      const race = world.games.race, laps = left(at.x, at.z) > 130 && r() < 0.5 ? 2 : 1, speed = QUAD * between(r, 0.82, 1.12);
+      // (…or the three of a race, as time allows, when it has followed somebody there)
+      const race = world.games.race, speed = QUAD * between(r, 0.82, 1.12), laps = led ? Math.max(1, Math.min(3, Math.floor(((left(at.x, at.z) - 15) * speed) / race.length))) : left(at.x, at.z) > 130 && r() < 0.5 ? 2 : 1;
       const s0 = race.length * (0.012 + 0.002 * (who.i % 5)), p0 = race.at(s0), side = race.lineAt(s0);
       // (no way to the line — something stands there today: no race)
       if (walkOn([[p0.x + p0.nx * side, p0.z + p0.nz * side]])) push({ kind: 'quad', T: (race.length * laps) / speed, speed, s0, flags: look({ quad: true }), x: at.x, y: at.y, z: at.z });
@@ -1006,7 +964,7 @@ function* planChapter(world, nav, places, who, visit, c, memo) {
   for (;;) {
     const mark = { n: legs.length, t, at: { ...at } };
     for (const how of [{}, { pace: RUN, stops: 0 }]) {
-      if ((yield* goTo(B.cell, B.x, B.z, how)) && t <= CHAPTER - 0.5) { there = true; break; }
+      if ((yield* goTo(B.cell, B.x, B.z, how)) && t <= END - 0.5) { there = true; break; }
       if (legs.length > mark.n) why = 'too late';
       legs.length = mark.n; t = mark.t; at = mark.at;
       yield;
@@ -1016,7 +974,7 @@ function* planChapter(world, nav, places, who, visit, c, memo) {
     legs.length = undo.n; t = undo.t; at = undo.at;
   }
   // what is left of the chapter is spent there (in the water, should no way out of it have been found: afloat)
-  const rest = Math.max(0.5, CHAPTER - t), afloat = nav.type[nav.cell(at.x, at.z)] === SWIMS && at.y < world.data.waterAt(at.x, at.z) - 0.5;
+  const rest = Math.max(0.5, END - t), afloat = nav.type[nav.cell(at.x, at.z)] === SWIMS && at.y < world.data.waterAt(at.x, at.z) - 0.5;
   if (there && B.seat) push(seated(stay(B.seat.x, B.seat.y, B.seat.z, B.seat.yaw || 0, rest, B.seat.work ? ANIM.work : B.seat.pose ?? ANIM.sit)));
   else push(stay(at.x, at.y, at.z, B.yaw ?? between(r, -Math.PI, Math.PI), rest, afloat ? ANIM.swim : rest > 40 && r() < 0.3 ? ANIM.cross : ANIM.idle, !afloat && rest > 12 && r() < 0.3 ? [[rest * 0.4, E(pick(r, ['wave', 'dance', 'yes']))]] : null, afloat ? 0 : 0.5));
   return { legs, flags: look(), T: t, lost: there ? null : [Math.round(A.x), Math.round(A.z), Math.round(B.x), Math.round(B.z), B.seat ? 'seat' : 'spot', why] };
@@ -1159,7 +1117,10 @@ export class Regulars {
     this._file = undefined; // what the map made ahead of time says (loadNav): undefined until asked for, null when there is none to use
     this._again = null; // the map being made again, when the world has changed since the one in use
     this.on = false;
-    this.cast = makeCast();
+    this.slots = makeSlots(); // the places of a room (net/RegularCast.js): who has each changes with every visit
+    this.crowd = crowdOf(this.slots);
+    this.range = { least: LEAST, most: MOST }; // how many of them at the quietest hour, at the busiest: the owner's (tune())
+    this.people = new Map(); // `${place}:${visit}` → who has it: the place and the person in one ({ i, id, seed, …, name, likes, … })
     this.nav = null; this.places = null;
     this.chapters = new Map(); // `${i}:${visit}:${chapter}` → its chapter (null: none could be made), or the work in hand
     this.anchors = new Map();
@@ -1171,6 +1132,14 @@ export class Regulars {
     this._weak = false; this._low = 0; // (the page has struggled, with nothing left to shed, for long enough: fewer are drawn from then on)
     this._pose = { x: 0, y: 0, z: 0, yaw: 0, anim: 0, speed: 0, flags: undefined };
     this._next = 0;
+    // (following a visitor to a game — see _leads)
+    this.follows = false; // the owner's switch
+    this.self = null; // () => what the visitor whose page this is is at: 'quad', 'booth', 'wheel', 'wing', 'climb' — or null (the page says)
+    this.doing = new Map(); // a visitor's id (0: this page's) → { kind, since, last, asked }
+    this.followed = new Map(); // …→ when it was last followed (s)
+    this.known = new Map(); // …→ since when this page has had it in sight (s)
+    this.led = 0; // how many times one of them set off after a visitor
+    this._serial = 0;
   }
 
   /** The owner's switch: on, they come (to a common room); off, they are gone at once. */
@@ -1178,6 +1147,22 @@ export class Regulars {
     this.on = !!on;
     if (!this.on) this._dismiss();
   }
+  /** The owner's two numbers (the page /admin): how many of them at the quietest hour, how many at the busiest. */
+  tune(least, most) { this.range = cleanRange(least, most); }
+  /** How many of them the hour asks for now (before the visitors are taken off it). */
+  get wanted() { return wanted(this.clock() / 1000, this.range.least, this.range.most); }
+  /** Who has the place `slot` for its visit `visit`: the place and the person in one — what the ways are planned with. */
+  _who(slot, visit) {
+    const key = `${slot.i}:${visit}`;
+    let who = this.people.get(key);
+    if (!who) {
+      if (this.people.size > 900) for (const k of [...this.people.keys()].slice(0, 400)) this.people.delete(k);
+      this.people.set(key, (who = { ...slot, ...personOf(slot, visit), visit }));
+    }
+    return who;
+  }
+  /** Those who are in the room now, as tools ask: [{ i, id, name, guest, color, kit, look, likes, visit, … }]. */
+  get cast() { return [...this.here.values()].map((it) => it.who); }
 
   /** How many of them are in the room now — drawn by this page or not. */
   get count() { return this.here.size; }
@@ -1191,12 +1176,6 @@ export class Regulars {
   _dismiss() {
     this.presence.together(() => { for (const id of [...this.here.keys()]) this.presence.disown(id); });
     this.here.clear();
-  }
-
-  /** The visit the robot `who` is on at the time `t` (s): { visit, since (s it has been there) } — or null: away. */
-  _visit(who, t) {
-    const u = t + who.phase, k = Math.floor(u / who.period), since = u - k * who.period;
-    return since < who.period * who.duty ? { visit: k, since } : null;
   }
 
   /** The chapter `c` of that visit: what it holds once worked out, null when it cannot be, undefined while it is being (asked for, if it was not). */
@@ -1284,41 +1263,145 @@ export class Regulars {
     this._next = t + 0.25;
     // (the room was left, or the relay lost: the presence layer has let everybody go — so have we)
     for (const [id, it] of this.here) if (p.peers.get(id) !== it.peer) this.here.delete(id);
-    // how many of them the room has room for: sixty in all at the most, a few fewer at times (a slow tide, the same
-    // for everybody: a room that held exactly sixty at every hour of the day and of the night would not ring true)
-    const room = Math.round(TARGET - EBB * (0.5 + 0.5 * Math.sin(t / 1900) * Math.cos(t / 7300))) - p.humans;
-    const share = this.share;
-    let kept = 0;
+    // who is there: whoever has a place whose visit the hour lets in — few at night, many of an evening, between the
+    // owner's two numbers (net/RegularCast.js: isThere) —, and one fewer for every visitor in the room
+    const share = this.share, how = { least: this.range.least, most: this.range.most, crowd: this.crowd, humans: p.humans };
     // (they come and go together: the head count is told once)
     p.together(() => {
-      for (const who of this.cast) {
-        const v = this._visit(who, t);
-        let it = this.here.get(who.id);
-        const stays = !!v && kept < room;
-        if (it && (!stays || it.visit !== v.visit)) { p.disown(who.id); this.here.delete(who.id); it = null; }
+      for (const slot of this.slots) {
+        const v = visitOf(slot, t);
+        let it = this.here.get(slot.id);
+        const stays = !!v && isThere(slot, v, t, how);
+        if (it && (!stays || it.visit !== v.visit)) { p.disown(slot.id); this.here.delete(slot.id); it = null; }
         if (!stays) continue;
-        kept++;
+        const who = this._who(slot, v.visit);
         if (!it) {
           // in the room at once — as a visitor whose whereabouts the page has not been told yet: neither drawn nor on the maps
           const peer = { id: who.id, name: who.name, color: who.color, kit: who.kit, admin: false, regular: true, x: 0, y: 0, z: 0, yaw: 0, anim: 0, flags: 0, speed: 0, visible: false, far: false };
-          const item = (it = { who, peer, visit: v.visit, last: -1, leg: null, bouquet: 0, drawn: false, at: -1e9 });
+          const item = (it = { who, slot, peer, visit: v.visit, last: -1, leg: null, bouquet: 0, drawn: false, at: -1e9 });
           this.here.set(who.id, item);
           p.adopt(peer, () => this._place(item, this.clock() / 1000));
         }
         it.drawn = share >= 1 || who.rank < share;
         if (!it.drawn || !this.places) continue;
-        // (its chapter is asked for — and the next one a little before it is needed)
-        const c = Math.floor(v.since / CHAPTER);
-        this._chapter(who, v.visit, c);
-        if (v.since - c * CHAPTER > CHAPTER - 45) this._chapter(who, v.visit, c + 1);
+        // (its chapter is asked for — and the next one a little before it is needed; not while it follows somebody:
+        // that errand is its chapter, until the turn where its own round takes up again)
+        const c = Math.floor(v.since / CHAPTER), L = it.lead, own = !L || L.visit !== v.visit ? c : Math.max(c, L.c + L.span);
+        if (own === c) this._chapter(who, v.visit, c);
+        if (own > c ? v.since > own * CHAPTER - 45 : v.since - c * CHAPTER > CHAPTER - 45) this._chapter(who, v.visit, own > c ? own : c + 1);
       }
     });
+    this._leads(t);
+  }
+
+  // ---- now and then one of them follows a visitor to a game (the owner's switch `regularsFollow`) --------------------
+  // A visitor goes to race the quads, steps up to a booth, boards the wheel, flies in the theatre, takes the stones
+  // of the climb: one of them who was near — one, never a band: a visitor is followed by one at a time, seldom, and
+  // the page never has more than two on such an errand — leaves what it was doing, runs there, and plays too (the
+  // three laps of a race, a game at the same counter…), then goes back to its own round. It is planned as a chapter
+  // of its own (planChapter: `lead`), taken up three seconds on from where the robot then stands: nobody is thrown
+  // anywhere. Each page sees for itself what a visitor does, so two pages may not agree to the second — a robot
+  // sets off a moment later on one of them.
+
+  /** The owner's switch: on, one of them may follow a visitor to a game; off, each keeps to its own round. */
+  follow(on) { this.follows = !!on; if (!this.follows) { this.doing.clear(); this.known.clear(); } }
+
+  /**
+   * What a visitor is at, of the things the regulars do too — { kind, place } or null. `p`: where it is and how it
+   * holds itself ({ x, y, z, anim, flags, speed }: a peer as the relay tells of it). A quad near the track is a race;
+   * standing at a counter is a game of that booth; seated high over the pier is a turn of the wheel; afloat over the
+   * stage is a flight.
+   */
+  _atWhat(p) {
+    const P = this.places, near = (list, r) => { let best = null, d = r * r; for (const q of list) { const e = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (e < d) { d = e; best = q; } } return best; };
+    if (p.flags & QUAD_FLAG) { const q = near(P.quad, 170); return q ? { kind: 'quad', place: q } : null; }
+    if (p.anim === ANIM.swim) { const q = near(P.wing, 14), wing = this.world.games?.wing; return q && wing && p.y > wing.y0 + 0.4 ? { kind: 'wing', place: q } : null; }
+    if (p.anim === ANIM.sit) { const q = near(P.wheel, 34); return q && p.y > this.nav.hgt[q.cell] + 3 ? { kind: 'wheel', place: q } : null; }
+    if (p.speed < 0.4 && p.anim === ANIM.idle) { const q = near(P.booth, 2.4); return q ? { kind: 'booth', place: q } : null; }
+    return null;
+  }
+
+  /**
+   * Looked at four times a second: what each visitor is at — the one whose page this is says so itself (`self`: the
+   * page knows its own games), the others are read from how they stand. Somebody who has been at a game for a
+   * moment, and was seen to begin, may be followed: once, by the one of them who stood nearest.
+   */
+  _leads(t) {
+    if (!this.follows || !this.places) return;
+    const seen = new Set(), look = (id, what, x, z) => {
+      if (!what) return;
+      seen.add(id);
+      let d = this.doing.get(id);
+      if (!d || d.kind !== what.kind) this.doing.set(id, (d = { kind: what.kind, since: t, asked: false }));
+      d.last = t;
+      // (at it for a moment — not somebody who walked past a counter —, and seen to begin: a page that has just come
+      // in follows nobody who was at it already)
+      if (d.asked || t - d.since < 1.5) return;
+      d.asked = true;
+      if (d.since - (this.known.get(id) ?? t) < 6 || (this.followed.get(id) || -1e9) > t - 480) return;
+      if (hash(0xf0110, id, Math.floor(t / 600), what.kind.length) % 100 >= FOLLOWS) return;
+      if ([...this.here.values()].filter((it) => it.lead || it.asked).length >= 2) return;
+      this._send(what, x, z, t, id);
+    };
+    const me = this.world.playerPos, mine = this.self?.();
+    // (who has been in sight for a while: only they can be seen to begin something)
+    if (this.known.size > 600) this.known.clear();
+    if (!this.known.has(0)) this.known.set(0, t);
+    for (const p of this.presence.peers.values()) if (!p.regular && !this.known.has(p.id)) this.known.set(p.id, t);
+    if (me && mine) { const list = this.places[mine] || []; let best = null, far = 1e9; for (const q of list) { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < far) { far = e; best = q; } } if (best && far < 220) look(0, { kind: mine, place: best }, me.x, me.z); }
+    for (const p of this.presence.peers.values()) if (!p.regular && p.visible !== false) look(p.id, this._atWhat(p), p.x, p.z);
+    // (no longer at it: forgotten a few seconds later — so that a pause is not a new beginning)
+    for (const [id, d] of this.doing) if (!seen.has(id) && t - d.last > 6) this.doing.delete(id);
+  }
+
+  /** One of them — the nearest who walks or stands, within sight of the visitor at (x, z) — is sent after the visitor. */
+  _send(what, x, z, t, id) {
+    let item = null, near = 150 * 150;
+    for (const it of this.here.values()) {
+      const p = it.peer, l = it.leg;
+      if (!it.drawn || !p.visible || it.lead || it.asked || !l || (l.kind !== 'way' && l.kind !== 'stay') || (l.kind === 'stay' && l.back)) continue;
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < near) { near = d; item = it; }
+    }
+    const v = item && visitOf(item.slot, t);
+    if (!v) return;
+    const c = Math.floor(v.since / CHAPTER), u = v.since - c * CHAPTER + LAG, chapter = this._chapter(item.who, v.visit, c);
+    // (taken up where it will stand in three seconds, on a leg it walks or stands on — and with time left in its visit)
+    if (!chapter || u > CHAPTER - 8 || v.since + 2 * CHAPTER > item.slot.period * item.slot.duty) return;
+    const leg = chapter.legs.find((l) => u < l.t0 + l.T), o = this._pose;
+    if (!leg || (leg.kind !== 'way' && leg.kind !== 'stay') || leg.back) return;
+    poseOf(this.world, leg, Math.max(0, u - leg.t0), o);
+    const cell = this.nav.nearest(o.x, o.z, 5);
+    if (cell < 0) return;
+    const span = CHAPTER - u > 170 ? 1 : 2, key = `lead:${item.who.i}:${v.visit}:${++this._serial}`;
+    const lead = { kind: what.kind, place: what.place, from: { x: o.x, y: o.y, z: o.z, cell }, t0: u, n: this._serial };
+    this.chapters.set(key, undefined);
+    this.jobs.splice(Math.min(1, this.jobs.length), 0, [key, planChapter(this.world, this.nav, this.places, item.who, v.visit, c, this.anchors, lead, span), 0]); // (next in hand: it is wanted in three seconds)
+    item.asked = { key, c, span, t0: u, visit: v.visit, by: t + LAG };
+    this.followed.set(id, t);
+  }
+
+  /** The chapter a regular is on at the time `t`, `u` seconds into it: its own, or the one it follows a visitor by. */
+  _on(item, v) {
+    const c = Math.floor(v.since / CHAPTER), A = item.asked, t = v.since;
+    if (A) {
+      // (the errand asked for: taken up at its moment if it was worked out in time — given up otherwise)
+      const got = this.chapters.get(A.key);
+      if (got !== undefined || t > A.c * CHAPTER + A.t0 + 1 || A.visit !== v.visit) {
+        this.chapters.delete(A.key);
+        item.asked = null;
+        if (got && A.visit === v.visit && t <= A.c * CHAPTER + A.t0) { item.lead = { ...A, chapter: got }; this.led++; }
+      }
+    }
+    const L = item.lead;
+    if (L && (L.visit !== v.visit || c >= L.c + L.span)) item.lead = null;
+    else if (L && t >= L.c * CHAPTER + L.t0) return { chapter: L.chapter, u: t - L.c * CHAPTER };
+    return { chapter: item.drawn && this.places ? this._chapter(item.who, v.visit, c) : null, u: t - c * CHAPTER };
   }
 
   /** Puts a regular where it is on its way at the time `t` (s) — and has it make the gestures it passed since the last frame. */
   _place(item, t) {
-    const { who, peer } = item, v = this._visit(who, t);
-    const c = v ? Math.floor(v.since / CHAPTER) : 0, chapter = v && item.drawn && this.places ? this._chapter(who, v.visit, c) : null;
+    const { peer } = item, v = visitOf(item.slot, t), on = v ? this._on(item, v) : null, chapter = on ? on.chapter : null;
     if (!chapter) {
       // Not worked out yet: it stays where it is for a moment — the next chapter is a little late — but does not
       // stand there frozen: after that, as for one this page does not draw or whose way cannot be found, it is in
@@ -1327,7 +1410,7 @@ export class Regulars {
       if (peer.visible && (chapter === null || t - item.at > 2.5 || t < item.at)) { peer.visible = false; item.leg = null; }
       return;
     }
-    const u = v.since - c * CHAPTER, legs = chapter.legs;
+    const u = on.u, legs = chapter.legs;
     let leg = legs[legs.length - 1];
     for (const l of legs) if (u < l.t0 + l.T) { leg = l; break; }
     const tl = Math.min(leg.T, Math.max(0, u - leg.t0)), o = this._pose;

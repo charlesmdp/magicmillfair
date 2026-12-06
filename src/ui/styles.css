@@ -781,8 +781,9 @@ body.playing canvas { cursor: none; }
 .touch .emotes .streak p:not(.next) { display: none; } /* (a phone has no room for the long version) */
 .chat .say .tip { display: block; margin: 5px 4px 0; font-size: 11.5px; color: var(--ink-soft); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 .row small { color: var(--ink-soft); font-size: 11.5px; }
-.emotes .held, .emotes .boom { display: none; }
+.emotes .held, .emotes .boom, .emotes .ride { display: none; }
 .emotes.fireworks .boom { display: flex; }
+.emotes.quad .ride { display: flex; }
 .emotes [data-mushroom].locked { opacity: 0.6; }
 .emotes.holding .held { display: flex; }
 
@@ -877,12 +878,12 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
 /* the Game Pass: one banner across the shop — its ticket on the left, what it gives beside it */
 .shelf-pass h3 { background: #5ef08a; color: #06361a; }
 .shelf.shelf-pass .row { display: block; }
-.shop .card.passcard { aspect-ratio: auto; width: 100%; height: 124px; container-type: inline-size; background: linear-gradient(100deg, #241057 0%, #5b25c4 42%, #e8742a 100%); }
-.shop .card.passcard canvas { left: 6px; top: 27px; width: 112px; height: 70px; }
+.shop .card.passcard { aspect-ratio: auto; width: 100%; height: 158px; container-type: inline-size; background: linear-gradient(100deg, #241057 0%, #5b25c4 42%, #e8742a 100%); }
+.shop .card.passcard canvas { left: 6px; top: 44px; width: 112px; height: 70px; }
 .shop .card.passcard .rar { left: auto; right: 10px; }
 /* (what is inside: two columns of what it gives, a word more under each) */
 .shop .card.passcard .inside { position: absolute; left: 128px; right: 128px; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
-.shop .card.passcard .inside i:last-child:nth-child(even) { grid-column: 1 / -1; } /* (the fifth, alone on its line: the whole of it) */
+.shop .card.passcard .inside i:last-child:nth-child(even) { grid-column: 1 / -1; } /* (the last, alone on its line: the whole of it) */
 .shop .card.passcard .inside em { grid-column: 1 / -1; font: 800 10px/1 system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; font-style: normal; color: #ffe9a6; }
 .shop .card.passcard .inside i { position: relative; display: flex; flex-direction: column; min-width: 0; padding-left: 17px; font-style: normal; }
 .shop .card.passcard .inside i::before { content: '✓'; position: absolute; left: 1px; top: 0; color: #5ef08a; font: 900 13px/1.2 system-ui, sans-serif; }
@@ -897,7 +898,7 @@ body.dead #view { filter: grayscale(1) contrast(1.15) brightness(0.72); }
 @container (max-width: 520px) { .shop .card.passcard .inside { grid-template-columns: 1fr; gap: 1px; } .shop .card.passcard .inside b { font-size: 12px; } .shop .card.passcard .inside i.plea { flex-direction: row; align-items: baseline; gap: 4px; } .shop .card.passcard .inside i.plea span { font: 800 12px/1.2 system-ui, sans-serif; color: inherit; } }
 .shop .card.passcard .price { padding: 6px 11px; font-size: 14px; }
 @media (max-width: 760px) {
-  .shop .card.passcard { height: 168px; }
+  .shop .card.passcard { height: 186px; }
   .shop .card.passcard canvas { width: 118px; height: 74px; top: 8px; }
   .shop .card.passcard .inside { left: 132px; right: 8px; top: 10px; transform: none; grid-template-columns: 1fr; gap: 2px; }
   .shop .card.passcard .inside span { display: none; }

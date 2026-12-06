@@ -35,7 +35,8 @@ import { Hud, VERSION } from './ui/Hud.js';
 import { Presence, cleanChat, cleanRoom, roomLabel } from './net/Presence.js';
 import { villageRoom, villageOfRoom, villagePass, VILLAGE_PASSWORD } from './net/gates.js';
 import { Npc } from './npc/Npc.js';
-import { Scores, scoreRoom } from './net/Scores.js';
+import { Scores, scoreRoom, setMixer, boardsAgain } from './net/Scores.js';
+import { RegularScores } from './net/RegularScores.js';
 import { keysHelp } from './extras/help.js'; // (the keys of a game, shown again whenever asked: the lab's, used as it is)
 import { countVisit } from './net/Visits.js';
 import { callApi, checkAdminKey, hasApi, noApi, sharedNow } from './net/api.js';
@@ -252,7 +253,7 @@ async function boot() {
   let presence = null, avatars = null;
   // The regulars (net/Regulars.js): robots the fair runs itself in the common rooms, so that nobody arrives in an
   // empty valley — the owner's switch `regulars`. The administrator is shown which they are; nobody else is.
-  let regulars = null, regularsOn = false;
+  let regulars = null, regularsOn = false, regularsRange = [], regularsFollow = false;
   let building = 0; // (how many things the owner's switches add to the world are being fetched and built just now: the regulars' map waits for them)
   const seesRegulars = () => who.admin;
   // (…and may choose not to see them in "Who is here", or on the maps — to look at the visitors alone: kept by this browser)
@@ -369,6 +370,10 @@ async function boot() {
     });
     avatars = new RemoteAvatars({ scene, factory, presence, hud, rank, world, marks: seesRegulars });
     regulars = new Regulars({ world, presence, clock: sharedNow, settled: () => building === 0 });
+    regulars.tune(...regularsRange);
+    // (what one is at oneself, of the things they do too: one of them may follow one there — the switch `regularsFollow`)
+    regulars.self = () => (fair.session ? (fair.kind === 'race' ? 'quad' : fair.kind === 'wing' ? 'wing' : fair.kind === 'booth' ? 'booth' : null) : world.games.run.state === 'running' ? 'climb' : player.seat?.at ? 'wheel' : null);
+    regulars.follow(regularsFollow);
     regulars.set(regularsOn);
     presence.on('score', ({ peer, board }) => liveScore(peer, board));
     presence.on('chat', ({ id, peer, text, near, important }) => {
@@ -628,6 +633,7 @@ async function boot() {
     if (name === 'admin') { adminKey(rest.join(' ')); return; }
     if (name === 'sit') { sitDown(); return; }
     if (name === 'lie') { sitDown(true); return; }
+    if (name === 'quad') { rideQuad(); return; } // (the quad of the Game Pass)
     if (name === 'mushroom' || name === 'boom') { app.mushroom?.(); return; }
     const e = emoteIndex(name);
     if (e >= 0) { emote(e); return; }
@@ -738,6 +744,31 @@ async function boot() {
     if (mine >= 0 && at < mine && (theirsPast < 0 || minePast < 0 || theirsPast > minePast)) { hud.note(`${peer.name} just beat your score at ${title}!`, 6000); audio.play('fail', { volume: 0.5 }); }
     else audio.play('score', { volume: 0.5 });
   };
+  // The regulars on the boards (net/RegularScores.js; the owner's switch `regularScores`): what they scored is mixed
+  // into the lists the server gives (net/Scores.js: setMixer), and the boards are told again every minute without
+  // asking the server — a score of theirs is made at its minute. When whoever made it is in the room, the chat says
+  // so as it does of a visitor's score, and a visitor it has just passed is told.
+  const robotScores = new RegularScores(sharedNow);
+  let robotScoresOn = false;
+  const retellBoards = (say = true) => {
+    if (!fair.tops) return;
+    const all = boardsAgain();
+    for (const id of Object.keys(all)) {
+      const before = fair.tops[id], tops = all[id];
+      if (!tops || (id !== 'sky' && !fair.stands[id])) continue;
+      showBoard(id, tops, null);
+      if (!say || !before || !GAMES[id] || !regulars) continue;
+      const [title, format] = GAMES[id];
+      tops.day.forEach((e, at) => {
+        if (!e.regular || before.day.some((b) => b.name === e.name && b.score === e.score) || !regulars.cast.some((w) => w.name === e.name)) return;
+        hud.addChat('✦', 5, `${title}: ${e.name} — ${format(e.score)} (#${at + 1} today)`, true);
+        const mine = rankOf(tops.day, name), minePast = rankOf(before.day, name);
+        if (mine > at && minePast >= 0 && minePast <= at) { hud.note(`${e.name} just beat your score at ${title}!`, 6000); audio.play('fail', { volume: 0.5 }); }
+      });
+    }
+  };
+  const robotsOnBoards = (on) => { if (on === robotScoresOn) return; robotScoresOn = on; setMixer(on ? robotScores : null); retellBoards(false); };
+  setInterval(() => { if (robotScoresOn && !document.hidden) retellBoards(); }, 60_000);
   // Scores belong to accounts (server/scores.js). Without one a score is on the list of the day only: the
   // visitor is told where it stands today — and, when it would be among the ten of a longer list, offered an
   // account to keep it (the score made as a guest is then claimed: see accountChanged).
@@ -1322,6 +1353,7 @@ async function boot() {
     }
     hud.setShop(shop.open);
     hud.setFireworks(shop.owns('fireworks'));
+    hud.setQuad(shop.hasPass); // (the quad of the Game Pass: a button for it in the emotes, beside the K key)
     weather.choice(); // (the Game Pass has come, or gone: the weather where one is with it)
     await sponsorsShown();
   };
@@ -1960,7 +1992,12 @@ async function boot() {
     if (EXTRA.some((k) => on[k])) { building++; import('./extras/index.js').then(({ loadExtras }) => loadExtras(app, on)).then(() => extrasBuilt()).catch((err) => console.error('[extras]', err)).finally(() => { building--; }); }
     hud.setStars(release.stars !== false); // (the stars of the map: the owner's switch)
     regularsOn = release.regulars === true; // (the regulars: they come, or are gone, at once)
+    regularsRange = [release.regularsLeast, release.regularsMost]; // (…how many of them at the quietest hour, at the busiest)
+    regulars?.tune(...regularsRange);
+    regularsFollow = release.regularsFollow === true; // (…and one of them may follow a visitor to a game)
+    regulars?.follow(regularsFollow);
     regulars?.set(regularsOn);
+    robotsOnBoards(regularsOn && release.regularScores === true); // (…and what they scored, on the boards of the games)
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
     building++; plaqueWall(release.plaqueWall === true).finally(() => { building--; }); // (the wall of the companions: built the first time, then shown or taken away at once)
     weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
@@ -2686,7 +2723,19 @@ async function boot() {
     world.sparks.firework(player.pos.x, player.pos.y, player.pos.z);
     presence?.sendEmote(FIREWORK);
   };
-  Object.assign(app, { shop, shopView, openShop, refreshShop, kit, equip, lightFirework, showEmotes, sponsorPitch, jetOffer });
+  // the quad of the Game Pass: one's own, anywhere in the valley, for as long as one holds the pass (K, the emotes,
+  // /quad) — asked again, one gets off. Not in a game, a seat, the water or a cave, as a quad cannot be there.
+  const rideQuad = () => {
+    if (state.mode !== 'walk' || player.dead) return;
+    if (player.riding) { if (!fair.session) player.riding = false; return; }
+    if (!shop.hasPass) { hud.note('A quad of your own comes with the Game Pass (the item shop: O).', 4500); return; }
+    if (fair.session || world.games.run.state === 'running' || labBusy()) { hud.note('Not during a game.', 2600); return; }
+    if (player.seat || player.cross || player.driver || player.swimming || player.cave) { hud.note('Not here: a quad wants open ground.', 2600); return; }
+    player.riding = true;
+    audio.play('pick');
+    hud.note('Your quad! Shift goes faster, E (or K again) gets off.', 3800);
+  };
+  Object.assign(app, { shop, shopView, openShop, refreshShop, kit, equip, lightFirework, rideQuad, showEmotes, sponsorPitch, jetOffer });
   const toggleCamera = () => { if (state.mode === 'walk') { if (mayFly()) setMode('free'); } else if (state.mode === 'free') setMode('walk'); };
   const savedQuality = store.get('mmf.quality');
   const qualityChoice = params.get('q') && TIERS[params.get('q')] ? params.get('q') : savedQuality && TIERS[savedQuality] ? savedQuality : 'auto';
@@ -2914,6 +2963,7 @@ async function boot() {
     .on('legal', (which) => { hud.closeAll(); input.exitLock(); input.keys.clear(); legalView.open(which); })
     .on('help', () => { hud.closeAll(); input.exitLock(); input.keys.clear(); helpView.open(); })
     .on('firework', lightFirework)
+    .on('quad', rideQuad)
     .on('drop', () => { look.bouquet = false; look.kinds = undefined; })
     .on('volume', (key, value) => {
       volume[key] = value;
@@ -2955,6 +3005,7 @@ async function boot() {
   input.on('perf', () => hud.toggleStats());
   input.on('emote', () => hud.toggleEmotes());
   input.on('shop', () => { if (state.mode === 'walk') openShop(); });
+  input.on('quad', rideQuad);
   input.on('firework', lightFirework);
   input.on('sit', () => sitDown());
   input.on('drop', () => { if (look.bouquet) { look.bouquet = false; look.kinds = undefined; } });
