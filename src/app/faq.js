@@ -70,7 +70,7 @@ export const FAQ = () => {
     ] },
     { title: 'With other people', id: 'together', questions: [
       { q: 'Who are the other robots?', a: [
-        'Other visitors, live — and, while the valley is quiet, regulars of the fair\'s own: robots it runs itself, who walk, swim, play and go to see the sights so that nobody arrives in an empty place (they write nothing in the chat and are on no board of scores; there are fewer of them as visitors come, and none in a room that holds sixty visitors). A room holds up to two hundred visitors; when rooms fill, another opens. To be with your friends, open "Who is here" (the pill at the top left), copy the link of your room and send it to them.',
+        'Other visitors, live — and regulars of the fair\'s own: robots it runs itself, who walk, swim, play the games and go to see the sights so that nobody arrives in an empty place. They write nothing in the chat. Some of the scores on the boards may be theirs — modest ones: nothing that somebody who has played a game a few times cannot beat —, and now and then one of them goes and plays where a visitor has just gone to play. There is one fewer of them for each visitor who comes. A room holds up to two hundred visitors; when rooms fill, another opens. To be with your friends, open "Who is here" (the pill at the top left), copy the link of your room and send it to them.',
       ] },
       { q: 'How does the chat work?', a: [
         'Enter opens it. "Everyone" speaks to the whole room, "Nearby" to those within twenty metres (Tab switches); in a cave it is always "Nearby". A line holds 200 characters.',

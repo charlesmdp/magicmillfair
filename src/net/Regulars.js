@@ -925,9 +925,11 @@ function* planChapter(world, nav, places, who, visit, c, memo, lead = null, span
         push(stay(at.x, at.y, at.z, s.yaw, T, sits ? ANIM.cross : ANIM.idle, !sits && s.emote && r() < 0.75 ? [[between(r, 1.5, 5), E(s.emote)]] : null, sits ? 0 : 0.25));
       }
     } else if (kind === 'booth') {
-      // (three can stand at a counter: each has its place along it, so that two who play the same game stand side by side)
-      const slot = ((who.i % 3) - 1) * 0.85;
-      if (slot) walkOn([[at.x + Math.cos(p.yaw) * slot, at.z - Math.sin(p.yaw) * slot]]);
+      // (the middle of a counter is the visitor's: a game is played from there, and seen from just behind it — none of
+      // them stands in it. Each has its place along the counter, two on either side, so that who plays the same game
+      // stand side by side)
+      const slot = [-1.8, -0.9, 0.9, 1.8][who.i % 4];
+      walkOn([[p.x + Math.cos(p.yaw) * slot, p.z - Math.sin(p.yaw) * slot]]); // (from the middle itself, not from where the walk there ended)
       const T = Math.min(room, between(r, 28, 55)), emotes = [];
       // at the counter, looking in: a throw now and then, and what one thinks of one's score at the end (seldom much)
       for (let s = 4; s < T - 6; s += between(r, 4, 8)) emotes.push([s, E('punch')]);
@@ -1139,6 +1141,7 @@ export class Regulars {
     this.followed = new Map(); // …→ when it was last followed (s)
     this.known = new Map(); // …→ since when this page has had it in sight (s)
     this.led = 0; // how many times one of them set off after a visitor
+    this.often = FOLLOWS; // in a hundred: how often a visitor who goes to a game is followed there (a tool may say otherwise)
     this._serial = 0;
   }
 
@@ -1301,7 +1304,9 @@ export class Regulars {
   // three laps of a race, a game at the same counter…), then goes back to its own round. It is planned as a chapter
   // of its own (planChapter: `lead`), taken up three seconds on from where the robot then stands: nobody is thrown
   // anywhere. Each page sees for itself what a visitor does, so two pages may not agree to the second — a robot
-  // sets off a moment later on one of them.
+  // sets off a moment later on one of them, or another one does. What can be the same is: whether that visitor is
+  // followed this time (drawn from the visitor's number in the room and the time), and what the one who goes does
+  // there.
 
   /** The owner's switch: on, one of them may follow a visitor to a game; off, each keeps to its own round. */
   follow(on) { this.follows = !!on; if (!this.follows) { this.doing.clear(); this.known.clear(); } }
@@ -1339,7 +1344,8 @@ export class Regulars {
       if (d.asked || t - d.since < 1.5) return;
       d.asked = true;
       if (d.since - (this.known.get(id) ?? t) < 6 || (this.followed.get(id) || -1e9) > t - 480) return;
-      if (hash(0xf0110, id, Math.floor(t / 600), what.kind.length) % 100 >= FOLLOWS) return;
+      // (the same draw in every page: by the visitor's number in the room — this page's own too, not its "0")
+      if (hash(0xf0110, id || this.presence.id || 0, Math.floor(t / 600), what.kind.length) % 100 >= this.often) return;
       if ([...this.here.values()].filter((it) => it.lead || it.asked).length >= 2) return;
       this._send(what, x, z, t, id);
     };
@@ -1354,31 +1360,40 @@ export class Regulars {
     for (const [id, d] of this.doing) if (!seen.has(id) && t - d.last > 6) this.doing.delete(id);
   }
 
-  /** One of them — the nearest who walks or stands, within sight of the visitor at (x, z) — is sent after the visitor. */
+  /**
+   * One of them is sent after the visitor at (x, z): the nearest who walks or stands within sight of the visitor —
+   * and who can: the nearest of all may be about to leave, or to sit down; the next one goes then.
+   */
   _send(what, x, z, t, id) {
-    let item = null, near = 150 * 150;
+    const near = [];
     for (const it of this.here.values()) {
       const p = it.peer, l = it.leg;
       if (!it.drawn || !p.visible || it.lead || it.asked || !l || (l.kind !== 'way' && l.kind !== 'stay') || (l.kind === 'stay' && l.back)) continue;
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d < near) { near = d; item = it; }
+      if (d < 150 * 150) near.push([d, it]);
     }
-    const v = item && visitOf(item.slot, t);
-    if (!v) return;
-    const c = Math.floor(v.since / CHAPTER), u = v.since - c * CHAPTER + LAG, chapter = this._chapter(item.who, v.visit, c);
-    // (taken up where it will stand in three seconds, on a leg it walks or stands on — and with time left in its visit)
-    if (!chapter || u > CHAPTER - 8 || v.since + 2 * CHAPTER > item.slot.period * item.slot.duty) return;
-    const leg = chapter.legs.find((l) => u < l.t0 + l.T), o = this._pose;
-    if (!leg || (leg.kind !== 'way' && leg.kind !== 'stay') || leg.back) return;
-    poseOf(this.world, leg, Math.max(0, u - leg.t0), o);
-    const cell = this.nav.nearest(o.x, o.z, 5);
-    if (cell < 0) return;
-    const span = CHAPTER - u > 170 ? 1 : 2, key = `lead:${item.who.i}:${v.visit}:${++this._serial}`;
-    const lead = { kind: what.kind, place: what.place, from: { x: o.x, y: o.y, z: o.z, cell }, t0: u, n: this._serial };
-    this.chapters.set(key, undefined);
-    this.jobs.splice(Math.min(1, this.jobs.length), 0, [key, planChapter(this.world, this.nav, this.places, item.who, v.visit, c, this.anchors, lead, span), 0]); // (next in hand: it is wanted in three seconds)
-    item.asked = { key, c, span, t0: u, visit: v.visit, by: t + LAG };
-    this.followed.set(id, t);
+    near.sort((a, b) => a[0] - b[0]);
+    for (const [, item] of near) {
+      const v = visitOf(item.slot, t);
+      if (!v) continue;
+      const c = Math.floor(v.since / CHAPTER), u = v.since - c * CHAPTER + LAG, chapter = this._chapter(item.who, v.visit, c);
+      // (taken up where it will stand in three seconds, on a leg it walks or stands on — and with time left in its visit)
+      if (!chapter || u > CHAPTER - 8 || v.since + 2 * CHAPTER > item.slot.period * item.slot.duty) continue;
+      const leg = chapter.legs.find((l) => u < l.t0 + l.T), o = this._pose;
+      if (!leg || (leg.kind !== 'way' && leg.kind !== 'stay') || leg.back) continue;
+      poseOf(this.world, leg, Math.max(0, u - leg.t0), o);
+      const cell = this.nav.nearest(o.x, o.z, 5);
+      if (cell < 0) continue;
+      const span = CHAPTER - u > 170 ? 1 : 2, key = `lead:${item.who.i}:${v.visit}:${++this._serial}`;
+      // (`n`: what the errand is drawn from — the visitor and the ten minutes, so that two pages that send the same
+      // one after the same visitor have it do the same there, and after)
+      const lead = { kind: what.kind, place: what.place, from: { x: o.x, y: o.y, z: o.z, cell }, t0: u, n: hash(0xf012, id || this.presence.id || 0, Math.floor(t / 600)) };
+      this.chapters.set(key, undefined);
+      this.jobs.splice(Math.min(1, this.jobs.length), 0, [key, planChapter(this.world, this.nav, this.places, item.who, v.visit, c, this.anchors, lead, span), 0]); // (next in hand: it is wanted in three seconds)
+      item.asked = { key, c, span, t0: u, visit: v.visit, by: t + LAG };
+      this.followed.set(id, t);
+      return;
+    }
   }
 
   /** The chapter a regular is on at the time `t`, `u` seconds into it: its own, or the one it follows a visitor by. */
