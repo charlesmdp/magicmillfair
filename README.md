@@ -628,7 +628,8 @@ the card of an **account** to who plays without one, **in between: ten minutes, 
 half a day, a day and a half and two days and a half** after it ("Shall we remember you?", then "Anyone could
 be you right now."…) — never again once they have one (`src/app/pitches.js`: `PASS_TIMES`, `PASS_LINES`,
 `ACCOUNT_TIMES`, `ACCOUNT_LINES`, `passDue`, `accountDue`). What each gives is on it in tiles (`passTiles()`
-in `server/items.js`, `ACCOUNT_PERKS`), the price over the button (an account: free, thirty seconds, no
+in `server/items.js`, `ACCOUNT_PERKS` — the six of the pass two by two and its plea under them in one line, three by
+three on a phone held sideways: the card fits a window 560 pixels high without scrolling), the price over the button (an account: free, thirty seconds, no
 e-mail needed). The browser keeps when it first came (`mmf.first`) and how many of each were passed
 (`mmf.passcards`, `mmf.accountcards`): who comes back after a while gets the last one that is due, not the
 others; one comes a minute and a half into a visit at the earliest, never within four minutes of another card
