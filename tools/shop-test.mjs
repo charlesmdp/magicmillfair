@@ -853,12 +853,12 @@ try {
     await p3.click('.offer-bar .offer-yes').catch(() => {});
     const shopOpen3 = await p3.waitForSelector('.shop.on', { timeout: 10000 }).then(() => true).catch(() => false);
     // …and in the first moment of a visit — until the server has said what is theirs, everything reads as free —
-    // K gives nobody a quad: the page is opened again with the shop's answer held back, K is pressed, and only then
-    // is the answer let through
+    // K gives nobody a quad: the page is opened again with the shop's answer held back (?back: straight into the
+    // world, as who has a name is taken on the site), K is pressed, and only then is the answer let through
     let letShop;
     const heldShop = new Promise((res) => { letShop = res; });
     await third.route(/\/api\/shop\?/, async (route) => { await heldShop; await route.continue().catch(() => {}); });
-    await p3.goto(`${BASE}/?q=${opt.q || 'low'}`);
+    await p3.goto(`${BASE}/?q=${opt.q || 'low'}&back=1`);
     await p3.waitForFunction(() => window.__mmf && window.__mmf.ready && window.__mmf.player && document.querySelector('.splash.done'), null, { timeout: 240000 });
     await frames3(4);
     await p3.evaluate(() => document.getElementById('view')?.focus());
