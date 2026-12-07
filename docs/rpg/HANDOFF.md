@@ -9,7 +9,7 @@ never to be done, how things go online) are in `CLAUDE.md`, at the root.
 **Everything described in this file is in the repository, and production follows the work branch a tested step
 at a time** (the owner's word, below; `git log origin/claude/busy-ptolemy-7mspwe -1` says where it stands): the RPG
 laid over the fair, five classes that play five ways, powers drawn as surfaces, painted icons, a sixth power for
-each class on the key `F`, the build chosen in the town, a seventh power for each class, a card for every power, the
+each class on the key `F`, the build chosen in the town, ten powers for each class, a card for every power, the
 components made plain, the machines drawn with models — and no machine in the Oasis any more: lands of their
 own, each reached through its rift — five of them: the Ash Flats, the Shattered Peaks, the Frost Hollow, the
 Overgrowth, the Silent City —, and, the last step made, the beginning of an adventure: rifts that open with the
@@ -171,6 +171,19 @@ Cell*, a *Void Cell*, the words *Freezing* and *Abyssal*). A power of a known ki
 colours (`ui/Icons.js`: seven of the fourteen have a painting of their own), its effect the kind's in those colours
 (`ELEMENT` in `play/Fx.js`) — a planted storm of frost is drawn as a blizzard (`Fx.blizzard`: clouds that stay,
 snow), what falls and drags in as a hole in the world (`Fx.quake`).
+
+**Three more powers a class, since the arena** (2026-12-07 — the owner: "perhaps three or four more powers a
+class"): each class knows ten now — one basic, one great, eight to take four from. All of known kinds, so each
+is its line in the table and nothing else: the Pyromancer's **Wildfire Wisp** (an orb that hunts and scorches),
+**Phoenix Dive** (a blink that burns at both ends) and **Flash Fire** (a nova that sets on fire and throws
+back); the Stormcaller's **Storm Javelin** (a fast bolt that shocks), **Static Field** (a nova that shocks and
+throws back) and **Faraday Shell** (a ward); the Guardian's **Hammer Throw** (a bolt that knocks back),
+**Shockwave** (a narrow cone that throws far) and **Bounding Leap** (a blink that strikes at both ends); the
+Cryomancer's **Frost Step** (a blink that slows), **Avalanche** (four falls of ice) and **Frozen Orb**; the
+Voidwalker's **Void Lance** (a bolt that slows), **Collapse** (a nova that drags to one's feet) and **Rupture**
+(a cone that slows). None has a painting of its own (its kind's, in its element's colours — no two alike in a
+class), and nobody has weighed them against the machines: they were made for the choice in the arena. A bolt
+now shocks what it strikes as well as what its burst reaches (`Instance._fly`) — no bolt shocked before.
 
 The two buttons of the mouse, `1 2 3` and `F` cast; `Shift` dashes — twice. The sixth power (`F`) is the class's
 greatest and waits the longest — close to a minute: its slot is larger, lit in the class's colour when it is
@@ -935,7 +948,7 @@ The owner found the first effects — dots of light — not impressive, and poin
   browser — a page can cheat itself (it can only claim components the tables know: `validItem`). M5 moves the
   instance and the character to the server. **Until then the switches `rpg` and `rpgEverywhere` must stay off for
   visitors.**
-- Five classes: the build chooses among the powers a class knows — seven each for now, of which one basic
+- Five classes: the build chooses among the powers a class knows — ten each for now, of which one basic
   and one great (those two tiles do not move); three families and one
   Guardian; five modifiers — which show in the name only: a mark on the body of the machine would be better.
 - The Guardian has no sound of its own for the hammer, nor a hammer in its hand: the swing is light only. The

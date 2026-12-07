@@ -2080,7 +2080,7 @@ message, `sendThing`, kind 2: the server is not changed), and are told of an epi
 `src/rpg/play/Brawl.js`). A round timber deck on piles in the shallows of the bay, north of the pier, with a
 walkway from the beach: in its middle the ring, inside a parapet nobody gets over; round it a gallery, for who
 watches. Under the arch on the gallery the action key lets one in: one chooses **a class of the RPG and four of
-its powers** (its first power and its greatest are worn anyway). Alone, one waits — or spars with machines, wave
+its powers** — of eight: its first power and its greatest are worn anyway. Alone, one waits — or spars with machines, wave
 after wave. As soon as two are in, **thirty seconds** are counted; once everybody has said *Ready*, three. Then
 the round — two to five robots, each for itself, the powers of the RPG under the two buttons of the mouse, `1 2
 3`, `F` and `Shift` (a finger taps the tiles of the bar) — until one is left standing: it has won, the others

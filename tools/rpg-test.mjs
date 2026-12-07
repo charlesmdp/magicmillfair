@@ -250,7 +250,7 @@ try {
         await v.page.click('.rpg-build-spare .rpg-power[data-power="flamewall"]', { timeout: 5000 }).catch(() => {});
         await frames(3);
         const s1 = await spare();
-        check('a class knows more powers than it has keys: the others are shown beside the six; a worn one clicked, then one of those — it takes its key, on the bar too, and is kept', s0.cls === 'pyro' && s0.spare.join() === 'flamewall' && s0.names[0] === 'Flame Wall' && s0.seen && s1.slots[3] === 'flamewall' && s1.spare.join() === s0.slots[3] && s1.seen && s1.bar[3] === 'Flame Wall' && s1.kept?.[3] === 'flamewall', { s0, s1 });
+        check('a class knows more powers than it has keys: the others are shown beside the six; a worn one clicked, then one of those — it takes its key, on the bar too, and is kept', s0.cls === 'pyro' && s0.spare.join() === 'flamewall,wisp,phoenixdive,flashfire' && s0.names[0] === 'Flame Wall' && s0.seen && s1.slots[3] === 'flamewall' && s1.spare.length === 4 && s1.spare.includes(s0.slots[3]) && !s1.spare.includes('flamewall') && s1.seen && s1.bar[3] === 'Flame Wall' && s1.kept?.[3] === 'flamewall', { s0, s1 });
         await v.page.click('.rpg-class:not(.on)');
         await frames(3);
         const c1 = await who();

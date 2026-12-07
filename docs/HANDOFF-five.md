@@ -28,7 +28,7 @@ They are done in this order — the shortest first, the film last so that it can
 |---|---|---|---|
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
-| 1 | The arena | `arena` | **written and tested; see below** — more powers a class are still to come |
+| 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
 | 4 | The galleons | — | not begun |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
 
@@ -148,7 +148,7 @@ on the gallery, out of the round; the winner stays in the ring, in the lobby of 
   back where its robot is drawn before every step, that does nothing and has a thousand million of health. One's
   powers strike it as they strike any machine: what they take, what they freeze, how far they throw is read off
   it after each step (`_reap`) and told. So **every kind of power works between robots and the rules do not know**
-  (`tools/arena-test.mjs` casts all thirty-five).
+  (`tools/arena-test.mjs` casts every one of them — fifty).
 - **The time of a round** is kept by the contender with the lowest number (`Round`: `host`, `tick`, `word`); the
   others go by what it says; when it leaves — with a word or without — the next lowest carries on from the time
   it had. Who lies where the last round left it is not counted for the next.
@@ -171,10 +171,19 @@ between heroes — nothing of the page in it), `Ring.js` (what is built, what on
 lives it, the wire). `tools/arena-test.mjs` (34 checks, no browser), `tools/arena-two-test.mjs` (two browsers on
 the game's own server). The README has its paragraph (*The arena*).
 
-**Still to do** (the owner's words: "perhaps three or four more powers a class").
-- **More powers.** A new power of a known kind is an entry in `src/rpg/tables/powers.js` and in its class's
-  `powers` — the RPG gets it too; it wants an icon (`src/rpg/ui/Icons.js`: `PAINT`, by name, else by kind) and
-  the RPG's tests say how many powers a class has. The panel shows whatever the table has.
+**Three more powers a class** (the owner's words: "perhaps three or four more powers a class") came in a second
+step: fifteen lines in `src/rpg/tables/powers.js`, all of known kinds — a class knows ten now, and one takes four
+of eight. `docs/rpg/HANDOFF.md` names them (*Three more powers a class, since the arena*). The RPG has them too.
+
+**Tested** in a fresh clone of `185a57a` (2026-12-07): the build, `node tools/arena-test.mjs` (34),
+`node tools/rpg-sim-test.mjs` (230), `node tools/arena-two-test.mjs` (17), `node tools/fish-test.mjs` (24),
+`node tools/all-extras-test.mjs` (9), `node tools/smoke.mjs`, `node tools/rpg-test.mjs` (105),
+`npm run test:update` (16), `npm test` (357), `npm run test:cf` (270). `185a57a` is what went to production.
+That day the workflow of GitHub did not start for the push (`startup_failure` on the work branch, no run at all
+for the production branch): the site was built all the same — the check *Workers Builds* of the commit said
+success a minute after the push. It is that check that says whether the site was built.
+
+**Still to do.**
 - A board of the champions; a count of the rounds won; a name over the ring on the map (`PLACES` in
   `src/main.js` is made when the game starts: an extra cannot add to it).
 - A phone: the tiles of the bar take a finger (`Brawl._taps`) and the camera aims; nobody held one.

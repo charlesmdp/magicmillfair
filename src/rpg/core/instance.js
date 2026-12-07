@@ -1337,7 +1337,8 @@ export class Instance {
         if (!h) continue;
         if (hit) {
           const roll = this._roll(h, p, hit, s.share || 1, s.slot === 0);
-          this._cold(hit, p); // (what bursts chills all it reaches, a few lines below — all but the one it hit, which is chilled here)
+          this._shock(hit, p.shock); // (what bursts shocks and chills all it reaches, a few lines below — all but the one it hit: that one here)
+          this._cold(hit, p);
           this._hurt(hit, roll.n, h.id, p.element, roll.crit);
           this._lit(hit, h, p, s.power === 'ember' && h.fx.has('pilot'));
           if (p.push) this._push(hit, s.x, s.z, p.push);

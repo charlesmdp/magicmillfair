@@ -1325,8 +1325,8 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
   // ---- two more classes: the Cryomancer (cold: what is slowed, what is frozen) and the Voidwalker (in and out)
   {
     const cryo = stand('cryo').hero, vw = stand('void').hero, five = Object.keys(CLASSES);
-    check(`five classes (${five.map((k) => CLASSES[k].name).join(', ')}): each knows seven powers of its own and wears six, the sixth its greatest; each power is of a kind the rules know, and has its card`,
-      five.length === 5 && five.every((k) => { const c = CLASSES[k]; return c.powers.length === 7 && c.slots.length === 6 && c.slots.every((id) => c.powers.includes(id)) && c.powers.every((id) => POWERS[id] && POWERS[id].cls === k) && POWERS[c.slots[0]].basic && POWERS[c.slots[5]].great && c.powers.filter((id) => POWERS[id].great).length === 1; })
+    check(`five classes (${five.map((k) => CLASSES[k].name).join(', ')}): each knows ten powers of its own and wears six, the sixth its greatest; each power is of a kind the rules know, and has its card`,
+      five.length === 5 && five.every((k) => { const c = CLASSES[k]; return c.powers.length === 10 && c.slots.length === 6 && c.slots.every((id) => c.powers.includes(id)) && c.powers.every((id) => POWERS[id] && POWERS[id].cls === k) && POWERS[c.slots[0]].basic && POWERS[c.slots[5]].great && c.powers.filter((id) => POWERS[id].great).length === 1; })
       && new Set(Object.values(POWERS).map((p) => p.element)).size === 5 && cryo.slots.join() === CLASSES.cryo.slots.join() && vw.slots.join() === CLASSES.void.slots.join() && vw.mod.speed > cryo.mod.speed && cryo.shieldMax > pyro.shieldMax,
       five.map((k) => [k, CLASSES[k].powers.length, CLASSES[k].slots.length]));
     // what a component gives frost and the void
