@@ -29,7 +29,7 @@ They are done in this order — the shortest first, the film last so that it can
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
-| 4 | The galleons | `galleons` | **written; being tested — see below** |
+| 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`; Cloudflare built it) |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
 
 ## 3. The stepping stones (`stones`)
@@ -252,9 +252,33 @@ game's own server). The README has its paragraph (*The galleons*).
 - The smoke of the guns is the world's own sparks (`world.sparks._spawn`: under a glow of 1 a puff hides what is
   behind it): a picture taken with the game's clock running slow, before the side was loaded again, showed none
   because no shot had been fired.
+- **The fleet is where the clock says, which no test chooses.** The two-browser test passed three times in the
+  working folder and failed in the fresh clone: the step where Alice fires on the fleet put her fifty metres from
+  where The Golden Goose would be a little later and looked no further. Asked of the real world for every moment
+  of the round (a scratch script: the same search, `free` and all), that place was wrong for a good part of it —
+  the other ship came by first (she struck it, **both fired back**: the grudge is the whole fleet's, and where the
+  two cross a captain takes twelve balls at once, 84 of her 100), or the place was more than 160 m from the pier
+  where Bob watches (the relay did not hand him her word), or there was no free water at all. The test now takes
+  a place that suits whatever the hour (water, away from every other stretch of the round and from the berths,
+  the other ship out of reach until the step is over, near enough to Bob) and waits for the fleet to sail on if
+  there is none; either ship may be the one she strikes; and a lost ship is said, with her page's notes, instead
+  of stopping the run. **What depends on `sharedNow()` is not the same from one run to the next: a check that
+  meets the fleet must hold all round its round.**
+
+**Tested** in a fresh clone of `27e1271` (2026-12-07): the build, `node tools/galleons-test.mjs` (16),
+`node tools/all-extras-test.mjs` (9), `node tools/smoke.mjs`, `node tools/stones-test.mjs` (17),
+`node tools/arena-two-test.mjs` (17), `npm run test:update` (16), `npm test` (357), `npm run test:cf` (270) —
+and `node tools/galleons-two-test.mjs` failed there (above). In a fresh clone of `8f06b70`, which differs by that
+test alone: the build, `node tools/galleons-test.mjs` (16), and `node tools/galleons-two-test.mjs` (12) twice,
+at two moments of the fleet's round. `8f06b70` is what went to production: the workflow ran, and the check
+*Workers Builds* of the commit said success a minute later.
 
 **Still to do, or to decide.**
 - A count of the ships sunk that outlives the visit; a board at the pier. Wind. Boarding. More than one aboard.
+- Whether a captain who strikes one ship of the fleet should be fired on by both (as now) or by that one alone:
+  where the two cross it is the difference between a hard fight and going down in ten seconds.
+- What the fleet has left is known on a page only from a captain within the relay's reach (160 m): who watches
+  from further off sees a ship of the fleet sail on whole after it was sunk, until a captain comes nearer.
 - The galleons do not stop the *boats* of other games (the raft, the regatta are elsewhere), nor swimmers: one
   swims through a hull. The regulars never go to sea.
 - A phone: the stick sets the sails and the rudder, the jump button fires; nobody held one.
