@@ -457,7 +457,12 @@ class Nav {
    * patterns of the map — and so they do not all go the same way.
    */
   route(a, b, seed, road = 0.6) { const search = this.search(a, b, seed, road); for (;;) { const got = search.next(); if (got.done) return got.value; } }
-  /** …found a little at a time (a generator: it gives the hand back every couple of thousand cells looked at). */
+  /**
+   * …found a little at a time (a generator: it gives the hand back every couple of thousand cells looked at). The
+   * searches share the map's tables: one that takes the hand again after another was made — a route asked for in
+   * one go, meanwhile — begins again, or it would follow the other's steps back, round and round. (Two of them
+   * given the hand in turn would begin again for ever: the plans are worked out one at a time — see _work.)
+   */
   * search(a, b, seed, road = 0.6) {
     if (a < 0 || b < 0) return null;
     if (a === b) return [a];
@@ -480,7 +485,7 @@ class Nav {
       if (u === b) { found = true; break; }
       if (done[u] === epoch) continue; // (looked at already, from a cheaper side)
       done[u] = epoch;
-      if (++turns % 2500 === 0) yield;
+      if (++turns % 2500 === 0) { yield; if (this.epoch !== epoch) return yield* this.search(a, b, seed, road); }
       const cu = cost[u], bits = to[u], hu = hgt[u];
       for (let k = 0; k < 8; k++) {
         if (!(bits & (1 << k))) continue;

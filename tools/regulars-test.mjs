@@ -410,6 +410,12 @@ try {
     // two of them, between the same two places: not the same way
     const a = nav.nearest(-121.8, -60, 12), b = nav.nearest(16, 6, 12), one = nav.route(a, b, r.slots[0].seed), two = nav.route(a, b, r.slots[1].seed), length = (cells) => cells.reduce((s, c, k) => s + (k ? Math.hypot(nav.px[c] - nav.px[cells[k - 1]], nav.pz[c] - nav.pz[cells[k - 1]]) : 0), 0);
     const shared = one && two ? one.filter((c) => two.includes(c)).length / Math.max(one.length, two.length) : 1;
+    // …and a way asked of the map in one go while another is being found a little at a time does not spoil it (they
+    // share the map's tables: the one in hand begins again) — the first of the two above, found in steps, the same
+    // asked the other way round after its first step
+    const slow = nav.search(a, b, r.slots[0].seed), whole = { held: !slow.next().done, same: false, threw: '' };
+    nav.route(b, a, r.slots[2].seed);
+    try { for (;;) { const step = slow.next(); if (step.done) { whole.same = !!one && !!step.value && step.value.length === one.length && step.value.every((c, k) => c === one[k]); break; } } } catch (err) { whole.threw = String(err); }
     // a chapter of one of them, and the next: not the same places
     const it = [...r.here.values()].find((q) => q.drawn), u0 = r.clock() / 1000 + it.slot.phase, v = { visit: Math.floor(u0 / it.slot.period) }, c = Math.floor((u0 - v.visit * it.slot.period) / 300);
     r._chapter(it.who, v.visit, c + 1); r._chapter(it.who, v.visit, c + 2);
@@ -420,7 +426,7 @@ try {
     const end = (ch) => { const l = ch.legs.at(-1); return [l.x, l.z]; }, begin = (ch) => { const l = ch.legs[0]; return l.kind === 'way' ? [l.x[0], l.z[0]] : [l.x, l.z]; };
     const c1 = r._chapter(it.who, v.visit, c + 1), c2 = r._chapter(it.who, v.visit, c + 2), gap = c1 && c2 ? Math.hypot(end(c1)[0] - begin(c2)[0], end(c1)[1] - begin(c2)[1]) : 999;
     const cast = r.cast.map((q) => ({ i: q.i, visit: q.visit, name: q.name, guest: q.guest, paid: q.paid, color: q.color, kit: q.kit, hat: q.look.hat, size: q.look.size }));
-    return { gone: nav.ways, made: r.made, lost: r.lost, lostWays: r.lostWays.slice(0, 12), offers: r.offers, kinds, counter: { n: counter.n, least: +counter.least.toFixed(2), most: +counter.most.toFixed(2) }, fewest: Math.min(...[...each.values()].map((s) => s.size)), cast, cells: nav.N, reach: nav.reach.reduce((s, x) => s + x, 0), ways: { one: one ? Math.round(length(one)) : 0, two: two ? Math.round(length(two)) : 0, shared: +shared.toFixed(2) }, chapters: { s1, s2, same, gap: +gap.toFixed(1), T1: c1 ? Math.round(c1.legs.at(-1).t0 + c1.legs.at(-1).T) : 0 } };
+    return { gone: nav.ways, made: r.made, lost: r.lost, lostWays: r.lostWays.slice(0, 12), offers: r.offers, kinds, counter: { n: counter.n, least: +counter.least.toFixed(2), most: +counter.most.toFixed(2) }, fewest: Math.min(...[...each.values()].map((s) => s.size)), cast, cells: nav.N, reach: nav.reach.reduce((s, x) => s + x, 0), ways: { one: one ? Math.round(length(one)) : 0, two: two ? Math.round(length(two)) : 0, shared: +shared.toFixed(2) }, whole, chapters: { s1, s2, same, gap: +gap.toFixed(1), T1: c1 ? Math.round(c1.legs.at(-1).t0 + c1.legs.at(-1).T) : 0 } };
   });
   check('nearly every chapter finds its way to where it must end', plans.made > 25 && plans.lost <= plans.made * 0.04, JSON.stringify({ made: plans.made, lost: plans.lost, ways: plans.lostWays }));
   console.log(`      (${plans.made} chapters worked out, ${plans.lost} of them without a way to their end; of their ways, ${plans.gone[0]} gone along as first laid, ${plans.gone[1]} cell by cell instead, ${plans.gone[2]} given up)`);
@@ -432,6 +438,7 @@ try {
     JSON.stringify({ kinds: plans.kinds, fewest: plans.fewest }));
   check('at a counter they stand on either side of its middle — where a visitor plays from, and the game is seen from —, never in it', plans.counter.n > 0 && plans.counter.least >= 0.8 && plans.counter.most <= 2.4, JSON.stringify(plans.counter));
   check('two of them do not go the same way between the same two places', plans.ways.one > 100 && plans.ways.two > 100 && plans.ways.shared < 0.85, JSON.stringify(plans.ways));
+  check('a way asked of the map in one go while another is being found a little at a time does not spoil it: the one in hand is found again, the same as alone', plans.whole.held && plans.whole.same && !plans.whole.threw, JSON.stringify(plans.whole));
   check('a chapter is not the last one again — and ends where the next begins, after its five minutes', plans.chapters.s1.length > 0 && plans.chapters.same < Math.max(2, plans.chapters.s1.length) && plans.chapters.gap < 1.6 && Math.abs(plans.chapters.T1 - 300) <= 2, JSON.stringify(plans.chapters));
   // (who they are, by the rule: its names, and what it has them wear)
   const worn = plans.cast.map((c) => { const p = personOf(slots[c.i], c.visit); return p.name === c.name && p.color === c.color && p.kit === c.kit && p.look.hat === c.hat && p.look.size === c.size && p.paid === c.paid && (c.paid || (c.color < FREE_COLORS && c.kit === NO_KIT && !c.hat && !c.size)); });
