@@ -77,11 +77,19 @@ of the list are `dive`, `weapons`, `bar`, `fish`, `arena`, `galleons`, `under`.
   (the sky of the owner's picture is clear). Point 5 very likely (two fishing sessions answer one key: cast and
   strike, show and put away, at once) — **to be tried again by the owner once this is mended, before anything of
   fishing is changed**.
-- **Mended** (the commit after the film's): an extra that is being built is waited for, never built again (`going`
-  beside `built` in `loadExtras`). `tools/extras-once-test.mjs` (9 checks, no browser: asked twice, six times, at
+- **Mended, and online since 2026-12-07** (commit `bb85204`; the workflow ran, *Workers Builds* said success): an
+  extra that is being built is waited for, never built again (`going` beside `built` in `loadExtras`). `tools/extras-once-test.mjs` (9 checks, no browser: asked twice, six times, at
   any moment; one that fails; the game's own list) — the same test against the code that was online builds each
   extra two to six times. And `tools/all-extras-test.mjs` now asks for all the extras three times while they are
-  being built, as a page does, and counts: one fleet, one ring, one fishing, one causeway — and one button to dive.
+  being built, as a page does, and counts: one fleet, one ring, one fishing, one causeway — and one button to dive
+  (against the code that was online: three of each, and *Dive, Dive, Dive*).
+- **Tested** in a fresh clone of `bb85204`: the build, `node tools/extras-once-test.mjs` (9),
+  `node tools/all-extras-test.mjs` (11), `node tools/smoke.mjs`, `node tools/fish-two-test.mjs` (12),
+  `node tools/arena-two-test.mjs` (17), `node tools/galleons-two-test.mjs` (12), `node tools/stones-test.mjs` (17),
+  `node tools/extras-test.mjs` (15), `node tools/galleons-test.mjs` (16), `npm run test:update` (16), `npm test`
+  (357), `npm run test:cf` (270).
+- **Not verified**: the haze itself was not made to stay and then not to stay in a browser — its cause is read in
+  the code and taken away; and whether fishing now feels right is for the owner's hands (points 1 and 5 above).
 
 ## 3. The stepping stones (`stones`)
 
