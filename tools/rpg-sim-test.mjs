@@ -1374,6 +1374,16 @@ const aimAt = (h, m, T = TUNING) => ({ dx: m.x - h.x, dy: m.y + m.height * 0.5 -
         quick > 1.5 && slowed < quick * 0.75 && slowed > 0 && winding && ev.some((e) => e.e === 'frozen' && e.m === near.id && e.t === F) && !ev.some((e) => e.e === 'frozen' && e.m === boss.id) && still && iced === Math.round(100 * TUNING.freeze.times) && plain === 100 && thawed
         && !(boss.frozenUntil > 0) && boss.slowUntil > 0 && t.hero.shield + t.hero.integrity <= full, { quick, slowed, winding, still, plain, iced, thawed, boss: [boss.frozenUntil, boss.slowUntil] });
     }
+    // a spear of ice: what it strikes is frozen where it stands — and what stands round it, not what stands further off
+    {
+      const s = stand('cryo'), hit = dummy(s.i, x + 12, z), beside = dummy(s.i, x + 13.6, z + 1.4), off = dummy(s.i, x + 12, z + 14), F = POWERS.spike.freeze;
+      for (const m of [hit, beside, off]) m.def = { ...m.def, fixed: true };
+      fresh(s.hero);
+      const r = s.i.cast(1, s.hero.slots.indexOf('spike'), aimAt(s.hero, hit)), log = run(s.i, 12), frozen = log.filter((e) => e.e === 'frozen');
+      check(`a Glacial Spike freezes the machine it strikes for ${F} s — and those round it, not what stands further off`,
+        r.ok && frozen.some((e) => e.m === hit.id && e.t === F) && frozen.some((e) => e.m === beside.id) && !frozen.some((e) => e.m === off.id) && hit.frozenUntil > 0 && log.some((e) => e.e === 'hit' && e.m === hit.id),
+        { frozen: frozen.map((e) => e.m), hit: hit.id, beside: beside.id });
+    }
     // a blizzard: planted where one points, it strikes everything in it again and again, and slows it
     {
       const s = stand('cryo'), B = POWERS.blizzard, a = dummy(s.i, x + 14, z), b = dummy(s.i, x + 17, z + 2), out = dummy(s.i, x + 14, z + B.radius + 6);

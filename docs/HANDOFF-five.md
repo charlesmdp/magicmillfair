@@ -28,7 +28,7 @@ They are done in this order — the shortest first, the film last so that it can
 |---|---|---|---|
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
-| 1 | The arena | — | not begun (read `docs/rpg/ARCHITECTURE.md` and `docs/rpg/HANDOFF.md` first) |
+| 1 | The arena | `arena` | **written and tested; see below** — more powers a class are still to come |
 | 4 | The galleons | — | not begun |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
 
@@ -120,6 +120,70 @@ its `LICENSES.md` said CC0 for every pack on 2026-10-10. Still there, unused: si
 - How the fight feels, and whether the numbers are right: a bot lands everything, slow hands lose a quarter of the
   epic ones on the first rod — that is what the rules say, not what a hand says. The owner is to try it.
 - A real telephone: the round button is there and takes a finger; nobody held one.
+
+## 1. The arena (`arena`)
+
+**What it is.** A round timber deck on piles in the shallows of the bay, north of the pier (its middle at
+(74, −44) of the game's world), with a ramp and a walkway from the beach. In its middle the ring, inside a red
+parapet nobody gets over; round it a gallery. Under the arch on the gallery the action key lets one in: a panel —
+the five classes of the RPG, the powers of the one chosen (its first power and its greatest are worn anyway; one
+takes four of the others), *Ready*, *Spar with machines*, *Leave the ring*. Alone one waits, or spars (waves of
+the RPG's machines). With two in, thirty seconds; with everybody ready, three. Then the round, two to five robots,
+each for itself, until one stands. Who falls goes down as the fair has it ("Knocked out by …") and stands again
+on the gallery, out of the round; the winner stays in the ring, in the lobby of the next round. Who stands within
+46 m of the ring is shown the powers of those who fight or spar.
+
+**How it holds together** — read this before touching it.
+- **Nobody referees, and the server is not changed.** Every page runs the RPG's own rules for its own hero and
+  tells the others, through the relay's small message (`Presence.sendThing`, kind 3; `rules.js`: `OP`): *here*
+  (twice a second: what it is at, its class, its six powers, what it has left, what it is under — and, from who
+  keeps the time, the phase, the round, when it changes, who won), *cast* (a power, from where, which way), *hit*
+  (who was struck, for how much — several in one message) and *daze* (frozen, slowed, shocked for so long; thrown
+  so far). **Who throws says what it struck; who is struck takes it** (`Brawl.struck` → `Instance._harm`: its
+  shield first, nothing while it dashes, less under a ward — the rules' own way). It is a toy among visitors: a
+  browser that lies wins, and nothing is kept of a round.
+- **A ghost and a rival** (`src/rpg/play/DuelLink.js`). In one's own instance each of the others is a *ghost* — a
+  hero, number 1000 + its visitor's, that casts what its page says it cast (`ghostCast`): it is drawn, and what it
+  strikes counts for nothing — and a *rival* — a machine of a family of its own (`rules.js`: `duelTables`), put
+  back where its robot is drawn before every step, that does nothing and has a thousand million of health. One's
+  powers strike it as they strike any machine: what they take, what they freeze, how far they throw is read off
+  it after each step (`_reap`) and told. So **every kind of power works between robots and the rules do not know**
+  (`tools/arena-test.mjs` casts all thirty-five).
+- **The time of a round** is kept by the contender with the lowest number (`Round`: `host`, `tick`, `word`); the
+  others go by what it says; when it leaves — with a word or without — the next lowest carries on from the time
+  it had. Who lies where the last round left it is not counted for the next.
+- **The numbers between heroes** are `DUEL` (`rules.js`), applied by `duelTables` to a copy of the RPG's tables
+  (which are not touched): integrity ×9, shield ×7.5, what mends a shield ×2 to ×4, a freeze ×0.4 and never over
+  1.6 s, no power waits more than 30 s, the greatest not before 12 s into a round. With these, two bots that never
+  miss take 11 to 45 s to finish each other (the test prints the table, class against class).
+- **The RPG's files are not the fair's** (`docs/rpg/HANDOFF.md`, *The arena of the fair*): the extra asks for
+  `src/rpg/rpg.js` — one file of its own in what is built, `assets/rpg-*` — the first time somebody walks in or
+  watches, and takes from it `Brawl`, the tables, a power's icon and card. `Fight` got three methods that make
+  its lands, its link and its panel (`_lands`, `_link`, `_bag`) and one for where a caster's feet are (`_feet`);
+  `Brawl` (a `Fight`) gives its own. At `/rpg`, for an administrator, both would be mounted on the same robot:
+  nobody has tried it.
+- The arena is not one of the games with a board (`LAB_GAMES` in `src/main.js` makes a board for each): the game
+  knows a round is on by `app.arenaRun()`.
+
+**Where.** `src/world/zones/games/arena/rules.js` (the place's measures, the round, what travels, the numbers
+between heroes — nothing of the page in it), `Ring.js` (what is built, what one stands on, the arch),
+`src/rpg/play/DuelLink.js` and `Brawl.js`, `src/extras/arena.js` (the way in, the panel, the round as the page
+lives it, the wire). `tools/arena-test.mjs` (34 checks, no browser), `tools/arena-two-test.mjs` (two browsers on
+the game's own server). The README has its paragraph (*The arena*).
+
+**Still to do** (the owner's words: "perhaps three or four more powers a class").
+- **More powers.** A new power of a known kind is an entry in `src/rpg/tables/powers.js` and in its class's
+  `powers` — the RPG gets it too; it wants an icon (`src/rpg/ui/Icons.js`: `PAINT`, by name, else by kind) and
+  the RPG's tests say how many powers a class has. The panel shows whatever the table has.
+- A board of the champions; a count of the rounds won; a name over the ring on the map (`PLACES` in
+  `src/main.js` is made when the game starts: an extra cannot add to it).
+- A phone: the tiles of the bar take a finger (`Brawl._taps`) and the camera aims; nobody held one.
+
+**Not verified.**
+- **Whether it is fun**, and whether the numbers are right: bots that never miss say a round ends, not that it
+  is a good fight. The owner is to try it — with somebody: alone there are only the machines.
+- More than two in a round, in browsers: the rules' test plays up to five pages, the browser test two.
+- What a slow line does to it: who throws decides what it struck, from where it saw the other.
 
 ## To know (for all five)
 

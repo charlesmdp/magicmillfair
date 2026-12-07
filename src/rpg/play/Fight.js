@@ -33,15 +33,12 @@ export class Fight {
     const scene = engine.scene, p = player.pos;
     // the lands of the machines: their rifts in the Oasis, and the one the robot is on — or was on last (the first
     // of them before it has been anywhere): its territory is `this.land`, and the link holds an instance of it
-    this.lands = new Lands(app, TERRITORIES, layer, CORES);
-    this.lands.onEnter = (L) => this._enter(L);
+    this.lands = this._lands(layer);
     // the places of a land: its map, what was told of them this visit, those the robot has come near (by land)
     this.map = new LandMap(layer);
     this.told = new Set();
     this.seen = {};
-    this.lands.siteSays = (o) => this._siteSays(o);
-    const first = this.lands.cur;
-    this.link = new LocalLink({ ground: first.zone.ground, seed: (Math.random() * 0x7fffffff) | 0, territory: first.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
+    this.link = this._link(this.lands.cur, p);
     this.monsters = new Monsters(scene, world);
     this.fx = new Fx({ scene, world, ui, camera: engine.camera, engine });
     // (what is thrown is seen to stop on what it meets: a machine for one's own, one's own robot for theirs)
@@ -55,16 +52,7 @@ export class Fight {
     this.loot = new Loot(scene);
     this.gear = new Gear(me);
     this.gear.show(this.link.hero.gear);
-    const again = () => { this.gear.show(this.link.hero.gear); this.bag.show(this.link.hero); };
-    this.bag = new Bag(ui, {
-      onEquip: (i) => { if (this.link.equip(i).ok) { audio.play('click', { volume: 0.6 }); again(); } },
-      onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
-      onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
-      onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
-      classes: CLASSES, powers: POWERS, cores: CORES, abilities: ABILITIES, may: () => !!app.ready && app.input.enabled,
-      onBuild: (slots) => { const r = this.link.setBuild(slots); if (r.ok) audio.play('click', { volume: 0.6 }); else { this.bars.say(r.why === 'territory' ? 'Powers are chosen in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
-      onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
-    });
+    this.bag = this._bag(ui);
     this.bag.show(this.link.hero);
     this.held = [false, false, false, false, false, false];
     this.fresh = [false, false, false, false, false, false]; // pressed since the last frame
@@ -107,6 +95,33 @@ export class Fight {
     }, true);
     window.addEventListener('keyup', (e) => { if (e.code in KEYS) press(KEYS[e.code], false); });
     window.addEventListener('blur', () => this.held.fill(false));
+  }
+
+  // What a fight is made on, each made by a method of its own: a fight that is not on the lands of the machines —
+  // heroes against each other, on a ground of the fair (./Brawl.js) — gives others and keeps everything else.
+  /** The lands of the machines: their rifts in the Oasis, and the one the robot is on. */
+  _lands(layer) {
+    const lands = new Lands(this.app, TERRITORIES, layer, CORES);
+    lands.onEnter = (L) => this._enter(L);
+    lands.siteSays = (o) => this._siteSays(o);
+    return lands;
+  }
+  /** The link to the rules: an instance of the land the robot is on (`first`: that land, as the lands have it), one's hero at `p`. */
+  _link(first, p) {
+    return new LocalLink({ ground: first.zone.ground, seed: (Math.random() * 0x7fffffff) | 0, territory: first.land, hero: { cls: 'pyro', level: 1, x: p.x, y: p.y, z: p.z } });
+  }
+  /** The panel of one's shell (the key I): its class, its powers, what it wears and carries. */
+  _bag(ui) {
+    const { app, audio, input } = this, again = () => { this.gear.show(this.link.hero.gear); this.bag.show(this.link.hero); };
+    return new Bag(ui, {
+      onEquip: (i) => { if (this.link.equip(i).ok) { audio.play('click', { volume: 0.6 }); again(); } },
+      onUnequip: (slot) => { if (this.link.unequip(slot).ok) { audio.play('click', { volume: 0.5, rate: 0.8 }); again(); } else this.bars.say('The bag is full'); },
+      onDiscard: (i) => { if (this.link.discard(i).ok) { audio.play('miss', { volume: 0.4 }); again(); } },
+      onOpen: (on) => { if (on) { input.exitLock(); this.held.fill(false); } },
+      classes: CLASSES, powers: POWERS, cores: CORES, abilities: ABILITIES, may: () => !!app.ready && app.input.enabled,
+      onBuild: (slots) => { const r = this.link.setBuild(slots); if (r.ok) audio.play('click', { volume: 0.6 }); else { this.bars.say(r.why === 'territory' ? 'Powers are chosen in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
+      onClass: (cls) => { const r = this.link.setClass(cls); if (!r.ok) { this.bars.say(r.why === 'territory' ? 'A core is changed in the town, not out here' : 'Not now'); audio.play('miss', { volume: 0.3 }); } },
+    });
   }
 
   /**
@@ -421,7 +436,7 @@ export class Fight {
         } else if (power.kind === 'wall') { fx.wall(ev.wall[0], ev.wall[1], ev.wall[2], ev.wall[3], ev.py, ev.t, el); audio.play('jet', { volume: 0.8, rate: 0.7 }); audio.play('rage', { volume: 0.35, rate: 0.8 }); }
         else if (power.kind === 'storm' && power.spin) {
           // (who turns on itself: blades of light round it — and one's own robot is drawn turning: see update)
-          fx.whirl(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
+          fx.whirl(ev.who, this._feet(ev, mine), ev.t, ev.r, el);
           if (mine) this.spin = { left: ev.t };
           audio.play('jet', { volume: 0.6, rate: 1.3 });
         } else if (power.kind === 'storm' && ev.rod && el === 'frost') {
@@ -433,10 +448,10 @@ export class Fight {
           fx.rod(ev.rod, ev.who, ev.px, ev.py, ev.pz, ev.t, ev.r, el);
           audio.play('bang', { volume: 0.7 * near(ev.px, ev.pz), rate: 0.8 }); audio.play('teleport', { volume: 0.4, rate: 0.7 });
         } else if (power.kind === 'storm') {
-          fx.storm(ev.who, mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, ev.r, el);
+          fx.storm(ev.who, this._feet(ev, mine), ev.t, ev.r, el);
           audio.play('boom', { volume: 0.8, rate: 0.5 }); audio.play('teleport', { volume: 0.5, rate: 0.5 });
         } else if (power.kind === 'surge') {
-          const aura = fx.surge(mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, el);
+          const aura = fx.surge(this._feet(ev, mine), ev.t, el);
           // (one's own robot is drawn a giant: see update — a surge cast over another takes its place, at the size it has)
           if (mine) { const was = this.giant; if (was) was.aura.until = 0; this.giant = { left: ev.t, of: was ? ev.t + 0.3 : ev.t, aura, base: was ? was.base : this.me.size, wrote: was ? was.wrote : NaN }; }
           audio.play('rage', { volume: 0.8, rate: 0.75 }); audio.play('rank', { volume: 0.6, rate: 0.7 });
@@ -473,7 +488,7 @@ export class Fight {
           if (ev.to) fx.streak([ev.x, ev.y - TUNING.hero.chest, ev.z], ev.to, el);
           if (mine && ev.to) player.teleport(ev.to[0], ev.to[2], player.yaw);
           audio.play('teleport', { volume: 0.7 });
-        } else if (power.kind === 'ward') { fx.ward(mine ? () => player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }), ev.t, el); audio.play('respawn', { volume: 0.5, rate: 1.4 }); }
+        } else if (power.kind === 'ward') { fx.ward(this._feet(ev, mine), ev.t, el); audio.play('respawn', { volume: 0.5, rate: 1.4 }); }
         else if (power.kind === 'dome') { fx.dome(ev.x, ev.y - TUNING.hero.chest, ev.z, ev.r, ev.t, el); audio.play('rank', { volume: 0.6 }); }
         break;
       }
@@ -686,6 +701,8 @@ export class Fight {
     }
   }
 
+  /** Where the feet of who cast are, each time it is asked: one's own robot's — another hero's, where it stood when it cast (./Brawl.js: where its robot is). */
+  _feet(ev, mine) { return mine ? () => this.player.pos : () => ({ x: ev.x, y: ev.y - TUNING.hero.chest, z: ev.z }); }
   /** Where one's own robot holds out its hand (the right one), in the world: where what it casts leaves from. → [x, y, z] */
   _palm() {
     const h = this.me.root.localToWorld(this._hand.set(-0.2, 1.0 + this.aim.dy * 0.5, 0.66));

@@ -44,7 +44,7 @@ it. It comes before everything else in this file.
    shell mends by the fire. To judge without playing it all: `F9`, *Fit my hero for this land* and *Open every
    rift*. The fight begins a few steps west of the gate; the rift behind leads home. Left and right buttons of the
    mouse, `1 2 3`, `F` (the sixth power), `Shift`; `F9` is the owner's bench.
-2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (229 checks). The game
+2. **Check it** — the rules, without a browser, five seconds: `node tools/rpg-sim-test.mjs` (230 checks). The game
    with the RPG in a real browser, five to twenty minutes without a graphics card: `node tools/rpg-test.mjs` (105
    checks; `--no-cf` leaves Cloudflare's local runtime out). Before a push, on the commit as git has it:
 
@@ -503,6 +503,38 @@ powers a class wears as delivered: this player knows no seventh.)
   (destroyed in a fight, the robot goes down with the fair's own screen), `Input.run` (written by the fight just
   before the walker reads it), `CameraRig.update` (given a point a little to the right of the robot), `hud.note`,
   the sounds of `audio/Effects.js` by name.
+
+## The arena of the fair (read this before touching `Fight`'s constructor, or `rpg.js`)
+
+The fair has an arena (an extra, behind its own switch `arena`, off as delivered: `src/extras/arena.js`,
+`docs/HANDOFF-five.md`) where robots fight each other **with these powers** — the owner asked for it on
+2026-12-07. It is the first thing outside `/rpg` that uses the RPG, and it does so on the fair's own address:
+that is what was asked, and it bends none of the rules above — with the switch off nothing of the RPG is fetched
+at `/`, and with it on, only when somebody walks into the ring or stands near a round.
+
+- **It asks for `src/rpg/rpg.js`, and never calls `attach`.** That file hands it what it needs — `Brawl`, the
+  tables, `iconOf`, `powerCard`, `layerOf` (the RPG's layer over the picture), `mount` (a fight plugged into the
+  frame: `attach` uses the same two) — so that the RPG stays in files of its own in what is built
+  (`tools/rpg-test.mjs`: what marks the RPG is in `assets/rpg-*`). **The extra must not import anything else of
+  `src/rpg` by name**: a second way in would make the bundler put the shared part in a file that is not named
+  `rpg-*`.
+- **`Brawl` is a `Fight`** (`play/Brawl.js`): the hands, the aim, the bars and what every power looks like are
+  the Fight's own. What a fight is made on is given by three methods the constructor calls — `_lands(layer)`,
+  `_link(first, p)`, `_bag(ui)` — and where a caster's feet are by `_feet(ev, mine)`; `Brawl` gives lands that
+  are no lands (one ground: the ring, or nowhere for who is not in a round), a link of its own, a panel that is
+  none. It says when the hands are the fight's without asking the fair (`quiet`), and takes `'down'` for itself.
+- **`DuelLink`** (`play/DuelLink.js`) has the face of `LocalLink` and nothing of the page in it (the arena's
+  test plays it without a browser). Its instance is given tables of its own (`Instance`'s `tables`) — the RPG's
+  numbers as they are between heroes, and a family `rival` — and holds, besides one's hero, a ghost and a rival
+  for each of the others: `docs/HANDOFF-five.md` says what they are. Nothing is earned or kept there: no
+  experience, no level, no component, and `rpg.char` is not read or written.
+- **A new power is the arena's too**: its panel shows whatever a class's `powers` has, and
+  `tools/arena-test.mjs` casts every power of every class at another hero — a new *kind* wants its line there
+  (how far the two stand, how long to wait for it).
+- An administrator at `/rpg` with the arena on would have two fights mounted on one robot. Nobody has tried it.
+- **What the arena found in the rules**: a Glacial Spike froze everything round what it struck — and not what it
+  struck (the burst leaves out the machine already hit, and the line that chilled that one was only for bolts
+  that do not burst). It is chilled now (`Instance._fly`), and `tools/rpg-sim-test.mjs` asks for it (230 checks).
 
 ## The adventure (read this before touching what one climbs, finds or opens)
 
