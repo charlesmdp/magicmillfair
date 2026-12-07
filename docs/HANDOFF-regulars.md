@@ -1,7 +1,8 @@
 # The regulars made to ring true, and a quad in the Game Pass — where it stands
 
 Work of the branch `claude/optimistic-ritchie-xi2mys`, **sent to production on 2026-12-07 with the owner's word**
-("go, publie"). It is written, the words are written (README, `/faq`, the legal page), and every test the change
+("go, publie") — commit `0347a1d`, which Cloudflare built and deployed within the minute (its check *Workers
+Builds*: success; the site itself cannot be looked at from a sandbox). It is written, the words are written (README, `/faq`, the legal page), and every test the change
 touches passed in fresh clones of its commits (*What was done after it was written*, 9) — they found five things
 first, which were put right (4 to 8). **Left: what is the owner's** — two switches on `/admin` to try, three
 questions asked — see *What is left*.

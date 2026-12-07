@@ -48,6 +48,10 @@ three questions asked).
   online. Clone the commit somewhere new, link `node_modules`, run the tests there (the handoff has the commands).
 - After a push to production, look at the outcome of the workflow run (`gh api
   "repos/<owner>/<repo>/actions/runs?per_page=1"`), and say so.
+  That run only asks Cloudflare to build: whether the site was built is the check *Workers Builds* on the commit
+  (`gh api "repos/<owner>/<repo>/commits/<sha>/check-runs?filter=all"`). A commit pushed to a work branch first
+  carries an earlier one that fails within seconds (seen on 2026-12-07): it is not the site's — the one that
+  follows the push to production is.
 
 ## Testing
 
