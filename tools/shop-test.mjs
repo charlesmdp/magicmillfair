@@ -797,6 +797,7 @@ try {
     await frames3(4);
     ride3.key = await riding3();
     ride3.said = await p3.evaluate(() => document.querySelector('.hud .note').textContent);
+    await p3.screenshot({ path: path.join(ROOT, 'tools/preview/shop-pass-quad.png') });
     await p3.keyboard.press('KeyK');
     await frames3(4);
     ride3.again = await riding3();
@@ -851,7 +852,24 @@ try {
     const note3 = await p3.evaluate(() => { const bar = document.querySelector('.offer-bar'); return bar?.classList.contains('on') ? `${bar.querySelector('.offer-text').textContent} [${bar.querySelector('.offer-yes').textContent}]${bar.classList.contains('low') && bar.getBoundingClientRect().top > innerHeight * 0.35 ? ' (low)' : ''}` : document.querySelector('.hud .note').textContent; });
     await p3.click('.offer-bar .offer-yes').catch(() => {});
     const shopOpen3 = await p3.waitForSelector('.shop.on', { timeout: 10000 }).then(() => true).catch(() => false);
+    // …and in the first moment of a visit — until the server has said what is theirs, everything reads as free —
+    // K gives nobody a quad: the page is opened again with the shop's answer held back, K is pressed, and only then
+    // is the answer let through
+    let letShop;
+    const heldShop = new Promise((res) => { letShop = res; });
+    await third.route(/\/api\/shop\?/, async (route) => { await heldShop; await route.continue().catch(() => {}); });
+    await p3.goto(`${BASE}/?q=${opt.q || 'low'}`);
+    await p3.waitForFunction(() => window.__mmf && window.__mmf.ready && window.__mmf.player && document.querySelector('.splash.done'), null, { timeout: 240000 });
+    await frames3(4);
+    await p3.evaluate(() => document.getElementById('view')?.focus());
+    await p3.keyboard.press('KeyK');
+    await frames3(4);
+    const early3 = await p3.evaluate(() => ({ known: !!window.__mmf.shop.mode, keys: !!window.__mmf.input.enabled, riding: !!window.__mmf.player.riding }));
+    letShop();
+    early3.then = await p3.waitForFunction(() => !!window.__mmf.shop.mode, null, { timeout: 30000 }).then(() => true).catch(() => false);
     await third.close();
+    check('in the first moment of a visit, before the server has said what is theirs, K gives nobody a quad (the shop\'s answer held back: none; let through: the shop is known)',
+      !early3.known && !early3.riding && early3.then, JSON.stringify(early3));
     check('when the subscription ends the pass is handed back (colour, size, hat, the quad: K says it comes with the Game Pass) and they are told; a day after the first visit the free jetpack is over, and asking for it says so kindly, at the bottom of the screen — the three ways to keep flying, with their prices — and opens the item shop',
       ended3 === 200 && after3.color === 0 && after3.size === 1 && after3.hat === 0 && !after3.pass && after3.lite === 'trial' && after3.jet === null && after3.cow === null && after3.tank < 1 && after3.told === 1 && over3.lent === null && !over3.canFly && said3.noJet
       && !quad3.riding && !quad3.button && /comes with the Game Pass/.test(quad3.said)

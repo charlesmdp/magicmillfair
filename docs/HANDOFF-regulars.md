@@ -89,11 +89,15 @@ left*.
    `route()` —: nothing of it shows online. A search that takes the hand again after another was made now begins
    again (188 of 188 so interrupted came out as they do alone), and the test holds it (*a way asked of the map in
    one go while another is being found…*: the sixty-first check — it throws without the change).
-8. **The quad of the pass has its checks** (`tools/shop-test.mjs`: 45 checks). Nothing held it. With the pass: `K`
-   puts one on a quad where one stands and says how to get off, `K` again takes one off, `/quad` in the chat and
-   the button in the emotes do the same; once the subscription has ended there is no button, and `K` says that a
-   quad of one's own comes with the Game Pass. `rideQuad` (`src/main.js`) now says so only once the server has
-   told what is theirs (`shopKnown`): in the first moment of a visit it was said to who holds the pass too.
+8. **The quad of the pass has its checks — and was anybody's for a moment** (`tools/shop-test.mjs`: 46 checks;
+   `src/main.js`, `rideQuad`). Nothing held it. With the pass: `K` puts one on a quad where one stands and says how
+   to get off, `K` again takes one off, `/quad` in the chat and the button in the emotes do the same; once the
+   subscription has ended there is no button, and `K` says that a quad of one's own comes with the Game Pass.
+   Writing them showed a hole: until the server has said what is theirs — the first moment of a visit —
+   `shop.hasPass` is true of everybody (nothing is known to be sold yet), and `K` gave a quad to whoever pressed
+   it then. `rideQuad` now waits for `shopKnown`, as the sizes and the weather of the pass do; the test opens the
+   page with the shop's answer held back, presses `K`, and lets the answer through (*in the first moment of a
+   visit…*). It keeps a picture of the quad too (`tools/preview/shop-pass-quad.png`).
 
 ## What is left, in this order
 
@@ -101,14 +105,17 @@ left*.
    fresh clone of it (the commands are below). Where each stands:
    - passed in a fresh clone of `3240125` (2026-12-07): the build and `node tools/shop-test.mjs` (44 of 44: the card
      that offers the pass fits); `node tools/regulars-test.mjs` passed 59 of 60 there — the sixtieth was the error
-     of point 7;
+     of point 7. In a fresh clone of `8b3c9b5`, the shop's test was stopped after its two checks of the quad had
+     passed, for the hole of point 8;
    - passed in a fresh clone of `18ab4f9` (2026-12-06): `node tools/smoke.mjs`, `npm run test:update` (16),
      `npm test` (357), `npm run test:cf` (270), `node tools/scores-test.mjs` (17), `node tools/offers-test.mjs` (16);
    - **not run yet as they now are**: `node tools/regulars-test.mjs` with its sixty-first check (what that check
-     does was run by hand, with the change and without), and `node tools/shop-test.mjs` with the quad's checks.
+     does was run by hand, with the change and without), and `node tools/shop-test.mjs` with the check of the first
+     moment of a visit.
 2. **The owner's look at the pictures** the tests keep (`tools/preview/`, ignored by git): the two numbers and the
    two new switches on `/admin` (`admin-releases.png`); the pass in the shop on a computer and on a phone
-   (`shop-pass-banner.png`, `shop-pass-banner-phone.png`) and the card that offers it (`shop-pass-card.png`);
+   (`shop-pass-banner.png`, `shop-pass-banner-phone.png`), the card that offers it (`shop-pass-card.png`) and its
+   quad (`shop-pass-quad.png`);
    `regulars/board.png` (a booth's board with the scores switch on) and `regulars/follow.png` (the one who followed
    a visitor, beside her at the counter). A follow to the quads is checked by its plan (it runs to the paddock and
    rides one to three whole laps), not by a picture. A test that passes says that it works, not that it rings
