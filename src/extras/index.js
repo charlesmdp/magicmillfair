@@ -41,12 +41,20 @@ export const EXTRAS = {
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 
-/** Switches on what `on` says ({ id: true }); returns what was built, by id. One that fails leaves the others alone. */
-export async function loadExtras(app, on = {}) {
-  const built = (app.extras ||= {});
-  for (const id of Object.keys(EXTRAS)) {
+/**
+ * Switches on what `on` says ({ id: true }); returns what was built, by id. One that fails leaves the others alone
+ * (and is tried again the next time it is asked for). The switches are heard more than once as a page opens — when
+ * it starts, and again when the relay is reached — and whenever the owner changes one: so this may be asked again
+ * while it is still at it. An extra that is being built is then waited for, never built a second time. (`table`:
+ * the extras there are — the tests give their own.)
+ */
+export async function loadExtras(app, on = {}, table = EXTRAS) {
+  const built = (app.extras ||= {}), going = (app.extrasGoing ||= {});
+  for (const id of Object.keys(table)) {
     if (!on[id] || built[id]) continue;
-    try { built[id] = (await (await EXTRAS[id].load()).attach(app)) || true; } catch (err) { console.error(`[extras] ${id}:`, err); }
+    await (going[id] ||= (async () => {
+      try { built[id] = (await (await table[id].load()).attach(app)) || true; } catch (err) { console.error(`[extras] ${id}:`, err); } finally { delete going[id]; }
+    })());
   }
   return built;
 }

@@ -77,10 +77,11 @@ of the list are `dive`, `weapons`, `bar`, `fish`, `arena`, `galleons`, `under`.
   (the sky of the owner's picture is clear). Point 5 very likely (two fishing sessions answer one key: cast and
   strike, show and put away, at once) — **to be tried again by the owner once this is mended, before anything of
   fishing is changed**.
-- **Mended** in the working folder (not yet committed when this was written): an extra that is being built is
-  waited for, never built again (`going` beside `built`); `tools/extras-once-test.mjs` (9 checks, no browser:
-  asked twice, six times, at any moment; one that fails; the game's own list) — the same test against the code
-  online builds each extra two to six times.
+- **Mended** (the commit after the film's): an extra that is being built is waited for, never built again (`going`
+  beside `built` in `loadExtras`). `tools/extras-once-test.mjs` (9 checks, no browser: asked twice, six times, at
+  any moment; one that fails; the game's own list) — the same test against the code that was online builds each
+  extra two to six times. And `tools/all-extras-test.mjs` now asks for all the extras three times while they are
+  being built, as a page does, and counts: one fleet, one ring, one fishing, one causeway — and one button to dive.
 
 ## 3. The stepping stones (`stones`)
 

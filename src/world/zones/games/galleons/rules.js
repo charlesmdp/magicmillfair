@@ -127,7 +127,7 @@ export function sail(s, dt, sails, rudder, free) {
   return bump;
 }
 
-/** A broadside: the balls of the `side` (1 starboard, −1 port) of a ship at (x, z, heading), laid `up` radians. `seed`: so that every page throws the same. → [{ x, y, z, vx, vy, vz }] */
+/** A broadside: the balls of the `side` (1 port, −1 starboard) of a ship at (x, z, heading), laid `up` radians. `seed`: so that every page throws the same. → [{ x, y, z, vx, vy, vz }] */
 export function broadside(x, z, heading, side, up, seed) {
   const s = Math.sin(heading), c = Math.cos(heading), balls = [];
   let r = (seed >>> 0) || 1;
