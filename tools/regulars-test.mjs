@@ -31,8 +31,9 @@
 //   · two visitors see the same ones at the same places — one of them fewer for each visitor; the server counts none
 //     of them (its room holds two);
 //   · as delivered nobody follows anybody; the owner's switch on, one of them follows a visitor to the game she goes
-//     to play — one, never a band, and not again for eight minutes —, from where it stands, and plays too; another
-//     page reads what she is at from how she stands;
+//     to play — one, never a band, and not again for eight minutes —, from where it stands, and plays too (to the
+//     quads: whichever of the five places on the line of the race is its own); another page reads what she is at
+//     from how she stands;
 //   · the owner's switch on, the boards of the games show what they scored — what the rule gives for that minute,
 //     none of it the server's —, and no longer once it is off;
 //   · none in a room by address; a wave near one is answered; the switch off, they are gone at once;
@@ -233,7 +234,7 @@ async function visitor(name, share = 1) {
     if (share !== null) await page.evaluate((s) => { window.__mmf.regulars.most = s; }, share);
   };
   /** Notes, frame after frame, how many the room is said to hold and how many of the regulars are shown: [[ms, count, shown]…], a line when either changes. */
-  v.record = () => page.evaluate(() => { const m = window.__mmf, rec = (window.__rec = []); let on = (window.__recOn = {}); const t0 = performance.now(); const tick = () => { if (window.__recOn !== on) return; let shown = 0; for (const p of m.presence.peers.values()) if (p.regular && p.visible) shown++; const last = rec[rec.length - 1]; if (!last || last[1] !== m.presence.count || last[2] !== shown) rec.push([Math.round(performance.now() - t0), m.presence.count, shown]); requestAnimationFrame(tick); }; tick(); });
+  v.record = () => page.evaluate(() => { const m = window.__mmf, rec = (window.__rec = []); let on = (window.__recOn = {}); const t0 = performance.now(); const tick = () => { if (window.__recOn !== on) return; let shown = 0; for (const p of m.presence.peers.values()) if (p.regular && p.visible) shown++; const last = rec[rec.length - 1]; if (!last || last[1] !== m.presence.count || last[2] !== shown) rec.push([Math.round(performance.now() - t0), m.presence.count, shown, m.regulars.clock(), m.presence.humans]); requestAnimationFrame(tick); }; tick(); });
   v.recorded = () => page.evaluate(() => { window.__recOn = null; return window.__rec || []; });
   /** The regulars this page has: [{ id, name, x, y, z, anim, speed, flags, color, kit }], and the time everybody shares. */
   v.regulars = () => page.evaluate(() => { const m = window.__mmf, r1 = (n) => Math.round(n * 100) / 100; return { at: m.regulars.clock(), count: m.presence.count, humans: m.presence.humans, waiting: m.regulars.jobs.length, drawn: m.regulars.drawn, list: [...m.presence.peers.values()].filter((p) => p.regular).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), y: r1(p.y), z: r1(p.z), anim: p.anim, speed: r1(p.speed), flags: p.flags, color: p.color, kit: p.kit, visible: p.visible })) }; });
@@ -453,16 +454,18 @@ try {
 
   // ---- the tab looked at again after a quarter of an hour: who is there has changed, and every way is to be worked out anew
   await ada.record();
-  await ada.page.evaluate(() => { const r = window.__mmf.regulars; r._clock = r.clock; r.clock = () => r._clock() + 14 * 60_000; });
+  // (what is recorded until the clock is moved is the count of a quarter of an hour before — another draw: a dozen off
+  // one time in seven, with the two numbers alike. So each count is held against what the rule says for its own minute.)
+  const moved = await ada.page.evaluate(() => { const r = window.__mmf.regulars; r._clock = r.clock; r.clock = () => r._clock() + 14 * 60_000; return window.__rec.length; });
   const backAt = Date.now();
   const back = await until(async () => { const r = await ada.regulars(); return Date.now() - backAt > 3000 && settled(r) ? r : null; }, 240000);
-  const rec2 = await ada.recorded();
+  const rec2 = (await ada.recorded()).slice(moved);
   await ada.page.evaluate(() => { const r = window.__mmf.regulars; r.clock = r._clock; });
   await until(async () => settled(await ada.regulars()), 120000);
-  const counts2 = rec2.map((r) => r[1]), shown2 = rec2.map((r) => r[2]);
-  check('the tab looked at again after a quarter of an hour: the head count is right at once — it neither falls nor climbs back one by one — while they come back into view, one after the other, where they are by then',
-    !!back && Math.min(...counts2) >= back.count - 8 && Math.max(...counts2) <= back.count + 8 && Math.min(...shown2) < back.list.length / 2 && shown2[shown2.length - 1] >= back.drawn - 1,
-    JSON.stringify({ counts: [...new Set(counts2)], now: back && back.count, shown: rec2.filter((_, i) => i % Math.ceil(rec2.length / 8) === 0).map((r) => [r[0], r[2]]) }));
+  const shown2 = rec2.map((r) => r[2]), off2 = rec2.map((r) => r[1] - r[4] - thereAt(r[3] / 1000, 60, 60, r[4]).length);
+  check('the tab looked at again after a quarter of an hour: the head count is right at once — those the rule says for that later minute, from the moment they are out of view; it neither falls nor climbs back one by one — while they come back into view, one after the other, where they are by then',
+    !!back && rec2.length > 0 && off2.every((d) => Math.abs(d) <= 2) && Math.min(...shown2) < back.list.length / 2 && shown2[shown2.length - 1] >= back.drawn - 1,
+    JSON.stringify({ counts: [...new Set(rec2.map((r) => r[1]))], off: [Math.min(...off2), Math.max(...off2)], now: back && back.count, shown: rec2.filter((_, i) => i % Math.ceil(rec2.length / 8) === 0).map((r) => [r[0], r[2]]) }));
 
   // ---- the two numbers as delivered: the count follows the hour — a morning before dawn, that evening, and five days on
   await api('/api/release', { set: { regularsLeast: LEAST, regularsMost: MOST } });
@@ -650,6 +653,30 @@ try {
   const again = await second, after = await errands(ada);
   await leave();
   check('…and seldom: she plays again a moment later, and nobody follows her this time (not for eight minutes)', !!follow?.led && again.asked === false && after.led === one.led, JSON.stringify({ again, after }));
+  // (the five places on the line of the race — which is whose goes by its number: those near the paddock are each
+  // asked as if a visitor had begun a race beside it; the plan is made, looked at, and not taken up)
+  const line = await ada.page.evaluate(() => {
+    const m = window.__mmf, r = m.regulars, now = r.clock() / 1000, place = r.places.quad[0], out = [0, 1, 2, 3, 4].map(() => ({ asked: 0, rode: 0 }));
+    if (!place) return out;
+    const far = (it) => Math.hypot(it.peer.x - place.x, it.peer.z - place.z);
+    let id = 8000;
+    for (const it of [...r.here.values()].filter((q) => q.drawn && q.peer.visible && !q.lead && !q.asked && q.leg && (q.leg.kind === 'way' || (q.leg.kind === 'stay' && !q.leg.back)) && far(q) < 150)) {
+      const n0 = r._serial;
+      r._send({ kind: 'quad', place }, it.peer.x, it.peer.z, now, ++id);
+      r.followed.delete(id);
+      if (r._serial === n0) continue; // (it could not go: it is about to leave, or to sit down)
+      const item = [...r.here.values()].find((q) => q.asked && q.asked.key.endsWith(`:${r._serial}`)), A = item.asked;
+      for (const w0 = performance.now(); r.chapters.get(A.key) === undefined && performance.now() - w0 < 20000;) r._work(40);
+      // (another one was asked instead — the next nearest, from wherever it stands: not looked at)
+      if (item === it) { const o = out[it.who.i % 5]; o.asked++; if (r.chapters.get(A.key)?.legs.some((l) => l.kind === 'quad')) o.rode++; }
+      item.asked = null; r.chapters.delete(A.key);
+    }
+    return out;
+  });
+  const lined = line.reduce((n, o) => n + o.asked, 0);
+  console.log(`      (asked to the quads without being sent, by their place on the line: ${line.map((o) => `${o.rode} of ${o.asked}`).join(', ')} would ride)`);
+  check('whichever of the five places on the line of the race is its own, one of them who goes to the quads after a visitor gets to it and rides — from the mat onto the track, then along it: not through a post of the arch',
+    lined >= 5 && line.reduce((n, o) => n + o.rode, 0) >= lined * 0.8 && line.filter((o) => o.asked).length >= 3 && line.every((o) => o.asked < 2 || o.rode >= 1), JSON.stringify(line));
   // (the other games, as the plans go: each of those who could go is asked as if a visitor had begun that game beside it)
   const others = await ada.page.evaluate(async () => {
     const m = window.__mmf, r = m.regulars, race = m.world.games.race, now = () => r.clock() / 1000, wait = (n) => new Promise((res) => setTimeout(res, n)), out = {};

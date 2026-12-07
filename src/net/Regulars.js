@@ -945,9 +945,12 @@ function* planChapter(world, nav, places, who, visit, c, memo, lead = null, span
       // a lap or two, never fast: walked to from the paddock to the line, and left there
       // (…or the three of a race, as time allows, when it has followed somebody there)
       const race = world.games.race, speed = QUAD * between(r, 0.82, 1.12), laps = led ? Math.max(1, Math.min(3, Math.floor(((left(at.x, at.z) - 15) * speed) / race.length))) : left(at.x, at.z) > 130 && r() < 0.5 ? 2 : 1;
-      const s0 = race.length * (0.012 + 0.002 * (who.i % 5)), p0 = race.at(s0), side = race.lineAt(s0);
-      // (no way to the line — something stands there today: no race)
-      if (walkOn([[p0.x + p0.nx * side, p0.z + p0.nz * side]])) push({ kind: 'quad', T: (race.length * laps) / speed, speed, s0, flags: look({ quad: true }), x: at.x, y: at.y, z: at.z });
+      const s0 = race.length * (0.012 + 0.002 * (who.i % 5)), p0 = race.at(s0), side = race.lineAt(s0), on = race.at(race.locate(p.x, p.z, p0.i).s);
+      // from the middle of the mat onto the track, abreast of it, then along the track to one's place on the line:
+      // straight there, one place in five is behind a post of the arch. (No way to the line all the same — something
+      // stands there today: no race; and nobody runs there after a visitor to stand by)
+      if (walkOn([[p.x, p.z], [on.x, on.z], [p0.x + p0.nx * side, p0.z + p0.nz * side]])) push({ kind: 'quad', T: (race.length * laps) / speed, speed, s0, flags: look({ quad: true }), x: at.x, y: at.y, z: at.z });
+      else if (led) return null;
     } else if (kind === 'wing') {
       // a flight in the little theatre: up and down on the spot for as long as one lasts (never long)
       const wing = world.games.wing, sx = Math.cos(wing.yaw), sz = -Math.sin(wing.yaw), lx = (wing.spot.x - WING.x) * sx + (wing.spot.z - WING.z) * sz - 1.0, q = wing.at(lx + ((who.i % 3) - 1) * 1.5, 0, -1.2 - ((who.i >> 2) % 2) * 0.9); // (each its own place over the stage: two who fly at once do not fly in each other)
@@ -973,6 +976,7 @@ function* planChapter(world, nav, places, who, visit, c, memo, lead = null, span
     }
     const undo = there ? null : marks.pop();
     if (!undo) break;
+    if (lead && !marks.length) return null; // (the game it was going to for somebody is what would be left out: it does not go)
     legs.length = undo.n; t = undo.t; at = undo.at;
   }
   // what is left of the chapter is spent there (in the water, should no way out of it have been found: afloat)
