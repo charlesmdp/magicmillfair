@@ -362,7 +362,10 @@ try {
           if (quad) { what = 'quad'; ok = p.anim === 5 && Math.abs(p.y - ground) < 3.2 && col.walkable(p.x, p.z); }
           else if (p.anim === 9) { what = 'dive'; ok = atTower; } // (head first, between a board of the tower and its pool)
           else if (p.anim === 4 && g.wing.inside(p.x, p.y, p.z)) { what = 'fly'; ok = true; } // (over the stage of the little theatre)
-          else if (p.anim === 4) { what = 'swim'; ok = water > -500 && water - terrain > 0.9 && (Math.abs(p.y - (water - 1.05)) < 0.4 || (atTower && p.y < water)); } // (in the water up to the neck — a little higher on the last stroke before the feet touch)
+          // (in the water up to the neck — a little higher on the last stroke before the feet touch. The water is known
+          // by the metre: at a steep bank — the pool of the tower has one — a swimmer's last stroke is over a square of
+          // the map that is bank already, a square from deep water)
+          else if (p.anim === 4) { what = 'swim'; const wet = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([ox, oz]) => { const lv = data.waterAt(p.x + ox, p.z + oz); return lv > -500 && lv - data.heightAt(p.x + ox, p.z + oz) > 0.9 ? lv : null; }).find((lv) => lv !== null) ?? null; ok = wet !== null && (Math.abs(p.y - (wet - 1.05)) < 0.4 || (atTower && p.y < wet)); }
           else if (p.anim === 5 && w.pier.rideSeats.some((s) => { s.at(tmp); return Math.hypot(tmp.x - p.x, tmp.y - p.y, tmp.z - p.z) < 2.5; })) { what = 'wheel'; ok = true; } // (in a car of the wheel, where its seat is — the wheel has turned a little since the robot was put there, a frame ago)
           else if (p.anim === 5 || p.anim === 6 || p.anim === 7) { what = p.anim === 5 ? 'sit' : p.anim === 6 ? 'lie' : 'work'; ok = seatNear(p); }
           else if (p.anim === 3) { what = 'jump'; ok = within(p.x, p.z) && (atClimb || atTower || (p.y > ground - 0.5 && p.y < ground + 1.5)); if (!ok) what += ` (ground ${ground.toFixed(1)}, within ${within(p.x, p.z)})`; } // (a hop as one runs: no higher than a jump — but for who falls from the stones, or steps off a board)

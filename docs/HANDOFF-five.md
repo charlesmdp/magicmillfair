@@ -54,6 +54,15 @@ stones*, under the tables of the games).
   middle of the next — a strip for who is on foot —, and the stones are turned flat side to flat side.
 - The map of the regulars (`public/assets/world/nav.bin`) is of the world as it is sealed: the railing in three
   pieces is another world to it — **`npm run bake:nav` was run again**, as after any change of the world.
+- The regulars' test, run for it, failed one check in one run: *each is somewhere one can be* took a regular for
+  out of place — swimming at the steep bank of the pool of the tower, on a square of the map that is bank
+  already, a square from water three metres deep (the water is known by the metre). Nothing to do with the
+  pier; the check now takes a swimmer one square from deep water. Seen once in some ten runs.
+
+**Tested** in a fresh clone of `2487131` (2026-12-07): the build, `node tools/stones-test.mjs` (17),
+`node tools/play-test.mjs lava` (13), `node tools/all-extras-test.mjs` (9), `node tools/lava-test.mjs` (36),
+`node tools/smoke.mjs`, `npm run test:update` (16), `npm test` (357), `npm run test:cf` (270); and
+`node tools/regulars-test.mjs` (61) in a fresh clone of the commit after it, which differs by that test alone.
 
 **Not verified.** How it feels: a test that passes says that one gets across, not that it is a pleasure — the
 owner is to try it. The pictures are of the game drawn light (`?q=low`).
