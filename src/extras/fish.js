@@ -17,6 +17,7 @@ const COATS = ['', 'gold', 'atomic'], COAT_WORD = { gold: 'Golden', atomic: 'Ato
 const css = `
 .fishing{position:fixed;inset:0;z-index:28;pointer-events:none;font:500 14px/1.4 system-ui,sans-serif;color:#f6efdc}
 .fishing>*{pointer-events:auto}
+.fishing.booked{z-index:31}
 .fish-bar{position:absolute;right:max(18px,4vw);top:50%;transform:translateY(-50%);width:74px;height:min(46vh,300px);display:none}
 .fish-bar.on{display:block}
 .fish-track{position:absolute;left:0;top:0;bottom:0;width:44px;border-radius:14px;background:rgba(10,24,34,.78);border:2px solid rgba(246,239,220,.5);overflow:hidden}
@@ -75,6 +76,7 @@ export function attach(app) {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(book)); } catch { /* no storage: the book lasts as long as the page */ } };
   const showBook = (on) => {
     bookEl.classList.toggle('on', on);
+    ui.classList.toggle('booked', on); // (open, it is over everything of the stay — the button of the keys too)
     if (!on) return;
     if (keys) keysHelp(app).set(keys, { quiet: true }); // (the keys, if they are still up, are put away: H shows them again)
     const n = kinds(), rod = rodFor(n), next = RODS[rod + 1];

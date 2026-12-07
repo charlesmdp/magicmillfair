@@ -27,7 +27,7 @@ They are done in this order — the shortest first, the film last so that it can
 | | What | Switch | Where it stands |
 |---|---|---|---|
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
-| 2 | Fishing | `fish` | **written and tested; see below** |
+| 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | — | not begun (read `docs/rpg/ARCHITECTURE.md` and `docs/rpg/HANDOFF.md` first) |
 | 4 | The galleons | — | not begun |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
@@ -110,6 +110,11 @@ its `LICENSES.md` said CC0 for every pack on 2026-10-10. Still there, unused: si
   that looks for it "on the water" has to wait until it is there. And a note of the HUD lasts until the next one:
   a test that moves the camera (which says so in a note) has lost the note it wanted to read — `fish-two-test`
   keeps what `hud.note` is given.
+
+**Tested** in a fresh clone of `93a353c` (2026-12-07): the build, `node tools/fish-test.mjs` (24),
+`node tools/fish-two-test.mjs` (12), `node tools/all-extras-test.mjs` (9), `node tools/smoke.mjs`,
+`npm run test:update` (16), `npm test` (357), `npm run test:cf` (270). `93a353c` is what went to production.
+(One thing came after it and rides with the next delivery: the fish book, open, is over the button of the keys.)
 
 **Not verified.**
 - How the fight feels, and whether the numbers are right: a bot lands everything, slow hands lose a quarter of the
