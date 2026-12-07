@@ -54,10 +54,15 @@ stones*, under the tables of the games).
   middle of the next — a strip for who is on foot —, and the stones are turned flat side to flat side.
 - The map of the regulars (`public/assets/world/nav.bin`) is of the world as it is sealed: the railing in three
   pieces is another world to it — **`npm run bake:nav` was run again**, as after any change of the world.
-- The regulars' test, run for it, failed one check in one run: *each is somewhere one can be* took a regular for
-  out of place — swimming at the steep bank of the pool of the tower, on a square of the map that is bank
-  already, a square from water three metres deep (the water is known by the metre). Nothing to do with the
-  pier; the check now takes a swimmer one square from deep water. Seen once in some ten runs.
+- The regulars' test, run for it, failed one check in two runs out of two — after ten without it: *each is
+  somewhere one can be* took a regular for out of place. Once a swimmer at the steep bank of the pool of the
+  tower, on a square of the map that is bank already, a square from water three metres deep (the water is
+  known by the metre); once one that hopped off the platform under the wheel, 0.9 m over the deck, and was a
+  jump and a half over the deck a step later. Nothing to do with the pier: **who is in the room depends on the
+  hour**, these runs were the first of an evening, and other regulars go other ways than those the check's
+  bounds were set on. The check now takes a swimmer one square from deep water, and holds a jump against the
+  highest ground a metre round. It may find another such at another hour: look at what it names before
+  believing it (a place, a pose), and at `tools/preview/regulars/` for the pictures of the run.
 
 **Tested** in a fresh clone of `2487131` (2026-12-07): the build, `node tools/stones-test.mjs` (17),
 `node tools/play-test.mjs lava` (13), `node tools/all-extras-test.mjs` (9), `node tools/lava-test.mjs` (36),

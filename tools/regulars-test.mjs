@@ -368,7 +368,10 @@ try {
           else if (p.anim === 4) { what = 'swim'; const wet = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([ox, oz]) => { const lv = data.waterAt(p.x + ox, p.z + oz); return lv > -500 && lv - data.heightAt(p.x + ox, p.z + oz) > 0.9 ? lv : null; }).find((lv) => lv !== null) ?? null; ok = wet !== null && (Math.abs(p.y - (wet - 1.05)) < 0.4 || (atTower && p.y < wet)); }
           else if (p.anim === 5 && w.pier.rideSeats.some((s) => { s.at(tmp); return Math.hypot(tmp.x - p.x, tmp.y - p.y, tmp.z - p.z) < 2.5; })) { what = 'wheel'; ok = true; } // (in a car of the wheel, where its seat is — the wheel has turned a little since the robot was put there, a frame ago)
           else if (p.anim === 5 || p.anim === 6 || p.anim === 7) { what = p.anim === 5 ? 'sit' : p.anim === 6 ? 'lie' : 'work'; ok = seatNear(p); }
-          else if (p.anim === 3) { what = 'jump'; ok = within(p.x, p.z) && (atClimb || atTower || (p.y > ground - 0.5 && p.y < ground + 1.5)); if (!ok) what += ` (ground ${ground.toFixed(1)}, within ${within(p.x, p.z)})`; } // (a hop as one runs: no higher than a jump — but for who falls from the stones, or steps off a board)
+          // (a hop as one runs: no higher than a jump — but for who falls from the stones, or steps off a board. Who hops
+          // off something — the platform under the wheel stands 0.9 m over the deck — is that much higher over what is
+          // under it a step later: the jump is held against the highest ground a metre round)
+          else if (p.anim === 3) { what = 'jump'; const high = Math.max(ground, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ox, oz]) => col.groundAt(p.x + ox, p.z + oz, p.y + 0.7))); ok = within(p.x, p.z) && (atClimb || atTower || (p.y > ground - 0.5 && p.y < high + 1.5)); if (!ok) what += ` (ground ${ground.toFixed(1)}, within ${within(p.x, p.z)})`; }
           else {
             // (on its feet: on the ground under it — to within a step on a stair, whose steps the robot goes up as a slope —, within the world, and not at the bottom of the water)
             const cell = nav.cell(p.x, p.z), stair = cell >= 0 && nav.road[cell] === 2;
