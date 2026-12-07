@@ -29,7 +29,7 @@ They are done in this order — the shortest first, the film last so that it can
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
-| 4 | The galleons | — | not begun |
+| 4 | The galleons | `galleons` | **written; being tested — see below** |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
 
 ## 3. The stepping stones (`stones`)
@@ -193,6 +193,79 @@ success a minute after the push. It is that check that says whether the site was
   is a good fight. The owner is to try it — with somebody: alone there are only the machines.
 - More than two in a round, in browsers: the rules' test plays up to five pages, the browser test two.
 - What a slow line does to it: who throws decides what it struck, from where it saw the other.
+
+## 4. The galleons (`galleons`)
+
+**What it is.** Four galleons lie at berths along both sides of the head of the pier (their bows swung out to
+sea), each in its livery, its name on a board on the quay. By a board the action key gives one the helm: the
+robot stands at the wheel, the camera goes round the ship. `W`/`S`: more sail, less sail (four settings);
+`A`/`D`: the rudder. Looking out over a side shows six marks on the sea — where that side's balls would fall,
+further off the higher one looks —; a click or `Space` fires it; four seconds to load again. A hull has 100, a
+ball takes 7; at nothing the ship goes down, and her captain stands on the quay again; she lies at her berth
+fourteen seconds later. Two more galleons — the fleet — sail a round of the bay east of the pier (470 m, a
+hundred seconds) and fire back at a captain whose balls struck one of them in the last fifty seconds, when that
+captain is within 78 m and abeam of them (their gunners train their guns: they do not fire straight across their
+keel as a captain's do); each has 160, and is back fifty seconds after going down. Who does not fire on them is
+left alone.
+
+**How it holds together** — read this before touching it.
+- `rules.js` (nothing of the page in it): `SHIP` and `FLEET` (the numbers), `sail` (a moment of sailing; `free(x,
+  z)` says where a hull has water), `broadside` / `fly` / `fall` / `layFor` / `strikes` (the guns), `BERTHS`,
+  `ROUTE` and `Way` (the fleet's round: a smooth closed way through points, known by how far along it one is),
+  `fleetAt(k, t)`, `packShip` / `readShip`.
+- **Who decides what.** A ship is its captain's page's word (`OP.ship`, four times a second: where, which way,
+  how fast, rudder and sails, what it has left, how many it sank, its berth, going down or left). A broadside is
+  told once (`OP.fire`: where from, heading, side, how high, a seed) and **every page flies the same balls**
+  (`Galleons.fire`, `update`). **A page says what strikes its own ship** (`OP.hit`) — one sees the balls come,
+  and may turn away. The fleet is where the clock says (`fleetAt`), the same on every page; **of its own balls, a
+  page says what they take from the fleet** (`OP.hit`, which = 100 + the ship), and every page adds it up; what a
+  captain's page knows of the fleet is said every three seconds (`OP.fleet`), so that who comes later knows too.
+  The fleet's own broadsides are fired by the page of the captain they are aimed at, and told like any other.
+  What struck is told with the ship's own word, a few at a time: the relay takes eight messages a second.
+- **Where a hull has water** (`free`, in the extra): inside the playable sea, 2.7 m of water or more, nothing
+  standing in it or over it (`col.groundAt(x, z, 1e4)`: the pier, the arena, the stones), and not the cone of the
+  volcano when it stands (`LAVA`, `CONE`). So whatever is built in the bay later stops a ship without being told.
+- **What is drawn** (`Galleon.js`): one group for each livery, made once and cloned; the ship's frame is +z to
+  the bow, y up, the waterline at 0. `Galleons.js` puts each where it is (the swell, the heel, down by the stern
+  as it sinks), flies the balls, and makes smoke, white water and splinters out of the world's own sparks and
+  ripples.
+- The captain is the walker's `driver` (as in a game): the robot is put at the helm each frame; the camera is
+  set after the rig, from the rig's own yaw, pitch and distance.
+- Like the arena, the galleons have no board: the game knows one has a ship by `app.galleonsRun()`.
+
+**Where.** `src/world/zones/games/galleons/` (`rules.js`, `Galleon.js`, `Galleons.js`), `src/extras/galleons.js`,
+`tools/galleons-test.mjs` (16 checks, no browser), `tools/galleons-two-test.mjs` (12 checks: two browsers on the
+game's own server). The README has its paragraph (*The galleons*).
+
+**What the tests found while it was written.**
+- **The relay carries no number over ten million** (`THING_LIMIT`), and drops the whole message that has one: the
+  first broadsides were told with a seed of thirty-one bits, and no other page ever heard of them — the test saw
+  balls on the other page all the same, which were the fleet's. A seed is under nine million now (`newSeed`).
+- **The relay hands a message on to those within 160 m of who sends it** (`THING_REACH`): the bay is larger. A
+  ship further off than that lies at its berth on one's page until one comes nearer — and two captains at either
+  end of the bay do not see each other move.
+- **West of the island there is not 2.7 m of water**, and the ships at their berths swing their bows nearly twenty
+  metres out: the fleet's round keeps east of the pier, in the deep water (the two-browser test asks the real
+  world for water under every hull all along it, and at every berth).
+- The fleet first fired on any captain within its reach — on one who had just left a berth, too: it fires back
+  now, and only then.
+- The smoke of the guns is the world's own sparks (`world.sparks._spawn`: under a glow of 1 a puff hides what is
+  behind it): a picture taken with the game's clock running slow, before the side was loaded again, showed none
+  because no shot had been fired.
+
+**Still to do, or to decide.**
+- A count of the ships sunk that outlives the visit; a board at the pier. Wind. Boarding. More than one aboard.
+- The galleons do not stop the *boats* of other games (the raft, the regatta are elsewhere), nor swimmers: one
+  swims through a hull. The regulars never go to sea.
+- A phone: the stick sets the sails and the rudder, the jump button fires; nobody held one.
+
+**Not verified.**
+- **Whether it is fun**, and whether the numbers are right (how fast, how far the guns carry, how many
+  broadsides a hull takes): the tests say two ships can find, hit and sink each other, not that it is a good
+  fight. The owner is to try it — with somebody, and alone against the fleet.
+- More than two captains at once in browsers.
+- What it costs to draw on a slow machine: a galleon is some six thousand triangles, six of them at the most are
+  in the bay with nobody at sea.
 
 ## To know (for all five)
 
