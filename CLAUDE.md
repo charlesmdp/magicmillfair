@@ -6,7 +6,7 @@ is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDO
 starts with what to do first**. Read those before touching the RPG.
 
 Work in hand on the main game — the regulars made to ring true, a quad in the Game Pass —: **`docs/HANDOFF-regulars.md`**.
-It is written, it builds, it is on the work branch only: to be tested, then published with the owner's word.
+It is written and tested, on the work branch only: to be looked at by the owner, then published with the owner's word.
 
 ## The owner
 
