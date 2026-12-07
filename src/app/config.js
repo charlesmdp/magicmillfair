@@ -46,6 +46,7 @@ export const RELEASE = {
   // only the common rooms exist, for everybody but the owner. (A server started with FREE_ROOMS=1 has it on
   // where nobody decided: the tests and the development server are.)
   freeRooms: false,
+  fish: false, // fishing: by any water one casts a line, strikes when the float goes under, and fights what is on the hook — fifty-five fish and animals and twenty lost things, kept in a book of one's own; the others see the rod, the float and the catch (an extra; not a game with a board)
   dive: false, // diving under the water — where it is deep one goes under and swims in three dimensions — and a secret cave under the sea, to be found (an extra; a place, not a game)
   weapons: false, // toy weapons: a cork gun and a spark zapper anybody can draw (C) — a robot that is hit falls as after a strange mushroom, and stands again where it fell (an extra; not a game)
   bar: false, // The Velvet Gasket: a hidden cabaret of robots in a cave of its own under the southern slopes — one pays in flowers, one drinks "Alcooil", and what comes off on the stage is hardware (an extra; a place, not a game)

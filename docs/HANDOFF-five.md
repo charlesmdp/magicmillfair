@@ -26,8 +26,8 @@ They are done in this order — the shortest first, the film last so that it can
 
 | | What | Switch | Where it stands |
 |---|---|---|---|
-| 3 | The stepping stones to the volcano | `stones` | **written and tested; see below** |
-| 2 | Fishing | — | not begun |
+| 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
+| 2 | Fishing | `fish` | **written and tested; see below** |
 | 1 | The arena | — | not begun (read `docs/rpg/ARCHITECTURE.md` and `docs/rpg/HANDOFF.md` first) |
 | 4 | The galleons | — | not begun |
 | 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
@@ -67,10 +67,54 @@ stones*, under the tables of the games).
 **Tested** in a fresh clone of `2487131` (2026-12-07): the build, `node tools/stones-test.mjs` (17),
 `node tools/play-test.mjs lava` (13), `node tools/all-extras-test.mjs` (9), `node tools/lava-test.mjs` (36),
 `node tools/smoke.mjs`, `npm run test:update` (16), `npm test` (357), `npm run test:cf` (270); and
-`node tools/regulars-test.mjs` (61) in a fresh clone of the commit after it, which differs by that test alone.
+`node tools/regulars-test.mjs` (61) in a fresh clone of `96e9f61`, two commits on, which differs by that test
+alone. `96e9f61` is what went to production.
 
 **Not verified.** How it feels: a test that passes says that one gets across, not that it is a pleasure — the
 owner is to try it. The pictures are of the game drawn light (`?q=low`).
+
+## 2. Fishing (`fish`)
+
+**What it is.** By any water the action key casts a line: deep water from the pier, the shallows from the beach
+and the stones, fresh water from the banks of the four ponds, the pool of acid. The float lands where one looks;
+a twitch is a nibble (who strikes then has lost it); when it goes under one strikes, and fights: a bar held up
+round what is on the hook (`Space`, or the round button on a phone) until the line is in. The catch is held up
+over the robot — its model, at its length —, a card says what it is, and it goes into the fish book (`J`).
+**Seventy-five things to catch**: fifty-five fish and animals, twenty lost things; five rarities; lengths drawn
+round a usual one; one in forty or so *Golden*, fewer *Atomic*. **Five rods**, handed over as the book fills.
+
+**Where.** `src/world/zones/games/fish/species.js` (the table: names, waters, rarities, sizes, how each fights,
+what its card says), `rules.js` (a cast told whole by its seed; the fight, a step at a time; the bot's hand),
+`Fishing.js` (the rod, the line, the float, the models, the session that holds the player), `src/extras/fish.js`
+(the interface, the book, what the others are told), `public/assets/fish/` (74 free models, 9.5 MB, each read
+when it is first needed), `tools/fish-test.mjs` (24 checks; `--rules`: the ten without a browser), `tools/fish-two-test.mjs` (12 checks:
+two browsers on the game's own server — what the others see). The README has its paragraph (*Fishing*) and its
+credits.
+
+**The models** are Quaternius's, public domain (CC0), as their author made them — the *Animated Cute Fish Pack*
+mostly. They came from the mirror the RPG's handoff names (`trebeljahr/quaternius-showcase`, a sparse checkout);
+its `LICENSES.md` said CC0 for every pack on 2026-10-10. Still there, unused: six lures, docks, a boat — and
+`ships_pack` (a sailing ship, a viking boat) and a cannon, for the galleons.
+
+**What was found while it was written.**
+- A model is measured point by point where its bones put each (`measure`): three.js's own box of the crab is not a
+  number. What is kept of a model's colours hangs on its geometry, not on the object: a copy of the object copies
+  what hangs on it as text.
+- The fish are made standing on their tails: each is turned so that its longest side lies across the robot's
+  shoulders and the next one stands up.
+- The game's stylesheet has a `.size`, a `.rare`, a `.tags` of its own: the card's classes are all `fish-…`.
+- The sea is under the pier: a float does not land where something stands over the water (a deck, a stone), and
+  one is "in the water" by one's height, not by where one stands on the map.
+
+- The others are told where the float is from the moment it leaves the rod — in the air too (state 1): a check
+  that looks for it "on the water" has to wait until it is there. And a note of the HUD lasts until the next one:
+  a test that moves the camera (which says so in a note) has lost the note it wanted to read — `fish-two-test`
+  keeps what `hud.note` is given.
+
+**Not verified.**
+- How the fight feels, and whether the numbers are right: a bot lands everything, slow hands lose a quarter of the
+  epic ones on the first rod — that is what the rules say, not what a hand says. The owner is to try it.
+- A real telephone: the round button is there and takes a finger; nobody held one.
 
 ## To know (for all five)
 

@@ -35,6 +35,7 @@ export const EXTRAS = {
   dive: { name: 'Diving — one goes under where the water is deep, and somewhere under the sea a cave is to be found', load: () => import('./dive.js') },
   weapons: { name: 'Toy weapons — a cork gun and a spark zapper: a robot that is hit falls for a moment, and stands again', load: () => import('./weapons.js') },
   bar: { name: 'The Velvet Gasket — a hidden cabaret of robots in a cave of its own: the cover is flowers, the drinks are oil', load: () => import('./bar.js') },
+  fish: { name: 'Fishing — a line cast into any water: the sea from the pier, the beach or the stones, the ponds, the pool of acid; seventy-five things to catch, a book to fill, a better rod as it fills', load: () => import('./fish.js') },
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 
