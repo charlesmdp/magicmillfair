@@ -63,7 +63,7 @@ const put = (v, x, z, yaw = 0, y = null) => v.page.evaluate(([x, z, yaw, y]) => 
 const state = (v) => v.page.evaluate(() => {
   const a = window.__mmf, g = a.galleons, p = a.player, m = g && g.mine();
   return { id: (a.presence && a.presence.id) || 0, built: !!g, ships: g ? [...g.view.ships.keys()].sort() : [], berths: g ? g.berth.map((b) => !!b.ship) : [], fleet: g ? g.fleet.map((f) => (f.ship ? [+f.ship.x.toFixed(1), +f.ship.z.toFixed(1), Math.round(f.hull), f.downAt ? 1 : 0] : [0, 0, 0, 1])) : [],
-    mine: m ? { x: +m.s.x.toFixed(1), z: +m.s.z.toFixed(1), heading: +m.s.heading.toFixed(2), v: +m.s.v.toFixed(1), sails: m.s.sails, hull: Math.round(m.s.hull), sunk: m.sunk, down: !!m.down, berth: m.b.k } : null,
+    mine: m ? { x: +m.s.x.toFixed(1), z: +m.s.z.toFixed(1), heading: +m.s.heading.toFixed(2), v: +m.s.v.toFixed(1), sails: m.s.sails, hull: Math.round(m.s.hull), sunk: m.sunk, down: !!m.down, berth: m.b.k, by: m.by } : null,
     others: g ? [...g.others].map(([id, o]) => ({ id, x: +o.ship.x.toFixed(1), z: +o.ship.z.toFixed(1), hull: +o.ship.hull.toFixed(2), down: o.ship.down >= 0, berth: o.state.berth })) : [],
     balls: g ? g.view.balls.length : 0, theirs: g ? g.view.balls.filter((b) => !b.mine).length : 0, panel: !!document.querySelector('.ships.on'), run: document.querySelector('.hud .run')?.textContent || '', driver: !!p.driver, dead: !!p.dead,
     pos: [p.pos.x, p.pos.y, p.pos.z].map((n) => +n.toFixed(2)), notes: window.__notes ? window.__notes.slice() : [], sent: window.__sent ? window.__sent.length : 0, now: Date.now() };
@@ -158,27 +158,46 @@ try {
 
   // ---------------------------------------------------------------- the fleet: she fires on it, it fires back
   for (const v of [alice, bob]) await v.page.evaluate(() => { for (const f of window.__mmf.galleons.fleet) f.firedAt = 0; });
-  // (she is put where the Goose will be in fourteen seconds, fifty metres to one side of its way, lying still along it: it sails past her)
-  const ahead = await alice.page.evaluate(([speed, round, table]) => {
+  // (she is put where the Goose will be in a few seconds, some fifty metres to one side of its way, lying still along
+  // it: it sails past her. The two ships of the fleet are where the clock says, which no test chooses — so the place is
+  // one that suits whatever the hour: water for a hull, away from every other stretch of the round and from the ships
+  // at their berths, where the other ship of the fleet does not come within its guns' reach before this is over, and
+  // near enough to Bob for the relay to hand him her word. If there is none at this moment of their round: a little later.)
+  const bobAt = (await state(bob)).pos;
+  const ahead = await until(() => alice.page.evaluate(([speed, round, table, reach, bx, bz]) => {
     const g = window.__mmf.galleons, f = g.fleet[0].ship, m = g.mine();
+    if (!f || !m) return null;
     // (along its round from where it is: the place of the table nearest to it, then so many metres on)
     let k = 0, best = 1e9;
     table.forEach((p, i) => { const d = Math.hypot(p[0] - f.x, p[1] - f.z); if (d < best) { best = d; k = i; } });
-    for (const lead of [14, 18, 22, 10, 26, 30]) {
-      const far = (table[k][2] + speed * lead) % round, at = table.reduce((a, p) => (Math.abs(p[2] - far) < Math.abs(a[2] - far) ? p : a)), next = table[(table.indexOf(at) + 1) % table.length], h = Math.atan2(next[0] - at[0], next[1] - at[1]);
-      for (const side of [1, -1]) for (const off of [50, 42, 58]) { const x = at[0] + Math.cos(h) * off * side, z = at[1] - Math.sin(h) * off * side; if ([[x, z], [x + Math.sin(h) * 12, z + Math.cos(h) * 12], [x - Math.sin(h) * 12, z - Math.cos(h) * 12], [x + Math.cos(h) * 3.4, z - Math.sin(h) * 3.4], [x - Math.cos(h) * 3.4, z + Math.sin(h) * 3.4]].every(([px, pz]) => g.free(px, pz))) { Object.assign(m.s, { x, z, heading: h, v: 0, sails: 0, hull: 100 }); return { x: Math.round(x), z: Math.round(z), lead, free: true }; } }
+    const where = (far) => { far = ((far % round) + round) % round; let lo = 0, hi = table.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (table[mid][2] < far) lo = mid + 1; else hi = mid; } return table[lo]; };
+    const quiet = (x, z, lead) => {
+      if (Math.hypot(x - bx, z - bz) > 140) return false;
+      for (const b of g.berth) if (Math.hypot(b.x - x, b.z - z) < 32) return false;
+      for (const p of table) if (Math.hypot(p[0] - x, p[1] - z) < 38) return false;
+      for (let dt = 0; dt <= lead + 22; dt += 1) { const p = where(table[k][2] + round / 2 + speed * dt); if (Math.hypot(p[0] - x, p[1] - z) < reach + 12) return false; }
+      return true;
+    };
+    for (const lead of [14, 18, 22, 10, 26, 30, 34, 38]) {
+      const at = where(table[k][2] + speed * lead), next = table[(table.indexOf(at) + 1) % table.length], h = Math.atan2(next[0] - at[0], next[1] - at[1]);
+      for (const side of [1, -1]) for (const off of [50, 42, 58]) { const x = at[0] + Math.cos(h) * off * side, z = at[1] - Math.sin(h) * off * side; if (quiet(x, z, lead) && [[x, z], [x + Math.sin(h) * 12, z + Math.cos(h) * 12], [x - Math.sin(h) * 12, z - Math.cos(h) * 12], [x + Math.cos(h) * 3.4, z - Math.sin(h) * 3.4], [x - Math.cos(h) * 3.4, z + Math.sin(h) * 3.4]].every(([px, pz]) => g.free(px, pz))) { Object.assign(m.s, { x, z, heading: h, v: 0, sails: 0, hull: 100 }); return { x: Math.round(x), z: Math.round(z), lead, off }; } }
     }
-    return { free: false };
-  }, [FLEET.speed, way.length, way.table]);
+    return null;
+  }, [FLEET.speed, way.length, way.table, FLEET.range, bobAt[0], bobAt[2]]), 110000, 2500);
+  // (what she has taken is mended as soon as it is seen, and the fleet forgets her: the checks that follow want her afloat)
   const fired = await until(async () => {
-    await alice.page.evaluate(() => { const a = window.__mmf, g = a.galleons, f = g.fleet[0].ship, m = g.mine(), tx = f.x + Math.sin(f.heading) * 6, tz = f.z + Math.cos(f.heading) * 6, d = Math.hypot(tx - m.s.x, tz - m.s.z), dist = 44 * Math.max(0.55, Math.min(1.8, a.rig.distance / 7)); let lo = -1.1, hi = -0.06; for (let k = 0; k < 30; k++) { const p = (lo + hi) / 2, far = 7.5 / Math.tan(-p) - dist * Math.cos(p); if (far < d) lo = p; else hi = p; } a.rig.yaw = Math.atan2(tx - m.s.x, tz - m.s.z) + Math.PI; a.rig.pitch = (lo + hi) / 2; });
+    const lost = await alice.page.evaluate(() => { const a = window.__mmf, g = a.galleons, f = g.fleet[0].ship, m = g.mine(); if (!m || !f) return true; const tx = f.x + Math.sin(f.heading) * 6, tz = f.z + Math.cos(f.heading) * 6, d = Math.hypot(tx - m.s.x, tz - m.s.z), dist = 44 * Math.max(0.55, Math.min(1.8, a.rig.distance / 7)); let lo = -1.1, hi = -0.06; for (let k = 0; k < 30; k++) { const p = (lo + hi) / 2, far = 7.5 / Math.tan(-p) - dist * Math.cos(p); if (far < d) lo = p; else hi = p; } a.rig.yaw = Math.atan2(tx - m.s.x, tz - m.s.z) + Math.PI; a.rig.pitch = (lo + hi) / 2; return false; });
+    if (lost) return { lost: true, ...(await state(alice)) }; // (she has no ship any more: said, and the check fails)
     await frames(alice, 2);
     await alice.page.mouse.click(W / 2, H / 2);
-    const s = await state(alice);
-    return s.fleet[0][2] < FLEET.hull && s.mine && s.mine.hull < 100 ? s : null;
+    const s = await state(alice), k = s.fleet.findIndex((f) => f[2] < FLEET.hull);
+    if (k < 0 || !s.mine || s.mine.hull >= 100) return null;
+    await alice.page.evaluate(() => { const m = window.__mmf.galleons.mine(); if (m && !m.down) { m.foe = -1e9; m.s.hull = 100; } });
+    return { ...s, k };
   }, 150000, 500);
-  b = await until(async () => { const s = await state(bob); return s.fleet[0][2] < FLEET.hull ? s : null; }, 20000);
-  check('Alice lies beside the way of The Golden Goose and fires on her as she sails past: the hull of the Goose gives way — on Bob\'s page too, who only watches from the pier —, and the Goose fires back: Alice\'s own hull takes it', !!fired && !!b && ahead.free, fired && b ? { goose: [FLEET.hull, fired.fleet[0][2]], bobKnows: b.fleet[0][2], aliceHull: fired.mine.hull } : { ahead, bobKnows: !!b });
+  b = fired && !fired.lost ? await until(async () => { const s = await state(bob); return s.fleet[fired.k][2] < FLEET.hull ? s : null; }, 20000) : null;
+  check('Alice lies beside the way of the fleet and fires on a ship of it as she sails past: her hull gives way — on Bob\'s page too, who only watches from the pier —, and the fleet fires back: Alice\'s own hull takes it', !!ahead && !!fired && !fired.lost && !!b && fired.mine.by >= 100 && !fired.mine.down,
+    fired && !fired.lost && b ? { at: [ahead.x, ahead.z], ship: ['The Golden Goose', 'The Plum Duchess'][fired.k], hull: [FLEET.hull, fired.fleet[fired.k][2]], bobKnows: b.fleet[fired.k][2], aliceHull: fired.mine.hull, by: fired.mine.by } : { ahead, lost: !!(fired && fired.lost), notes: fired ? fired.notes.slice(-4) : [], fleet: fired ? fired.fleet : [], bobKnows: !!b });
 
   // ---------------------------------------------------------------- she leaves her ship
   await action(alice, true);
