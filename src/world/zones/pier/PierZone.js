@@ -5,7 +5,7 @@ import { LAYER, staticCaster } from '../../../render/Shadows.js';
 import { ANIM, SEAT } from '../../../player/Character.js';
 import { seatAt } from '../../../player/PlayerController.js';
 import { drawSponsor, canvasBoard } from '../games/Boards.js';
-import { PIER, PROMENADE, COAST, pierToWorld, BEACH_LOUNGE } from '../../layout/layout.js';
+import { PIER, WICKET, PROMENADE, COAST, pierToWorld, BEACH_LOUNGE } from '../../layout/layout.js';
 import { HUT_COUNT } from '../../layout/sponsors.js';
 import { roadRibbon } from '../../props/Structures.js';
 import { distanceCuller, mergeStatic } from '../../props/StaticBatch.js';
@@ -50,9 +50,9 @@ export class PierZone {
     const shore = world.toMeshes(this.world.materials, { name: 'seafront', layers: this.cast });
     this.group.add(shore);
 
-    const pier = new Parts();
+    const pier = new Parts(), wicket = new Parts();
     this._deck(pier);
-    this._railings(pier);
+    this._railings(pier, wicket);
     this._lamps(pier);
     this._arch(pier);
     this._kiosks(pier);
@@ -62,6 +62,9 @@ export class PierZone {
     this.group.updateMatrixWorld(true);
     // one mesh per material for everything that stands still (promenade and pier together)
     this.group.add(mergeStatic([shore, deck], 'seafront'));
+    // (the wicket at the far end of the head: the rails of one bay, kept apart so that they can be taken away)
+    this.wicket = wicket.toMeshes(this.world.materials, { name: 'pier-wicket', layers: this.cast });
+    this.frame.add(this.wicket);
     this._wheel();
     this._hutBanners();
     this._sign();
@@ -335,16 +338,22 @@ export class PierZone {
     ];
   }
 
-  _railings(parts) {
-    const paint = parts.get('woodPaint');
+  _railings(parts, wicket) {
+    const paint = parts.get('woodPaint'), gate = wicket.get('woodPaint');
     paint.tint(0.97, 0.96, 0.93, 1);
+    gate.tint(0.97, 0.96, 0.93, 1);
     for (const line of this._edges()) {
       for (let i = 0; i + 1 < line.length; i++) {
         const a = line[i], b = line[i + 1];
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const n = Math.max(1, Math.round(len / 2.6));
         const ya = (x) => deckHeight(x);
+        const far = a[0] === PIER.length && b[0] === PIER.length; // (the far end of the head: its wicket is a piece of its own)
         for (const hgt of [1.08, 0.72, 0.38]) {
+          if (far) {
+            for (const [z0, z1, into] of [[a[1], WICKET.v0, paint], [WICKET.v0, WICKET.v1, gate], [WICKET.v1, b[1], paint]]) into.beam(V(a[0], ya(a[0]) + hgt, z0), V(a[0], ya(a[0]) + hgt, z1), hgt > 1 ? 0.12 : 0.05, hgt > 1 ? 0.07 : 0.08, { tile: 1 });
+            continue;
+          }
           // rails follow the ramp in a few straight pieces
           const pieces = a[0] < PIER.rampLength || b[0] < PIER.rampLength ? 6 : 1;
           for (let k = 0; k < pieces; k++) {

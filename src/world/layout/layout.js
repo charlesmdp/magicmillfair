@@ -295,6 +295,11 @@ export function pierToWorld(along, side = 0) {
   return [PIER.rootX + along * c - side * s, PIER.rootZ + along * s + side * c];
 }
 
+// The wicket: the bay of the railing at the far end of the head — between two of its posts, `v0` to `v1` across
+// the pier — that opens when a stair leaves the pier there (an extra: the stepping stones to the volcano). Shut,
+// it is the railing as it always was.
+export const WICKET = (() => { const bay = PIER.headWidth / Math.max(1, Math.round(PIER.headWidth / 2.6)); return { v0: -PIER.headWidth / 2 + 6 * bay, v1: -PIER.headWidth / 2 + 7 * bay }; })();
+
 // ---------------------------------------------------------------------------
 // The island in the cove: a rock about a hundred metres off the beach. A path winds round it up to the top,
 // with hollows in the rock on its inner side and beams over the drop on its outer side.

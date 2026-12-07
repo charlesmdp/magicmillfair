@@ -15,6 +15,7 @@ export const EXTRAS = {
   hollow: { name: 'The Nuclear Cave — a race flown under the ground, one lap against the clock', load: () => import('./hollow.js') },
   waves: { name: 'Big Tsunami — the sea comes in over a bank of sand: jump what comes', load: () => import('./waves.js') },
   lava: { name: 'No Touch Lava! — basalt columns in a crater, and lava that only rises', load: () => import('./lava.js') },
+  stones: { name: 'The stepping stones — a stair down from the far end of the pier, and stones to walk on to the foot of the volcano (it needs No Touch Lava!)', load: () => import('./stones.js') },
   hive: { name: "Bee Fly — four combs over a net in the wood south of the Great Pond: the cell one stands on gives way", load: () => import('./hive.js') },
   flip: { name: 'Mostly Up & Down — one runs by oneself, and turns gravity over', load: () => import('./flip.js') },
   spiral: { name: 'Spiral of Death — a track wound round a tower, up to its bell', load: () => import('./spiral.js') },

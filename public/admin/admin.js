@@ -57,6 +57,7 @@
     hollow: ['The Nuclear Cave', 'A race flown under the ground: one lap of a great cave where waste was buried, against the clock.'],
     waves: ['Big Tsunami', 'A bank of sand off the north beach, and the sea that comes in: one jumps what comes, for as long as one can.'],
     lava: ['No Touch Lava!', 'A volcano off the head of the pier: basalt columns, and lava that only rises — a round every ten seconds.'],
+    stones: ['The stepping stones to the volcano', 'On: a wicket opens in the railing at the far end of the pier, behind the big wheel; a stair goes down to the sea, and stones lead from it, one after the other, to the foot of the volcano — where one may ask to play too. Who misses a stone swims, and climbs out on the next. It needs No Touch Lava! (above) to be on: without the volcano nothing is built.'],
     hive: ["Bee Fly", 'Four combs over a net, in a clearing of the wood south of the Great Pond: the wax one stands on gives way, and the bees take it apart too.'],
     flip: ['Mostly Up & Down', 'A machine along the pier: one runs by oneself and turns gravity over — a thousand metres, a start every ten seconds.'],
     spiral: ['Spiral of Death', 'A track wound round a tower in the bay: nineteen turns of obstacles, up to its bell — a save at every landing.'],

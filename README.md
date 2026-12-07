@@ -1259,7 +1259,13 @@ mountain, under the rock, out at sea.
 - **Around**: wheat fields, a lookout hill, the old tree alone in its clearing, woods and meadows, hedges,
   paths linking everything (the entrance of the pier is about 130 m from the mill: half a minute's walk).
 - **The seafront**: the beach of the cove, the promenade with its palms and beach huts, the grand pier on
-  piles with its kiosks and the big wheel.
+  piles with its kiosks and the big wheel. When their switch is on (and the volcano of *No Touch Lava!* stands
+  off the head of the pier), **the stepping stones**: a wicket opens in the railing at the far end of the pier,
+  behind the big wheel; a timber stair goes down the outside of that end, on piles, to a landing just over the
+  sea; and from it a causeway of basalt — six-sided columns standing in the water, a hand apart, like those of
+  the crater — leads to a shelf of the same columns at the foot of the cone, where an arch says the name of the
+  game and one asks to play as under the arch of the pier. One walks or runs across without a jump; a step to
+  the side is the sea, and who is in the water climbs out on the next stone.
 - **The stairway and the temple**: at the far end of the great pond, some 450 steps cut in the rock climb
   the western mountain in five flights, with a landing at each turn, to a shelf 85 m above the valley. A red
   gate stands at the top; behind it, a court with a lotus pond and stone lanterns, a pagoda of three roofs
@@ -2035,6 +2041,21 @@ second (those have a gate one asks to play under, and are plugged in by `src/ext
 | `cars` | **Karting Simulator**: radio-controlled cars on a table — three laps against three others that stay in the fight (ahead of one they ease off, behind they push), followed from behind one's own car (the mouse wheel: the whole table from above); while nobody plays, the table runs races by itself | the meadow south of the acid pond | a time |
 | `golf` | **Balthazar Golf**: nine holes of crazy golf, each the valley in miniature — a loop to ride on the first (a hole in one is possible there), a cannon on the last | round the acid pond | its strokes, then the seconds of the round |
 
+**The stepping stones** (`stones`: a place, not a game — `src/extras/stones.js`,
+`src/world/zones/places/Stones.js`) lead to the volcano of *No Touch Lava!*: nothing of them is built until that
+game is on — at once when it is, within a second when its switch goes on later. Two things of the game itself
+were made ready for them, and are the game as it was while the switch is off: **the wicket** — one bay of the
+railing at the far end of the pier (`WICKET` in `layout/layout.js`) is a mesh of its own (`PierZone.wicket`) and
+a wall kept by its handle (`World.wicketRail`): the extra hides the one and lets go of the other —, and **the
+places one asks at** (`Lava.gates`: the arch of the pier, and whatever is added to it; one is put back, the
+round over, where one asked). What one stands on stands under 0.4 m over the sea — the low landing, the tops of
+the stones, the shelf —: that is what a swimmer can get onto (`PlayerController`). The stones are a hand of
+water apart to the eye; under the feet the way is carried from the middle of one to the middle of the next (a
+strip 0.6 m wide, for who is on foot only — a swimmer is in water there): the controller drops whoever is over a
+gap by a fifth of a metre and more in one frame, so that real gaps would be fallen into at a run. The cone
+becomes a round wall (nobody walked or swam through it before only because nobody had a reason to go there).
+`node tools/stones-test.mjs` walks it all.
+
 With a switch off nothing of its game is loaded, built or drawn: the fair is the fair as it was. Switched on,
 a game is built at once on every screen, its board of scores exists from that moment (`BOARDS` in
 `server/scores.js`: each has `release: '<its switch>'`), the server notes when a run begins and the game says
@@ -2461,6 +2482,7 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/links-test.mjs` | the rules of a sponsor's link (`server/links.js`), without a browser and without the web: the form of a link (a site, an X @handle), what is taken off it (what follows a `?`), what is refused by its name — chats and invites, adult content, gambling — and what only looks like it and is not, a shortener followed through stand-in sites (a relative address, a chain, never further than five times, never to a private address, not for long) and replaced by where it leads, and the shop's own word on each (the holder held to the lists, the administrator to the form of a link) |
 | `node tools/offers-test.mjs` | the six cards of the Game Pass and the six of an account, without a browser: when each is due (those of an account between those of the Game Pass), that who comes back after a while gets the last one that is due and not the others, that each says something of its own and fits its card; the cards that sell a place to a sponsor (one for each kind: six tiles in capitals, short enough; LIFETIME for what is bought for good, never for the auction of a panel, which says it refunds in full; the backlink and, in the small print, the link marked "sponsored", no ranking promised; a sky village: fifty, the map, a place for a team, private if one likes); the offer of the Jetpack (its own words, its figures, its price, once in five minutes) (the cards in the running game: `npm run test:shop`, `npm run test:walk`) (16 checks) |
 | `node tools/waves-test.mjs`, `node tools/lava-test.mjs`, `node tools/hive-test.mjs`, `node tools/flip-test.mjs`, `node tools/spiral-test.mjs`, `node tools/cars-test.mjs`, `node tools/golf-test.mjs`, `node tools/tunes-test.mjs`, `node tools/play-test.mjs` | the checks of the seven games with a gate — the rules of each (its bot plays it; the line of its board is held against `server/scores.js`), their music, and the seven played in the running game, in a browser, each switched on the way the game does it (see `lab/GAMES.md`) |
+| `node tools/stones-test.mjs` | the stepping stones to the volcano, in the real game (a headless browser, the game's own controller): as delivered the wicket at the far end of the pier is shut — its rails hold — and nothing of them is there; switched on without the volcano, nothing either; with it, the wicket is open and one goes down the stair and from stone to stone to the shelf at the foot of the cone with dry feet — at a walk, slowly, at a run, never a jump —; a step to the side is the sea; the game is offered on the shelf and one is put back there (under the arch of the pier: on the pier); who swims climbs out on a stone, on the shelf, on the low landing; the rails of the stair hold; nobody walks or swims into the cone. It keeps `tools/preview/stones-from-the-pier.png` and `stones-from-the-sea.png` (17 checks) |
 | `npm run test:load` | a crowd at the door, with the real rules: 600 connections arrive in twenty seconds and walk (everybody gets in, rooms of about fifty, the lists say what is true, a state reaches the neighbours in time), 230 more follow one link (that room holds 200, never one more; the relay refuses whoever comes without asking; the owner still gets in), then most leave (the rooms that have emptied are offered a livelier one, nobody is moved or cut off) — 11 checks; `-- --cloudflare` plays it against the real Worker in the local Workers runtime, `-- --visitors=400` changes the crowd |
 | `npm run sim:rooms` | a whole day at the door, simulated with the real rules: the size of every room through the day as a picture (`tools/preview/rooms-<scenario>.png`), next to what the old door did; `-- --peak=800`, `-- --rules=open:40,start:15,low:6` try other days and other numbers |
 | `node tools/abuse-test.mjs` | what keeps a script from writing without end, or from mailing strangers, without a browser (`route()` over a store in memory, the clock moved by hand): a refusal uses up nothing and the limiter's memory has a ceiling; a class of thirty behind one address makes its accounts and signs in, a sign-in with Google counts once; an address is one account's however it is written; wrong passwords fade and never close an account to its codes; three welcomes, links and codes a day to one mailbox (an HMAC of it is kept), the fourth not sent and the last one still good, what is paid for always sent, the owner told once a day past 500; the figures take only the names the game sends, clean what was kept before, keep a school of sixty and stop a script; the first view of `GET /api/shop` written as often as a school needs; the owner's key not guessed (21 checks) |

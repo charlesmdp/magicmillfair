@@ -23,7 +23,7 @@ import { Rocks } from './props/Rocks.js';
 import { Mushrooms } from './props/Mushrooms.js';
 import { Birds } from './wildlife/Birds.js';
 import { Ripples } from './water/Ripples.js';
-import { PIER, ISLAND, SEA_REACH } from './layout/layout.js';
+import { PIER, WICKET, ISLAND, SEA_REACH } from './layout/layout.js';
 
 const LAYER_NAMES = ['lawn', 'meadow', 'forest', 'dirt', 'rock', 'sand', 'gravel', 'soil'];
 
@@ -243,10 +243,13 @@ export class World {
       const [x, z] = toWorld((u0 + u1) / 2, (v0 + v1) / 2);
       const along = Math.abs(u1 - u0) > Math.abs(v1 - v0);
       // box frame uses layout yaw convention: local x along the pier when yaw = -heading
-      col.addBox(x, z, along ? Math.abs(u1 - u0) / 2 : 0.12, along ? 0.12 : Math.abs(v1 - v0) / 2, -ph, along && u0 < PIER.rampLength ? 2.6 : y0, y1);
+      return col.addBox(x, z, along ? Math.abs(u1 - u0) / 2 : 0.12, along ? 0.12 : Math.abs(v1 - v0) / 2, -ph, along && u0 < PIER.rampLength ? 2.6 : y0, y1);
     };
     rail(2.5, -W, h0, -W); rail(2.5, W, h0, W); rail(h0, -HW, h0, -W); rail(h0, W, h0, HW);
-    rail(h0, -HW, L, -HW); rail(h0, HW, L, HW); rail(L, -HW, L, HW);
+    rail(h0, -HW, L, -HW); rail(h0, HW, L, HW);
+    // (the far end, in three: its wicket — one bay — is kept by its handle, for the stair that may leave the pier
+    // there: PierZone.wicket is what is seen of it)
+    rail(L, -HW, L, WICKET.v0); this.wicketRail = rail(L, WICKET.v0, L, WICKET.v1); rail(L, WICKET.v1, L, HW);
   }
 
   /** (Re)render the static shadow map. Call after static geometry changes. */

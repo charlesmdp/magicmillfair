@@ -235,6 +235,9 @@ export class Lava {
     // ---- the arch on the head of the pier, where one asks to play: one looks through it at the volcano
     const [gx, gz] = pierToWorld(126.5, -6), yaw = Math.atan2(cx - gx, cz - gz);
     this.gate = { x: gx, y: PIER.deckY, z: gz, yaw };
+    // (one may ask elsewhere too — at the foot of the cone, when the stepping stones lead there: src/extras/stones.js
+    // adds its place — and is put back, the round over, where one asked)
+    this.gates = [this.gate];
     gateArch(this.group, parts.get('paint'), gx, PIER.deckY, gz, yaw, L.name.toUpperCase(), `A ROUND EVERY ${L.every} SECONDS · THE LAVA ONLY RISES`, { tone: [0.85, 0.3, 0.06], ink: '#2a1410' });
     this.group.add(parts.toMeshes(mats, { name: 'lava-islet', layers: staticCaster(world.engine.tier) }));
 
@@ -312,7 +315,7 @@ export class Lava {
   }
 
   setBest(ms) { this.best = ms || 0; }
-  near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 2.4 * 2.4; }
+  near(x, z) { return this.gates.some((g) => (x - g.x) ** 2 + (z - g.z) ** 2 < (g.r || 2.4) ** 2); }
   /** The start one who asks now would leave with: { n, name, at (ms), wait (s), tone }. */
   nextStart() { const st = nextStart(this.clock(), LAVA.every, STARTS); return { ...st, tone: TONES[st.name] || '#f2c14e' }; }
   /** The start of round `n`, whenever that is: { n, name, at (ms of the shared clock), wait (s; negative once it has left), tone }. */
@@ -435,6 +438,8 @@ export class Lava {
    */
   open(player, io) {
     const L = LAVA, start = this.roundFor(io.live?.()), events = [], input = { x: 0, y: 0, jump: false };
+    // (where one asked — the nearest of the places one may ask at)
+    const far = (g) => (player.pos.x - g.x) ** 2 + (player.pos.z - g.z) ** 2, back = this.gates.reduce((a, g) => (far(g) < far(a) ? g : a), this.gate);
     const middle = CELLS.map((c, i) => (c.ring <= 1 ? i : -1)).filter((i) => i >= 0);
     // (`from`: the round had left already — so many seconds ago: one is put on its highest dry column, the nearest
     // to the middle, and what one held is counted from there)
@@ -531,8 +536,8 @@ export class Lava {
         cam.position.copy(S.eye); cam.up.set(0, 1, 0); cam.lookAt(S.look);
         return tall ? 76 : 56;
       },
-      /** The round is over (or left): the player is put back before the arch, on the pier. */
-      drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(this.gate.x, this.gate.z, this.gate.yaw); session.close(); },
+      /** The round is over (or left): the player is put back before the arch one asked under — on the pier, or at the foot of the cone. */
+      drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(back.x, back.z, back.yaw, back.y); session.close(); },
       close: () => { if (this.session === session) this.session = null; },
     };
     this.session = session;
