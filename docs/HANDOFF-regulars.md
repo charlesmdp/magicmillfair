@@ -102,8 +102,10 @@ questions asked — see *What is left*.
 9. **The tests, in fresh clones of the commits** (2026-12-07, one browser test at a time). Of `3d93f5c`: the build,
    `node tools/regulars-test.mjs` (61 of 61), `node tools/smoke.mjs`, `npm run test:update` (16), `npm test` (357),
    `npm run test:cf` (270), `node tools/scores-test.mjs` (17), `node tools/offers-test.mjs` (16). Of `a510541`,
-   which differs from it by the shop's test alone: the build and `node tools/shop-test.mjs` (46 of 46). What is
-   committed after `a510541` is words — this file, `CLAUDE.md`, a figure in the README.
+   which differs from it by the shop's test alone: the build and `node tools/shop-test.mjs` (46 of 46). Of
+   `9bd1f3e`, which adds to it the date of the legal page and words (this file, `CLAUDE.md`, a figure in the
+   README): the build, `node tools/smoke.mjs`, `npm test` (357), `npm run test:cf` (270), the scores (17), the
+   offers (16). What went to production is that commit and these lines about it.
 
 ## What is left
 
