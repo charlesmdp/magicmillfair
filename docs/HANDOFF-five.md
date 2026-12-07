@@ -30,7 +30,7 @@ They are done in this order — the shortest first, the film last so that it can
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
 | 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`; Cloudflare built it) |
-| 5 | The film | (none: a file) | **being made** — `tools/film3.mjs`, `tools/film3-music.mjs`, `tools/film3-cut.mjs`, `tools/lib/film3-plan.mjs` (not committed until it is delivered); see *5. The film* below |
+| 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07** (an MP4; its tools are in the repository) — see *5. The film* below |
 
 ## What the owner said after trying them (2026-12-07, evening) — to do once the film is delivered
 
@@ -51,10 +51,36 @@ order, after the film:
    one presses a key and everything goes away fast."
 
 Each is the owner's word on something already online: when done and tested it goes the same way (behind its
-switch; "ship as you go" was said of these five things, and these are corrections to them). Moving the minigolf
-and the karts changes two games of the main game that are open to all: **propose where before moving them**.
-The film shows the bay as it is today — the galleons at the pier, the arena north of it: once they have moved,
-its wide shots (`world`, `free`, `title`) are to be made again (`node tools/film3.mjs <frames> --only=…`).
+switch; "ship as you go" was said of these five things, and these are corrections to them). The owner asked for
+the minigolf and the karts to move "onto the plain": where exactly is ours to choose — **show where they landed**
+(a picture from above), they are games of the main game. The film shows the bay as it is today — the galleons at
+the pier, the arena north of it: once they have moved, its shots that show them (`world`, `fish`, `free`, `title`)
+are to be made again (`node tools/film3.mjs <frames> --only=…`).
+
+### One cause for three of them: the extras were built twice (found 2026-12-07, reading the picture)
+
+Two buttons that both say *Dive* can only be two `dive` extras attached: its action is put first in the list by a
+wrapper round `interact.update`, and the second button shows what was first before it (`src/extras/dive.js`).
+**`loadExtras` built twice whatever was not finished when it was asked a second time** (`src/extras/index.js`: it
+looked at what was built, not at what was being built), and it is asked more than once as every page opens —
+`Updates.start` hears the switches, and a moment later the relay is reached and `updates.check()` hears them again
+(`src/main.js`, `src/app/Updates.js`: `hear` → `applyRelease` → `loadExtras`, every time, changed or not) — and
+again each time the owner flips a switch. With a few extras on and a server next door the first pass is over
+before the second comes: no test ever saw it. Online, with some thirty switches on and files that come from far,
+the second pass arrives in the middle: **everything from there to the end of the list is there twice** — the last
+of the list are `dive`, `weapons`, `bar`, `fish`, `arena`, `galleons`, `under`.
+- Point 2 is that, certainly. **Point 1 too, by the code**: the dive lends the world's haze the colour of the water
+  while the camera is under the surface, and gives it back when it comes up (`Deep.update`,
+  `src/world/zones/places/deep/Deep.js`: it keeps what the haze was). With two of them, the second keeps what the
+  first has just changed — the water's colour — and "gives back" that: after the camera has once been under water
+  the whole world stays hazed in green-blue until the page is loaded again. The weather has nothing to do with it
+  (the sky of the owner's picture is clear). Point 5 very likely (two fishing sessions answer one key: cast and
+  strike, show and put away, at once) — **to be tried again by the owner once this is mended, before anything of
+  fishing is changed**.
+- **Mended** in the working folder (not yet committed when this was written): an extra that is being built is
+  waited for, never built again (`going` beside `built`); `tools/extras-once-test.mjs` (9 checks, no browser:
+  asked twice, six times, at any moment; one that fails; the game's own list) — the same test against the code
+  online builds each extra two to six times.
 
 ## 3. The stepping stones (`stones`)
 
@@ -314,6 +340,26 @@ at two moments of the fleet's round. `8f06b70` is what went to production: the w
 - More than two captains at once in browsers.
 - What it costs to draw on a slow machine: a galleon is some six thousand triangles, six of them at the most are
   in the bay with nobody at sea.
+
+## 5. The film
+
+**What it is.** Thirty-two seconds (948 pictures, 1280 × 720, 30 a second). Twelve seconds of one slow move: a
+robot at the rail of the end of the pier waves, and the picture goes round it, back and up over the sea until the
+whole valley is in it. Then a shot a second, each with a word that hits the screen — 100 ROBOTS, RIDE, RACE, FISH,
+FIGHT, SAIL, FIRE!, JUMP, DANCE, GAMES · AND GAMES · AND MORE, TOGETHER (a heart of eighty-four robots on the
+pier, from above), FREE · NOW — and the name. `tools/TRAILER.md`, *The blockbuster*, has the cut shot by shot, how
+it is made again, and what was learned making it.
+
+**Where.** `tools/film3.mjs` (the pictures: the stage, the robots, the words and every shot — all in one function
+that runs in the page), `tools/film3-music.mjs` (the music, written sample by sample: no sample file, nothing
+borrowed), `tools/film3-cut.mjs` (ffmpeg), `tools/lib/film3-plan.mjs` (the beats, the words and the guns, for the
+three). Nothing of the game was changed for it.
+
+**Not verified.** **Whether it is "the best film in the world"** is the owner's to say — and **the music was never
+heard**: it was made and balanced by figures (how loud each second is, how much of it lies in each band) and by a
+picture of its spectrum. If it does not please, the pictures stand without it: any other music 31.6 s long, 150
+beats a minute from the twelfth second, falls on the same cuts (`node tools/film3-cut.mjs <frames> <other.wav>
+out.mp4`).
 
 ## To know (for all five)
 

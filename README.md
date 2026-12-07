@@ -180,7 +180,12 @@ trailer of the world after — sixteen seconds: the ruins, the robot (the big wh
 stairs of the Golden Cove), the name — is `node tools/film.mjs <frames> --cut=v2`, its music is the bar's own tune
 rendered without ears (`tools/film-music.mjs`), and `tools/film-cut.mjs` puts the two together as a file a social
 network takes (H.264, AAC, 1280 × 720). `tools/TRAILER.md` says how it is cut, where everything in it is, and what
-went wrong on the way.
+went wrong on the way. A third film — thirty-two seconds: the picture pulls back from one robot at the rail of the
+pier until the whole valley is in it, then a shot a second with a word that hits the screen (a crowd, the wheel, a
+race, a catch, the arena, the galleons, the stones, a dance, game after game, a heart of robots, the name) — is
+`node tools/film3.mjs <frames>`; its robots are the game's own, made and placed by the tool, its music is written
+sample by sample by `tools/film3-music.mjs`, `tools/film3-cut.mjs` puts them together, and one small file says the
+plan to the three (`tools/lib/film3-plan.mjs`). Its notes are in the same `tools/TRAILER.md` (*The blockbuster*).
 
 Billy answers whatever is said to him — a question, a hello, a bad day — one line at a time, and follows
 the conversation: the model is sent that line and the three exchanges before it **of the same visitor**. A

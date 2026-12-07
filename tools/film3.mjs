@@ -1,0 +1,392 @@
+// The third film (tools/TRAILER.md, *The blockbuster*): it opens slowly — a robot on the end of the pier, and the
+// picture pulls back and up until the whole bay, the valley and the mountains are in it —, then goes fast: a crowd,
+// a race, a catch, a fight in the arena, galleons and their broadsides, a dance under fireworks, game after game —
+// each shot a beat or a few, with words that hit the picture. Frame by frame, as tools/film.mjs does it: the page's
+// clock is stopped and moved on by a thirtieth of a second between two pictures; each shot goes into a folder of its
+// own under <out-dir>, so that one can be made again alone, and several commands can share the work.
+// The robots of the crowd are robots of the game (player/Character.js), made here and put where each shot wants
+// them: nobody plays them. tools/film3-music.mjs makes the music; tools/film3-cut.mjs puts the two together.
+// usage:
+//   node tools/film3.mjs <out-dir> [--size=1280x720] [--q=high] [--only=a,b] [--frames=N (per shot, for a trial)] [--every=K (one picture in K, for a trial)]
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { FPS, BEAT, CUT, GUNS } from './lib/film3-plan.mjs';
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(path.join(HERE, 'package.json'));
+const { chromium } = require('playwright');
+const args = process.argv.slice(2), OUT = args.find((a) => !a.startsWith('--'));
+const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+if (!OUT) { console.log('usage: node tools/film3.mjs <out-dir> [--size=1280x720] [--q=high] [--only=a,b] [--frames=N] [--every=K]'); process.exit(1); }
+const [W, H] = (opt.size || '1280x720').split('x').map(Number), only = (opt.only || '').split(',').filter(Boolean), EVERY = Math.max(1, Number(opt.every) || 1);
+await film();
+
+async function film() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const server = await createServer({ root: HERE, logLevel: 'error', server: { port: 5217, strictPort: false, host: '127.0.0.1', hmr: false, watch: null } });
+  await server.listen();
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-vsync'] });
+  const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  await context.addInitScript(() => { try { for (const k of ['mmf.run', 'mmf.follow']) if (localStorage.getItem(k) === null) localStorage.setItem(k, '0'); localStorage.setItem('mmf.color', '0'); } catch { /* no storage */ } });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/api\/|404|Failed to load resource/.test(m.text())) console.log('[console]', m.text().slice(0, 300)); });
+  await page.clock.install();
+  const t0 = Date.now();
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?q=${opt.q || 'high'}&shot=1&walk=1`);
+  await page.waitForFunction(() => window.__mmf && window.__mmf.ready && window.__mmf.player, null, { timeout: 300000 });
+  await page.evaluate(() => import('/src/extras/index.js').then(({ loadExtras }) => loadExtras(window.__mmf, { lava: true, stones: true, fish: true, arena: true, galleons: true, slide: true, hill: true, hive: true, flip: true, spiral: true, cars: true, golf: true, raft: true, walls: true, sneak: true, coaster: true, waves: true, crack: true, hollow: true, mine: true })).then(() => window.__mmf.extrasBuilt()));
+  await page.clock.runFor(900);
+  await page.evaluate(stage, { BEAT, GUNS });
+  await page.clock.runFor(300);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  let total = 0;
+  for (const [name, beats] of CUT) {
+    if (only.length && !only.includes(name)) continue;
+    const n = beats * BEAT, count = Math.min(Number(opt.frames) || Infinity, n), dir = path.join(OUT, name), t1 = Date.now();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    const pre = await page.evaluate(([name, n]) => window.__film.begin(name, n), [name, n]);
+    for (let i = -(pre || 0); i < count; i++) {
+      const err = await page.evaluate(([name, i, n]) => window.__film.frame(name, i, n), [name, i, n]);
+      if (err) { console.log(`${name} ${i}: ${err}`); break; }
+      await page.clock.runFor(1000 / FPS);
+      if (i >= 0 && i % EVERY === 0) await page.screenshot({ path: path.join(dir, `f${String(i).padStart(5, '0')}.png`) });
+    }
+    await page.evaluate((name) => window.__film.end(name), name);
+    total += count;
+    console.log(name, count, 'pictures', `${((Date.now() - t1) / Math.max(1, count + (pre || 0)) / 1000).toFixed(2)} s each`);
+  }
+  console.log('pictures', total);
+  await browser.close(); await server.close();
+}
+
+/** What runs in the page: the robots of the crowd, the camera, the words, and every shot (begin, a frame, end). */
+async function stage({ BEAT, GUNS }) {
+  const m = window.__mmf, { world, engine, player } = m, scene = engine.scene, col = world.collision;
+  const { CharacterFactory, ANIM } = await import('/src/player/Character.js');
+  const { PIER, pierToWorld } = await import('/src/world/layout/layout.js');
+  const { ARENA, corner } = await import('/src/world/zones/games/arena/rules.js');
+  const { layFor: lay } = await import('/src/world/zones/games/galleons/rules.js');
+  const factory = await new CharacterFactory({ blobShadow: !engine.tier.shadowDynamic }).load();
+  await m.arena.need(); // (the arena's fight is the RPG's: fetched when first wanted)
+  const lerp = (a, b, t) => a + (b - a) * t, clamp = (v) => Math.max(0, Math.min(1, v)), ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
+  // (numbers drawn from whole numbers: the same film every time it is made)
+  const rnd = (a, b = 0) => { let h = (Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x85EBCA6B)) | 0; h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+  const F = (window.__film = { actors: [], shots: {}, cur: null });
+
+  // ---- the robots of the crowd
+  const cast = (n) => { while (F.actors.length < n) { const c = factory.create((F.actors.length * 7 + 1) % 16); c.root.visible = false; scene.add(c.root); F.actors.push({ c, on: false, anim: ANIM.idle, speed: 0 }); } };
+  const ground = (x, z) => col.groundAt(x, z, 1e4);
+  /** Robot `i` stands at (x, z), looking `yaw`: `anim` (ANIM), at `speed`; `y`: on that floor. */
+  const put = (i, x, z, yaw, anim = ANIM.idle, speed = 0, y = null) => { const a = F.actors[i]; if (!a) return; if (!a.on) { a.on = true; a.c.root.visible = true; a.c.setLight(false); a.c.setAmbient(1); } a.c.root.position.set(x, y ?? ground(x, z), z); a.c.root.rotation.y = yaw; a.anim = anim; a.speed = speed; };
+  const emote = (i, k) => { const a = F.actors[i]; if (a && a.on) a.c.emote(k); };
+  const clear = () => { for (const a of F.actors) { a.on = false; a.c.root.visible = false; a.anim = ANIM.idle; a.speed = 0; } };
+  world.zones.push({ update: (dt) => { for (const a of F.actors) if (a.on) { a.c.setAnim(a.anim, a.speed); a.c.update(dt); } } });
+  /** One's own robot, at (x, z) on floor `y`. */
+  const hero = (x, z, yaw, y = null) => { player.teleport(x, z, yaw, y); player.grounded = true; player.vel.set(0, 0, 0); m.me.root.visible = true; };
+  const away = () => { player.teleport(178, 196, 0); };
+  const CAST = 84;
+
+  // ---- the camera, and the words
+  const cam = (x, y, z, tx, ty, tz) => { const d = Math.hypot(tx - x, tz - z); m.setCam(x, y, z, (Math.atan2(-(tx - x), -(tz - z)) * 180) / Math.PI, (Math.atan2(ty - y, d) * 180) / Math.PI); };
+  const style = document.createElement('style');
+  style.textContent = `
+#film3{position:fixed;inset:0;z-index:100000;pointer-events:none;overflow:hidden;font-family:'Inter Display','Inter',system-ui,sans-serif}
+#film3 .f3-flash{position:absolute;inset:0;background:#fff;opacity:0}
+#film3 .f3-hit{position:absolute;left:0;right:0;top:50%;text-align:center;font-weight:900;font-style:italic;line-height:.86;letter-spacing:-.035em;color:#fff;text-transform:uppercase;white-space:nowrap;transform-origin:50% 50%;-webkit-text-stroke:.012em #0a0a0c;text-shadow:.03em .035em 0 #0a0a0c,.06em .07em 0 rgba(0,0,0,.45);display:none}
+#film3 .f3-hit.gold{color:#ffcf33}
+#film3 .f3-hit small{display:block;font-size:.3em;letter-spacing:.02em;margin-top:.14em;color:#ffcf33;-webkit-text-stroke:.02em #0a0a0c}
+#film3 .f3-hit.gold small{color:#fff}
+#film3 .f3-cap{position:absolute;left:0;right:0;bottom:9%;text-align:center;font:800 2.5vw/1.3 'Inter','Inter Display',system-ui,sans-serif;letter-spacing:.42em;padding-left:.42em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.6);opacity:0;text-transform:uppercase}
+#film3 .f3-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.28) 45%,rgba(6,8,12,0) 62%,rgba(6,8,12,.3));opacity:0}
+#film3 .f3-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:6vw;gap:1.5vw;opacity:0;transform-origin:50% 30%}
+#film3 .f3-title b{font-weight:900;font-style:italic;font-size:12.5vw;line-height:.9;letter-spacing:-.035em;color:#fff;-webkit-text-stroke:.012em #0a0a0c;text-shadow:.03em .035em 0 #0a0a0c,.06em .07em 0 rgba(0,0,0,.45);white-space:nowrap}
+#film3 .f3-title b em{font-style:italic;color:#ffcf33}
+#film3 .f3-title i{font:800 2.2vw/1 'Inter','Inter Display',system-ui,sans-serif;font-style:normal;letter-spacing:.3em;padding-left:.3em;color:#fff;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.85)}
+#film3 .f3-title u{font:900 3.7vw/1 'Inter Display','Inter',system-ui,sans-serif;text-decoration:none;color:#0a0a0c;background:#ffcf33;padding:.55vw 1.8vw .65vw;border-radius:.5vw;letter-spacing:-.01em;margin-top:.6vw;box-shadow:.25vw .3vw 0 #0a0a0c}
+`;
+  document.head.append(style);
+  const ui = document.createElement('div');
+  ui.id = 'film3';
+  ui.innerHTML = '<div class="f3-veil"></div><div class="f3-hit"></div><div class="f3-cap"></div><div class="f3-title"><b>ATOMIC <em>OASIS</em></b><i>A whole world · Free · In your browser</i><u>atomicoasis.io</u></div><div class="f3-flash"></div>';
+  document.body.append(ui);
+  const el = (c) => ui.querySelector(c);
+  /**
+   * A word that hits the picture: `k` pictures after it struck (under 0: not there). It comes in huge and is its
+   * size two pictures later, with a white flash and a shake that dies away; `hold` pictures on, it is thrown at the
+   * lens and gone — what it named is left to be seen. `sub`: a line under it; `gold`.
+   */
+  const hit = (text, k, { sub = '', gold = false, shake = 1, hold = 11 } = {}) => {
+    const e = el('.f3-hit'), flash = el('.f3-flash');
+    if (k < 0 || !text || k >= hold + 3) { e.style.display = 'none'; flash.style.opacity = '0'; return; }
+    e.style.display = 'block';
+    e.className = `f3-hit${gold ? ' gold' : ''}`;
+    const html = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+    if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; }
+    e.style.fontSize = `${Math.min(19, 135 / Math.max(4, text.length)).toFixed(2)}vw`;
+    const out = Math.max(0, k - hold + 1), s = out ? 1 + out * 0.55 : [2.7, 1.22, 0.95, 1.03, 1][Math.min(4, k)], a = Math.max(0, 1 - k / 7) * shake, dx = (rnd(k, 3) - 0.5) * 34 * a, dy = (rnd(k, 5) - 0.5) * 26 * a, rot = (rnd(k, 7) - 0.5) * 3.2 * a - 2;
+    e.style.opacity = String(out ? Math.max(0, 1 - out / 3) : 1);
+    e.style.transform = `translate(${dx.toFixed(1)}px, calc(-50% + ${dy.toFixed(1)}px)) rotate(${rot.toFixed(2)}deg) scale(${s})`;
+    flash.style.opacity = String([0.9, 0.4, 0.12, 0][Math.min(3, k)]);
+  };
+  const caption = (text, o) => { const e = el('.f3-cap'); if (e.textContent !== text) e.textContent = text; e.style.opacity = String(clamp(o)); };
+  const title = (o, k = 99) => { const e = el('.f3-title'); e.style.opacity = String(clamp(o)); e.style.transform = `scale(${[2.2, 1.14, 0.97, 1.02, 1][Math.min(4, Math.max(0, k))]})`; el('.f3-veil').style.opacity = String(clamp(o)); };
+  const plain = () => { hit('', -1); caption('', 0); title(0); };
+
+  // ---- places (the pier: so far along it from the shore, so far to one side — its north is under 0)
+  const deckY = PIER.deckY, onPier = (along, side) => pierToWorld(along, side), U = [Math.cos(PIER.heading), Math.sin(PIER.heading)], V = [-U[1], U[0]];
+  const EAST = Math.atan2(U[0], U[1]), NORTH = Math.atan2(-V[0], -V[1]);
+  // (what stands on the head of the pier, as [along from, to, side from, to]: nobody is put there)
+  const STANDS = [[86, 107.5, -6, 14], [95, 107, -19, 19], [120.5, 132, -24, -15.5], [115, 125, 17, 24], [125.5, 131.5, -6, 8.5], [72, 84, -24, -12], [72, 80, 14, 24]];
+  const open = (al, sd) => !STANDS.some(([a0, a1, s0, s1]) => al > a0 - 1 && al < a1 + 1 && sd > s0 - 1 && sd < s1 + 1);
+  /** `n` robots about the head of the pier (from robot `from` on): standing, or strolling in a small round. `t`: seconds. */
+  const deckCrowd = (from, n, t = 0, seed = 1, keep = null) => {
+    for (let k = 0, put1 = 0, tries = 0; put1 < n && tries < n * 9; k++, tries++) {
+      const al = 74 + rnd(k, seed) * 56, sd = (rnd(k, seed + 1) - 0.5) * 44;
+      if (!open(al, sd) || (keep && Math.hypot(...[0, 1].map((q) => onPier(al, sd)[q] - keep[q])) < 2.6)) continue;
+      const stroll = rnd(k, seed + 2) < 0.45, a = rnd(k, seed + 3) * TAU + (stroll ? t * 0.5 * (rnd(k, seed + 5) < 0.5 ? 1 : -1) : 0), r = stroll ? 2.2 : 0, [x, z] = onPier(al, sd), turn = rnd(k, seed + 5) < 0.5 ? 1 : -1;
+      put(from + put1++, x + Math.cos(a) * r, z + Math.sin(a) * r, stroll ? Math.atan2(-Math.sin(a) * turn, Math.cos(a) * turn) : rnd(k, seed + 4) * TAU, stroll ? ANIM.walk : ANIM.idle, stroll ? 1.1 : 0, deckY);
+    }
+  };
+  const ships = () => m.galleons.view;
+  const stageShip = (key, livery, x, z, heading, v = 0) => { const s = ships().add(key, livery, x, z, heading); s.berthed = false; Object.assign(s, { x, z, heading, v }); return s; };
+  const dropShip = (key) => ships().remove(key);
+  const sailOn = (s, v) => { s.x += Math.sin(s.heading) * v / 30; s.z += Math.cos(s.heading) * v / 30; s.v = v; };
+  /** The guns the plan fires at picture `i` of `shot` (the music has a gun there too), or nothing. */
+  const gun = (shot, i) => GUNS.find((g) => g[0] === shot && g[1] === i);
+
+  // ================================================================= the shots: { pre (pictures run before the first kept), begin(), frame(i, n), end() }
+  const S = F.shots;
+
+  // ---- the world: from the face of a robot at the rail of the end of the pier, round it and back and up over the sea
+  // — the stones under the lens, the volcano's sunny flank beside it — until the bay, the valley and the mountains
+  // are all in it. (The sun is in the south-east: the lens goes that way, and looks back at lit things.)
+  const H0 = onPier(131, -8.5), EYE = deckY + 1.14, AZ = [0.25, 0.75, 0.45], END = [116, 6, 14]; // (END: what the last picture looks at — from there the castle, the tower, the pier, the volcano and the island stand side by side)
+  S.world = {
+    begin() {
+      plain(); clear(); cast(CAST);
+      hero(H0[0], H0[1], Math.atan2(Math.cos(AZ[0]), Math.sin(AZ[0])), deckY);
+      deckCrowd(0, 46, 0, 11, H0);
+      // on the stem of the pier, on the beach, in the ring of the arena and round it
+      for (let k = 0; k < 10; k++) { const [x, z] = onPier(12 + rnd(k, 21) * 56, (rnd(k, 22) - 0.5) * 5); put(46 + k, x, z, rnd(k, 23) < 0.5 ? EAST : EAST + Math.PI, ANIM.walk, 1.3, deckY); }
+      for (let k = 0; k < 14; k++) put(56 + k, 43 + rnd(k, 31) * 6, -84 + rnd(k, 32) * 70, rnd(k, 33) * TAU, ANIM.idle);
+      for (let k = 0; k < 4; k++) { const [x, z, yaw] = corner(k, 4); put(70 + k, x, z, yaw, ANIM.idle, 0, ARENA.floor); }
+      for (let k = 0; k < 8; k++) { const a = Math.PI + (k - 3.5) * 0.3; put(74 + k, ARENA.x + Math.cos(a) * 13.6, ARENA.z + Math.sin(a) * 13.6, Math.atan2(-Math.cos(a), -Math.sin(a)), ANIM.idle, 0, ARENA.floor); }
+      // two ships further out, on opposite courses: they will have words
+      F.A = stageShip('filmA', 2, 256, -52, 0, 3.4); F.B = stageShip('filmB', 3, 292, 22, Math.PI, 3.4);
+    },
+    frame(i, n) {
+      const t = Math.max(0, i) / (n - 1), d = 2.3 * (420 / 2.3) ** ease(t), az = t < 0.42 ? lerp(AZ[0], AZ[1], ease(t / 0.42)) : lerp(AZ[1], AZ[2], ease((t - 0.5) / 0.5)), up = lerp(0.02, 0.42, ease((t - 0.05) / 0.7));
+      const k = ease((t - 0.3) / 0.6);
+      cam(H0[0] + d * Math.cos(up) * Math.cos(az), EYE + d * Math.sin(up), H0[1] + d * Math.cos(up) * Math.sin(az), lerp(H0[0], END[0], k), lerp(EYE - 0.04, END[1], k), lerp(H0[1], END[2], k));
+      if (i === 6) m.me.emote(0);
+      if (i === 80 || i === 170) for (let q = 0; q < 46; q += 3) emote(q, (q / 3) % 2 ? 0 : 1);
+      deckCrowd(0, 46, Math.max(0, i) / 30, 11, H0);
+      for (let q = 0; q < 10; q++) { const r = F.actors[46 + q].c.root, dir = Math.cos(r.rotation.y - EAST) > 0 ? 1 : -1; r.position.x += (U[0] * dir * 1.3) / 30; r.position.z += (U[1] * dir * 1.3) / 30; }
+      sailOn(F.A, 3.4); sailOn(F.B, 3.4);
+      const g = gun('world', i);
+      if (g) { const s = g[2] ? F.B : F.A; ships().fire(s.x, s.z, s.heading, 1, lay(34), 311 + i, { by: 1 + g[2] }); }
+      caption('One world · Open to all', (t - 0.8) / 0.08);
+    },
+    end() { dropShip('filmA'); dropShip('filmB'); plain(); },
+  };
+
+  // ---- a crowd runs down the pier, between the stalls, at the lens
+  S.crowd = {
+    pre: 8,
+    begin() { plain(); clear(); cast(CAST); away(); },
+    frame(i) {
+      const t = (i + 8) / 30, front = 34 + t * 7.6;
+      for (let k = 0; k < 70; k++) { const row = Math.floor(k / 5), c = k % 5, al = front - row * 1.75 - rnd(k, 41) * 0.8, sd = (c - 2) * 1.25 + (rnd(k, 42) - 0.5) * 0.5 + (row % 2) * 0.5, [x, z] = onPier(al, sd); put(k, x, z, EAST, ANIM.run, 7.6, deckY); }
+      const [cx, cz] = onPier(front + 4.6 - t * 1.5, 0.7), [tx, tz] = onPier(front - 3, 0);
+      cam(cx, deckY + 0.62, cz, tx, deckY + 1.25, tz);
+      hit('100 ROBOTS', i, { sub: 'one world' });
+    },
+    end() { plain(); },
+  };
+
+  // ---- the big wheel, from under it
+  S.wheel = {
+    begin() { plain(); clear(); cast(CAST); away(); },
+    frame(i, n) { const t = clamp(i / (n - 1)), [wx, wz] = onPier(101, 0); cam(wx - 23 + t * 2.5, deckY + 1.0, wz + 9 - t * 3, wx + 2, deckY + 24 + t * 4, wz); hit('RIDE', i, { gold: true }); },
+    end() { plain(); },
+  };
+
+  // ---- a race along the water's edge, the lens running beside it in the shallows
+  S.race = {
+    pre: 10,
+    begin() { plain(); clear(); cast(CAST); away(); },
+    frame(i) {
+      const t = (i + 10) / 30, z0 = -84;
+      for (let k = 0; k < 16; k++) { const lane = k % 8, go = 8.7 + rnd(k, 61) * 1.9, back = Math.floor(k / 8) * 3 + rnd(k, 62) * 2.4, x = 43 + lane * 0.8 + (rnd(k, 63) - 0.5) * 0.25, z = z0 + go * t - back; put(k, x, z, 0, ANIM.run, go); }
+      const lead = z0 + 9.6 * t;
+      cam(51.4, Math.max(0, ground(51.4, lead + 1.9)) + 0.45, lead + 1.9, 46, Math.max(0, ground(46, lead)) + 0.95, lead - 0.9);
+      hit('RACE', i);
+    },
+    end() { plain(); },
+  };
+
+  // ---- a catch: something golden, far too big, held up at the rail — the sea it came from behind it
+  const FISHER = onPier(112, -22.6);
+  S.fish = {
+    pre: 60,
+    begin() {
+      plain(); clear(); cast(CAST);
+      hero(FISHER[0], FISHER[1], NORTH + Math.PI, deckY);
+      for (let k = 0; k < 8; k++) { const [ax, az] = onPier(112 + (k < 4 ? -1 : 1) * (1.9 + (k % 4) * 1.3), -22.4 + (k % 2) * 1.0); put(k, ax, az, NORTH + Math.PI + (k < 4 ? -0.35 : 0.35), ANIM.idle, 0, deckY); }
+      const view = m.fishing.view;
+      F.gear = view.gear(m.me.root, 4);
+      view.hold(F.gear, 25, 339, 'gold');
+    },
+    frame(i, n) {
+      const t = clamp(i / (n - 1)), sw = -1.3 + t * 2.6;
+      if (i === -6) { m.me.emote(2); for (let k = 0; k < 8; k++) emote(k, k % 2 ? 0 : 2); }
+      const [cx, cz] = onPier(112 + sw, -18.8);
+      cam(cx, deckY + 0.7, cz, FISHER[0], deckY + 1.95, FISHER[1]);
+      hit('FISH', i, { sub: '75 things to catch', gold: true });
+    },
+    end() { if (F.gear) m.fishing.view.remove(F.gear); F.gear = null; plain(); },
+  };
+
+  // ---- the arena: fire, ice and lightning between four robots
+  S.fight = {
+    pre: 26,
+    begin() {
+      plain(); clear(); cast(CAST);
+      const b = m.arena.brawl, spots = [0, 1, 2, 3].map((k) => corner(k, 4));
+      hero(spots[0][0], spots[0][1], spots[0][2], ARENA.floor);
+      F.rivals = [[1, 'storm'], [2, 'cryo'], [3, 'guard']].map(([k, cls]) => { put(k, spots[k][0], spots[k][1], spots[k][2], ANIM.idle, 0, ARENA.floor); const p = F.actors[k].c.root.position, at = { x: p.x, y: p.y, z: p.z, yaw: spots[k][2] }; b.link.rival(100 + k, { name: '', cls, at: () => at }); return { id: 100 + k, at }; });
+      for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU + 0.1; put(8 + k, ARENA.x + Math.cos(a) * 13.7, ARENA.z + Math.sin(a) * 13.7, Math.atan2(-Math.cos(a), -Math.sin(a)), ANIM.idle, 0, ARENA.floor); }
+      b.here = true; b.live = false; b.begin();
+      b.link.setClass('pyro');
+    },
+    frame(i, n) {
+      const b = m.arena.brawl, link = b.link, h = link.hero, p = player.pos, R = F.rivals, to = (a, c) => { const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz) || 1; return { x: a.x, y: a.y + 1.15, z: a.z, dx: dx / d, dy: 0, dz: dz / d, px: c.x, pz: c.z }; };
+      const mine = (slot, c) => { h.ready.fill(0); h.busyUntil = 0; h.energy = h.energyMax; link.cast(slot, to(p, c)); };
+      const theirs = (k, slot, c) => link.ghostCast(R[k].id, slot, to(R[k].at, c));
+      const me = { x: p.x, y: p.y, z: p.z }, mid = { x: ARENA.x, y: ARENA.floor, z: ARENA.z };
+      // (what is cast, and when: so that there is always something in the air)
+      const plan = { '-24': () => mine(5, mid), '-14': () => theirs(0, 5, mid), '-6': () => theirs(1, 4, mid), 0: () => { mine(3, R[1].at); theirs(2, 1, me); }, 4: () => theirs(0, 1, R[2].at), 9: () => mine(1, R[0].at), 12: () => theirs(1, 1, me), 16: () => theirs(2, 4, mid), 20: () => { mine(2, R[2].at); theirs(0, 3, mid); }, 24: () => theirs(1, 3, mid), 28: () => mine(1, R[1].at), 32: () => theirs(0, 1, me), 36: () => { mine(3, R[0].at); theirs(1, 5, mid); }, 42: () => theirs(2, 5, mid) };
+      plan[i]?.();
+      if (i % 5 === 0 && i >= 0) mine(0, R[(i / 5) % 3].at);
+      for (let k = 0; k < 26; k++) if ((i + 26 + k * 3) % 40 === 0) emote(8 + k, k % 3 === 0 ? 5 : 0);
+      const t = clamp(i / (n - 1)), second = i >= n / 2, a = second ? 2.4 + t * 0.9 : -0.6 + t * 0.9, d = second ? 9.5 : 12.5;
+      cam(ARENA.x + Math.cos(a) * d, ARENA.floor + (second ? 1.3 : 2.6), ARENA.z + Math.sin(a) * d, ARENA.x - Math.cos(a) * 1.5, ARENA.floor + 1.5, ARENA.z - Math.sin(a) * 1.5);
+      hit('FIGHT', i, { gold: true });
+    },
+    end() { const b = m.arena.brawl; for (const r of F.rivals || []) b.link.drop(r.id); F.rivals = null; b.here = false; b.live = false; b.begin(); plain(); },
+  };
+
+  // ---- under sail: one of the fleet, all of her, from the water off her bow
+  S.sail = {
+    begin() { plain(); clear(); away(); },
+    frame(i, n) { const t = clamp(i / (n - 1)), f = m.galleons.fleet[0].ship, s = Math.sin(f.heading), c = Math.cos(f.heading), side = 30 - t * 5, ahead = 30 - t * 14; cam(f.x + s * ahead + c * side, 1.6 + t * 1.6, f.z + c * ahead - s * side, f.x + s * 1, 12.5, f.z + c * 1); hit('SAIL', i); },
+    end() { plain(); },
+  };
+
+  // ---- broadsides, out at sea: two ships abreast, the guns of each in turn — the one seen from the water between
+  // them (the fair behind her), then the other (the open sea behind her), then both from above as the second goes down
+  S.fire = {
+    begin() { plain(); clear(); away(); F.A = stageShip('filmA', 0, 272, -34, 0, 2.4); F.B = stageShip('filmB', 3, 314, -34, 0, 2.4); },
+    frame(i, n) {
+      const A = F.A, B = F.B;
+      sailOn(A, 2.4); sailOn(B, i >= 44 ? 0.8 : 2.4);
+      const g = gun('fire', i);
+      if (g) { const s = g[2] ? B : A; ships().fire(s.x, s.z, s.heading, g[2] ? -1 : 1, lay(38), 900 + i, { by: 1 + g[2] }); }
+      if (i === 44) B.down = 0;
+      const t = clamp(i / (n - 1));
+      if (i < 24) cam(A.x + 30, 2.0, A.z + 13 - i * 0.14, A.x, 7.5, A.z + 1);
+      else if (i < 44) cam(B.x - 28, 3.0, B.z - 13 + (i - 24) * 0.12, B.x, 7, B.z + 1);
+      else cam(B.x + 32 - t * 6, 23 - t * 4, B.z - 30, (A.x + B.x) / 2 + 6, 3, (A.z + B.z) / 2 + 4);
+      hit('FIRE!', i, { gold: true });
+    },
+    end() { dropShip('filmA'); dropShip('filmB'); plain(); },
+  };
+
+  // ---- the stones to the volcano: robots hop from one to the next
+  S.stones = {
+    begin() { plain(); clear(); cast(CAST); away(); F.tops = m.extras?.stones?.built?.tops || []; },
+    frame(i, n) {
+      const tops = F.tops, t = (i + 30) / 30;
+      if (tops.length > 3) for (let k = 0; k < 8; k++) { const u = ((t * 2.6 + k * 1.3) % (tops.length - 1)), a = tops[Math.floor(u)], b = tops[Math.floor(u) + 1], f = u % 1, hop = Math.sin(f * Math.PI) * 0.75; put(k, lerp(a[0], b[0], f), lerp(a[1], b[1], f), Math.atan2(b[0] - a[0], b[1] - a[1]), f > 0.12 && f < 0.88 ? ANIM.jump : ANIM.idle, 3, lerp(a[3], b[3], f) + hop); }
+      const mid = tops[Math.floor(tops.length / 2)] || [168, 14, 0, 0.3], k = clamp(i / (n - 1));
+      cam(mid[0] - 7 + k * 3, 1.3, mid[1] + 10.5, mid[0] + 6, 5 + k * 1.5, mid[1] - 9);
+      hit('JUMP', i);
+    },
+    end() { plain(); },
+  };
+
+  // ---- a dance on the pier, under fireworks — and a cloud that should not be there
+  const FLOOR = onPier(116, 1);
+  S.dance = {
+    pre: 62, // (a rocket takes a second and a half to climb: the first ones leave before the picture is kept)
+    begin() { plain(); clear(); cast(CAST); away(); for (let k = 0; k < 40; k++) { const row = Math.floor(k / 8), c = k % 8, [x, z] = onPier(118.5 - row * 2.0, (c - 3.5) * 1.75 + (row % 2) * 0.85 + 1); put(k, x, z, EAST, ANIM.idle, 0, deckY); } },
+    frame(i, n) {
+      const t = clamp(i / (n - 1));
+      if (i === -22 || i === 14) for (let k = 0; k < 40; k++) emote(k, 1);
+      if (i <= 6 && (i + 62) % 3 === 0) { const [x, z] = onPier(58 + rnd(i + 99, 81) * 26, (rnd(i + 99, 82) - 0.5) * 34); world.sparks.firework(x, deckY, z); }
+      if (i === -10) { const [x, z] = onPier(64, -30); world.sparks.mushroom(x, 0.5, z); }
+      const [cx, cz] = onPier(124.2 - t * 0.8, 3.2 - t * 5);
+      cam(cx, deckY + 0.7, cz, FLOOR[0], deckY + 2.5, FLOOR[1]);
+      hit('DANCE', i, { gold: true });
+    },
+    end() { plain(); },
+  };
+
+  // ---- game after game: the arch of each, half a beat, robots running in under it
+  S.games = {
+    begin() { plain(); clear(); cast(CAST); away(); F.gates = Object.entries(m.extras || {}).filter(([, g]) => g && g.gate && Number.isFinite(g.gate.x)).map(([id, g]) => ({ id, ...g.gate })); },
+    frame(i, n) {
+      const each = BEAT / 2, k = Math.floor(Math.max(0, i) / each), g = F.gates[(k * 5) % Math.max(1, F.gates.length)], f = (Math.max(0, i) % each) / each;
+      if (g) {
+        const yaw = g.yaw || 0, y = g.y ?? ground(g.x, g.z), bx = -Math.sin(yaw), bz = -Math.cos(yaw), side = (k % 2 ? 1 : -1) * 2.6;
+        if (i % each === 0) { clear(); for (let q = 0; q < 5; q++) put(q, g.x + bx * (2.4 + q * 0.9) + Math.cos(yaw) * (q - 2) * 1.1, g.z + bz * (2.4 + q * 0.9) - Math.sin(yaw) * (q - 2) * 1.1, yaw, ANIM.run, 6, null); }
+        for (let q = 0; q < 5; q++) { const a = F.actors[q].c.root.position; a.x += Math.sin(yaw) * 0.2; a.z += Math.cos(yaw) * 0.2; a.y = ground(a.x, a.z); }
+        cam(g.x + bx * (9 - f * 2.2) + Math.cos(yaw) * side, y + 1.5, g.z + bz * (9 - f * 2.2) - Math.sin(yaw) * side, g.x, y + 2.5, g.z);
+      }
+      hit(i < 2 * BEAT ? 'GAMES' : i < 4 * BEAT ? 'AND GAMES' : 'AND MORE', i % (2 * BEAT), { shake: 0.7, hold: 9 });
+    },
+    end() { plain(); },
+  };
+
+  // ---- everybody, in the shape of a heart on the planks of the pier, waving at the lens as it lifts away
+  const HEART = onPier(116.5, 0.5);
+  S.together = {
+    pre: 10,
+    begin() {
+      plain(); clear(); cast(CAST); away();
+      const s = 0.47;
+      for (let k = 0; k < CAST; k++) { const inner = k >= 48, a = ((inner ? k - 48 : k) / (inner ? CAST - 48 : 48)) * TAU, ring = inner ? 0.7 : 1, hx = 16 * Math.sin(a) ** 3, hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a), [x, z] = onPier(116.5 - (hy + 2.5) * s * ring, 0.5 + hx * s * ring); put(k, x, z, EAST, ANIM.idle, 0, deckY); }
+    },
+    frame(i, n) {
+      const t = clamp(i / (n - 1)), e = ease(t), h = lerp(8.5, 27, e);
+      if (i === -8 || i === 16) for (let k = 0; k < CAST; k++) emote(k, k % 5 === 0 ? 2 : 0);
+      const [cx, cz] = onPier(116.5 + h * 0.2, 0.5 + (t - 0.5) * 1.5);
+      cam(cx, deckY + h, cz, HEART[0], deckY + 0.5, HEART[1]);
+      hit('TOGETHER', i);
+    },
+    end() { plain(); },
+  };
+
+  // ---- two last words, over the bay from the air
+  S.free = {
+    begin() { plain(); clear(); cast(CAST); away(); deckCrowd(0, 46, 2, 11); },
+    frame(i, n) { const t = clamp(i / (n - 1)); cam(300 - t * 26, 62 - t * 6, 96 - t * 18, 120, 8, 4); hit(i < BEAT ? 'FREE' : 'NOW', i % BEAT, { gold: i >= BEAT, hold: 10 }); },
+    end() { plain(); },
+  };
+
+  // ---- the name, over the whole of it (the lens looks over the fair: the name is above it, the fair under the name)
+  S.title = {
+    begin() { plain(); clear(); cast(CAST); away(); deckCrowd(0, 46, 3, 11); },
+    frame(i, n) { const t = clamp(i / (n - 1)); cam(493 + t * 12, 177 + t * 6, 176 + t * 8, END[0], END[1] + 62, END[2]); title(1, i); el('.f3-flash').style.opacity = String([0.9, 0.4, 0.12, 0][Math.min(3, Math.max(0, i))]); },
+    end() { plain(); },
+  };
+
+  F.begin = (name) => { F.cur = S[name]; try { F.cur.begin?.(); } catch (e) { console.error(`[film] ${name} begin: ${e.message}`); } return F.cur.pre || 0; };
+  F.frame = (name, i, n) => { try { S[name].frame(i, n); return ''; } catch (e) { return `${e.message} ${(e.stack || '').split('\n')[1] || ''}`; } };
+  F.end = (name) => { try { S[name].end?.(); } catch (e) { console.error(`[film] ${name} end: ${e.message}`); } };
+}

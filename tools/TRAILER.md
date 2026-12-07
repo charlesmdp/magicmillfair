@@ -71,3 +71,77 @@ front of the file (`+faststart`).
   shot. A camera dolly along the beach once went straight through the beach huts; a jump on Mostly Up without a
   run-up fell fifty metres.
 - The first video (15 s: `wheel`, `arrive`, `beach`, `valley`) is still there: the same tool without `--cut`.
+
+# The blockbuster (the third video)
+
+What the owner asked for (2026-12-07): "the best film in the world" — it opens slowly, the picture pulling back until
+one sees how huge the world is one is going to play in; then fast, like a blockbuster: plenty of things that show it
+is played by many, that there are many games, that it is fun — with very "brutal" words that hit the screen like
+bullets. "Your last video was not great."
+
+## The cut (31.6 s, 948 pictures)
+Everything falls on a beat of 12 pictures (0.4 s at 30 a second: 150 beats a minute); the music has the same beat.
+The plan is one file, read by the three tools: `tools/lib/film3-plan.mjs` (the shots and their beats, when a word
+hits, when a ship fires).
+
+| Beats | Shot (`tools/film3.mjs`) | The word | What one sees |
+|---|---|---|---|
+| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot at the rail of the end of the pier waves; the lens goes round it, back and up over the sea — the stones under it, a galleon at her berth, the volcano's crater beside it, the tower — until the bay, the valley and the mountains are all in the picture; far below two ships exchange broadsides |
+| 3 | `crowd` | 100 ROBOTS — one world | seventy robots run down the pier between the stalls, at the lens |
+| 2 | `wheel` | RIDE | the big wheel from under it |
+| 3 | `race` | RACE | sixteen sprint along the water's edge, the lens running beside them in the shallows |
+| 3 | `fish` | FISH — 75 things to catch | a golden shark three metres long held up at the rail, the others cheering, the galleons behind |
+| 4 | `fight` | FIGHT | the arena: fire rain, lightning, ice and a dome between four robots, the gallery full |
+| 3 | `sail` | SAIL | The Golden Goose under all her sail, from the water off her bow |
+| 5 | `fire` | FIRE! | two galleons abreast out at sea: the one fires (the fair behind her), the other answers (the open sea behind her), then both from above as the second goes down |
+| 2 | `stones` | JUMP | robots hop from stone to stone to the volcano |
+| 3 | `dance` | DANCE | forty dance on the pier under the wheel, rockets bursting over them |
+| 6 | `games` | GAMES · AND GAMES · AND MORE | the gate of a game every half beat, five robots running in under each |
+| 3 | `together` | TOGETHER | eighty-four robots in the shape of a heart on the planks of the pier, waving, the lens lifting away |
+| 2 | `free` | FREE · NOW | the bay from the air, a word a beat |
+| 10 | `title` | ATOMIC OASIS · a whole world, free, in your browser · atomicoasis.io | the name over the mountains, the fair under it |
+
+**The words** are part of the page while it is filmed (an overlay of the tool, nothing of the game): Inter Display,
+black italic. A word comes in huge, is its size two pictures later — a white flash, a shake that dies away —, holds
+a third of a second and is thrown at the lens: what it named is left to be seen.
+
+**The robots** of the crowd are the game's own (`CharacterFactory`, src/player/Character.js), made by the tool and put
+where each shot wants them, picture after picture: nobody plays them, and the page is in its picture mode (`?shot=1`:
+no interface, no presence, no regulars). The fight is the arena's own (`app.arena.brawl`: rivals given to its link,
+casts made for them); the galleons that fire are ships added to the game's own view (`app.galleons.view`); the catch
+is the fishing view's (`app.fishing.view.hold`). Every extra is switched on for the film (`loadExtras`).
+
+**The music** (`tools/film3-music.mjs`) is made from arithmetic alone — oscillators, noise and filters written sample
+by sample, no sample file, nothing borrowed, a few seconds of work: a slow wide chord, bells and a far pulse for the
+world, a rise and a held breath; then a kick on every beat, a galloping bass, a tune, and under every word a shot (a
+crack, a thud, a brass chord); cannon where the ships fire; two words alone, and a last chord left to ring. It prints
+how loud each second is. Nobody has heard it but through figures (levels by band) and a picture of its spectrum: **the
+owner's ears are its first**.
+
+## Making it again
+```
+node tools/film3.mjs <frames>                          # every shot, a folder each (about 35 minutes at 1280×720)
+node tools/film3.mjs <frames> --only=world             # one shot again (several commands side by side share the work)
+node tools/film3.mjs <frames> --size=640x360 --q=low --every=4   # a rehearsal: small, light, one picture in four
+node tools/film3-music.mjs <frames>/music.wav          # the music
+node tools/film3-cut.mjs <frames> <frames>/music.wav film.mp4
+```
+
+## What was learned making it
+- **Look from above before putting anything anywhere.** The first rehearsal ran its race through a wood, held its
+  catch up behind a word, and fought its sea battle against a sand castle. A scratch script that photographs a place
+  from straight above with balls at known coordinates (the game exposes `app.THREE` and `app.setCam`) settled each
+  place in one go: where the planks of the pier are free (`STANDS` in the tool), where the sand is clear of parasols
+  (x 43–49, z −84…−52), where the sea is open (east of x 250).
+- **The lens of the picture mode is wide.** A robot five metres away is a sixth of the picture's height: a subject
+  wants the lens two or three metres from it.
+- **The sun is in the south-east.** The opening first pulled back north of the volcano and looked at its dark side;
+  going south of it the crater glows in the picture. From due east the volcano, the tower and the pier stand in one
+  line: the last viewpoint is south of east (`AZ`, `END` in the tool), where they stand side by side.
+- **A word that stays hides what it names**: it strikes, holds eleven pictures, and goes.
+- **A rocket takes a second and a half to climb** (`world.sparks.firework`): the fireworks of a shot of a second leave
+  before its first picture (`pre`: pictures run and not kept). The same for a model that is fetched (the fish).
+- The fleet of the galleons is where the clock says: the film takes it as it finds it (`sail`, `free`).
+- A `//` note at the end of a line that goes on swallows the rest of the line. Twice.
+- The film shows the bay as it was on 2026-12-07 — galleons at the head of the pier, the arena north of it. When
+  they move, `world`, `fish`, `free` and `title` are to be made again.
