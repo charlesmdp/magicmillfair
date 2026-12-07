@@ -1,9 +1,11 @@
 # The regulars made to ring true, and a quad in the Game Pass — where it stands
 
 Work on the branch `claude/optimistic-ritchie-xi2mys`. **Nothing of it is online**: it changes the main game and
-what is sold, so it goes to production only once tested, and with the owner's word. It is written, the test of the
-regulars is rewritten for the new rules and passes, the words are written (README, `/faq`, the legal page). **Left:
-the other tests the change touches, a look in a browser, publishing** — see *What is left*.
+what is sold, so it goes to production only with the owner's word. It is written, the words are written (README,
+`/faq`, the legal page), and the tests the change touches were run in fresh clones of its commits — they found
+five things, which were put right (*What was done after it was written*, 4 to 8). **Left: the last run of them
+all on the commit to publish, the owner's look at the pictures, the owner's word, publishing** — see *What is
+left*.
 
 ## What the owner asked (2026-12-06)
 
@@ -18,16 +20,16 @@ the other tests the change touches, a look in a browser, publishing** — see *W
 
 | | Where | How |
 |---|---|---|
-| 1 | `src/net/RegularCast.js` (new), `src/net/Regulars.js` | 190 places a room; `tide(t)` says how full the valley is at an hour (UTC: few before dawn, most of an evening, some days more); `isThere()` lets a visit in while its number is under the hour's share, decided at the turn of a chapter. Counted over ten days: 5 to 117 with the delivered 10 and 110 (give or take a few is expected) |
+| 1 | `src/net/RegularCast.js` (new), `src/net/Regulars.js` | 190 places a room; `tide(t)` says how full the valley is at an hour (UTC: few before dawn, most of an evening, some days more); `isThere()` lets a visit in while its number is under the hour's share, decided at the turn of a chapter. Counted over ten days: 3 to 127 with the delivered 10 and 110 (give or take a few is expected: see *To know*) |
 | 1 | `src/app/config.js`, `public/admin/admin.js`, `admin.css`, `src/main.js` | two numbers among the switches — `regularsLeast`, `regularsMost` (`RELEASE_NUMBERS`: whole, 0 to 120) —, a number field for each on `/admin`, `regulars.tune()` |
-| 2 | `RegularCast.js`: `personOf`, `nameOf` | who has a place changes with every visit; four visits in ten are of somebody who comes back, for four days at the most; the words of the names change places every four days and a plain one is worn one era in four. No two alike at once (but "Visitor NN"), all pass `nameOk`. Ten days: about 5,600 names, 4,500 of them seen one day only, none more than six |
+| 2 | `RegularCast.js`: `personOf`, `nameOf` | who has a place changes with every visit; four visits in ten are of somebody who comes back, for four days at the most; the words of the names change places every four days and a plain one is worn one era in four. No two alike at once (but "Visitor NN"), all pass `nameOk`. Ten days (`--rules` prints it): about 8,300 names, four in five of them seen on one day only, none on more than six |
 | 3 | `src/net/RegularScores.js` (new), `src/net/Scores.js` (`setMixer`, `boardsAgain`), `src/main.js` (`retellBoards`) | switch `regularScores`, **off as delivered**. Lines worked out by each page, never sent to the server; six of a list's ten at the most; a guest name on the list of the day only; never within a tenth of a game's best bot. A player's place is counted with them. A line in the chat when whoever scored is in the room |
 | 4 | `Regulars.js`: `_leads`, `_atWhat`, `_send`, `_on`, `planChapter(…, lead, span)` | switch `regularsFollow`, **off as delivered**. One follower a visitor, 45 % of the time, eight minutes apart, two errands a page at the most; taken up three seconds on from where the robot stands |
-| 5 | `server/items.js`, `src/main.js` (`rideQuad`), `src/core/Input.js`, `src/ui/Hud.js`, `src/ui/styles.css` | a sixth line of the pass ("A quad of your own"); the `K` key, a button in the emotes, `/quad`; the banner of the pass is taller for the seventh tile |
+| 5 | `server/items.js`, `src/main.js` (`rideQuad`), `src/core/Input.js`, `src/ui/Hud.js`, `src/ui/styles.css` | a sixth line of the pass ("A quad of your own"); the `K` key, a button in the emotes, `/quad`; the banner of the pass is taller for the seventh tile; the card that offers the pass holds six tiles and the plea in a small window |
 
 ## What was done after it was written
 
-1. **`tools/regulars-test.mjs` is rewritten** (59 checks; `--rules` runs the first thirteen alone, without a
+1. **`tools/regulars-test.mjs` is rewritten** (61 checks; `--rules` runs the first thirteen alone, without a
    browser, in a second). The rules are checked over ten days from a day set once — so nothing depends on the day
    the test is run —: the count as delivered and by the hour, two numbers set alike, a visitor more is one of them
    fewer, nobody comes or goes inside a chapter, the names, who comes back, what is worn, the scores, the owner's
@@ -52,27 +54,75 @@ the other tests the change touches, a look in a browser, publishing** — see *W
    Pass with its quad, *Controls*: `K`), `src/app/faq.js` (*Who are the other robots?*: some of the scores on the
    boards may be theirs; one fewer for each visitor) and `src/app/legal.js` (the same in a few words; `updated`
    moved to the day it was written — set it to the day it goes online).
+4. **The card that offers the Game Pass** (`src/ui/styles.css`). `node tools/shop-test.mjs`, run for the first time
+   on this work, failed one check of 44: with a sixth line the card no longer fitted a window 560 pixels high (the
+   button under the fold). The plea is now said in one line under the six tiles, a phone held sideways has the
+   tiles three by three, and a small window (or a small telephone held upright) gets the card a little tighter.
+   Measured with the game's stylesheet on sixteen sizes of screen against the card that is online, which has a
+   line fewer: it fits wherever that one fits, and where neither fits it has less to scroll (a phone held
+   sideways, 844 by 390: 31 pixels, 47 online).
+5. **One place in five on the line of the race could not be walked to** (`src/net/Regulars.js`, `planChapter`). The
+   regulars' test, run in a fresh clone, failed where one of them is sent to the quads: it ran to the paddock and
+   did not ride. Each has one of five places on the line; the straight walk from the mat to the fourth goes into a
+   post of the arch, with its tyres beside it, and stops there — so the ride was left out, on their own rounds too
+   (it is so in the version online, where it does not show: whoever does not ride goes on to something else; and
+   the test had passed four times, the nearest regular having had another place each time). Measured in the game:
+   of 295 sent there after a visitor, 61 did not ride, 59 of them of that place. They now walk from the middle of
+   the mat onto the track, abreast of it, then along the track to their place; and **one who is sent after a
+   visitor and cannot play — no way to where the game is played from, or no time left for it once there — does not
+   go** (its plan is `null`, as when there is no time to get there). The test asks every free regular near the
+   paddock, without sending it, and holds that each place rides (*whichever of the five places on the line…*: the
+   sixtieth check).
+6. **A check of the regulars' test that was wrong one run in seven.** *The tab looked at again after a quarter of
+   an hour* held the head count against what it was before the clock was moved: another draw — worked out from
+   the rule, more than eight off 14 % of the time with the two numbers alike (21 at the most). Each count recorded
+   is now held against what the rule says for its own minute (two off at the most). The other checks that read the
+   hour of the run were worked out from the rule over 1,500 days: they hold on every one of them.
+7. **A way asked of the map in one go spoiled the plan in hand** (`src/net/Regulars.js`, `Nav.search`). About one
+   run of the regulars' test in seven ended with an error said by a page: `[regulars] RangeError: Invalid array
+   length`. The plans are worked out a little at a time (`search`, a generator: it gives the hand back every 2,500
+   cells); the test asks the map for two ways in one go (`route`) to hold one against the other; both write in the
+   same tables of the map. A plan that had given the hand back in the middle of a search found the other's steps
+   in them, followed them back round and round, and threw two seconds later (that plan was then counted as one
+   without a way). Brought about again with the game's own map: of two searches so interrupted, two threw that
+   very error. **The game never does it** — its plans are worked out one at a time, and nothing but the test calls
+   `route()` —: nothing of it shows online. A search that takes the hand again after another was made now begins
+   again (188 of 188 so interrupted came out as they do alone), and the test holds it (*a way asked of the map in
+   one go while another is being found…*: the sixty-first check — it throws without the change).
+8. **The quad of the pass has its checks** (`tools/shop-test.mjs`: 45 checks). Nothing held it. With the pass: `K`
+   puts one on a quad where one stands and says how to get off, `K` again takes one off, `/quad` in the chat and
+   the button in the emotes do the same; once the subscription has ended there is no button, and `K` says that a
+   quad of one's own comes with the Game Pass. `rideQuad` (`src/main.js`) now says so only once the server has
+   told what is theirs (`shopKnown`): in the first moment of a visit it was said to who holds the pass too.
 
 ## What is left, in this order
 
-1. **Run the other tests the change touches** — one browser test at a time, in a fresh clone of the commit (below):
-   `node tools/shop-test.mjs` (updated for seven tiles, **not run yet**: the banner's new height is a guess — it
-   keeps `tools/preview/shop-pass-banner.png` and `shop-pass-banner-phone.png`), `node tools/smoke.mjs`,
-   `npm run test:cf`, `npm run test:update` (the back office: it keeps `tools/preview/admin-releases.png`, where
-   the two numbers and the two new switches are to be seen).
-   Passed in the working folder on 2026-12-06, on the code as it is committed: `node tools/regulars-test.mjs`
-   (59/59), `npm test` (357/357), `node tools/scores-test.mjs` (17/17), `node tools/offers-test.mjs` (16/16).
-2. **Look at the pictures** those tests keep (`tools/preview/`, ignored by git): the two numbers and the two new
-   switches on `/admin`; the pass in the shop on a computer and on a phone; `tools/preview/regulars/board.png` (a
-   booth's board with the scores switch on) and `follow.png` (the one who followed a visitor, beside her at the
-   counter). A follow to the quads is checked by its plan (it runs to the paddock and rides one to three whole
-   laps), not by a picture.
+1. **The last run of the tests the change touches, on the commit to publish** — one browser test at a time, in a
+   fresh clone of it (the commands are below). Where each stands:
+   - passed in a fresh clone of `3240125` (2026-12-07): the build and `node tools/shop-test.mjs` (44 of 44: the card
+     that offers the pass fits); `node tools/regulars-test.mjs` passed 59 of 60 there — the sixtieth was the error
+     of point 7;
+   - passed in a fresh clone of `18ab4f9` (2026-12-06): `node tools/smoke.mjs`, `npm run test:update` (16),
+     `npm test` (357), `npm run test:cf` (270), `node tools/scores-test.mjs` (17), `node tools/offers-test.mjs` (16);
+   - **not run yet as they now are**: `node tools/regulars-test.mjs` with its sixty-first check (what that check
+     does was run by hand, with the change and without), and `node tools/shop-test.mjs` with the quad's checks.
+2. **The owner's look at the pictures** the tests keep (`tools/preview/`, ignored by git): the two numbers and the
+   two new switches on `/admin` (`admin-releases.png`); the pass in the shop on a computer and on a phone
+   (`shop-pass-banner.png`, `shop-pass-banner-phone.png`) and the card that offers it (`shop-pass-card.png`);
+   `regulars/board.png` (a booth's board with the scores switch on) and `regulars/follow.png` (the one who followed
+   a visitor, beside her at the counter). A follow to the quads is checked by its plan (it runs to the paddock and
+   rides one to three whole laps), not by a picture. A test that passes says that it works, not that it rings
+   true: the owner is to try it — the switches are on `/admin`, off as delivered.
 3. **Publish**: a fresh clone of the commit, the tests there, then the owner's word — this is not covered by the
-   standing word on the RPG. Then merge into the production branch and look at the outcome of the deploy.
+   standing word on the RPG. Then merge into the production branch (a fast-forward, as things stand) and look at
+   the outcome of the deploy.
 
    ```
    git clone -q . /tmp/fresh && ln -s "$PWD/node_modules" /tmp/fresh/node_modules
-   cd /tmp/fresh && npx vite build && npm test && node tools/regulars-test.mjs
+   cd /tmp/fresh && npx vite build && npm test && npm run test:cf && node tools/scores-test.mjs && node tools/offers-test.mjs
+   node tools/regulars-test.mjs   # twelve minutes without a graphics card
+   node tools/shop-test.mjs       # fourteen
+   node tools/smoke.mjs && npm run test:update
    ```
 
 ## To know
@@ -95,3 +145,9 @@ the other tests the change touches, a look in a browser, publishing** — see *W
   the other pages, whoever rides one within 170 m of the paddock is read as racing (`_atWhat`), and may be followed
   to the race.
 - Peer ids are still one a place (`FIRST_ID + i`): a place's next visitor has the same id and another name.
+- **At a counter, the step to one's side of it is not looked at** (`planChapter`: what `walkOn` answers there is
+  not read, as it is for the line of the race). Measured free at the ten booths and the four places of each; a
+  booth added with something standing beside its counter would have one of them walk into it and play from there.
+- `route()` — a way of the map found in one go — is called by the test alone; the game finds its ways a little at
+  a time, one plan after the other (`_work`). Two searches given the hand in turn would each begin again for ever
+  (point 7): whatever comes to ask the map for ways beside the plans is to ask in one go, or to wait its turn.
