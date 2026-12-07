@@ -30,7 +30,31 @@ They are done in this order — the shortest first, the film last so that it can
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
 | 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`; Cloudflare built it) |
-| 5 | The film | (none: a file) | not begun (`tools/TRAILER.md`, `tools/film.mjs` are the last one's) |
+| 5 | The film | (none: a file) | **being made** — `tools/film3.mjs`, `tools/film3-music.mjs`, `tools/film3-cut.mjs`, `tools/lib/film3-plan.mjs` (not committed until it is delivered); see *5. The film* below |
+
+## What the owner said after trying them (2026-12-07, evening) — to do once the film is delivered
+
+The owner switched them on and played, and wrote (a picture came with it: a robot swimming by a galleon at her
+berth, the whole picture hazy, the settings open with *The weather where you are* off, and two action buttons side
+by side that both say *Dive* — keys `E` and `L`). **"Finish your film first, before doing all that"**: so, in this
+order, after the film:
+
+1. **Fog although the weather is off.** "The weather is switched off and I still see fog (which is the weather
+   where I live)." Either the weather of the place still reaches the picture with the setting off, or the haze is
+   something else (the sea? the quality *Ultra*?): find which, and say.
+2. **Two identical action buttons** "for the galleons" — in the picture, two *Dive*. One is to stay.
+3. **The galleons much further out to sea**: "they take too much room in the bay". The berths at the head of the
+   pier and the fleet's round are what crowds it. (The relay reaches 160 m: think of it when choosing where.)
+4. **The arena is in the wrong place**: "move it in front of the sponsors' wall, and move the minigolf and the
+   Karting Simulator onto the plain".
+5. **Fishing is "catastrophic"**: "one does not understand how to fish, and there is no time to see the fish —
+   one presses a key and everything goes away fast."
+
+Each is the owner's word on something already online: when done and tested it goes the same way (behind its
+switch; "ship as you go" was said of these five things, and these are corrections to them). Moving the minigolf
+and the karts changes two games of the main game that are open to all: **propose where before moving them**.
+The film shows the bay as it is today — the galleons at the pier, the arena north of it: once they have moved,
+its wide shots (`world`, `free`, `title`) are to be made again (`node tools/film3.mjs <frames> --only=…`).
 
 ## 3. The stepping stones (`stones`)
 
