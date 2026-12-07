@@ -2728,7 +2728,8 @@ async function boot() {
   const rideQuad = () => {
     if (state.mode !== 'walk' || player.dead) return;
     if (player.riding) { if (!fair.session) player.riding = false; return; }
-    if (!shop.hasPass) { hud.note('A quad of your own comes with the Game Pass (the item shop: O).', 4500); return; }
+    // (said once the server has told what is theirs — not, in the first moment of a visit, to who holds the pass)
+    if (!shop.hasPass) { if (shopKnown) hud.note('A quad of your own comes with the Game Pass (the item shop: O).', 4500); return; }
     if (fair.session || world.games.run.state === 'running' || labBusy()) { hud.note('Not during a game.', 2600); return; }
     if (player.seat || player.cross || player.driver || player.swimming || player.cave) { hud.note('Not here: a quad wants open ground.', 2600); return; }
     player.riding = true;

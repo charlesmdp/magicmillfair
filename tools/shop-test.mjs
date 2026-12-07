@@ -788,6 +788,28 @@ try {
     check('with the pass: black and the largest size are picked on the welcome card, every hat can be worn without being bought, the jetpack — the real one, a second and a half of thrust — and the light one are lent, and so are the paints of the rare shelf (the last cow, the rust bucket: yes; gold plating, the fireworks: no); the pass says it is active',
       paid3 === 200 && card1.colours === 32 && card1.sizes === 'Pocket,Classic,Jumbo,Titan' && with3.color === 16 && Math.abs(with3.size - 1.2) < 0.01 && hatTag === 'With your pass' && hat3.acts.join() === 'Equip,Keep it · $9.99' && with3.hat === 9 && with3.lite === 'pass' && with3.jet === 'pass' && Math.abs(with3.tank - 1.5) < 0.01 && with3.cow === 'pass' && with3.rust === 'pass' && with3.gold === null && with3.fire === null && with3.pass && passTag === 'Active' && /Look after it/.test(held3.acts.join()),
       JSON.stringify({ paid3, card1, with3: { ...with3, told: with3.told.slice(-160) }, hatTag, hat3, passTag, held3 }));
+    // the quad of the pass: K puts one on a quad of one's own, where one stands, and K again takes one off; /quad in
+    // the chat and the button in the emotes (there for who holds the pass) do the same
+    const riding3 = () => p3.evaluate(() => !!window.__mmf.player.riding);
+    const ride3 = { button: await p3.evaluate(() => { const e = document.querySelector('.emotes'); return e.classList.contains('quad') ? e.querySelector('[data-quad]').textContent : ''; }) };
+    await p3.evaluate(() => document.getElementById('view')?.focus());
+    await p3.keyboard.press('KeyK');
+    await frames3(4);
+    ride3.key = await riding3();
+    ride3.said = await p3.evaluate(() => document.querySelector('.hud .note').textContent);
+    await p3.keyboard.press('KeyK');
+    await frames3(4);
+    ride3.again = await riding3();
+    await p3.keyboard.press('Enter');
+    await frames3(2);
+    ride3.box = await p3.evaluate(() => !!document.activeElement?.closest('.chat'));
+    if (ride3.box) { await p3.keyboard.type('/quad'); await p3.keyboard.press('Enter'); await frames3(4); }
+    ride3.chat = await riding3();
+    await p3.evaluate(() => document.querySelector('.emotes [data-quad]').click());
+    await frames3(4);
+    ride3.click = await riding3();
+    check('with the pass, a quad of one\'s own: K puts one on it where one stands — and says how to get off —, K again takes one off; /quad in the chat and the button in the emotes do the same',
+      ride3.button === 'Ride your quad (K)' && ride3.key && /^Your quad!/.test(ride3.said) && /gets off/.test(ride3.said) && !ride3.again && ride3.box && ride3.chat && !ride3.click, JSON.stringify(ride3));
     // stopped on Stripe's page, to end with the month paid for (Stripe says so: customer.subscription.updated): the card
     // of the pass says it is stopped and until when — and that it can still be kept —, and it is still theirs
     const ends3 = Math.floor(Date.now() / 1000) + 12 * 86_400, day3 = new Date(ends3 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -808,6 +830,11 @@ try {
     await p3.evaluate(() => window.__mmf.refreshShop());
     await frames3(6);
     const after3 = await p3.evaluate(() => { const a = window.__mmf; return { color: a.me.colorIndex, size: a.me.size, hat: a.me.look.hat, pass: a.shop.hasPass, lite: a.shop.lent('jetlite'), jet: a.shop.lent('jetpack'), cow: a.shop.lent('paint:cow'), tank: a.player.tank, told: [...document.querySelectorAll('.chat .log p')].map((e) => e.textContent).filter((t) => /has ended/.test(t)).length }; });
+    // (…and the quad with it: K says where a quad of one's own comes from, and the emotes have no button for it)
+    await p3.evaluate(() => document.getElementById('view')?.focus());
+    await p3.keyboard.press('KeyK');
+    await frames3(4);
+    const quad3 = await p3.evaluate(() => ({ riding: !!window.__mmf.player.riding, button: document.querySelector('.emotes').classList.contains('quad'), said: document.querySelector('.hud .note').textContent }));
     // …and a day later the taste of the jetpack is over too: asked for in the air, it says where to get one
     await p3.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 25 * 3600_000; });
     await p3.evaluate(() => window.__mmf.refreshShop());
@@ -825,10 +852,11 @@ try {
     await p3.click('.offer-bar .offer-yes').catch(() => {});
     const shopOpen3 = await p3.waitForSelector('.shop.on', { timeout: 10000 }).then(() => true).catch(() => false);
     await third.close();
-    check('when the subscription ends the pass is handed back (colour, size, hat) and they are told; a day after the first visit the free jetpack is over, and asking for it says so kindly, at the bottom of the screen — the three ways to keep flying, with their prices — and opens the item shop',
+    check('when the subscription ends the pass is handed back (colour, size, hat, the quad: K says it comes with the Game Pass) and they are told; a day after the first visit the free jetpack is over, and asking for it says so kindly, at the bottom of the screen — the three ways to keep flying, with their prices — and opens the item shop',
       ended3 === 200 && after3.color === 0 && after3.size === 1 && after3.hat === 0 && !after3.pass && after3.lite === 'trial' && after3.jet === null && after3.cow === null && after3.tank < 1 && after3.told === 1 && over3.lent === null && !over3.canFly && said3.noJet
+      && !quad3.riding && !quad3.button && /comes with the Game Pass/.test(quad3.said)
       && /^We give everyone a free jetpack for 24 hours, but it looks like your day is over\./.test(note3) && /Jetpack Lite \(\$5\)/.test(note3) && /the Jetpack \(\$30\)/.test(note3) && /Game Pass \(\$19 a month\)/.test(note3) && /\[See them in the shop\] \(low\)$/.test(note3) && shopOpen3,
-      JSON.stringify({ ended3, after3, over3, said3, note3, shopOpen3 }));
+      JSON.stringify({ ended3, after3, quad3, over3, said3, note3, shopOpen3 }));
   }
   // ---- a room of one's own (server/urooms.js — switched on for this part, as the owner would): bought for good with
   // an account, set up from "Who is here", reached by its link; a friend is asked for its password; a score made
