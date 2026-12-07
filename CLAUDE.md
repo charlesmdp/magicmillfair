@@ -5,8 +5,9 @@ at atomicoasis.io. Everything about it is in `README.md` (long; its outline is i
 is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDOFF.md` says where it stands and
 starts with what to do first**. Read those before touching the RPG.
 
-Work in hand on the main game — the regulars made to ring true, a quad in the Game Pass —: **`docs/HANDOFF-regulars.md`**.
-It is written and tested, on the work branch only: to be looked at by the owner, then published with the owner's word.
+The last work on the main game — the regulars made to ring true, a quad in the Game Pass —: **`docs/HANDOFF-regulars.md`**.
+It went to production on 2026-12-07 with the owner's word; what is left of it is the owner's (two switches to try,
+three questions asked).
 
 ## The owner
 

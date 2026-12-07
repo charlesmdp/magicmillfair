@@ -5,7 +5,7 @@
 // WHO: the lines below say who makes and runs the game (a company, its registration number, its address) and
 // the mailbox people can write to. Left empty, the pages say how to reach the maker without them.
 export const LEGAL = {
-  updated: '6 December 2026',
+  updated: '7 December 2026',
   maker: 'MY BIG LEO',
   operator: 'It is made and run by MY BIG LEO, a SASU (a French simplified joint-stock company with a single shareholder) with a share capital of €36,000, registered in Paris (RCS Paris 880 338 827), 14 rue Charles V, 75004 Paris, France.',
   contact: 'atomicoasisgame@gmail.com',

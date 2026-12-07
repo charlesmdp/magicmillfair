@@ -1,10 +1,10 @@
 # The regulars made to ring true, and a quad in the Game Pass — where it stands
 
-Work on the branch `claude/optimistic-ritchie-xi2mys`. **Nothing of it is online**: it changes the main game and
-what is sold, so it goes to production only with the owner's word. It is written, the words are written (README,
-`/faq`, the legal page), and every test the change touches passes in fresh clones of its commits (*What was done
-after it was written*, 9) — they found five things first, which were put right (4 to 8). **Left: the owner's
-look at the pictures, the owner's word, publishing** — see *What is left*.
+Work of the branch `claude/optimistic-ritchie-xi2mys`, **sent to production on 2026-12-07 with the owner's word**
+("go, publie"). It is written, the words are written (README, `/faq`, the legal page), and every test the change
+touches passed in fresh clones of its commits (*What was done after it was written*, 9) — they found five things
+first, which were put right (4 to 8). **Left: what is the owner's** — two switches on `/admin` to try, three
+questions asked — see *What is left*.
 
 ## What the owner asked (2026-12-06)
 
@@ -51,21 +51,22 @@ look at the pictures, the owner's word, publishing** — see *What is left*.
      itself under its own "0". Which one goes, and at what second, is still each page's.
 3. **The words**: the README (*The regulars* rewritten for the new rules, the row of the test in *Tools*, the Game
    Pass with its quad, *Controls*: `K`), `src/app/faq.js` (*Who are the other robots?*: some of the scores on the
-   boards may be theirs; one fewer for each visitor) and `src/app/legal.js` (the same in a few words; `updated`
-   moved to the day it was written — set it to the day it goes online).
+   boards may be theirs; one fewer for each visitor) and `src/app/legal.js` (the same in a few words; `updated`:
+   7 December 2026, the day it went online).
 4. **The card that offers the Game Pass** (`src/ui/styles.css`). `node tools/shop-test.mjs`, run for the first time
    on this work, failed one check of 44: with a sixth line the card no longer fitted a window 560 pixels high (the
    button under the fold). The plea is now said in one line under the six tiles, a phone held sideways has the
    tiles three by three, and a small window (or a small telephone held upright) gets the card a little tighter.
-   Measured with the game's stylesheet on sixteen sizes of screen against the card that is online, which has a
-   line fewer: it fits wherever that one fits, and where neither fits it has less to scroll (a phone held
-   sideways, 844 by 390: 31 pixels, 47 online).
+   Measured with the game's stylesheet on sixteen sizes of screen against the card that was online before, which
+   had a line fewer: it fits wherever that one fitted, and where neither fits it has less to scroll (a phone held
+   sideways, 844 by 390: 31 pixels, 47 before).
 5. **One place in five on the line of the race could not be walked to** (`src/net/Regulars.js`, `planChapter`). The
    regulars' test, run in a fresh clone, failed where one of them is sent to the quads: it ran to the paddock and
    did not ride. Each has one of five places on the line; the straight walk from the mat to the fourth goes into a
    post of the arch, with its tyres beside it, and stops there — so the ride was left out, on their own rounds too
-   (it is so in the version online, where it does not show: whoever does not ride goes on to something else; and
-   the test had passed four times, the nearest regular having had another place each time). Measured in the game:
+   (it was so in the version online before this one, where it did not show: whoever did not ride went on to
+   something else; and the test had passed four times, the nearest regular having had another place each time).
+   Measured in the game:
    of 295 sent there after a visitor, 61 did not ride, 59 of them of that place. They now walk from the middle of
    the mat onto the track, abreast of it, then along the track to their place; and **one who is sent after a
    visitor and cannot play — no way to where the game is played from, or no time left for it once there — does not
@@ -85,9 +86,9 @@ look at the pictures, the owner's word, publishing** — see *What is left*.
    in them, followed them back round and round, and threw two seconds later (that plan was then counted as one
    without a way). Brought about again with the game's own map: of two searches so interrupted, two threw that
    very error. **The game never does it** — its plans are worked out one at a time, and nothing but the test calls
-   `route()` —: nothing of it shows online. A search that takes the hand again after another was made now begins
-   again (188 of 188 so interrupted came out as they do alone), and the test holds it (*a way asked of the map in
-   one go while another is being found…*: the sixty-first check — it throws without the change).
+   `route()` —: nothing of it ever showed online. A search that takes the hand again after another was made now
+   begins again (188 of 188 so interrupted came out as they do alone), and the test holds it (*a way asked of the
+   map in one go while another is being found…*: the sixty-first check — it throws without the change).
 8. **The quad of the pass has its checks — and was anybody's for a moment** (`tools/shop-test.mjs`: 46 checks;
    `src/main.js`, `rideQuad`). Nothing held it. With the pass: `K` puts one on a quad where one stands and says how
    to get off, `K` again takes one off, `/quad` in the chat and the button in the emotes do the same; once the
@@ -104,29 +105,35 @@ look at the pictures, the owner's word, publishing** — see *What is left*.
    which differs from it by the shop's test alone: the build and `node tools/shop-test.mjs` (46 of 46). What is
    committed after `a510541` is words — this file, `CLAUDE.md`, a figure in the README.
 
-## What is left, in this order
+## What is left
 
-1. **The owner's look at the pictures** the tests keep (`tools/preview/`, ignored by git; sent to the owner with the
-   report of 2026-12-07): the two numbers and the two new switches on `/admin` (`admin-releases.png`); the pass in
-   the shop on a computer and on a phone (`shop-pass-banner.png`, `shop-pass-banner-phone.png`), the card that
-   offers it (`shop-pass-card.png`) and its quad (`shop-pass-quad.png`); `regulars/board.png` (a booth's board with
-   the scores switch on) and `regulars/follow.png` (the one who followed a visitor, beside her at the counter). A
-   follow to the quads is checked by its plan (it runs to the paddock and rides one to three whole laps), not by a
-   picture. A test that passes says that it works, not that it rings true: that is the owner's to say, in the
-   game — which cannot be before it is online. Published, the regulars follow the new rules at once where the
-   owner's switch has them on (their number by the hour, their names), the pass has its quad and its card six
-   tiles; their scores and their following wait for the two new switches on `/admin`.
-2. **Publish**: a fresh clone of the commit, the tests there, then the owner's word — this is not covered by the
-   standing word on the RPG. Then merge into the production branch (a fast-forward, as things stand) and look at
-   the outcome of the deploy.
+It is online; what is left is the owner's.
 
-   ```
-   git clone -q . /tmp/fresh && ln -s "$PWD/node_modules" /tmp/fresh/node_modules
-   cd /tmp/fresh && npx vite build && npm test && npm run test:cf && node tools/scores-test.mjs && node tools/offers-test.mjs
-   node tools/regulars-test.mjs   # twelve minutes without a graphics card
-   node tools/shop-test.mjs       # fourteen
-   node tools/smoke.mjs && npm run test:update
-   ```
+1. **To try it in the game.** Published, the regulars follow the new rules at once where the owner's switch has them
+   on (their number by the hour, their names), the pass has its quad and its card six tiles. Their scores on the
+   boards and their following a visitor wait for the two new switches on `/admin` (`regularScores`,
+   `regularsFollow`), off as delivered. A test that passes says that it works, not that it rings true: that is the
+   owner's to say. The pictures the tests keep (`tools/preview/`, ignored by git) were sent to the owner on
+   2026-12-07: `admin-releases.png`, `shop-pass-banner.png`, `shop-pass-banner-phone.png`, `shop-pass-card.png`,
+   `shop-pass-quad.png`, `regulars/board.png`, `regulars/follow.png`. A follow to the quads is checked by its plan
+   (it runs to the paddock and rides one to three whole laps), not by a picture.
+2. **Three questions asked of the owner on 2026-12-07, not answered when it was published** — propose, do not
+   assume:
+   - the count is "between 10 and 110, give or take a few" (3 to 127 over ten days): held to the unit? (`isThere`);
+   - with the scores switch on, the five lines of a booth's board may all be theirs while few visitors have scored:
+     is that wanted? (`RegularScores.js`);
+   - three robots at a counter — the visitor, the one who followed, one who was there on its own round —: should
+     nobody follow where one of them already plays? (`_send`).
+
+To test it again — one browser test at a time, in a fresh clone of the commit:
+
+```
+git clone -q . /tmp/fresh && ln -s "$PWD/node_modules" /tmp/fresh/node_modules
+cd /tmp/fresh && npx vite build && npm test && npm run test:cf && node tools/scores-test.mjs && node tools/offers-test.mjs
+node tools/regulars-test.mjs   # twelve minutes without a graphics card
+node tools/shop-test.mjs       # fourteen
+node tools/smoke.mjs && npm run test:update
+```
 
 ## To know
 
@@ -144,7 +151,7 @@ look at the pictures, the owner's word, publishing** — see *What is left*.
   Two pages may not agree to the second on who follows; a page that draws few of them (a telephone) may see nobody
   go. A page that has not worked the errand's plan out within three seconds gives it up, and does not follow that
   visitor for eight minutes (on the test's machine a plan takes 15 to 40 ms of the page's time).
-- **The quad of the pass has no owner's switch**: it is a line of what is sold, and comes with the publication. On
+- **The quad of the pass has no owner's switch**: it is a line of what is sold, and came with the publication. On
   the other pages, whoever rides one within 170 m of the paddock is read as racing (`_atWhat`), and may be followed
   to the race.
 - Peer ids are still one a place (`FIRST_ID + i`): a place's next visitor has the same id and another name.
