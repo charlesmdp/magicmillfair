@@ -4,7 +4,9 @@
 // server's first answer switches seven extras on and their files are held back on the way:
 //  · somebody who has been here stays behind the loading screen, which says what it waits for; the files let
 //    go, the screen leaves with every one of those extras built, every material of the world given its program,
-//    the pictures of what is in sight on the graphics card, and the sharpness the device started with;
+//    the pictures of what is in sight on the graphics card, and the sharpness the device started with — and what
+//    those switches put in the world when they are on as a page opens is where it belongs (the panels of the lava
+//    at the foot of the cone, the quay of the galleons, the stars of the map);
 //  · a newcomer has the card to fill in meanwhile: its button, pressed before the fair is ready, waits and says so;
 //  · files that never come keep nobody outside: the door opens by itself, and they are built when they arrive.
 // Nothing here measures how fast the machine is: the files are held and let go by the test, frames are counted —
@@ -87,6 +89,16 @@ try {
     await v.frames(5);
     const inside = await v.state();
     check('they are in, as they were — and from there on the engine looks after the frames again', inside.done && inside.hud && inside.input && inside.adaptive === true, { adaptive: inside.adaptive });
+    // ---- what stands where, with these switches on as the page opens (as online)
+    const there = await v.page.evaluate(() => {
+      const a = window.__mmf, lava = a.extras.lava, st = a.extras.stones, stand = a.world.games.stands?.lava, g = a.world.scene.getObjectByName('galleons');
+      let boards = 0, arch = 0; g?.traverse((o) => { if (o.name === 'galleons-board') boards++; if (o.name === 'gate-board') arch++; });
+      const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), shelf = [st.built.gate.x, st.built.gate.z];
+      return { moved: !!st.moved, gates: lava.gates.length, pierArch: lava.pierArch.visible, gate: far([lava.gate.x, lava.gate.z], shelf), board: stand ? far([stand.board.mesh.position.x, stand.board.mesh.position.z], shelf) : -1, roll: stand?.roll ? far([stand.roll.at.x, stand.roll.at.z], shelf) : -1, level: stand?.roll ? stand.roll.at.y - st.built.gate.y : 9, stars: (a.hud.attractions || []).map((q) => q.id), star: (a.hud.attractions || []).filter((q) => q.id === 'lava').map((q) => far([q.x, q.z], shelf))[0], quay: { boards, arch } };
+    });
+    check('the volcano and the stepping stones on as the page opens, the game is asked for at the foot of the cone and there only: its arch on the pier is gone, its board and the board of its sponsors stand on the shelf beside the arch that is there, and its star on the map is there too',
+      there.moved && there.gates === 1 && there.pierArch === false && there.gate < 0.01 && there.board > 2 && there.board < 6 && there.roll > 2 && there.roll < 6 && Math.abs(there.level) < 0.02 && there.star < 0.01, { gates: there.gates, board: +there.board.toFixed(1), sponsors: +there.roll.toFixed(1) });
+    check('the galleons have their quay on the pier — an arch, a board for each of the four ships —, and the map a star for the golf, the arena and the galleons', there.quay.arch === 1 && there.quay.boards === 4 && ['golf', 'arena', 'galleons', 'lava', 'cars'].every((id) => there.stars.includes(id)), there.stars.join());
     await v.context.close();
   }
 

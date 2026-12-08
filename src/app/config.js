@@ -20,7 +20,7 @@ export const RELEASE = {
   hollow: false, // The Nuclear Cave (it was The Hollow Hill): a race flown under the ground, one lap against the clock (an extra)
   waves: false, // Big Tsunami: on a bank of sand off the north beach the sea comes in — one holds as long as one can (an extra)
   lava: false, // No Touch Lava!: basalt columns in the crater of a volcano off the pier head, and lava that only rises (an extra)
-  stones: false, // the stepping stones: a stair down from the far end of the pier, behind the big wheel, and a causeway of basalt to the foot of the volcano, where one may ask to play too — built only while `lava` is on (an extra; a place, not a game)
+  stones: false, // the stepping stones: a stair down from the far end of the pier, behind the big wheel, and a causeway of basalt to the foot of the volcano, where one asks to play: the arch and the boards of the game stand there then, not on the pier — built only while `lava` is on (an extra; a place, not a game)
   hive: false, // Bee Fly: four combs over a net in the wood south of the Great Pond, and the wax one stands on gives way (an extra)
   flip: false, // Mostly Up & Down: one runs by oneself in a machine along the pier, and turns gravity over (an extra)
   spiral: false, // Spiral of Death: a track wound round a tower in the bay, up to its bell (an extra)

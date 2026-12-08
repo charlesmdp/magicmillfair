@@ -30,7 +30,7 @@ They are done in this order — the shortest first, the film last so that it can
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`) — three more powers a class came after; **before the wall of thanks since 2026-12-08** (commit `2627ab8`; Cloudflare built it) |
 | 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`); **out at sea since 2026-12-08** (commit `17025e7`; Cloudflare built it) |
-| 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07**, and again on 2026-12-08 with the shots of what had moved made again (an MP4; its tools are in the repository) — see *5. The film* below |
+| 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07**, again on 2026-12-08 with the shots of what had moved made again, and a third time that day with a new opening (an MP4; its tools are in the repository) — see *5. The film* below |
 
 ## What the owner said after trying them (2026-12-07, evening) — to do once the film is delivered
 
@@ -68,12 +68,74 @@ the five were:
 
 | | What | Where it stands |
 |---|---|---|
-| a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | see *5. The film* |
-| b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | *The door*, below |
-| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | to do |
-| d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | to do |
-| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do |
-| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do |
+| a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | **delivered on 2026-12-08** (the third film: *5. The film*) |
+| b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
+| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **written — see *c, where it stands*, below, for whether it was tested and published** |
+| d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | to do (notes below) |
+| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do (notes below) |
+| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
+
+**The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
+what you have and write it in a file I can hand to another session" — this file). Start at *c, where it stands*.
+
+### c, where it stands (2026-12-08)
+
+**What was written** (one commit after `209df77` on the work branch):
+- **Stars** (`src/main.js`: `attractions()`, `LAB_BOARD.golf`): the golf has its star again (the owner had it taken
+  away in November, and asks for it now); the arena has one at its gate (`extras.arena.ring.gate`), the galleons at
+  their quay (`extras.galleons.gate`).
+- **The quay of the galleons** (`QUAY` in `galleons/rules.js`, built in `Galleons.js`): an arch like every game's
+  across the way of who walks up the pier (*THE GALLEONS — take the helm of a great ship · ask at her board*), by
+  the south corner of the far end where the four boards already stood; each board bigger, in its ship's colours,
+  with *take her helm here*; a mast of eleven metres with a long pennant in the corner. The boards did not move
+  (`BERTHS[k].quay`): nothing of the game's rules changed.
+- **The panels of the lava at the foot of the cone** (`src/extras/stones.js`, `Stones.js`, `Lava.js`): when the
+  stepping stones are on as the page opens, the game is asked for on the shelf and there only — the arch of the
+  pier is hidden (`Lava.pierArch`), `Lava.gates` holds the shelf's gate alone and `Lava.gate` is that gate (so the
+  star, the planks and the boards follow), and the board of scores and the board of the five sponsors stand
+  beside the arch of the shelf (`boardSpot`, `rollSpot`; the shelf is 12.6 m wide for them). A board at the
+  wicket says *NO TOUCH LAVA! · down the stair*. Switched on later (the boards already on the pier), everything
+  stays on the pier until the next visit and the shelf is one more place to ask at, as before (`extras.stones.moved`
+  says which).
+- The tests that follow it: `tools/door-test.mjs` (two more checks: the panels on the shelf, the quay, the stars —
+  the case "on as the page opens"), `tools/stones-test.mjs` (one more: room for the two boards beside the arch;
+  its old check now names the case "switched on after the volcano"). README, the switches' notes in `/admin`.
+
+**Tested? Published?** See the last lines of this section — written when the session ended.
+
+**To look at in a browser before anything else, if the last lines say it was not**: the arch of the quay against
+the blue stall beside it (its place was chosen on a picture from above, to the metre, not measured: `QUAY`), the
+pennant (drawn on both faces by hand), the two tall boards on the shelf against the cone (5.5 m tall; the rock
+leans back there, by the figures of `CONE`), and the map. A script like `tools/door-test.mjs`'s `visit()` — a
+returning visitor, the switches on by the first answer of the server — puts everything where it is online.
+
+### d, e, f: notes for who does them
+
+**d — the small island.** It is **The Diver's Rest** (the extra `dive`; `src/world/zones/places/deep/`: `plan.js`
+says where the rock is solid — one function, `solid(u, y, w)` — and `walls()`, `top()`, `strand()` are drawn from
+it; `Deep.js` builds it): a stack of rock 15 m across in the south-east of the bay, hollow, entered by diving.
+One swims to it already (the shark's water begins 30 m from the edge of the open sea, `SHARK.near`; the rock is
+further in), but one cannot get **onto** it: its sides are steep, and a swimmer climbs only onto what stands under
+0.4 m over the sea (`PlayerController`; the stones of the volcano are built so). Wanted: a low landing on the side
+of the beach, a way up to the top (which can be stood on: `top()`), palms on it. `tools/dive-test.mjs` checks the
+rock.
+
+**e — the galleons.** One is at the helm only today: `player.driver` is the session, which puts the robot at
+`GALLEON.helm` every frame (`src/extras/galleons.js`). To walk on deck: the session lets go of the robot and
+carries it with the ship instead (a walk in the ship's own frame, over her decks: `GALLEON` has their heights —
+the waist, the quarterdeck, the poop, the forecastle), with *take the wheel* / *leave the wheel* at the helm; the
+mast: a climb to a top at the head of it (the film will want it). The design: `Galleon.js` (`buildGalleon`). The
+islands and the reefs: in `SEA` (`rules.js`), clear of the anchorage and of the fleet's round (`ROUTE`); a reef
+stops a hull (`free()` in the extra: depth and ground) and a ball (`strikes`); islands far off are scenery. Others
+must see who walks aboard: the relay carries kind 4 to 560 m (`THING_FAR`). When the ships change, the film's
+shots `sail`, `fire`, `free` and the end of `world` are to be made again (`tools/TRAILER.md`).
+
+**f — the race on foot.** Nothing written. To reuse: the gates and starts of the games (`games/gates.js`:
+`gateArch`, `nextStart`, `worldClock`), a board of scores like every game's (`LAB_GAMES`, `LAB_BOARD` in
+`src/main.js`; `server/catalog.js`, `server/scores.js`), `plug.js` for a game with a gate, the shared clock
+(`sharedNow()`) for "the start changes place every ten minutes" and for which of the ten courses is on — the same
+for everybody, as the fleet of the galleons is. Checkpoints at places that exist (the pier, the mill, the ponds,
+the wall of thanks…): rings to run through, nothing heavy. A switch of its own, off as delivered.
 
 Still the owner's to say, asked and not answered: the minigolf and the karts (*Point 4*, below), and whether both
 ships of the fleet should hold a grudge (*4. The galleons*).
@@ -491,11 +553,12 @@ after all: there, they take too much room in the bay."
 
 ## 5. The film
 
-**What it is.** Thirty-two seconds (948 pictures, 1280 × 720, 30 a second). Twelve seconds of one slow move: a
-robot at the rail of the end of the pier waves, and the picture goes round it, back and up over the sea until the
-whole valley is in it. Then a shot a second, each with a word that hits the screen — 100 ROBOTS, RIDE, RACE, FISH,
-FIGHT, SAIL, FIRE!, JUMP, DANCE, GAMES · AND GAMES · AND MORE, TOGETHER (a heart of eighty-four robots on the
-pier, from above), FREE · NOW — and the name. `tools/TRAILER.md`, *The blockbuster*, has the cut shot by shot, how
+**What it is.** Thirty-two seconds (948 pictures, 1280 × 720, 30 a second). Twelve seconds of one move: a robot
+waves in the open of the pier's deck, and the picture goes round it in a spiral, out and up at once — under the big
+wheel, over the sea, round over the beach and the valley — until the whole oasis is in it. Then a shot a second,
+each with a word that hits the screen — UP TO 200 (live players), RIDE, RACE, FISH, FIGHT, SAIL, FIRE!, JUMP (on
+Mostly Up), DANCE, GAMES · AND GAMES · AND MORE, TOGETHER (a heart of eighty-four robots on the pier, from above),
+FREE · NOW — and the name. `tools/TRAILER.md`, *The blockbuster*, has the cut shot by shot, how
 it is made again, and what was learned making it.
 
 **Where.** `tools/film3.mjs` (the pictures: the stage, the robots, the words and every shot — all in one function
@@ -503,7 +566,16 @@ that runs in the page), `tools/film3-music.mjs` (the music, written sample by sa
 borrowed), `tools/film3-cut.mjs` (ffmpeg), `tools/lib/film3-plan.mjs` (the beats, the words and the guns, for the
 three). Nothing of the game was changed for it.
 
-**Still waited for**: the owner has said nothing of the film yet — neither of its pictures nor of its music.
+**The third film (2026-12-08).** The owner, of the second: the opening "lacks WOW" — faster, circular, the whole
+oasis and the cove while it zooms out —, "up to 200 live players" where it said "100 robots", the jump on Mostly
+Up; and, seeing the first pictures of the new opening as they were filmed: "the robot must not be hidden by rails".
+Done and delivered the same day (`world`, `crowd`, `climb` and `title` filmed again, the music made again): the
+robot stands in the open of the deck and the lens climbs over everything before it is as far out as anything
+stands (`tools/TRAILER.md` says how, and what the first try got wrong).
+
+**Still waited for**: what the owner says of the third film — and of its music, of which nothing was said yet.
+When the galleons change (their design, *what the owner asked next*, e), the shots `sail`, `fire`, `free` and the
+end of `world` show the ships as they were: to film again then.
 
 **Not verified.** **Whether it is "the best film in the world"** is the owner's to say — and **the music was never
 heard**: it was made and balanced by figures (how loud each second is, how much of it lies in each band) and by a

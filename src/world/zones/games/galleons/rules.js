@@ -59,6 +59,15 @@ export const BERTHS = [0, 1, 2, 3].map((k) => {
 });
 /** The way a board faces: back along the pier, to who walks up to it (a heading: 0 looks south). */
 export const BOARD_YAW = -Math.PI / 2 - PIER.heading;
+/**
+ * The quay: the corner of the far end of the pier where the boards stand. An arch across the way of who walks up
+ * the pier says what it is, and a mast flies a pennant over it, to be seen from the beach: { x, z: the arch; yaw:
+ * the way one goes through it — towards the boards; mast: [x, z] }.
+ */
+export const QUAY = (() => {
+  const [x, z] = pierToWorld(PIER.length - 6.4, 13.4), mast = pierToWorld(PIER.length - 0.9, 23);
+  return { x, z, yaw: Math.PI / 2 - PIER.heading, mast };
+})();
 
 /**
  * Where the fleet sails (the game's own world: x, z): a long round of the open sea that never crosses itself, well

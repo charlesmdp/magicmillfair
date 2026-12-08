@@ -2082,7 +2082,7 @@ async function boot() {
     flip: { title: 'BEST TIMES', sub: 'a thousand metres of girders · 3 s for each fall, a quarter of a second off for each spark', at: [4.4, -0.5, 0] },
     spiral: { title: 'BEST TIMES', sub: 'nineteen turns up to the bell · fastest, falls and all', at: [4.4, -0.5, 0], level: true }, // (on the beach at the foot of the tower, at the height of its sand: its stand where the game says, game.boardSpot)
     cars: { title: 'BEST TIMES', sub: 'three laps of the table · fastest', at: [4.4, -0.5, 0] },
-    golf: { title: 'FEWEST STROKES', sub: 'nine holes round the acid pond · the fewest strokes, then the fastest', at: [4.4, -0.5, 0], format: golfScore, star: false }, // (no star on the map for the golf)
+    golf: { title: 'FEWEST STROKES', sub: 'nine holes round the acid pond · the fewest strokes, then the fastest', at: [4.4, -0.5, 0], format: golfScore },
     ages: { title: 'FASTEST VICTORIES', sub: 'two armies, five ages · the other base down the soonest', at: [4.4, -0.5, 0] },
     raft: { title: 'BEST TIMES', sub: 'down the river to the sea · fastest', at: [4.4, -0.5, 0] },
     walls: { title: 'BEST TIMES', sub: 'along the walls of the ruin, to the top of its tower · fastest', at: [4.4, -0.5, 0], level: true }, // (on its landing, at the height of its deck)
@@ -2169,6 +2169,10 @@ async function boot() {
       const points = id === 'slide' ? game.course?.main?.points : null;
       list.push({ id, name: GAME_NAMES[id], x: at.x, z: at.z, ...(points && { line: points.filter((_, i) => i % 6 === 0 || i === points.length - 1).map((p) => [p.x, p.z]) }) });
     }
+    // (…and the two that have no board of scores: the arena, at its gate; the galleons, at their quay on the pier)
+    const ring = app.extras?.arena?.ring?.gate, quay = app.extras?.galleons?.gate;
+    if (ring) list.push({ id: 'arena', name: 'The Arena', x: ring.x, z: ring.z });
+    if (quay) list.push({ id: 'galleons', name: 'The Galleons', x: quay.x, z: quay.z });
     return list;
   };
   hud.setAttractions(attractions());

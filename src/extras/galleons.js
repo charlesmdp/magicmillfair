@@ -282,7 +282,7 @@ export function attach(app) {
   const credit = () => { const p = app.presence; if (!p || credit.on === p) return; credit.on = p; p.on('thing', (e) => { if (e.kind === KIND && (e.run & 15) === OP.hit && Math.floor(e.run / 16) === 99 && e.d[4] === me() && mine) { mine.sunk++; hud.note(`${nameOf(e.id)}'s ship goes down — yours!`, 4200); play('victory', { volume: 0.7 }); } }); };
   world.zones.push({ update: credit });
 
-  const api = { view, berth, fleet, others, take: (k) => take(berth[k]), leave, mine: () => mine, free, eye };
+  const api = { view, berth, fleet, others, take: (k) => take(berth[k]), leave, mine: () => mine, free, eye, gate: view.gate };
   app.galleons = api;
   app.galleonsRun = () => (mine ? mine : null);
   (app.labGames ||= {}).galleons = { run: () => mine, leave };

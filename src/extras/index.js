@@ -15,7 +15,7 @@ export const EXTRAS = {
   hollow: { name: 'The Nuclear Cave — a race flown under the ground, one lap against the clock', load: () => import('./hollow.js') },
   waves: { name: 'Big Tsunami — the sea comes in over a bank of sand: jump what comes', load: () => import('./waves.js') },
   lava: { name: 'No Touch Lava! — basalt columns in a crater, and lava that only rises', load: () => import('./lava.js') },
-  stones: { name: 'The stepping stones — a stair down from the far end of the pier, and stones to walk on to the foot of the volcano (it needs No Touch Lava!)', load: () => import('./stones.js') },
+  stones: { name: 'The stepping stones — a stair down from the far end of the pier, and stones to walk on to the foot of the volcano, where the arch and the boards of No Touch Lava! then stand (it needs No Touch Lava!)', load: () => import('./stones.js') },
   hive: { name: "Bee Fly — four combs over a net in the wood south of the Great Pond: the cell one stands on gives way", load: () => import('./hive.js') },
   flip: { name: 'Mostly Up & Down — one runs by oneself, and turns gravity over', load: () => import('./flip.js') },
   spiral: { name: 'Spiral of Death — a track wound round a tower, up to its bell', load: () => import('./spiral.js') },
@@ -37,7 +37,7 @@ export const EXTRAS = {
   bar: { name: 'The Velvet Gasket — a hidden cabaret of robots in a cave of its own: the cover is flowers, the drinks are oil', load: () => import('./bar.js') },
   fish: { name: 'Fishing — a line cast into any water: the sea from the pier, the beach or the stones, the ponds, the pool of acid; seventy-five things to catch, a book to fill, a better rod as it fills', load: () => import('./fish.js') },
   arena: { name: 'The arena — a ring on piles on the slope before the wall of thanks, where robots fight each other with the powers of the RPG: a class and four of its powers, thirty seconds to choose (less once everybody is ready), the last one standing wins the round', load: () => import('./arena.js') },
-  galleons: { name: 'The galleons — four great ships lie at anchor out at sea: at its board on the far end of the pier one takes the helm of one, sails it on the open sea and fires its broadsides; two more sail a round of that sea by themselves, and fire back', load: () => import('./galleons.js') },
+  galleons: { name: 'The galleons — four great ships lie at anchor out at sea: at its board on the quay of the far end of the pier (an arch, a mast and its pennant) one takes the helm of one, sails it on the open sea and fires its broadsides; two more sail a round of that sea by themselves, and fire back', load: () => import('./galleons.js') },
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 

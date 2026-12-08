@@ -252,7 +252,7 @@ room; `?village=name` arrives straight in a sky village.
 | Run / jump | one runs by default and Shift walks (Settings → *Run by default* to have it the other way round) / Space | buttons on the right | trigger, A button |
 | Zoom | wheel | pinch | |
 | Flying camera (the eye at the top right: the administrator's, see `app/config.js`) | F (Space / C to go up and down, Shift to go faster) | the eye | |
-| Map | M, or click the minimap (click again or Escape to close): the big attractions wear a red star edged with gold and their name on it — the climb, the race, the flying theatre, and each game of the lab that is on but the golf (the slide is drawn where it runs, a ribbon of red and white); the owner's switch `stars` hides the stars and their names; its **Mega map** button shows the whole country with the fifty sky villages | tap the minimap | |
+| Map | M, or click the minimap (click again or Escape to close): the big attractions wear a red star edged with gold and their name on it — the climb, the race, the flying theatre, and each game of the lab that is on — the golf with them, and the two that have no board of scores: the arena, at its gate, and the galleons, at their quay on the pier — (the slide is drawn where it runs, a ribbon of red and white); the owner's switch `stars` hides the stars and their names; its **Mega map** button shows the whole country with the fifty sky villages | tap the minimap | |
 | Jetpack | Space again while in the air: a second and a half of thrust | jump button again | A again |
 | Sit, lie down, board, pick a flower, talk, travel, get up | E when the action is offered (walking away or jumping gets up too) | tap the action shown above the jump button | |
 | Open or close the laptop; second action | L | tap the second action | |
@@ -901,7 +901,7 @@ the payment); a place held by the month since before is looked after — or stop
 a panel says holds none of the words the chat hides.
 
 **Five sponsors on a big attraction.** The big attractions (Mostly Up, Quadmania, Flappy Robot and the games
-of the lab — all with a star on the map but the golf) have up to five sponsors. The one who bid the most has
+of the lab — all with a star on the map) have up to five sponsors. The one who bid the most has
 the panel over the board of scores, and keeps it; beside the board stands **the board of the five sponsors**
 (`drawSponsorList` in `Boards.js`, `roll` in `GamesZone.scoreStand`), the same way round, on the side away from
 the gate (or where the game says: `rollSpot`): the five, the most first — a medal, a logo or initials, the
@@ -1268,9 +1268,10 @@ mountain, under the rock, out at sea.
   off the head of the pier), **the stepping stones**: a wicket opens in the railing at the far end of the pier,
   behind the big wheel; a timber stair goes down the outside of that end, on piles, to a landing just over the
   sea; and from it a causeway of basalt — six-sided columns standing in the water, a hand apart, like those of
-  the crater — leads to a shelf of the same columns at the foot of the cone, where an arch says the name of the
-  game and one asks to play as under the arch of the pier. One walks or runs across without a jump; a step to
-  the side is the sea, and who is in the water climbs out on the next stone.
+  the crater — leads to a shelf of the same columns at the foot of the cone, where one asks to play: the arch
+  of the game, its board of scores and the board of its sponsors stand there then, and no longer on the pier (a
+  board at the wicket says where the stair leads). One walks or runs across without a jump; a step to the side
+  is the sea, and who is in the water climbs out on the next stone.
 - **The stairway and the temple**: at the far end of the great pond, some 450 steps cut in the rock climb
   the western mountain in five flights, with a landing at each turn, to a shelf 85 m above the valley. A red
   gate stands at the top; behind it, a court with a lotus pond and stone lanterns, a pagoda of three roofs
@@ -2064,8 +2065,17 @@ game is on — at once when it is, within a second when its switch goes on later
 were made ready for them, and are the game as it was while the switch is off: **the wicket** — one bay of the
 railing at the far end of the pier (`WICKET` in `layout/layout.js`) is a mesh of its own (`PierZone.wicket`) and
 a wall kept by its handle (`World.wicketRail`): the extra hides the one and lets go of the other —, and **the
-places one asks at** (`Lava.gates`: the arch of the pier, and whatever is added to it; one is put back, the
-round over, where one asked). What one stands on stands under 0.4 m over the sea — the low landing, the tops of
+places one asks at** (`Lava.gates`: the arch of the pier as the game is delivered; one is put back, the round
+over, where one asked). **With the stones the game is asked for at the foot of the cone, and there only** (the
+owner, 2026-12-08: "move all the panels of the lava to the foot of the island" — the far end of the pier is
+left to the stair and to the quay of the galleons): the extra empties `Lava.gates` and puts the shelf's gate in
+it, makes it `Lava.gate` (the star of the map, the planks, where the boards stand), hides the arch of the pier
+(`Lava.pierArch`, a group of its own for that) and says where the board of scores and the board of the five
+sponsors go (`boardSpot`, `rollSpot`: beside the arch of the shelf, against the rock — the shelf is twelve
+metres wide for them). The boards are stood once the extras are built: that is so when the stones are
+switched on as the page opens, with the volcano (`extras.stones.moved`). Switched on later, the boards already
+stand on the pier: everything of the game stays there with them until the next visit, and the shelf is one more
+place to ask at, as it was at first. What one stands on stands under 0.4 m over the sea — the low landing, the tops of
 the stones, the shelf —: that is what a swimmer can get onto (`PlayerController`). The stones are a hand of
 water apart to the eye; under the feet the way is carried from the middle of one to the middle of the next (a
 strip 0.6 m wide, for who is on foot only — a swimmer is in water there): the controller drops whoever is over a
@@ -2129,7 +2139,11 @@ the end of the pier, south-east of the volcano, each in its livery: *The Scarlet
 Jade Tide*, *The Black Comet*. (They lay along the head of the pier at first and sailed the bay: the owner found
 that they took too much room in it. The bay is the swimmers' and the small boats'.) Each has its name on a board
 at the far end of the pier, by the south corner of its rail — from there one sees them all, past the cone —: by
-its board the action key gives one the helm, and one is aboard at once. One sails **the open sea east of the
+its board the action key gives one the helm, and one is aboard at once. That corner is **the quay** (`QUAY` in
+`rules.js`; the owner, 2026-12-08: "one does not see well enough where one starts sailing"): an arch like every
+game's stands across the way of who walks up the pier, *THE GALLEONS — take the helm of a great ship*; each
+board wears its ship's colours and says *take her helm here*; a mast eleven metres tall flies a long pennant
+over the corner, to be seen from the beach; and the map shows the place with a star. One sails **the open sea east of the
 bay** (`SEA` in `rules.js`: some two hundred metres by four hundred): `W` and `S` set more sail and less (none, a
 third, two thirds, all of it — ten metres a second), `A` and `D` are the rudder, which the ship answers the better
 the more way she has; she wants 2.7 m of water, and the edge of her sea — the bay on one side, the end of the

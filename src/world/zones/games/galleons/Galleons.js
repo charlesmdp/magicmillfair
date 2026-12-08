@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
 import { staticCaster } from '../../../../render/Shadows.js';
 import { PIER } from '../../../layout/layout.js';
-import { stakeSign } from '../gates.js';
+import { V, gateArch } from '../gates.js';
+import { canvasBoard } from '../Boards.js';
 import { buildGalleon, GALLEON, LIVERIES } from './Galleon.js';
-import { SHIP, BERTHS, BOARD_YAW, broadside, fly, fall, strikes } from './rules.js';
+import { SHIP, BERTHS, BOARD_YAW, QUAY, broadside, fly, fall, strikes } from './rules.js';
 
 const BALLS = 96;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -29,8 +30,42 @@ export class Galleons {
 
   build() {
     const world = this.world, parts = new Parts();
-    // a board on the pier for each ship: its name — by the rail of the far end, from where one sees them at anchor
-    BERTHS.forEach((b) => stakeSign(this.group, parts.get('woodDark'), b.quay[0], PIER.deckY, b.quay[1], BOARD_YAW, LIVERIES[b.k].name.toUpperCase(), { w: 2.3, h: 0.44, up: 1.5 }));
+    // ---- the quay, at the far end of the pier. An arch like every game's, across the way of who walks up: what
+    // is asked for behind it is said on it…
+    const Y = PIER.deckY, wood = parts.get('woodDark'), paint = parts.get('paint');
+    gateArch(this.group, paint, QUAY.x, Y, QUAY.z, QUAY.yaw, 'THE GALLEONS', 'TAKE THE HELM OF A GREAT SHIP · ASK AT HER BOARD', { tone: [0.1, 0.2, 0.5], ink: '#0e1630', width: 4.2, height: 3.7 });
+    this.gate = { x: QUAY.x, y: Y, z: QUAY.z, yaw: QUAY.yaw };
+    // …a board for each ship by the rail, from where one sees them at anchor: her name, in her colours, and what
+    // one does there…
+    const css = (c) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join()})`;
+    BERTHS.forEach((b) => {
+      const L = LIVERIES[b.k], [x, z] = b.quay, rx = Math.cos(BOARD_YAW), rz = -Math.sin(BOARD_YAW);
+      for (const side of [-1, 1]) wood.tint(0.9, 0.85, 0.8, 1).cylinder(x + rx * side * 1.05, Y - 0.4, z + rz * side * 1.05, 0.06, 0.05, 2.5, 6);
+      const board = canvasBoard(512, 208, (ctx, w, h) => {
+        ctx.fillStyle = '#0e1630'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = css(L.hull); ctx.fillRect(0, 0, w, 18); ctx.fillStyle = css(L.trim); ctx.fillRect(0, 18, w, 6);
+        ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 7; ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f6e7b8'; ctx.font = "700 62px Georgia, 'Times New Roman', serif"; ctx.fillText(L.name.toUpperCase(), w / 2, 88, w * 0.9);
+        ctx.fillStyle = '#f2c14e'; ctx.font = '600 32px system-ui, sans-serif'; ctx.fillText('TAKE HER HELM HERE', w / 2, 158, w * 0.9);
+      }, 2.4, 0.975, { both: true });
+      board.mesh.position.set(x, Y + 1.62, z); board.mesh.rotation.y = BOARD_YAW; board.mesh.name = 'galleons-board';
+      this.group.add(board.mesh);
+    });
+    // …and a mast in the corner, a long pennant at its head: the place is seen from the beach
+    {
+      const [mx, mz] = QUAY.mast, top = Y + 11.5, ux = Math.sin(QUAY.yaw), uz = Math.cos(QUAY.yaw);
+      wood.tint(0.82, 0.74, 0.62, 1).cylinder(mx, Y - 0.4, mz, 0.16, 0.08, 11.9, 8);
+      paint.tint(1.5, 1.05, 0.2, 1).place(mx, top, mz).lathe([[0.001, 0.3], [0.12, 0.25], [0.17, 0.13], [0.12, 0.02], [0.001, 0]], 8).pop();
+      wood.tint(0.82, 0.74, 0.62, 1).rod(V(mx - ux * 1.5, Y + 8.2, mz - uz * 1.5), V(mx + ux * 1.5, Y + 8.2, mz + uz * 1.5), 0.05, 6); // (a yard, as on a ship's mast)
+      // (the pennant streams back along the pier, towards the beach: two colours, a forked tail — drawn on both
+      // of its faces)
+      const at = (d, h) => V(mx - ux * d, top - 0.35 - h, mz - uz * d);
+      const red = [at(0, 0), at(3.4, 0.25), at(3.4, 0.65), at(0, 0.9)], tails = [[at(3.4, 0.25), at(5.2, 0.1), at(3.4, 0.45)], [at(3.4, 0.45), at(5.2, 0.8), at(3.4, 0.65)]];
+      paint.tint(0.86, 0.1, 0.1, 1).quad(...red).quad(...red.slice().reverse());
+      paint.tint(1.25, 1.1, 0.8, 1);
+      for (const t of tails) paint.tri(...t).tri(...t.slice().reverse());
+    }
     this.group.add(parts.toMeshes(world.materials, { name: 'galleons-quay', layers: staticCaster(world.engine.tier) }));
     // the balls: small dark spheres, as many as may be in the air
     const ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0x18181c }), BALLS);

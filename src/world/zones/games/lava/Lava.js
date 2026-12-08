@@ -235,10 +235,17 @@ export class Lava {
     // ---- the arch on the head of the pier, where one asks to play: one looks through it at the volcano
     const [gx, gz] = pierToWorld(126.5, -6), yaw = Math.atan2(cx - gx, cz - gz);
     this.gate = { x: gx, y: PIER.deckY, z: gz, yaw };
-    // (one may ask elsewhere too — at the foot of the cone, when the stepping stones lead there: src/extras/stones.js
-    // adds its place — and is put back, the round over, where one asked)
+    // (one asks where the gates are, and is put back, the round over, where one asked. When the stepping stones
+    // lead to the foot of the cone the game is asked for there, and there only: its arch, its board and the board
+    // of its sponsors stand on the shelf, and the arch of the pier — a thing of its own, for that — is taken away:
+    // src/extras/stones.js)
     this.gates = [this.gate];
-    gateArch(this.group, parts.get('paint'), gx, PIER.deckY, gz, yaw, L.name.toUpperCase(), `A ROUND EVERY ${L.every} SECONDS · THE LAVA ONLY RISES`, { tone: [0.85, 0.3, 0.06], ink: '#2a1410' });
+    const arch = new Parts();
+    this.pierArch = new THREE.Group();
+    this.pierArch.name = 'lava-pier-arch';
+    gateArch(this.pierArch, arch.get('paint'), gx, PIER.deckY, gz, yaw, L.name.toUpperCase(), `A ROUND EVERY ${L.every} SECONDS · THE LAVA ONLY RISES`, { tone: [0.85, 0.3, 0.06], ink: '#2a1410' });
+    this.pierArch.add(arch.toMeshes(mats, { name: 'lava-pier-arch', layers: staticCaster(world.engine.tier) }));
+    this.group.add(this.pierArch);
     this.group.add(parts.toMeshes(mats, { name: 'lava-islet', layers: staticCaster(world.engine.tier) }));
 
     // ---- basalt: the inside of the crater (the lava lights it from below, wherever it is) and the columns

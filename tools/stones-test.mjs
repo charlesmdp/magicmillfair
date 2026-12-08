@@ -88,7 +88,8 @@ try {
     let tris = 0, meshes = 0; g?.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
     const sea = a.world.data.waterAt(s.tops[0][0], s.tops[0][1]);
     const gaps = s.tops.slice(1).map((t, k) => Math.hypot(t[0] - s.tops[k][0], t[1] - s.tops[k][1]) - (t[2] + s.tops[k][2]) * 0.866);
-    return { group: !!g, tris, meshes, wicket: !!w && w.visible, rail: a.world.wicketRail[6], tops: s.tops, sea, gaps, way: s.way, gate: s.gate, gates: a.extras.lava.gates.length, depth: s.tops.map((t) => a.world.data.waterAt(t[0], t[1]) - a.world.data.heightAt(t[0], t[1])) };
+    const floor = (q) => a.world.collision.groundAt(q.x, q.z, s.gate.y + 1);
+    return { group: !!g, tris, meshes, wicket: !!w && w.visible, rail: a.world.wicketRail[6], tops: s.tops, sea, gaps, way: s.way, gate: s.gate, gates: a.extras.lava.gates.length, moved: !!a.extras.stones.moved, pierArch: a.extras.lava.pierArch?.visible, spots: [s.boardSpot, s.rollSpot].map((q) => ({ ...q, floor: floor(q) })), depth: s.tops.map((t) => a.world.data.waterAt(t[0], t[1]) - a.world.data.heightAt(t[0], t[1])) };
   });
   check('with the volcano they are built: one group in the scene, few meshes, 12,000 triangles at the most; the wicket is open — its rails gone, and what held one behind them',
     made.group && made.meshes <= 12 && made.tris > 800 && made.tris <= 12000 && !made.wicket && made.rail > 1e8, { meshes: made.meshes, triangles: made.tris, wicket: made.wicket });
@@ -140,8 +141,17 @@ try {
     return out;
   }, [made.gate, await page.evaluate(() => window.__mmf.extras.lava.gate)]);
   const arch = await page.evaluate(() => window.__mmf.extras.lava.gate);
-  check('on the shelf the game is offered as under the arch of the pier; the round over, one is put back where one asked — on the shelf, or on the pier',
-    made.gates === 2 && asked.near && asked.offer.includes(LAVA.name) && asked.started && asked.inside && !asked.driver && Math.hypot(asked.back[0] - made.gate.x, asked.back[2] - made.gate.z) < 0.05 && Math.abs(asked.back[1] - made.gate.y) < 0.05
+  {
+    // (where the game's boards go when the stones are there as the page opens — tools/door-test.mjs looks at that
+    // case in the running game: beside the arch of the shelf, on the shelf, looking at who comes over the stones)
+    const g = made.gate, on = made.way.on, face = [on[0] - g.x, on[1] - g.z], fl = Math.hypot(...face);
+    const side = made.spots.map((q) => { const dx = q.x - g.x, dz = q.z - g.z; return { along: (dx * -face[1] + dz * face[0]) / fl, out: (dx * face[0] + dz * face[1]) / fl, looks: (Math.sin(q.yaw) * face[0] + Math.cos(q.yaw) * face[1]) / fl, floor: q.floor }; });
+    check('beside the arch of the shelf there is room for the board of the game and for the board of its sponsors: each on the shelf, one to each side of the arch and clear of it, looking at who comes over the stones',
+      side.length === 2 && side.every((q) => Math.abs(q.floor - g.y) < 0.02 && q.looks > 0.99 && Math.abs(q.along) < STONES.shelf[0] / 2) && side[0].along * side[1].along < 0 && Math.abs(side[0].along) > 1.5 + 1.9 && Math.abs(side[1].along) > 1.5 + 1.25 && STONES.shelf[0] / 2 - Math.abs(side[0].along) > 1.9 && STONES.shelf[0] / 2 - Math.abs(side[1].along) > 1.25,
+      side.map((q) => ({ along: r2(q.along), out: r2(q.out), floor: r2(q.floor - g.y) })));
+  }
+  check('switched on after the volcano, as here — the boards of the game already stand on the pier —, everything of the game stays there and the shelf is one more place to ask at: the game is offered on it as under the arch of the pier; the round over, one is put back where one asked — on the shelf, or on the pier',
+    made.gates === 2 && !made.moved && made.pierArch === true && asked.near && asked.offer.includes(LAVA.name) && asked.started && asked.inside && !asked.driver && Math.hypot(asked.back[0] - made.gate.x, asked.back[2] - made.gate.z) < 0.05 && Math.abs(asked.back[1] - made.gate.y) < 0.05
     && asked.archOffer.includes(LAVA.name) && Math.hypot(asked.pier[0] - arch.x, asked.pier[2] - arch.z) < 0.05 && Math.abs(asked.pier[1] - PIER.deckY) < 0.05, { offer: asked.offer.slice(0, 40), back: asked.back.map(r2), pier: asked.pier.map(r2) });
 
   // ---- who is in the water climbs out: on a stone, on the shelf, on the low landing

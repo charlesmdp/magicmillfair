@@ -2,7 +2,8 @@
 // at the far end of the pier, behind the big wheel; a timber stair down the outside of that end, on piles, to a
 // landing just over the sea; from it a causeway of basalt — six-sided columns standing in the water, like those of
 // the crater — a stride apart, to a shelf of the same columns at the foot of the cone, where an arch says the name
-// of the game and one asks to play as under the arch of the pier.
+// of the game and one asks to play: with the stones, that is where the game's arch, its board of scores and the
+// board of its sponsors stand, and no longer on the pier (src/extras/stones.js).
 //
 // Who misses a stone is in the sea, and climbs out on the next: the stones, the shelf and the landing stand low
 // enough over the water for a swimmer to get onto them. The cone itself becomes a thing one cannot walk or swim
@@ -34,8 +35,10 @@ export const STONES = {
   carry: 0.3,
   sway: 1.3, // m: how far the causeway leaves the straight line, once to each side
   // the shelf at the foot of the cone: so wide along the cone, so deep; so high over the sea; and the cone itself,
-  // from its middle: nobody goes nearer than `wall`
-  shelf: [5.6, 3.7], shelfTop: 0.36, wall: 24.9,
+  // from its middle: nobody goes nearer than `wall`. (Wide: the arch of the game stands on it, and beside the arch
+  // the board of its scores and the board of its sponsors — `boards`: how far along the shelf from the arch each
+  // stands, the board of scores then the sponsors')
+  shelf: [12.6, 3.7], shelfTop: 0.36, wall: 24.9, boards: [3.85, -3.2],
 };
 
 export class Stones {
@@ -188,11 +191,16 @@ export class Stones {
     col.addCircle(C.x, C.z, S.wall, -1e9, C.rim);
     // the arch against the rock, looking at who comes over the stones; one asks to play in front of it
     const gateOut = shelfIn + 1.0, gx = C.x + ux * gateOut, gz = C.z + uz * gateOut, yaw = Math.atan2(-ux, -uz); // (one goes through it towards the cone)
-    gateArch(this.group, parts.get('paint'), gx, shelfY, gz, yaw, C.name.toUpperCase(), 'ASK HERE · OR UNDER THE ARCH OF THE PIER', { tone: [0.85, 0.3, 0.06], ink: '#2a1410', width: 3.0, height: 2.9 });
+    gateArch(this.group, parts.get('paint'), gx, shelfY, gz, yaw, C.name.toUpperCase(), 'ASK HERE · THE LAVA ONLY RISES', { tone: [0.85, 0.3, 0.06], ink: '#2a1410', width: 3.0, height: 2.9 });
     this.gate = { x: C.x + ux * (shelfIn + 2.0), y: shelfY, z: C.z + uz * (shelfIn + 2.0), yaw, r: 2.3 };
+    // (the boards of the game stand beside the arch, against the rock, and look the way it does at who comes: the
+    // game puts them there — { x, z, yaw: the way its face looks })
+    const out = yaw + Math.PI, spot = (along) => ({ x: gx + tx * along, z: gz + tz * along, yaw: out });
+    this.boardSpot = spot(S.boards[0]);
+    this.rollSpot = spot(S.boards[1]);
     // a board at the wicket, on the deck: where the stair leads
     const [sx, sz] = pierToWorld(L - 0.7, v1 + 0.5);
-    stakeSign(this.group, parts.get('woodDark'), sx, deckY, sz, Math.PI / 2 - PIER.heading, 'TO THE VOLCANO', { w: 1.5, h: 0.42, up: 1.55 });
+    stakeSign(this.group, parts.get('woodDark'), sx, deckY, sz, Math.PI / 2 - PIER.heading, `${C.name.toUpperCase()} · DOWN THE STAIR`, { w: 2.5, h: 0.44, up: 1.55 });
 
     this.group.add(parts.toMeshes(world.materials, { name: 'stones', layers: staticCaster(world.engine.tier) }));
     world.scene.add(this.group);

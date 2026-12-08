@@ -1,7 +1,8 @@
 // The stepping stones as an extra: a stair down from the far end of the pier and a causeway of basalt to the foot of
-// the volcano, where one may ask to play No Touch Lava! as under the arch of the pier (zones/places/Stones.js). Its
-// switch: RELEASE in src/app/config.js, off as it is delivered. They lead to the volcano: nothing of them is built
-// until the volcano is there (the switch `lava`) — at once when it is, later when its switch goes on later.
+// the volcano, where one asks to play No Touch Lava! — with them the game's arch and its boards stand there, not on
+// the pier (zones/places/Stones.js). Its switch: RELEASE in src/app/config.js, off as it is delivered. They lead to
+// the volcano: nothing of them is built until the volcano is there (the switch `lava`) — at once when it is, later
+// when its switch goes on later.
 import { Stones } from '../world/zones/places/Stones.js';
 import { LAVA, CONE } from '../world/zones/games/lava/rules.js';
 
@@ -15,7 +16,22 @@ export function attach(app) {
     // the wicket opens: its rails are taken away, and what held one behind them
     if (world.wicketRail) world.wicketRail[6] = 1e9;
     if (world.pier?.wicket) world.pier.wicket.visible = false;
-    lava.gates.push(stones.gate); // (one asks at the foot of the cone too, and is put back there)
+    // The game is asked for at the foot of the cone from now on, and there only: its arch on the pier is taken
+    // away, and its board and the board of its sponsors are stood on the shelf, beside the arch that is there —
+    // the far end of the pier is left to who walks to the stair, and to the quay of the great ships. The boards
+    // are stood by the game once the extras are built (main.js: extrasBuilt): that is so when this is switched on
+    // as the page opens, with the volcano. Switched on later, the boards already stand on the pier: everything of
+    // the game stays there with them until the next visit, and the shelf is one more place to ask at.
+    if (world.games.stands?.lava) lava.gates.push(stones.gate);
+    else {
+      lava.gates.length = 0;
+      lava.gates.push(stones.gate);
+      lava.gate = stones.gate;
+      lava.boardSpot = stones.boardSpot;
+      lava.rollSpot = stones.rollSpot;
+      if (lava.pierArch) lava.pierArch.visible = false;
+      out.moved = true;
+    }
     world.bakeShadows();
     out.built = stones;
     return true;
