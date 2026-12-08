@@ -172,16 +172,17 @@ try {
     const a = window.__mmf, { player: p, input } = a, dt = 1 / 60;
     const flight = () => { input.move.x = 0; input.move.y = 0; input.jump = true; p.update(dt, 0, true); input.jump = false; p.update(dt, 0, true); input.jump = true; p.update(dt, 0, true); input.jump = false; for (let k = 0; k < 900 && !p.grounded; k++) p.update(dt, 0, true); };
     p.jetCool = 0; flight(); flight(); // (the second finds it out of breath)
+    const flip = p.flipped;
     for (let k = 0; k < 120 && !document.querySelector('.offer-bar.on'); k++) await new Promise((r) => requestAnimationFrame(r));
     const b = document.querySelector('.offer-bar.on');
-    return { note: document.querySelector('.hud .note').textContent, text: b?.querySelector('.offer-text').textContent || '', yes: b?.querySelector('.offer-yes').textContent || '' };
+    return { flip, gauge: document.querySelector('.jetbar.show .jet-left')?.textContent || '', text: b?.querySelector('.offer-text').textContent || '', yes: b?.querySelector('.offer-yes').textContent || '' };
   });
   asked.length = 0;
   await Promise.all([page.waitForURL('https://checkout.stripe.test/**', { timeout: 20000 }), page.click('.offer-bar.on .offer-yes')]);
   const jetAsked = asked[0];
   await enter();
-  check('the light jetpack out of breath: the note says only how long it still needs; the Jetpack is offered on its own at the bottom of the screen, and its button opens the payment of the Jetpack at once, as the button of the shop does — $30, once',
-    /^The Jetpack Lite is getting its breath back: \d+ s\.$/.test(breath.note) && /over three times as high as the Lite/.test(breath.text) && breath.yes === 'Get the Jetpack · $30'
+  check('the light jetpack out of breath: the robot turns a somersault and the gauge of its breath says how long it still needs; the Jetpack is offered on its own at the bottom of the screen, and its button opens the payment of the Jetpack at once, as the button of the shop does — $30, once',
+    breath.flip && /^\d+ s$/.test(breath.gauge) && /over three times as high as the Lite/.test(breath.text) && breath.yes === 'Get the Jetpack · $30'
     && jetAsked?.get('metadata[item]') === 'jetpack' && jetAsked.get('metadata[device]') === device && jetAsked.get('line_items[0][price_data][unit_amount]') === '3000' && jetAsked.get('mode') === 'payment', JSON.stringify({ breath, jetAsked: jetAsked && String(jetAsked).slice(0, 240) }));
 
   // ---- a sponsor: the panel of the shooting gallery goes to the highest bidder, from a dollar

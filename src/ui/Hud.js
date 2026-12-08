@@ -1458,6 +1458,32 @@ export class Hud {
     this.runEl.classList.toggle('show', !!text);
   }
 
+  /**
+   * The breath of the light jetpack: a small bar that fills while it waits between two goes. `k`: how full (0 … 1;
+   * 1: ready — said for a moment, then the bar goes; null: gone at once), `secs`: how long is left, `nudge`: it
+   * was asked for too soon — the bar gives a start.
+   */
+  setJet(k, secs = 0, nudge = false) {
+    if (!this.jetEl) {
+      if (k === null) return;
+      this.jetEl = el('div', 'jetbar', '<span>Jetpack Lite</span><span class="jet-tank"><i></i></span><span class="jet-left"></span>');
+      this.jetEl.setAttribute('aria-hidden', 'true');
+      this.hud.append(this.jetEl); // (with the rest of what one reads while walking: gone with it behind a card)
+    }
+    const bar = this.jetEl;
+    if (k === null) { clearTimeout(this._jet); bar.classList.remove('show', 'ready'); return; }
+    const full = k >= 1, pct = full ? 100 : Math.round(Math.max(0, k) * 100), left = full ? 'ready' : `${Math.ceil(secs)} s`;
+    if (pct !== this._jetPct) { this._jetPct = pct; bar.querySelector('i').style.width = `${pct}%`; }
+    if (left !== this._jetLeft) { this._jetLeft = left; bar.querySelector('.jet-left').textContent = left; }
+    if (full !== bar.classList.contains('ready')) {
+      bar.classList.toggle('ready', full);
+      clearTimeout(this._jet);
+      if (full) this._jet = setTimeout(() => bar.classList.remove('show'), 1100);
+    }
+    if (!full) bar.classList.add('show');
+    if (nudge) { bar.classList.remove('nudge'); void bar.offsetWidth; bar.classList.add('nudge'); }
+  }
+
   note(text, ms = 2600) {
     this.noteEl.textContent = text;
     this.noteEl.classList.toggle('long', String(text).length > 64); // (a few lines to read: it wraps)

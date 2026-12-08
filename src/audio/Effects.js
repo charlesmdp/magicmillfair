@@ -24,6 +24,11 @@ const RECIPES = {
     s.tone(t, 'sine', 250, 520, 0.13, 0.2, 0.012, 0.07, 0.035);
     s.noise(t, 'white', 'bandpass', 900, 2200, 0.8, 0.035, 0.012, 0.05, 0.03);
   },
+  flip(s, t) {
+    // a somersault: the air going round, up and down again
+    s.noise(t, 'white', 'bandpass', 500, 2600, 1.4, 0.05, 0.03, 0.2, 0.16);
+    s.tone(t, 'sine', 330, 700, 0.3, 0.07, 0.02, 0.16, 0.12);
+  },
   land(s, t) {
     s.tone(t, 'sine', 135, 52, 0.09, 0.38, 0.003, 0.02, 0.05);
     s.noise(t, 'pink', 'lowpass', 650, 250, 0.7, 0.09, 0.002, 0.015, 0.04);

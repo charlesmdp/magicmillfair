@@ -23,8 +23,10 @@ export const AVATAR_COLORS = [
 ];
 
 /** Animation ids exchanged over the network. */
-export const ANIM = { idle: 0, walk: 1, run: 2, jump: 3, swim: 4, sit: 5, lie: 6, work: 7, dead: 8, dive: 9, cross: 10 };
-const CLIP_OF = ['Idle', 'Walking', 'Running', 'Jump', 'Running', 'Sitting', 'Idle', 'Sitting', 'Death', 'Idle', 'Sitting'];
+export const ANIM = { idle: 0, walk: 1, run: 2, jump: 3, swim: 4, sit: 5, lie: 6, work: 7, dead: 8, dive: 9, cross: 10, flip: 11 };
+const CLIP_OF = ['Idle', 'Walking', 'Running', 'Jump', 'Running', 'Sitting', 'Idle', 'Sitting', 'Death', 'Idle', 'Sitting', 'Jump'];
+/** A somersault in the air (ANIM.flip): once round, forwards, in so long (s) — a little less than the state lasts. */
+const FLIP_T = 0.58;
 /** Emotes played by the avatar itself; the ones after them (RANK_EMOTES) summon an animal of light. */
 export const EMOTES = ['Wave', 'Dance', 'ThumbsUp', 'Yes', 'No', 'Punch'];
 export const RANK_EMOTES = ['deer', 'wolf', 'tiger', 'dragon'];
@@ -296,6 +298,7 @@ export class Character {
     this.move = null; // a gesture made by hand: { fn, t, T } (see MOVES)
     this.tip = 0; // radians the body has tipped forward in a dive
     this.diveT = 0;
+    this.flipT = 0; // how far round a somersault is (0: none, up to 1)
     this._pose = { L: null, R: null, lift: 0, lean: 0, bend: 0, twist: 0, roll: 0, head: 0, nod: 0 };
     this._bent = []; this._bentN = 0; // bones bent by hand this frame, and what they were before
     this.mixer.addEventListener('finished', (e) => {
@@ -491,6 +494,16 @@ export class Character {
     const diving = this.anim === ANIM.dive;
     this.diveT = diving ? this.diveT + dt : 0;
     this.tip += ((diving ? 0.35 + 2.4 * ss(0.05, 0.85, this.diveT) : 0) - this.tip) * Math.min(1, dt * 10);
+    // a somersault: once round, forwards, about the middle of the body. It begins when the state says so — once for
+    // each time it does —, and is always finished: quicker once the feet are down, at once where there is no jump
+    const flipping = this.anim === ANIM.flip;
+    if (!flipping) this._flipped = false;
+    else if (!this.flipT && !this._flipped) { this.flipT = 1e-4; this._flipped = true; }
+    if (this.flipT) {
+      this.flipT += (dt / FLIP_T) * (flipping || this.anim === ANIM.jump ? 1 : this.anim <= ANIM.run ? 3 : 1e3);
+      if (this.flipT >= 1) this.flipT = 0;
+    }
+    const turn = this.tip + Math.PI * (this.flipT + ss(0, 1, this.flipT));
     // a gesture made by hand
     const P = this._pose, mv = this.move;
     P.L = P.R = null; P.lift = P.lean = P.bend = P.twist = P.roll = P.head = P.nod = 0;
@@ -502,11 +515,11 @@ export class Character {
         if (this.resting) P.lift = P.lean = P.twist = P.roll = 0; // seated: the arms and the head only
       }
     }
-    m.rotation.x = this.tilt + this.tip + P.lean - (this.recline * Math.PI) / 2;
+    m.rotation.x = this.tilt + turn + P.lean - (this.recline * Math.PI) / 2;
     m.rotation.y = P.twist;
     m.rotation.z = (swim ? Math.sin(this.stroke) * 0.16 * moving : 0) + P.roll; // the body rolls with each stroke
-    m.position.y = base + (swim ? 0.45 + 0.3 * moving + Math.sin(this.stroke * 2) * 0.03 : 0) + this.recline * 0.3 + (riding ? QUAD.seat - SEAT.under : 0) + P.lift + 0.85 * (1 - Math.cos(this.tip));
-    m.position.z = this.recline * 0.86 + (riding ? 0.16 : 0) - 0.85 * Math.sin(this.tip); // lying: the body is centred on the spot, head behind
+    m.position.y = base + (swim ? 0.45 + 0.3 * moving + Math.sin(this.stroke * 2) * 0.03 : 0) + this.recline * 0.3 + (riding ? QUAD.seat - SEAT.under : 0) + P.lift + 0.85 * (1 - Math.cos(turn));
+    m.position.z = this.recline * 0.86 + (riding ? 0.16 : 0) - 0.85 * Math.sin(turn); // lying: the body is centred on the spot, head behind
     // a growing head (and whatever is on it)
     this.big += ((l.dome ? 1 : 0) - this.big) * Math.min(1, dt * 5);
     this.bones.Head.scale.setScalar(this.headScale * (1 + 1.35 * this.big));

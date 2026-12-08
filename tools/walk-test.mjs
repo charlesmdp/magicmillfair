@@ -1372,15 +1372,33 @@ try {
         for (let k = 0; k < 10; k++) p.update(dt, 0, true);
         return { lit, rise: +(top - y0).toFixed(2), wait: +wait.toFixed(1) };
       };
+      // a jump, and "jump" pressed again in the air or not: was a somersault turned, for how long, how far round did
+      // the robot go — and what was the jump
+      const leap = (again) => {
+        const y0 = p.pos.y, seen = { frames: 0, air: 0, round: 0 };
+        let top = y0;
+        input.move.x = 0; input.move.y = 0; input.jump = true; p.update(dt, 0, true);
+        input.jump = false; p.update(dt, 0, true);
+        if (again) { input.jump = true; p.update(dt, 0, true); input.jump = false; Object.assign(seen, { began: p.flip > 0 && p.flipped, lit: p.jet > 0, wait: p.jetWait > 0, none: p.noJet }); p.jetWait = 0; p.noJet = false; p.flipped = false; }
+        for (let k = 0; k < 900 && !p.grounded; k++) { p.update(dt, 0, true); seen.air++; top = Math.max(top, p.pos.y); if (p.anim === 11) seen.frames++; seen.round = Math.max(seen.round, a.me.flipT); }
+        for (let k = 0; k < 10; k++) p.update(dt, 0, true);
+        return { ...seen, rise: +(top - y0).toFixed(4), left: a.me.flipT, lean: +Math.abs(a.me.model.rotation.x).toFixed(3) };
+      };
       const out = {};
       a.equip('jetpack', true); out.real = { tank: p.tank, every: p.jetEvery, ...flight() }; out.real2 = flight();
+      out.fired = leap(true); // (the jetpack lights: no somersault)
       a.equip('jetlite', true); out.lite = { tank: p.tank, every: p.jetEvery, ...flight() }; out.lite2 = flight();
+      out.tired = leap(true); // (the light one is out of breath)
       for (let k = 0; k < 60 * 15.5; k++) p.update(dt, 0, true);
       out.lite3 = flight();
       a.equip('jetlite', false); out.none = p.canFly(p.pos);
+      out.bare = leap(true); out.plain = leap(false); // (no jetpack at all; and a jump with nothing asked of it)
       a.equip('jetpack', true); out.back = { tank: p.tank, every: p.jetEvery, can: p.canFly(p.pos) };
       return out;
     });
+    check('"jump" pressed again in the air when no jetpack lights — the light one out of breath, none at all — turns a somersault, forwards: for six tenths of a second or so the state says it, the robot goes once round and stands straight again; the jump is what it was, as high and as long; a jetpack that lights turns none',
+      jets.tired.began && jets.tired.wait && !jets.tired.lit && jets.bare.began && jets.bare.none && !jets.fired.began && jets.fired.lit && jets.fired.frames === 0 && jets.plain.frames === 0
+      && [jets.tired, jets.bare].every((f) => f.frames > 30 && f.frames < 42 && f.round > 0.9 && f.left === 0 && f.lean < 0.01 && f.rise === jets.plain.rise && f.air === jets.plain.air - 1), JSON.stringify({ tired: jets.tired, bare: jets.bare, plain: jets.plain, fired: jets.fired }));
     // (…and what the offer of the Jetpack says of it is true: about 12 m, over three times as high as the Lite — JETPACK_CLIMB)
     check('the two jetpacks: the one that is on is chosen (or none); the light one lifts three metres or so and lights again only fifteen seconds later, the real one whenever one likes — and climbs about 12 m, over three times as high, as its offer says',
       jets.real.lit && jets.real2.lit && jets.real.every === 0 && jets.real.rise > 9 && jets.lite.lit && Math.abs(jets.lite.tank - 0.3) < 0.01 && jets.lite.every === 15 && jets.lite.rise > 2.4 && jets.lite.rise < 4.3
@@ -1461,9 +1479,10 @@ try {
     check('a sky village for sale, bought from the window of the villages: its card — one of fifty, the name of its buyer on the map, a place online for a team, private if they like, for good — and its button leads to the form: its name, its line, its site, its logo — and a picture of its site, for its computer',
       /^Buy it · \$\d+$/.test(chosen.label) && village?.eyebrow === `${chosen.name} · a village in the sky · 1 of 50` && village.perks.join() === 'ONLY 50 EXIST,YOUR NAME ON THE MAP,A PLACE ONLINE FOR YOUR TEAM,PRIVATE IF YOU LIKE,LIFETIME,BACKLINK FROM A VIRAL GAME'
       && village.tag === `${chosen.label.split('· ')[1]} · paid once · yours for good` && villageForm?.title === `Buy ${chosen.name} · ${chosen.label.split('· ')[1]}` && villageForm.fields === 5 && /a picture of it for the computer/.test(villageForm.lead) && villageShut, JSON.stringify({ chosen, village, villageForm }));
-    // the Jetpack Lite out of breath: the note says only that; the Jetpack is offered on its own, at the bottom of the
-    // screen — its button opens the payment at once (here it only says which: nothing is sold) —, then not again for
-    // five minutes; never to who has the Jetpack, never while a window is open, never while the shop is closed
+    // the Jetpack Lite out of breath: the robot turns a somersault, and the gauge of its breath says how long it still
+    // needs — no words; the Jetpack is offered on its own, at the bottom of the screen — its button opens the payment
+    // at once (here it only says which: nothing is sold) —, then not again for five minutes; never to who has the
+    // Jetpack, never while a window is open, never while the shop is closed
     await place(-40, 6, 90);
     await frames(4);
     const jet = await page.evaluate(async () => {
@@ -1472,7 +1491,7 @@ try {
       const bar = () => { const b = document.querySelector('.offer-bar.on'); return b && { text: b.querySelector('.offer-text').textContent, yes: b.querySelector('.offer-yes').textContent, no: b.querySelector('.offer-no').textContent, gold: b.classList.contains('buy'), low: b.classList.contains('low') }; };
       // (a jump and the jetpack at once, twice: the second finds the light one out of breath — the game sees it at its next frame)
       const flight = () => { input.move.x = 0; input.move.y = 0; input.jump = true; p.update(dt, 0, true); input.jump = false; p.update(dt, 0, true); input.jump = true; p.update(dt, 0, true); input.jump = false; for (let k = 0; k < 900 && !p.grounded; k++) p.update(dt, 0, true); };
-      const tired = async () => { a.hud.offer(null); p.jetCool = 0; a.toldWait = -99; flight(); flight(); await frames(4); return { note: document.querySelector('.hud .note').textContent, bar: bar() }; };
+      const tired = async () => { a.hud.offer(null); p.jetCool = 0; a.toldWait = -99; flight(); flight(); const flip = p.flipped; await frames(4); return { flip, gauge: document.querySelector('.jetbar.show .jet-left')?.textContent || '', bar: bar() }; };
       const buy = shop.buy;
       shop.buy = async (...args) => { out.bought = args; return null; };
       shop.owned = new Set(['jetlite']);
@@ -1498,10 +1517,10 @@ try {
       a.equip('jetpack', true);
       return out;
     });
-    check('the Jetpack Lite out of breath: the note says only how long it still needs; the Jetpack is offered on its own at the bottom of the screen — about 12 m, over three times as high, yours for good —, a gold button with its price that opens its payment at once, and "Not now"; not again within five minutes, never over a window, never to who has it, never while nothing is sold',
-      /^The Jetpack Lite is getting its breath back: \d+ s\.$/.test(jet.first.note) && jet.first.bar?.low && jet.first.bar.gold && /^Out of breath\? The Jetpack never is/.test(jet.first.bar.text) && /about 12 m — over three times as high as the Lite/.test(jet.first.bar.text)
+    check('the Jetpack Lite out of breath: the robot turns a somersault and the gauge of its breath says how long it still needs, without a word; the Jetpack is offered on its own at the bottom of the screen — about 12 m, over three times as high, yours for good —, a gold button with its price that opens its payment at once, and "Not now"; not again within five minutes, never over a window, never to who has it, never while nothing is sold',
+      jet.first.flip && /^\d+ s$/.test(jet.first.gauge) && jet.first.bar?.low && jet.first.bar.gold && /^Out of breath\? The Jetpack never is/.test(jet.first.bar.text) && /about 12 m — over three times as high as the Lite/.test(jet.first.bar.text)
       && jet.first.bar.yes === 'Get the Jetpack · $30' && jet.first.bar.no === 'Not now' && jet.bought?.[0] === 'jetpack' && !jet.bought[1] && !jet.bought[2] && /Opening the payment page/.test(jet.paying)
-      && /breath back/.test(jet.again.note) && !jet.again.bar && !jet.window.bar && /breath back/.test(jet.owned.note) && !jet.owned.bar && /breath back/.test(jet.closed.note) && !jet.closed.bar, JSON.stringify(jet));
+      && /^\d+ s$/.test(jet.again.gauge) && !jet.again.bar && /^\d+ s$/.test(jet.window.gauge) && !jet.window.bar && /^\d+ s$/.test(jet.owned.gauge) && !jet.owned.bar && jet.closed.flip && !jet.closed.bar, JSON.stringify(jet));
   }
 
   // --- the big red button at the top of the island: a show far out at sea, then a quarter of an hour of patience

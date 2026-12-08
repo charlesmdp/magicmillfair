@@ -422,6 +422,17 @@ button.pill.relics:hover { border-color: rgba(242, 193, 78, 0.7); }
 /* (a few lines to read: it wraps, and stands above the prompts rather than under them) */
 .note.long { display: block; width: max-content; max-width: min(560px, calc(100vw - 28px)); bottom: calc(200px + var(--safe-b)); white-space: pre-line; text-align: center; line-height: 1.4; border-radius: 16px; padding: 10px 16px; }
 .touch .note.long { bottom: calc(222px + var(--safe-b)); }
+/* the breath of the light jetpack: a small bar that fills while it waits between two goes (Hud.setJet) */
+.jetbar { position: absolute; left: 50%; bottom: calc(54px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 5px 13px; border-radius: 999px; background: rgba(12, 16, 30, 0.5); color: #f6e7b8; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; opacity: 0; transition: opacity 0.35s; pointer-events: none !important; }
+.jetbar.show { opacity: 1; }
+.jetbar .jet-tank { width: 72px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.jetbar .jet-tank i { display: block; width: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffa53d, #ffe07a); }
+.jetbar .jet-left { min-width: 30px; font-variant-numeric: tabular-nums; }
+.jetbar.ready .jet-tank i { background: #8df29a; }
+.jetbar.ready .jet-left { color: #b6f7bf; }
+.jetbar.nudge { animation: jet-nudge 0.4s; }
+@keyframes jet-nudge { 35% { transform: translateX(-50%) scale(1.14); } }
+.touch .jetbar { bottom: calc(18px + var(--safe-b)); }
 /* a list to choose from (the sky villages) */
 .chooser { position: absolute; inset: 0; display: none; place-items: center; grid-template-rows: minmax(0, 1fr); background: rgba(8, 14, 10, 0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 16; padding: 12px; }
 .chooser.on { display: grid; }

@@ -76,7 +76,7 @@ the five were:
 | c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`, then `3b40497` for the two things that were left; Cloudflare built both): *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **online since 2026-12-08**, in three steps — the new ship (`8c1485a`), the walk on deck and up the mast (`c88e2a3`), the reefs and the islands with the bigger sea of g (`6888b9f`); Cloudflare built all three: *e, where it stands*, below |
-| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | **written, tested and pushed on 2026-12-08** — *The Dash*, behind its switch `dash`: *f, where it stands*, below |
+| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | **online since 2026-12-08** (commit `9ae7f6f`; Cloudflare built it) — *The Dash*, behind its switch `dash`: *f, where it stands*, below |
 | g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | **online since 2026-12-08**: the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea is twice as large (`6888b9f`) — *e, where it stands* |
 | h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | **online since 2026-12-08** (commits `114a24a`, `f22f146`; Cloudflare built them): *h, where it stands*, below — the golf was not moved, and why |
 
@@ -500,7 +500,7 @@ Written by the owner while f was being finished (in French; these are the words,
 | i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
 | j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | to do |
 | k | **Smoothness**: "improve the smoothness for everybody!!!" | to do |
-| l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | to do |
+| l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **written, tested and pushed on 2026-12-08**: *l, where it stands*, below |
 
 **The order they are taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
 film shows the arena (its shot *FIGHT*) and the ships (*SAIL*, *FIRE!*), which are the new galleons now, so it is
@@ -515,6 +515,38 @@ filmed once the arena is what it will be. Each is published when it is written a
 - **k**: to be measured before anything is changed (where the time of a frame goes, at each quality), and said
   plainly: a sandbox draws without a graphics card, so what is gained there is the page's own work, not the
   card's.
+
+### l, where it stands (2026-12-08)
+
+**The somersault, and a gauge for the light jetpack. Not behind a switch**: it changes what every visitor has, and
+was asked for as such.
+
+- **A somersault.** "Jump" pressed again in the air when no jetpack lights — none, the light one out of breath,
+  one that has burnt out, a place where none works — turns the robot once round, forwards, in six tenths of a
+  second, with a sound of its own. **The jump is what it was**: as high, as long (the walk test measures both). It
+  travels in the state of the robot like any other (`ANIM.flip = 11`; the relay lets 0 … 15 through), so
+  everybody sees it; a page of an older version shows such a robot standing in the air for that half second.
+- **The light jetpack out of breath says nothing any more.** No line of words and no buzzer when it is asked
+  for too soon: the robot turns its somersault, and a small gauge at the bottom of the screen — it fills during
+  the fifteen seconds, from the moment the jetpack has fired — gives a start; it says "ready" for a moment, and
+  goes. The offer of the Jetpack that comes with that moment (once in five minutes at the most) is as it was.
+- **Who has no jetpack is reminded of the shop less often**: the short line once a minute at the most (it was
+  every eight seconds), the long one with its button once in five minutes (it was ninety seconds) — a press is a
+  somersault now, made for its own sake. **The owner's to say if these should come as often as before.**
+- Where: `src/player/PlayerController.js` (`FLIP`, `flip`, `flipped`), `src/player/Character.js` (`ANIM.flip`,
+  `flipT`: the turn about the middle of the body, as the dive's), `src/audio/Effects.js` (`flip`),
+  `src/main.js` (the frame of the walk: the gauge, the sound), `src/ui/Hud.js` (`setJet`), `src/ui/styles.css`
+  (`.jetbar`).
+- **Tested**, from a fresh clone of the commit: the build, `npm run test:walk` (70 checks: one more — the
+  somersault: once round, the jump unchanged, none when a jetpack lights; and the Lite out of breath: a
+  somersault, the gauge, the offer), `npm run test:shop`, `node tools/offers-test.mjs`, `npm run test:audio`,
+  `npm run test:duo`, `node tools/smoke.mjs`.
+- **Looked at** (pictures): the gauge at a desk and on a phone (between the stick and the buttons), the robot
+  half-way round.
+- **Not verified**: by hand; and **whether this is the message the owner meant** ("make the message one gets
+  with the light jetpack less horrible"): if it was the offer of the Jetpack at the bottom of the screen, or the
+  line about the free day that is over, their words are in `src/app/pitches.js` (`JETPACK_OFFER`) and in
+  `src/main.js` (the frame of the walk, `player.noJet`).
 
 ## 3. The stepping stones (`stones`)
 

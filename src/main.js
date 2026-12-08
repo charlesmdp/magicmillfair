@@ -3183,16 +3183,22 @@ async function boot() {
       look.disguise = racing ? 0 : disguise;
       me.size = SIZE_SCALE[look.size];
       if (player.jetWait) {
-        // (the light jetpack was asked for too soon: how long it still needs — and, now and then, to whoever has not
-        // got the real one and could buy it, the offer of the real one, at the bottom of the screen: jetOffer)
+        // (the light jetpack was asked for too soon: the robot turns a somersault instead — the controller sees to
+        // it —, the gauge of its breath gives a start, and, now and then, to whoever has not got the real one and
+        // could buy it, the offer of the real one, at the bottom of the screen: jetOffer)
         if (mode === 'walk' && !fair.session && state.time - (app.toldWait || -99) > 1.5) {
           app.toldWait = state.time;
-          hud.note(`The Jetpack Lite is getting its breath back: ${Math.ceil(player.jetWait)} s.`, 2200);
-          audio.play('miss', { volume: 0.4 });
+          hud.setJet(1 - player.jetWait / JET_LITE.every, player.jetWait, true);
           jetOffer();
         }
         player.jetWait = 0;
       }
+      // (the breath of the light jetpack: a small gauge, from the moment it has fired until it can fire again)
+      const lite = mode === 'walk' && !fair.session && player.jetEvery > 0;
+      if (lite && player.jetCool > 0) { hud.setJet(1 - player.jetCool / player.jetEvery, player.jetCool); app.jetBar = true; }
+      else if (app.jetBar) { app.jetBar = false; hud.setJet(lite ? 1 : null); }
+      // (a somersault has begun: its sound)
+      if (player.flipped) { player.flipped = false; if (mode === 'walk') audio.play('flip', { volume: 0.45 }); }
       if (player.noJet) {
         player.noJet = false;
         // (a jetpack was asked for and there is none: the free day is over — where to get one)
@@ -3200,11 +3206,12 @@ async function boot() {
           // (they have one, and took it off)
           app.toldJet = state.time;
           hud.note('Your jetpack is off. Put it back on in the item shop (O).', 5000);
-        } else if (shop.open && !shop.owns('jetpack') && !shop.owns('jetlite') && mode === 'walk' && !fair.session && state.time - (app.toldJet || -99) > 8) {
+        } else if (shop.open && !shop.owns('jetpack') && !shop.owns('jetlite') && mode === 'walk' && !fair.session && state.time - (app.toldJet || -99) > 60) {
           app.toldJet = state.time;
           // (said in full once in a while — at the bottom of the screen, with the button that opens the item shop, where
-          // the three are —; in a word otherwise)
-          if (state.time - (app.toldJetLong || -999) > 90 && !busyNow()) {
+          // the three are —; in a word otherwise. Seldom, both: a press of "jump" in the air turns a somersault now,
+          // and is made for its own sake)
+          if (state.time - (app.toldJetLong || -999) > 300 && !busyNow()) {
             app.toldJetLong = state.time;
             const lite = price(shop.cost('jetlite')), full = price(shop.cost('jetpack')), pass = `${price(PASS.price)} a month`;
             hud.offer(touch
