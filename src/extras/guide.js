@@ -25,7 +25,7 @@ export const GUIDE = {
 };
 
 /** The games he may speak of, in the order he names them (the ids of their switches). */
-const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'walls', 'sneak', 'crack', 'hollow', 'slide', 'raft', 'hill', 'pond', 'boats', 'golf', 'cars', 'ages', 'mine', 'coaster'];
+const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'walls', 'sneak', 'crack', 'hollow', 'slide', 'raft', 'hill', 'pond', 'boats', 'golf', 'cars', 'ages', 'mine', 'coaster', 'dash'];
 
 /** Where a gate stands, in words a newcomer can follow from the mill (the lane goes east to the seafront and the pier; the meadow is west). */
 export function whereIs(x, z) {
@@ -48,7 +48,7 @@ export function openGames(app) {
   for (const id of GAMES) {
     const g = app.extras?.[id], at = g && g !== true ? g.gate || g.stand || g.boardSpot : null;
     if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z)) continue;
-    list.push({ id, name: String(EXTRAS[id]?.name || id).split(' — ')[0], where: whereIs(at.x, at.z) });
+    list.push({ id, name: String(EXTRAS[id]?.name || id).split(' — ')[0], where: at.where || whereIs(at.x, at.z) }); // (a game whose gate moves says itself where it is: The Dash)
   }
   return list;
 }

@@ -2027,13 +2027,14 @@ async function boot() {
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
-  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'stones', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar', 'under', 'fish', 'arena', 'galleons'];
+  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'stones', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar', 'under', 'fish', 'arena', 'galleons', 'dash'];
   // (the games among them — each says, while one of its runs is on, which run: app.slideRide(), app.pondRun()…;
   // the seven with a gate are plugged in the same way, by src/extras/plug.js: app.wavesRun(), app.lavaRun()…)
   const LAB_GAMES = {
     slide: 'slideRide', pond: 'pondRun', boats: 'boatRace', hill: 'hillClimb', crack: 'cleftClimb', hollow: 'hollowFlight',
     waves: 'wavesRun', lava: 'lavaRun', hive: 'hiveRun', flip: 'flipRun', spiral: 'spiralRun', cars: 'carsRun', golf: 'golfRun',
     ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun', under: 'underRun',
+    dash: 'dashRun',
   };
   // (…and those that have no board: a round of the arena one is in, a galleon one has the helm of, are games that
   // are on all the same — app.arenaRun(), app.galleonsRun())
@@ -2090,6 +2091,7 @@ async function boot() {
     mine: { title: 'BEST TIMES', sub: 'the whole line of the mine · fastest', at: [4.4, -0.5, 0] },
     coaster: { title: 'BEST TIMES', sub: 'round every mountain, on the rails · fastest', at: [4.4, -0.5, 0] },
     under: { title: 'MOST FOUND', sub: 'everything found under the oasis · then the least time', format: underScore }, // (its stand where the game says: game.boardSpot)
+    dash: { title: 'BEST TIMES', sub: '250 m on foot, from mark to mark · the start is elsewhere every ten minutes: see the map', planks: false }, // (its stand on the plaza, where the game says — its arch moves: no plank of the forks points at it)
   };
   const labSigns = { group: null, key: null, planted: new Set() };
   /** What follows the building of the extras that were switched on. */
@@ -2125,7 +2127,7 @@ async function boot() {
     if (added) { refreshBoards(); applySponsors(); shopView.stale('board:'); if (shopView.isOpen) shopView.refresh(shopItems()); }
     hud.setAttractions(attractions());
     // (the planks: rebuilt when the games that are on change)
-    const games = Object.keys(LAB_GAMES).map((id) => { const game = app.extras?.[id], at = game && (game.gate || game.stand); return at ? { id, name: GAME_NAMES[id], x: at.x, z: at.z } : null; }).filter(Boolean);
+    const games = Object.keys(LAB_GAMES).map((id) => { const game = app.extras?.[id], at = game && LAB_BOARD[id].planks !== false && (game.gate || game.stand); return at ? { id, name: GAME_NAMES[id], x: at.x, z: at.z } : null; }).filter(Boolean);
     const key = games.map((g) => g.id).join();
     if (key !== labSigns.key) {
       labSigns.key = key;

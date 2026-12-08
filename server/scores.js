@@ -106,6 +106,13 @@ export const BOARDS = {
   // not believed until the owner looks
   under: { order: 'desc', min: 1_000_000, max: 100_999_999, unit: 'found', pace: { least: 650, bot: 5_680 }, release: 'under' }, // Still Humming: things found × 1,000,000, then 999,999 less the seconds it took to find the last of them
   run: { order: 'desc', min: 1, max: 60_000, length: 2_000, each: 12 }, // the arcade cabinet: metres run (52 a second at the fastest), and 25 for an isotope now and then
+  // (a board is added at the end: the place of each in this list is what the scores of the regulars are drawn from —
+  // net/RegularScores.js)
+  // The Dash: 250 m on foot from mark to mark, whichever of its ten courses is on. The shortest of them, each mark
+  // cut as short as its reach allows, at a run all the way with nothing in the way: 28.6 s — its rules prove it
+  // (tools/dash-test.mjs); a run is called off after 150 s. No `fast`: so little is left between that and what the
+  // best runner makes of a course (its walker, straight from mark to mark: 29.7 s at best) that nothing is kept apart
+  dash: { order: 'asc', min: 28_500, max: 150_000, release: 'dash' },
 };
 export const KEPT = { all: 200, month: 100, week: 100, day: 100 }, SHOWN = 10;
 export const PERIODS = ['day', 'week', 'month', 'all'];

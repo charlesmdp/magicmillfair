@@ -1,5 +1,8 @@
 # Five things asked on 2026-12-07 — where each stands
 
+**Where to start (2026-12-08, evening): *What the owner asked after that*, further down — four things, its table
+says where each stands.** Everything asked before it is done and online.
+
 Work of the branch `claude/optimistic-ritchie-xi2mys` (the lab). The owner asked for five things in one message, and
 ended it with **"ship as you go"**: each goes to production when it is written and tested, without asking again —
 behind its own switch on `/admin`, **off as delivered**, as every novelty is. That word covers these five and
@@ -73,7 +76,7 @@ the five were:
 | c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`, then `3b40497` for the two things that were left; Cloudflare built both): *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **online since 2026-12-08**, in three steps — the new ship (`8c1485a`), the walk on deck and up the mast (`c88e2a3`), the reefs and the islands with the bigger sea of g (`6888b9f`); Cloudflare built all three: *e, where it stands*, below |
-| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
+| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | **written, tested and pushed on 2026-12-08** — *The Dash*, behind its switch `dash`: *f, where it stands*, below |
 | g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | **online since 2026-12-08**: the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea is twice as large (`6888b9f`) — *e, where it stands* |
 | h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | **online since 2026-12-08** (commits `114a24a`, `f22f146`; Cloudflare built them): *h, where it stands*, below — the golf was not moved, and why |
 
@@ -81,7 +84,8 @@ the five were:
 what you have and write it in a file I can hand to another session" — this file). Another session took it up the
 same day, on the production branch itself, and did d, then the two things that were left of c, then e and g — the
 new ship, the walk on deck and up the mast, a sea twice as large with its reefs and its far islands —, then h: the
-arena before the wall, larger, with cover that changes. **Next: f, the race on foot — the last.**
+arena before the wall, larger, with cover that changes; then f, the race on foot (*The Dash*). **All of this table
+is done. Next: *What the owner asked after that* (the evening of 2026-12-08), further down.**
 
 ### c, where it stands (2026-12-08)
 
@@ -330,17 +334,57 @@ throw): whether seven things on a ring of thirteen metres is too much or too lit
 on a stone that rises under one is fun or a nuisance — `COVER` holds every number. The machines one spars with
 alone do not know the cover (they walk through it, and over it). A phone.
 
-### f: notes for who does it
+### f, where it stands (2026-12-08)
 
-**f — the race on foot.** Nothing written. To reuse: the gates and starts of the games (`games/gates.js`:
-`gateArch`, `nextStart`, `worldClock`), a board of scores like every game's (`LAB_GAMES`, `LAB_BOARD` in
-`src/main.js`; `server/catalog.js`, `server/scores.js`), `plug.js` for a game with a gate, the shared clock
-(`sharedNow()`) for "the start changes place every ten minutes" and for which of the ten courses is on — the same
-for everybody, as the fleet of the galleons is. Checkpoints at places that exist (the pier, the mill, the ponds,
-the wall of thanks…): rings to run through, nothing heavy. A switch of its own, off as delivered.
+**The Dash: written, tested, behind its switch `dash` — off as delivered.** What it is: README, *The Dash*. For
+who takes it up:
+
+- **Nothing is built for it but an arch** (`games/gates.js`: `gateArch`) and four small meshes for a runner's
+  marks — a ring on the ground, a shaft of light, the ring after it, an arrow: "reuse what we have as much as
+  possible, so as not to make the game heavier". Its courses are ways the world already has (`PATHS`, `PROMENADE`,
+  the pier: `layout/layout.js`).
+- **Ten courses** (`src/world/zones/games/dash/rules.js`: `WAYS` → `COURSES`). A course is a line of points;
+  `lay()` walks it from its start (`skip` m along it) and puts a mark each time the crow's flight from the last one
+  reaches 25 m: ten marks, 250 m from mark to mark, on every course — one board serves them all. **To add or
+  change a course: one line of `WAYS`** (its name, the words for where it starts, its line); the checks then say
+  whether every mark is on dry ground with nothing standing on it, and whether the walker gets through.
+- **Which is on**: `courseAt(sharedNow())`, ten minutes each — the same for everybody, nothing travels. The
+  extra asks every frame; when it changes, `Dash.place(n)` takes the arch down and builds it at the new start, and
+  `app.extrasBuilt()` is called so that the star of the map follows. **`dash.only = n`** holds course `n` on,
+  whatever the clock: for the checks, and to go and look at a course (`delete dash.only` gives the clock back).
+- **A run** is the page's own (`newRun`, `stepRun`); its time goes to the board like any game's of the lab
+  (`app.dashRun`, `app.dashDone` — `LAB_GAMES`, `LAB_BOARD` in `src/main.js`; `planks: false` there: no plank of
+  the forks points at an arch that moves). `dash.step` is the extra's frame, for the checks to call in a time of
+  their own.
+- **The board** (`server/scores.js`): `min: 28_500` is what the rules prove — `shortest()` finds the shortest way
+  through each course, from its start into the reach of each mark in turn: 28.63 s at a run on the shortest —;
+  `max` is the limit of a run; no `fast` (the comment there says why). **`dash` is the last key of `BOARDS` and a
+  new board goes after it**: the scores of the regulars are drawn from the place of each board in that list
+  (`net/RegularScores.js`) — one put in the middle would change what they scored on every board after it.
+- Besides: Barnaby names it and says where it is (`extras/guide.js`: a gate may carry `where`), the regulars score
+  on it when their scores are on (`net/RegularScores.js`: `PLAY.dash`), the back office has its note.
+
+**Tested**: `node tools/dash-test.mjs` (27 checks: the rules alone; then, in the running game, the arch, the star,
+the butler, the board, each course in turn, the game's own walker over the ten courses — 29.7 to 33.4 s, in a time
+of its own —, what ends a run with nothing on the board). Before the push, from a fresh clone of the commit: the
+build, that test, `scores-test`, `regulars-test`, `extras-once-test`, `extras-test`, `all-extras-test`,
+`door-test`, `play-test`, `smoke`, `npm test`, `npm run test:cf`.
+
+**Looked at** (pictures): the arch on the plaza before the gate of the pier, by the sluice of the mill pond, at
+the line of the quads' race; a ring and its shaft of light on the walk of the pier; the board on the plaza.
+
+**Not verified**: the live site; a phone; **how it feels by hand** — whether 2.8 m is the right reach for a mark,
+whether the shaft of light and the arrow are enough to find the way where the crow's flight between two marks
+leaves the path (it cuts the bends: on *Round the Pond* and on *The Race Track, Backwards* the walker goes round a
+bank and round the ramp of the quads); whether one board for ten courses is fair enough (by their shortest way
+they differ by under a second; the walker's times by three and a half). The arch of the two courses of the race
+track stands just past the quads' start line: it is not solid, quads drive through it.
+
+**The owner's to say**: when it goes on (`dash`, in the back office); whether Barnaby and the regulars' scores
+should have it; whether the courses please — which to drop, which to add.
 
 Still the owner's to say, asked and not answered: whether both ships of the fleet should hold a grudge (*4. The
-galleons*), and whether the film is to be made again with the new ships.
+galleons*); whether the golf is to be built again further south all the same (*h, where it stands*).
 
 ### The door: everything is built before anybody is let in (2026-12-08)
 
@@ -446,6 +490,31 @@ of the list are `dive`, `weapons`, `bar`, `fish`, `arena`, `galleons`, `under`.
   (357), `npm run test:cf` (270).
 - **Not verified**: the haze itself was not made to stay and then not to stay in a browser — its cause is read in
   the code and taken away; and whether fishing now feels right is for the owner's hands (points 1 and 5 above).
+
+## What the owner asked after that (2026-12-08, evening) — to do
+
+Written by the owner while f was being finished (in French; these are the words, translated):
+
+| | What | Where it stands |
+|---|---|---|
+| i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
+| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | to do |
+| k | **Smoothness**: "improve the smoothness for everybody!!!" | to do |
+| l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | to do |
+
+**The order they are taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
+film shows the arena (its shot *FIGHT*) and the ships (*SAIL*, *FIRE!*), which are the new galleons now, so it is
+filmed once the arena is what it will be. Each is published when it is written and tested, as everything before.
+
+- **i** answers a question that was open: the film is to be made again with the new ships. Three films, then:
+  each with an opening of its own, seven seconds instead of twelve, and the ships' two shots one second shorter
+  together. *5. The film* says where its tools are; `tools/TRAILER.md` has the cut shot by shot. Its last
+  sentence asks for something of the game itself: an arrival, for an ordinary visitor, in the manner of the
+  film's opening — behind a switch, as every novelty.
+- **j**: what "better" is was not said — to be read from the pictures of a round, and asked if they do not say.
+- **k**: to be measured before anything is changed (where the time of a frame goes, at each quality), and said
+  plainly: a sandbox draws without a graphics card, so what is gained there is the page's own work, not the
+  card's.
 
 ## 3. The stepping stones (`stones`)
 

@@ -69,6 +69,7 @@
     sneak: ["Robots Can See You", "Alleys patrolled by robots that see: one slips through unseen."],
     mine: ["Little Mine Train", "A mine cart through the mountains: lean, brake, jump the gaps."],
     coaster: ["Hold the Rails!", "A roller coaster one drives oneself through every mountain: stray from the rails and one falls."],
+    dash: ['The Dash', 'A race on foot against the clock: 250 metres from mark to mark, on one of ten courses along the ways of the valley — the lane, the pond, the race track, the seafront, the pier. Every ten minutes it is another course, and the arch one starts under is somewhere else: the star of the map says where. Its board of scores stands on the plaza.'],
     sanctuary: ['The Sanctuary', 'A great hall of pale stone under a dome, at the north of the west meadow: a mosque, a church and a synagogue round its middle, and a chant for who walks in.'],
     guide: ['Barnaby the butler', 'A robot in a dinner suit and a top hat by the carport of the mill: he greets whoever arrives and says which games are open, and that they are free to try.'],
     plane: ['A plane in the sky', 'Every five minutes an airliner crosses high over the oasis with its white trail; whoever looks at it reads what their robot thinks of it (“A plane?… Strange. Everything was supposed to have stopped.”).'],
@@ -97,7 +98,7 @@
     rpgEverywhere: ['The RPG — part of the fair', 'On: the RPG is laid over the fair for everybody, at / as at /rpg. Off — as delivered —: only at /rpg (see the switch above).'],
   };
   // (the switches that are games: one button puts them all off — as the game is delivered)
-  const GAME_SWITCHES = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under'];
+  const GAME_SWITCHES = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under', 'dash'];
   async function showReleases() {
     const res = await api('/api/release');
     if (!res.ok) return;

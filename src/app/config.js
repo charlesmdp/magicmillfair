@@ -32,6 +32,7 @@ export const RELEASE = {
   sneak: false, // Robots Can See You: alleys patrolled by robots that see: one slips through unseen (an extra)
   mine: false, // Little Mine Train: a mine cart through the mountains: lean, brake, jump the gaps (an extra)
   coaster: false, // Hold the Rails!: a roller coaster one drives oneself through every mountain: stray from the rails and one falls (an extra)
+  dash: false, // The Dash: a race on foot against the clock — ten courses along the ways of the world, another one every ten minutes: the arch one starts under is somewhere else each time (an extra)
   sanctuary: false, // The Sanctuary: a great hall of stone in the mountain — a church, a mosque and a synagogue under one roof, and its deep music (an extra; a place, not a game)
   guide: true, // Barnaby the butler: a robot in a dinner suit and a top hat by the carport of the mill, who sends whoever arrives to the games — "free to try" (an extra; the owner asked for him to be there)
   plane: true, // a plane in the sky: it crosses high over the oasis every five minutes, and whoever looks at it is told what their robot thinks of it (an extra; the owner asked for it to be there)

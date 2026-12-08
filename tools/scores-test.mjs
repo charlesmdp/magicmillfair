@@ -21,7 +21,7 @@ import { randomId, sign } from '../server/token.js';
 const results = [];
 const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail !== '' ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); };
 const SECRET = 'a-secret-for-the-checks-only-0123456789';
-const LAB = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under'];
+const LAB = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under', 'dash'];
 
 /** A fair of its own: the store, the clock, and call(method, path, body, address, query, owner) → the answer. */
 async function fair() {
@@ -162,7 +162,7 @@ const tally = (list) => list.reduce((m, s) => ((m[s] = (m[s] || 0) + 1), m), {})
   const take = await f.call('POST', '/api/flagged', { id: list.find((e) => e.board === 'golf').id, accept: true }, '198.51.100.1', '', true);
   const after = await f.others('golf');
   check('the owner takes it: on the four lists of its board for everybody, and off the list of those waiting', take.status === 200 && !take.body.flagged.some((e) => e.board === 'golf') && ['day', 'week', 'month', 'all'].every((p) => after[p][0]?.name === 'Ace' && after[p][0].score === 18_090), after.all);
-  check('every board\'s figure for its bots lies between what it believes, on the side of the better scores', Object.entries(BOARDS).every(([, b]) => b.fast === undefined || (b.fast >= b.min && b.fast <= b.max)) && LAB.filter((b) => b !== 'under' && b !== 'pond' && b !== 'waves').every((b) => Number.isFinite(BOARDS[b].fast)) && BOARDS.under.pace?.least < BOARDS.under.pace?.bot,
+  check('every board\'s figure for its bots lies between what it believes, on the side of the better scores', Object.entries(BOARDS).every(([, b]) => b.fast === undefined || (b.fast >= b.min && b.fast <= b.max)) && LAB.filter((b) => b !== 'under' && b !== 'pond' && b !== 'waves' && b !== 'dash').every((b) => Number.isFinite(BOARDS[b].fast)) && BOARDS.under.pace?.least < BOARDS.under.pace?.bot,
     Object.fromEntries(Object.entries(BOARDS).filter(([, b]) => b.fast !== undefined).map(([id, b]) => [id, `${b.min}…${b.fast}…${b.max}`])));
 }
 
