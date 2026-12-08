@@ -70,17 +70,18 @@ the five were:
 |---|---|---|
 | a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | **delivered on 2026-12-08** (the third film: *5. The film*) |
 | b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
-| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **written — see *c, where it stands*, below, for whether it was tested and published** |
+| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`; Cloudflare built it) — two things left to better: *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | to do (notes below) |
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do (notes below) |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
-what you have and write it in a file I can hand to another session" — this file). Start at *c, where it stands*.
+what you have and write it in a file I can hand to another session" — this file). **Next: d, then e, then f** —
+and the two things of c that its last lines name, which are small.
 
 ### c, where it stands (2026-12-08)
 
-**What was written** (one commit after `209df77` on the work branch):
+**What was written** (commit `a966100`):
 - **Stars** (`src/main.js`: `attractions()`, `LAB_BOARD.golf`): the golf has its star again (the owner had it taken
   away in November, and asks for it now); the arena has one at its gate (`extras.arena.ring.gate`), the galleons at
   their quay (`extras.galleons.gate`).
@@ -101,13 +102,27 @@ what you have and write it in a file I can hand to another session" — this fil
   the case "on as the page opens"), `tools/stones-test.mjs` (one more: room for the two boards beside the arch;
   its old check now names the case "switched on after the volcano"). README, the switches' notes in `/admin`.
 
-**Tested? Published?** See the last lines of this section — written when the session ended.
+**Tested.** In a fresh clone of `a966100`: the build, `extras-once-test` (10), `door-test` (14: with the two
+checks of this), `stones-test` (18), `galleons-test` (16), `galleons-two-test` (12), `all-extras-test` (11),
+`play-test.mjs lava`, `smoke.mjs`, `extras-test`. The server was not touched since `6b030af` (`npm test` 358 and
+`npm run test:cf` 271 passed there — run them alone: with a film being cut beside them they timed out, and passed
+alone). **Looked at** in a browser as a visitor sees it (a returning visitor, the switches on by the server's
+first answer): the arch of the quay across the way with the boards behind it, the pier's end without the lava's
+arch, the board at the wicket, the shelf with the arch between the two boards, and the map with its stars (the
+golf, the arena, the galleons, the lava at the foot of the cone).
 
-**To look at in a browser before anything else, if the last lines say it was not**: the arch of the quay against
-the blue stall beside it (its place was chosen on a picture from above, to the metre, not measured: `QUAY`), the
-pennant (drawn on both faces by hand), the two tall boards on the shelf against the cone (5.5 m tall; the rock
-leans back there, by the figures of `CONE`), and the map. A script like `tools/door-test.mjs`'s `visit()` — a
-returning visitor, the switches on by the first answer of the server — puts everything where it is online.
+**Published** on 2026-12-08: production is at `a966100`; the workflow run succeeded and Cloudflare's *Workers
+Builds* of that push too.
+
+**Not verified, and two things to better.** The live site itself (it cannot be reached from a sandbox).
+(1) **The boards of the third and fourth ships stand behind the end of the *Ring the Bell* booth** as seen from
+the arch (the booth is at 123 along the pier, 18 to the side — `PierGames.js` —, the boards at 17.8 and 21.2 to
+the side): they were there before, and it may be part of why the owner did not see where to sail from. A tighter
+row north of the booth would show all four from the deck (between about 9 and 16 to the side: a small machine
+stands by the rail near 7 or 8; `BERTHS[k].quay` and `QUAY` in `galleons/rules.js`, the width of a board in
+`Galleons.js`, and `galleons-test` wants the boards 2.6 m apart at least). (2) **The mast and its pennant were
+not seen** in any of the pictures taken: it stands in the corner behind that booth (`QUAY.mast`) — move it to the
+rail in the middle of the row, and look at it from the beach.
 
 ### d, e, f: notes for who does them
 
