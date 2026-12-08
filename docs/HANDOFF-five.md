@@ -75,13 +75,13 @@ the five were:
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **online since 2026-12-08**, in three steps — the new ship (`8c1485a`), the walk on deck and up the mast (`c88e2a3`), the reefs and the islands with the bigger sea of g (`6888b9f`); Cloudflare built all three: *e, where it stands*, below |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
 | g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | **online since 2026-12-08**: the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea is twice as large (`6888b9f`) — *e, where it stands* |
-| h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | to do: after the sea, before f (*h: notes*, below) |
+| h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | **online since 2026-12-08** (commits `114a24a`, `f22f146`; Cloudflare built them): *h, where it stands*, below — the golf was not moved, and why |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
 what you have and write it in a file I can hand to another session" — this file). Another session took it up the
 same day, on the production branch itself, and did d, then the two things that were left of c, then e and g — the
-new ship, the walk on deck and up the mast, a sea twice as large with its reefs and its far islands. **Next: the
-arena (h), then f.**
+new ship, the walk on deck and up the mast, a sea twice as large with its reefs and its far islands —, then h: the
+arena before the wall, larger, with cover that changes. **Next: f, the race on foot — the last.**
 
 ### c, where it stands (2026-12-08)
 
@@ -272,7 +272,65 @@ for a deck of twenty-seven metres. **The film still shows the old ships** (`tool
 `sail`, `fire`, `free` and the end of `world`): it was not made again — say if it should be, and whether a shot
 on deck or in the nest is wanted in it.
 
-### f, h: notes for who does them
+### h, where it stands (2026-12-08)
+
+The owner's drawing: the karts and the golf circled, an arrow to their left (south, along the foot of the cliff);
+the arena circled, an arrow to the place before the wall of thanks. *Point 4* below says what the ground is
+there: one flat terrace, on which the karts and the golf stood, and a slope east of it.
+
+**What was written** (commit `114a24a`):
+- **The arena stands before the wall** (`ARENA` in `arena/rules.js`: middle at −217, −56 — it was at −196, −58):
+  where the terrace ends, half on it, half over the slope, fifty-four metres from the wall and seven south of
+  the line the wall looks along. **15 % larger**: the ring 13.2 m, the deck 18.4, its floor at 31.4 (a metre
+  over the highest ground under it). The long walkway is a ramp of five metres now, up from the terrace
+  (`RING.ramp`, `ARENA.shore`).
+- **The karts' table went fifteen metres south-west** (`CARS.at`: −252, −44; its gate and its stand with it).
+  The ground was measured from the world's own height map for every place it could go: this one has 1.1 m of
+  drop under the table (0.65 where it stood; nothing else near is under 1 m) — the table is a block of timber
+  down to the lowest ground, so it only stands a little taller on its low side.
+- **The golf was not moved — only the board of its scores** (`GOLF.stand`: behind its kiosk; the board of its
+  five sponsors follows it). Its nine holes are built round the pond of acid, two of them play over it, and the
+  pond is the world's (baked into its ground, fished in, kept clear by the regulars): it does not move. Moving
+  the course means a pond of its own somewhere else — a basin built on the grass — and every coordinate of its
+  rules; it is a rebuild, not a move. As it is, the arena's gallery passes three metres from the golf's arch, and
+  the arena is what stands before the wall. **Say if the golf is to be rebuilt further south all the same.**
+- **The cover of the ring** (`COVER`, `coverAt`, `coverHeight`, `clearSpot` in `arena/rules.js`): nine places —
+  three round the middle, six further out, none on the spokes a round of two or three starts from —, in each a
+  stone, a mound or a tree that rises out of the floor in 2.4 s, stands, sinks, and after 3.5 s another rises
+  within 2.6 m of the place. Each place has its own pace (24 to 38 s), so they never change together: seven
+  stand at any moment, give or take. **It is told by the clock everybody shares** (`sharedNow`): no message.
+  - drawn in `Ring._cover()` / `Ring.show(list)`: four instanced meshes (stones — the game's `boulder` —,
+    mounds, trunks, heads of trees), each thing as far out of the floor as it is;
+  - for who walks: two platforms of the collision — the mounds (walked over) and, `thick`, the stones and the
+    trunks (their sides stop one; who stands where one rises is lifted with it);
+  - **for the rules of the fight it is ground**: `ringGround()` gives the RPG's `Ground` a `cover` list (the
+    extra keeps it up to date, every frame: `brawl.link.ground.cover`), a `heightAt` that includes it, a `sees`
+    that walks the line in short steps, and `stops` — how far along its way a shot meets what stands on the
+    ground. **`src/rpg/core/instance.js` asks `ground.stops` in `_fly`, where a ground has it** (the lands' grounds
+    do not: nothing changes there; `rpg-sim-test` passes): a dart makes five metres in a step of the rules,
+    which asked the ground twice in it — it went through a stone, and struck who stood behind it.
+  - who comes into the ring, or begins a round, is put where no cover is (`stand()` in the extra).
+- `tools/play-test.mjs` said the golf has no star on the map: it has had one again since `a966100`, and that
+  check had failed since (commit `f22f146` puts the test right).
+
+**Tested** in a fresh clone of `114a24a` (and `play-test golf` again on `f22f146`): the build, `arena-test` (39:
+five of the cover — the same list on every page for the same moment, each thing rising and sinking smoothly and
+always on the floor; its shapes; nobody seen through it; no dart through it, thrown from a hundred places; who
+is put in the ring is put clear of it), `rpg-sim-test` (230), `cars-test` (46: its rectangle is the new one,
+clear of the arena and of its ramp), `golf-test` (80), `arena-two-test` (17), `play-test.mjs golf` (13),
+`play-test.mjs cars`, `all-extras-test` (11), `door-test` (14), `smoke.mjs`. The workflow ran, *Workers Builds*
+said success.
+
+**Looked at** in a browser: the meadow from above and from where the owner's picture was taken — the arena
+before the wall, the karts to its left, the golf to its right —, the ring with its stones, trees and mounds,
+the golf's arch and boards from the gallery.
+
+**Not verified.** The live site. A round fought by hand with the cover (the bots of the tests stand still and
+throw): whether seven things on a ring of thirteen metres is too much or too little, and whether being lifted
+on a stone that rises under one is fun or a nuisance — `COVER` holds every number. The machines one spars with
+alone do not know the cover (they walk through it, and over it). A phone.
+
+### f: notes for who does it
 
 **f — the race on foot.** Nothing written. To reuse: the gates and starts of the games (`games/gates.js`:
 `gateArch`, `nextStart`, `worldClock`), a board of scores like every game's (`LAB_GAMES`, `LAB_BOARD` in
@@ -280,15 +338,6 @@ on deck or in the nest is wanted in it.
 (`sharedNow()`) for "the start changes place every ten minutes" and for which of the ten courses is on — the same
 for everybody, as the fleet of the galleons is. Checkpoints at places that exist (the pier, the mill, the ponds,
 the wall of thanks…): rings to run through, nothing heavy. A switch of its own, off as delivered.
-
-**h — the arena, the karts, the golf** (the owner's drawing of 2026-12-08: the karts and the golf circled, an
-arrow to the left of them, towards the open grass; the arena circled, an arrow to where the golf stands, before
-the wall of thanks). This answers what *Point 4* below had left to the owner — the golf and the karts are to be
-moved after all, a little; read that section first: it says what stands where and why moving them means
-rebuilding them. The arena: central before the wall, 15 % bigger, and **cover that changes all the time** —
-stones, trees, small mounds that rise and go, so that one can hide from the spells: the same for everybody (the
-shared clock, as the fleet of the galleons), and what stops a spell must be in the arena's rules
-(`src/extras/arena.js` and its folder), not only drawn.
 
 Still the owner's to say, asked and not answered: whether both ships of the fleet should hold a grudge (*4. The
 galleons*), and whether the film is to be made again with the new ships.
