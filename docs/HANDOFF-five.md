@@ -70,15 +70,15 @@ the five were:
 |---|---|---|
 | a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | **delivered on 2026-12-08** (the third film: *5. The film*) |
 | b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
-| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`; Cloudflare built it) — two things left to better: *c, where it stands*, below |
+| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`, then `3b40497` for the two things that were left; Cloudflare built both): *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do (notes below) |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
 what you have and write it in a file I can hand to another session" — this file). Another session took it up the
-same day, on the production branch itself, and did d. **Next: the two things of c that its last lines name, which
-are small; then e, then f.**
+same day, on the production branch itself, and did d, then the two things that were left of c. **Next: e, then
+f.**
 
 ### c, where it stands (2026-12-08)
 
@@ -90,7 +90,8 @@ are small; then e, then f.**
   across the way of who walks up the pier (*THE GALLEONS — take the helm of a great ship · ask at her board*), by
   the south corner of the far end where the four boards already stood; each board bigger, in its ship's colours,
   with *take her helm here*; a mast of eleven metres with a long pennant in the corner. The boards did not move
-  (`BERTHS[k].quay`): nothing of the game's rules changed.
+  (`BERTHS[k].quay`): nothing of the game's rules changed. (The boards and the mast were moved since: *the two
+  things that were left*, below.)
 - **The panels of the lava at the foot of the cone** (`src/extras/stones.js`, `Stones.js`, `Lava.js`): when the
   stepping stones are on as the page opens, the game is asked for on the shelf and there only — the arch of the
   pier is hidden (`Lava.pierArch`), `Lava.gates` holds the shelf's gate alone and `Lava.gate` is that gate (so the
@@ -115,15 +116,30 @@ golf, the arena, the galleons, the lava at the foot of the cone).
 **Published** on 2026-12-08: production is at `a966100`; the workflow run succeeded and Cloudflare's *Workers
 Builds* of that push too.
 
-**Not verified, and two things to better.** The live site itself (it cannot be reached from a sandbox).
-(1) **The boards of the third and fourth ships stand behind the end of the *Ring the Bell* booth** as seen from
-the arch (the booth is at 123 along the pier, 18 to the side — `PierGames.js` —, the boards at 17.8 and 21.2 to
-the side): they were there before, and it may be part of why the owner did not see where to sail from. A tighter
-row north of the booth would show all four from the deck (between about 9 and 16 to the side: a small machine
-stands by the rail near 7 or 8; `BERTHS[k].quay` and `QUAY` in `galleons/rules.js`, the width of a board in
-`Galleons.js`, and `galleons-test` wants the boards 2.6 m apart at least). (2) **The mast and its pennant were
-not seen** in any of the pictures taken: it stands in the corner behind that booth (`QUAY.mast`) — move it to the
-rail in the middle of the row, and look at it from the beach.
+**The two things that were left — done** (2026-12-08, commit `3b40497`). Measured in the running game, in the
+pier's own frame (along it, across it): the booth of *Ring the Bell* is a box round (123, 19.4), its board of scores
+stands across 15.6 to 18.8 at 128.1 along, a small machine at the rail at (130.6, 7.0), and one of the pier's lamps
+on the end rail at 12.7 across. So:
+- **The four boards stand in a row in the one stretch that nothing hides from who walks up the deck** — between
+  that machine and the booth's board of scores, seven metres —, a good step before the rail, so that the lamp is
+  behind them (`QUAY_ROW` in `galleons/rules.js`: across the pier at 9.05, 10.8, 12.55 and 14.3, 1.7 m before the
+  end). Four boards of 2.4 m do not fit seven metres: each is narrower and taller (1.65 m wide, her name on two
+  lines under *THE*, her colours in a band, *take her helm here*). `BERTHS[k].quay` follows, and with it where one
+  asks for a ship and where one stands again on leaving her; the arch is across the way before the middle of the
+  row.
+- **The mast stands in the sea just beyond the rail, behind the middle of the row** (`QUAY.mast`): fourteen metres
+  over the deck, a yard, a pennant half as big again. From the deck it is seen over the boards, through the arch.
+
+**Tested** in a fresh clone of `3b40497`: the build, `galleons-test` (16: its check of the boards now wants the row
+inside that stretch, the boards clear of each other, the mast behind the middle), `galleons-two-test` (12),
+`door-test` (14), `all-extras-test` (11), `smoke.mjs`, `stones-test` (18). **Looked at** in a browser: from the deck
+the four boards in an even row through the arch, the mast behind them, the ships at anchor beyond. **Published**:
+production is at `3b40497`; the workflow run succeeded, and *Workers Builds* said success.
+
+**Not verified.** The live site itself (it cannot be reached from a sandbox). **From the beach the pennant is
+small against the cone of the volcano** — it is seen, it does not call: if the owner still does not find the place
+from the shore, a taller mast will not do it (the cone is behind it from there); a sign at the root of the pier
+would.
 
 ### d, where it stands (2026-12-08)
 
