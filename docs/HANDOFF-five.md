@@ -29,7 +29,7 @@ They are done in this order — the shortest first, the film last so that it can
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
 | 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
-| 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`; Cloudflare built it) |
+| 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`); **out at sea since 2026-12-08** (commit `17025e7`; Cloudflare built it) |
 | 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07** (an MP4; its tools are in the repository) — see *5. The film* below |
 
 ## What the owner said after trying them (2026-12-07, evening) — to do once the film is delivered
@@ -370,6 +370,13 @@ after all: there, they take too much room in the bay."
   and `title` are to be made again once the arena has moved too (`tools/TRAILER.md`).
 - The fleet's first round ran six metres from the tower of the Spiral of Death when that extra was on (the
   two-browser test switched on the volcano and the stones only, and never saw it): out at sea there is nothing.
+- **Tested** in a fresh clone of `17025e7`: the build, `node tools/galleons-test.mjs` (16),
+  `node tools/galleons-two-test.mjs` (12) twice, `node tools/all-extras-test.mjs` (11), `node tools/smoke.mjs`,
+  `node tools/stones-test.mjs` (17), `node tools/fish-two-test.mjs` (12), `node tools/arena-two-test.mjs` (17),
+  `npm run test:update` (16), `npm test` (358), `npm run test:cf` (271). `17025e7` is what went to production:
+  the workflow ran, *Workers Builds* said success.
+- **Not verified**: how it feels to be put aboard two hundred metres from where one stood (nobody rows one out:
+  one is there), and whether the sea is the right size — the owner is to say.
 
 **Still to do, or to decide.**
 - A count of the ships sunk that outlives the visit; a board at the pier. Wind. Boarding. More than one aboard.
