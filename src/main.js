@@ -254,7 +254,56 @@ async function boot() {
   // The regulars (net/Regulars.js): robots the fair runs itself in the common rooms, so that nobody arrives in an
   // empty valley — the owner's switch `regulars`. The administrator is shown which they are; nobody else is.
   let regulars = null, regularsOn = false, regularsRange = [], regularsFollow = false;
-  let building = 0; // (how many things the owner's switches add to the world are being fetched and built just now: the regulars' map waits for them)
+  let building = 0; // (how many things the owner's switches add to the world are being fetched and built just now: the regulars' map waits for them — and so does the door)
+  /**
+   * The door of the fair. What the owner's switches add to the world — the games of the lab, the wall of the
+   * companions — is fetched and built once the server has said what is on: with the visitor already inside, it
+   * made the first seconds of every visit stutter (and the engine, which judges a device by its frames, took
+   * sharpness away for it). So the door stays shut until all of it stands, and until the graphics card holds the
+   * program of every material there is and the pictures of what can be seen: all that used to be made the first
+   * time each thing came into view. A line or a device too slow keeps nobody outside for ever: past DOOR_MS one
+   * walks in, and what is missing arrives as it used to — and the graphics card is given WARM_MS of it at most.
+   * → a promise, kept when the door may open. (?door=seconds, for the tools: how long it waits at most, for the one
+   * and for the other — they hold files back, on machines of any speed, and must not race the clock for it.)
+   */
+  const doorAsked = (import.meta.env.DEV || typeof __TEST__ !== 'undefined') && Number(params.get('door')) > 0 ? Number(params.get('door')) * 1000 : 0;
+  const DOOR_MS = doorAsked || 20_000, WARM_MS = doorAsked || 8_000;
+  const door = async () => {
+    const until = performance.now() + DOOR_MS, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const was = engine.adaptive, state = { on: true };
+    engine.adaptive = false; // (frames of a world being built say nothing of the device)
+    try {
+      while (building > 0 && performance.now() < until) await pause(40);
+      hud.setProgress(0.99, 'Polishing the brass…');
+      await Promise.race([warm(state), pause(Math.max(0, Math.min(WARM_MS, until - performance.now())))]);
+    } catch (err) { console.error('[door]', err); }
+    state.on = false; // (what is not on the graphics card by now is sent when it is first drawn, as it used to be: no work behind the visitor's back)
+    engine.adaptive = was;
+    app.doorOpen = true;
+  };
+  /**
+   * The graphics card is given what it will be asked to draw: every program, then the pictures of what is in sight
+   * (`state.on`: while the door is shut — it stops when the door opens).
+   */
+  const warm = async (state) => {
+    const renderer = engine.renderer;
+    await renderer.compileAsync(scene, camera);
+    const pictures = new Set();
+    scene.traverseVisible((o) => {
+      for (const m of [].concat(o.material || [])) {
+        for (const k in m) { const v = m[k]; if (v && v.isTexture) pictures.add(v); }
+        for (const u of Object.values(m.uniforms || {})) if (u && u.value && u.value.isTexture) pictures.add(u.value);
+      }
+    });
+    let t = performance.now();
+    for (const tex of pictures) {
+      if (!state.on) return;
+      // (what the graphics card draws into, what has no picture yet, what moves: left to the frame that needs it)
+      if (tex.isRenderTargetTexture || tex.isDepthTexture || tex.isVideoTexture || !tex.image || tex.image.complete === false || !(tex.version > 0)) continue;
+      renderer.initTexture(tex);
+      if (performance.now() - t > 12) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } // (the loading screen keeps moving)
+    }
+  };
   const seesRegulars = () => who.admin;
   // (…and may choose not to see them in "Who is here", or on the maps — to look at the visitors alone: kept by this browser)
   const botsShown = { list: store.get('mmf.bots.list') !== '0', map: store.get('mmf.bots.map') !== '0' };
@@ -3295,8 +3344,12 @@ async function boot() {
     hud.setStatsVisible(true);
     return;
   }
-  hud.setProgress(1);
-  hasApi().then((first) => updates.start(first)); // (what is released, which version is online: followed from here on)
+  // (what is released, which version is online: followed from here on — and what is released is built before
+  // anybody is let in: see `door`. Whoever has been here waits for it behind the loading screen; a newcomer has the
+  // card to fill in meanwhile, and its button waits if it must)
+  hud.setProgress(0.98, 'Opening the attractions…');
+  updates.start(await hasApi());
+  const opened = door().then(() => hud.setProgress(1));
   const resume = (() => { try { return JSON.parse(store.get('mmf.resume', true)); } catch { return null; } })();
   store.del('mmf.resume', true);
   if (resume && Number.isFinite(resume.x) && Number.isFinite(resume.z) && !params.has('welcome')) { // (?welcome: the card, whatever)
@@ -3305,16 +3358,18 @@ async function boot() {
     if (Number.isFinite(resume.y)) resumedAt = resumedUnder = { x: resume.x, y: resume.y, z: resume.z, yaw: resume.yaw || 0, at: performance.now() }; // (on the wall of the companions, once it is there — or under the ground, in a place an extra digs)
     player.teleport(resume.x, resume.z, (resume.yaw || 0) + Math.PI);
     rig.snap(player.pos, resume.yaw || 0);
+    await opened;
     hud.splash.classList.add('done');
     hud.hud.classList.add('on');
   } else if (returning) {
     // somebody who has been here: their name, their colour, their size are chosen — straight into the world, as
     // they were (the settings change any of it; ?welcome at the end of the address shows the card again)
+    await opened;
     hud.splash.classList.add('done');
     hud.hud.classList.add('on');
     setTimeout(() => hud.note(`Welcome back, ${name}! Your robot is as you left it — the settings (the cog) change it.`, 5200), 500);
   } else {
-    const who = await hud.welcome({ name, color, touch, size: shopKnown && shop.hasPass ? size : 0, pass: shopKnown && shop.hasPass, run: settings.run });
+    const who = await hud.welcome({ name, color, touch, size: shopKnown && shop.hasPass ? size : 0, pass: shopKnown && shop.hasPass, run: settings.run, ready: opened });
     name = who.name; color = who.color >= FREE_COLORS && !shop.hasPass ? who.color - FREE_COLORS : who.color;
     if (shop.hasPass) { size = who.size || 0; store.set('mmf.size', SIZES[size]); }
     world.games.setMe(name);

@@ -45,15 +45,24 @@ export const EXTRAS = {
  * Switches on what `on` says ({ id: true }); returns what was built, by id. One that fails leaves the others alone
  * (and is tried again the next time it is asked for). The switches are heard more than once as a page opens — when
  * it starts, and again when the relay is reached — and whenever the owner changes one: so this may be asked again
- * while it is still at it. An extra that is being built is then waited for, never built a second time. (`table`:
- * the extras there are — the tests give their own.)
+ * while it is still at it. An extra that is being built is then waited for, never built a second time. Their files
+ * are asked for all at once (one after the other, it was a trip to the server and back for each: seconds, on a slow
+ * line, with twenty of them on); each is then built in its turn, in the order of the list. (`table`: the extras
+ * there are — the tests give their own.)
  */
 export async function loadExtras(app, on = {}, table = EXTRAS) {
-  const built = (app.extras ||= {}), going = (app.extrasGoing ||= {});
-  for (const id of Object.keys(table)) {
-    if (!on[id] || built[id]) continue;
+  const built = (app.extras ||= {}), going = (app.extrasGoing ||= {}), asked = (app.extrasAsked ||= {});
+  const ids = Object.keys(table).filter((id) => on[id] && !built[id]);
+  const fetched = (id) => (asked[id] ||= Promise.resolve().then(() => table[id].load()).then((made) => ({ made }), (err) => ({ err })));
+  ids.forEach(fetched);
+  for (const id of ids) {
+    if (built[id]) continue;
     await (going[id] ||= (async () => {
-      try { built[id] = (await (await table[id].load()).attach(app)) || true; } catch (err) { console.error(`[extras] ${id}:`, err); } finally { delete going[id]; }
+      try {
+        const { made, err } = await fetched(id);
+        if (err) throw err;
+        built[id] = (await made.attach(app)) || true;
+      } catch (err) { console.error(`[extras] ${id}:`, err); } finally { delete going[id]; delete asked[id]; }
     })());
   }
   return built;

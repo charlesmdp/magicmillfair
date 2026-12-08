@@ -19,22 +19,24 @@ const quiet = async (fn) => { const was = console.error, said = []; console.erro
 
 /**
  * A table of extras that only count: `ids`, each fetched in `fetch` ms and built in `build` ms. `bad`: { id: 'load' |
- * 'attach' | n (fails so many times, then works) }. → { table, built: { id: how many times }, order: [id, …] }
+ * 'attach' | n (fails so many times, then works) }. → { table, built: { id: how many times }, asked: { id: how many
+ * times its file was asked for }, order: [id, …], story: ['ask one', …, 'build one', …] }
  */
 function fake(ids, { fetch = 12, build = 8, bad = {}, nothing = [] } = {}) {
-  const built = Object.fromEntries(ids.map((id) => [id, 0])), order = [], left = { ...bad };
+  const built = Object.fromEntries(ids.map((id) => [id, 0])), asked = Object.fromEntries(ids.map((id) => [id, 0])), order = [], story = [], left = { ...bad };
   const table = Object.fromEntries(ids.map((id) => [id, { name: id, load: async () => {
+    asked[id]++; story.push(`ask ${id}`);
     await sleep(fetch);
     if (left[id] === 'load') throw new Error(`${id} is not to be had`);
     return { attach: async (app) => {
       await sleep(build);
       if (left[id] === 'attach') throw new Error(`${id} does not build`);
       if (left[id] > 0) { left[id]--; throw new Error(`${id} does not build yet`); }
-      built[id]++; order.push(id); (app.things ||= []).push(id);
+      built[id]++; order.push(id); story.push(`build ${id}`); (app.things ||= []).push(id);
       return nothing.includes(id) ? undefined : { id };
     } };
   } }]));
-  return { table, built, order };
+  return { table, built, asked, order, story };
 }
 const all = (ids) => Object.fromEntries(ids.map((id) => [id, true]));
 const IDS = ['one', 'two', 'three', 'four', 'five', 'six'];
@@ -75,6 +77,18 @@ const IDS = ['one', 'two', 'three', 'four', 'five', 'six'];
   const second = loadExtras(app, all(['one', 'two', 'three', 'five']), f.table);
   await Promise.all([first, second]);
   check('one more switched on while the others are being built: it is built too, once, and what is off is not', Object.values(f.built).join('') === '111010', f.built);
+}
+
+// ---------------------------------------------------------------- their files, all at once
+{
+  // (a visitor waits for them at the door — src/main.js: door —: one after the other, each file was a trip to the
+  // server and back before the next was even asked for)
+  const f = fake(IDS), app = {};
+  const first = loadExtras(app, all(['one', 'two', 'four', 'six']), f.table);
+  await sleep(18);
+  await Promise.all([first, loadExtras(app, all(IDS), f.table), loadExtras(app, all(IDS), f.table)]);
+  const firstBuild = f.story.findIndex((w) => w.startsWith('build')), early = f.story.slice(0, firstBuild).join(), own = f.order.filter((id) => ['one', 'two', 'four', 'six'].includes(id)).join();
+  check('the files of the extras that are on are all asked for before the first of them is built — each once, however many times the switches are heard — and those of one asking are built in the order of the list all the same', early.startsWith('ask one,ask two,ask four,ask six') && Object.values(f.asked).join('') === '111111' && Object.values(f.built).join('') === '111111' && own === 'one,two,four,six', f.story.join(' · '));
 }
 
 // ---------------------------------------------------------------- one that fails

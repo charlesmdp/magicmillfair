@@ -59,6 +59,58 @@ at the pier, the arena north of it —: its shots that showed them (`world`, `fi
 `title`) were made again on 2026-12-08 and the film delivered a second time (`node tools/film3.mjs <frames>
 --only=…`; the frames are not kept in the repository: making it again from nothing takes some forty minutes).
 
+## What the owner asked next (2026-12-08) — in this order
+
+The corrections above done, the owner wrote again; the line about loading came a little later, and the one about
+the rails on seeing the first pictures of the new opening. They are done in this order ("do the film before [the
+race], in case I run out of tokens", "finish with [the race]"), each published when it is written and tested, as
+the five were:
+
+| | What | Where it stands |
+|---|---|---|
+| a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | see *5. The film* |
+| b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | *The door*, below |
+| c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | to do |
+| d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | to do |
+| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do |
+| f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do |
+
+Still the owner's to say, asked and not answered: the minigolf and the karts (*Point 4*, below), and whether both
+ships of the fleet should hold a grudge (*4. The galleons*).
+
+### The door: everything is built before anybody is let in (2026-12-08)
+
+**What was wrong.** The game let its visitor in as soon as the world of the game as delivered stood — and only
+then heard what the owner had switched on: the files of the extras were fetched **one after the other** (a trip
+to the server and back for each: with some twenty on, seconds on a slow line), each was built with the visitor
+already walking, the graphics card compiled the program of each material and received each picture the first time
+the thing came into view, and the engine — which judges a device by its frames — lowered the sharpness for those
+frames and gave it back two seconds a step. Five to ten seconds of stutter and blur, on every visit.
+
+**What was done.** `loadExtras` (src/extras/index.js) asks for all the files at once, and builds each in its turn.
+`door()` (src/main.js) is waited for before anybody is let in: it waits until nothing the switches add is being
+built (`building === 0`: the extras, the wall of the companions), then gives the graphics card the program of
+every material there is (`renderer.compileAsync`) and the pictures of what is in sight (`renderer.initTexture`),
+a slice at a time so that the loading screen keeps moving. Somebody who has been here waits behind the loading
+screen (*Opening the attractions…*, *Polishing the brass…*); a newcomer has the card meanwhile, and its button
+waits if it is pressed too early (*Opening the gates…*, src/ui/Hud.js: `welcome({ ready })`). The engine's
+adaptation is off while the door is shut. Twenty seconds at most (`DOOR_MS`), eight of them at most for the
+graphics card (`WARM_MS`): then one walks in and the rest arrives as it used to — and the warm-up stops when the
+door opens (no work behind the visitor's back). A switch thrown while the game runs is applied as before.
+
+**Tested.** `node tools/door-test.mjs` (12 checks: somebody known, a newcomer, files that never come — see the
+README's row; it holds the files itself and counts frames: nothing in it depends on the machine's speed, which
+the first two versions of it did — the limit of twenty seconds fell while it counted its frames, then the limit
+of eight cut the pictures short: hence `?door=seconds`). `node tools/extras-once-test.mjs` (10: one more, the
+files asked for all at once and each once). On the test machine, which has no graphics card: eleven extras built
+in about six seconds, and at the quality *Light* 215 materials, 72 programs, 172 pictures (59 million pixels)
+on the graphics card when the door opens.
+
+**Not verified.** How long the door takes on a real device, and whether the first seconds are smooth there: only
+a visit says (the test machine draws without a graphics card). Phones: the pictures of what is in sight are now
+sent all at once instead of as one walks — the same pictures, sooner; a phone short of memory would say so by
+losing its graphics context, which the game reports. If that is seen, `warm` is where to send fewer.
+
 ### Point 4, the arena: before the wall — and what was not moved (2026-12-08)
 
 The owner's words were: the arena "in front of the sponsors' wall", the minigolf and the karts "onto the plain".

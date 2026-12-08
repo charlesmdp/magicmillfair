@@ -202,7 +202,7 @@ export class Hud {
   }
 
   /** Show name / colour form; resolves when the visitor presses "Explore". */
-  welcome({ name, color, touch, size = 0, pass = false, run = true }) {
+  welcome({ name, color, touch, size = 0, pass = false, run = true, ready = null }) {
     const s = this.splash;
     s.classList.add('glass');
     s.querySelector('.card').classList.add('ready');
@@ -215,13 +215,24 @@ export class Hud {
       ? 'Drag on the left to walk, on the right to look around.'
       : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> ${run ? 'walk' : 'run'} · <kbd>Space</kbd> jump · <kbd>E</kbd> sit, board · <kbd>Enter</kbd> chat · <kbd>T</kbd> emotes · <kbd>X</kbd> sit down · <kbd>M</kbd> map`; // (the robot runs by itself unless the setting says otherwise: Shift then walks)
     return new Promise((resolve) => {
-      const go = () => {
+      // (`ready`: a promise kept when the fair may be entered — the button that is pressed before waits for it,
+      // and says so)
+      const button = s.querySelector('.go');
+      let going = false;
+      const go = async () => {
+        if (going) return;
+        going = true;
         const n = input.value.trim().slice(0, 16) || name;
+        if (ready) {
+          const words = button.textContent, wait = setTimeout(() => { button.textContent = 'Opening the gates…'; button.disabled = true; }, 150);
+          try { await ready; } catch { /* the door opens all the same */ }
+          clearTimeout(wait); button.textContent = words; button.disabled = false;
+        }
         s.classList.add('done');
         this.hud.classList.add('on');
         resolve({ name: n, color: this._robot.color, size: this._robot.size });
       };
-      s.querySelector('.go').onclick = go;
+      button.onclick = go;
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); e.stopPropagation(); });
     });
   }
