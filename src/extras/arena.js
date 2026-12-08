@@ -2,14 +2,16 @@
 // with the powers of the RPG — two to five of them, each for itself, a round at a time. One walks out along the
 // walkway and asks under the arch: one is in the ring, and chooses a class and four of its powers; thirty seconds
 // once there are two (three once everybody has said "ready"), then the round: the last one standing wins it. Alone,
-// one may spar with machines meanwhile. Who watches from the gallery sees the powers too.
+// one may spar with machines meanwhile. Who watches from the gallery sees the powers too. On the floor of the ring
+// stones, trees and mounds rise and sink all the time (rules.js: COVER — where the clock everybody shares says):
+// what flies stops on them, and who stands behind one is not seen from the other side.
 //
 // The place is world/zones/games/arena/Ring.js; how a round goes and what travels, rules.js beside it; the fight
 // itself is the RPG's (src/rpg/play/Brawl.js), and nothing of the RPG is fetched until somebody needs it: this file
 // asks for it (src/rpg/rpg.js: a file of its own in what is built) when one walks in — or stands near a round.
 // Nothing changes on the server: the relay's small message (Presence.sendThing, kind 3) carries it all.
 import { Ring } from '../world/zones/games/arena/Ring.js';
-import { ARENA, PHASE, AT, OP, KIND, Round, corner, packHere, readHere, packBuild, readBuild } from '../world/zones/games/arena/rules.js';
+import { ARENA, PHASE, AT, OP, KIND, Round, corner, packHere, readHere, packBuild, readBuild, coverAt, coverHeight, clearSpot } from '../world/zones/games/arena/rules.js';
 import { sharedNow } from '../net/api.js';
 import { keysHelp } from './help.js';
 
@@ -218,7 +220,9 @@ export function attach(app) {
 
   // ---- in and out of the ring
   const busy = () => !!app.fair?.session || player.dead || !!player.driver || !!player.seat || player.riding || player.swimming || Object.entries(app.labGames || {}).some(([id, g]) => id !== 'arena' && g.run?.());
-  const stand = (x, z, yaw) => { player.teleport(x, z, yaw, ARENA.floor); player.grounded = true; player.vel.set(0, 0, 0); app.rig.snap(player.pos, yaw + Math.PI); };
+  let cover = []; // (what stands on the floor of the ring now: rules.js, coverAt)
+  // (one is put on the floor of the ring where no cover is — a step from the spot asked, if a stone stands on it)
+  const stand = (x, z, yaw, onRing = true) => { if (onRing) [x, z] = clearSpot(cover, x, z); player.teleport(x, z, yaw, ARENA.floor + (onRing ? coverHeight(cover, x, z) : 0)); player.grounded = true; player.vel.set(0, 0, 0); app.rig.snap(player.pos, yaw + Math.PI); };
   async function enter() {
     if (round.mine.at !== AT.out || busy()) return false;
     const shut = round.shut();
@@ -248,7 +252,7 @@ export function attach(app) {
     show(false);
     hud.setRun(null);
     keysHelp(app).clear();
-    if (walk && !player.dead) { const [x, z, yaw] = ring.out(0); stand(x, z, yaw); }
+    if (walk && !player.dead) { const [x, z, yaw] = ring.out(0); stand(x, z, yaw, false); }
   }
   /** One's hero has fallen (`by`: whose cast it was): the robot goes down as the fair has it, and stands again on the gallery, out of the round. */
   function fell(by) {
@@ -291,6 +295,9 @@ export function attach(app) {
     update: () => {
       hear();
       const t = now(), mine = round.mine, p = player.pos, far = Math.hypot(p.x - ARENA.x, p.z - ARENA.z);
+      // the cover of the ring, where the clock says: drawn for who is near enough to see it, solid for who walks
+      // there, and — for the rules of the fight — part of the ground
+      if (far < 220) { cover = coverAt(t, cover); ring.show(cover); if (brawl) brawl.link.ground.cover = cover; }
       round.me = me();
       // (one that was put out of the ring by something else — a new version of the game, a seat — is out of the round)
       if (mine.at !== AT.out && mine.at !== AT.down && !player.dead && !ring.inside(p.x, p.z) && ++wasIn > 20) leave(false);
@@ -357,7 +364,7 @@ export function attach(app) {
     },
   });
 
-  const api = { ring, round, enter, leave, spar, brawl: null, won: 0, need, sparring: () => sparring, picked: () => picked.slice(), contender: () => round.mine.at !== AT.out };
+  const api = { ring, round, enter, leave, spar, brawl: null, won: 0, need, cover: () => cover, sparring: () => sparring, picked: () => picked.slice(), contender: () => round.mine.at !== AT.out };
   app.arena = api;
   app.arenaRun = () => (round.mine.at !== AT.out ? round : null); // (for the game: a round one is in is a game that is on)
   (app.labGames ||= {}).arena = { run: () => (round.mine.at !== AT.out ? round : null), leave };

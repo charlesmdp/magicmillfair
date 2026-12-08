@@ -4,9 +4,11 @@
 // thirty seconds — three once both are ready —; the round; the last one standing; the next round. Who keeps the
 // time, and who carries on when it leaves. What travels, there and back. What the RPG's numbers become between
 // heroes. Then the fight: every power of every class does something to another hero; what stops a hero stops it
-// for a short while; a ghost casts what its page says; rounds between bots end, in a time one can watch.
+// for a short while; a ghost casts what its page says; rounds between bots end, in a time one can watch. And the
+// cover of the ring — stones, trees, mounds that rise and sink by the clock: the same for everybody, always on the
+// floor, smoothly; what flies stops on it, who stands behind it is not seen; where one is put is clear of it.
 // usage: node tools/arena-test.mjs
-import { ARENA, DUEL, PHASE, AT, FLAG, Round, corner, packHere, readHere, packBuild, readBuild, unwrap, duelTables, ringGround } from '../src/world/zones/games/arena/rules.js';
+import { ARENA, DUEL, PHASE, AT, FLAG, COVER, Round, corner, packHere, readHere, packBuild, readBuild, unwrap, duelTables, ringGround, coverAt, coverHeight, coverHome, clearSpot } from '../src/world/zones/games/arena/rules.js';
 import { DuelLink, GHOST } from '../src/rpg/play/DuelLink.js';
 import { Ground, LAND } from '../src/rpg/core/ground.js';
 import { TUNING } from '../src/rpg/tables/tuning.js';
@@ -240,6 +242,72 @@ function duel(a, b, far = 8) {
     for (const e of l.update(0.1, ARENA.x, Y, ARENA.z, 0)) { if (e.e === 'hurt') hurt++; if (e.e === 'die') killed++; }
   }
   check('alone, one spars with machines: they come, they hurt, they fall — and nothing is earned by it', hurt > 0 && killed === 3 && l.sparring === 0 && l.hero.level === 1 && l.hero.xp === 0 && l.hero.bag.length === 0 && l.inst.drops.length === 0, { hurt, killed, casts, left: Math.round(l.hero.integrity + l.hero.shield) });
+}
+
+// ---------------------------------------------------------------- the cover of the ring
+{
+  // (an hour of it, four times a second)
+  const C = COVER, a = [], b = [], kinds = {}, standing = [];
+  let same = true, onFloor = true, smooth = true, still = true, sized = true, last = null;
+  for (let t = 5000; t < 5000 + 3600; t += 0.25) {
+    coverAt(t, a);
+    if (JSON.stringify(a) !== JSON.stringify(coverAt(t, []))) same = false; // (kept from one moment to the next, or worked out afresh: the same)
+    let up = 0;
+    a.forEach((c, k) => {
+      const K = C.kinds[c.kind];
+      if (!K || c.r < K.r[0] || c.r > K.r[1] || c.h < K.h[0] || c.h > K.h[1]) sized = false;
+      if (c.up > 0) {
+        up += c.up > 0.5 ? 1 : 0; kinds[c.kind] = (kinds[c.kind] || 0) + 1;
+        if (Math.hypot(c.x - ARENA.x, c.z - ARENA.z) + (c.kind === 'tree' ? C.crown / 2 : c.r) > ARENA.ring - 0.3) onFloor = false;
+        if (Math.hypot(c.x - coverHome(k)[0], c.z - coverHome(k)[1]) > C.roam + 1.2) onFloor = false;
+      }
+      if (last) {
+        if (Math.abs(c.up - last[k].up) > (0.25 / C.rise) * 1.6) smooth = false;
+        if (c.up > 0 && last[k].up > 0 && (c.x !== last[k].x || c.z !== last[k].z || c.kind !== last[k].kind)) still = false; // (what stands does not move, nor become something else)
+      }
+    });
+    standing.push(up);
+    last = a.map((c) => ({ ...c }));
+  }
+  coverAt(123456.5, b);
+  const mean = standing.reduce((x, y) => x + y, 0) / standing.length, share = Object.fromEntries(Object.entries(kinds).map(([k, n]) => [k, +(n / Object.values(kinds).reduce((x, y) => x + y, 0)).toFixed(2)]));
+  check('the cover of the ring is told by the clock everybody shares — the same list for the same moment, on every page —: nine places, a stone, a mound or a tree in each, that rises out of the floor, stands where it is, and sinks again, smoothly; always on the floor of the ring, clear of its parapet; seven of them standing, give or take, at any moment',
+    same && sized && onFloor && smooth && still && a.length === C.slots && b.length === C.slots && mean > 6 && mean < 8.5 && Math.min(...standing) >= 1 && share.rock > 0.25 && share.mound > 0.2 && share.tree > 0.15,
+    { standing: { least: Math.min(...standing), most: Math.max(...standing), mean: +mean.toFixed(1) }, share });
+  // what it is to who walks and to what flies
+  const rock = { k: 0, n: 1, kind: 'rock', x: ARENA.x, z: ARENA.z, r: 1.5, h: 2.5, up: 1 }, mound = { ...rock, kind: 'mound', r: 2.6, h: 1.8 }, tree = { ...rock, kind: 'tree', r: 0.46, h: 5.6 }, near = (a, b) => Math.abs(a - b) < 1e-4;
+  const hOf = (c, d, solid = false, pad = 0) => coverHeight([c], ARENA.x + d, ARENA.z, solid, pad);
+  // (a mound is walked over: nowhere steeper than a step of the game's walker — 0.62 m in the 0.22 m it advances at a time)
+  let steep = 0;
+  for (let d = 0; d < mound.r; d += 0.01) steep = Math.max(steep, Math.abs(hOf(mound, d + 0.22) - hOf(mound, d)));
+  check('a stone is as high as it says over most of its breadth, and steep at its edge; the trunk of a tree is a post; a mound is a dome one walks over — never a step too high —; half out of the floor, each is half as high; and what stops a walker is the stone and the trunk, a little wider than they are, not the mound',
+    hOf(rock, 0) === 2.5 && hOf(rock, 1.0) === 2.5 && hOf(rock, 1.45) < 0.7 && hOf(rock, 1.5) === 0 && hOf(tree, 0.4, true) === 5.6 && hOf(tree, 0.5, true) === 0 && hOf(tree, 0.7) === 5.6 && hOf(tree, 0.8) === 0 && hOf(mound, 0) === 1.8 && hOf(mound, 1.3) > 0.9 && hOf(mound, 2.6) < 1e-6 && hOf(mound, 2.7) === 0 && steep < 0.45
+    && Math.abs(hOf({ ...rock, up: 0.5 }, 0) - 1.25) < 1e-9 && hOf({ ...rock, up: 0 }, 0) === 0 && hOf(mound, 0, true) === 0 && hOf(rock, 1.7, true, 0.3) > 0 && hOf(rock, 1.7, true) === 0 && hOf(tree, 0.7, true, 0.3) === 5.6, { steepestStepOnAMound: +steep.toFixed(2) });
+  // the ground of the fight: sight
+  const g = ringGround(Ground, LAND), eye = Y + 1.2, sees = (list, z = 0) => { g.cover = list; return g.sees(ARENA.x - 5, eye, ARENA.z + z, ARENA.x + 5, eye, ARENA.z + z); };
+  check('to the rules of the fight the cover is ground: across the open floor one sees the other; not through a stone, nor through a trunk, nor over a mound — and one sees past each, a step to the side, and over what has sunk',
+    sees([]) && !sees([rock]) && !sees([tree]) && !sees([mound]) && sees([rock], 2) && sees([tree], 1.1) && sees([mound], 3) && sees([{ ...rock, up: 0 }]) && near(g.heightAt(ARENA.x, ARENA.z), Y) && (g.cover = [rock], near(g.heightAt(ARENA.x, ARENA.z), Y + 2.5)) && near(g.heightAt(ARENA.x + 4, ARENA.z), Y));
+  // …and what flies: a dart thrown at a hero twelve metres away
+  const thrown = (cls, list, slot = 0, secs = 1.4) => { const { L, aim, run, told } = duel(cls, 'guard', 12); L[0].ground.cover = L[1].ground.cover = list; L[0].cast(slot, aim(0)); run(secs, (k) => { if (k === 0 && slot === 0) L[0].cast(0, aim(0)); }); return told[0].reduce((x, w) => x + w.n, 0); };
+  const open = IDS.map((cls) => thrown(cls, [])), behind = { rock: IDS.map((cls) => thrown(cls, [rock])), tree: IDS.map((cls) => thrown(cls, [tree])), mound: IDS.map((cls) => thrown(cls, [mound])) }, sunk = thrown(IDS[0], [{ ...rock, up: 0 }]);
+  const far = IDS.map((cls, i) => (open[i] > 0 ? cls : null)).filter(Boolean); // (the classes whose first power reaches twelve metres)
+  // (a dart is fast — five metres in a step of the rules —: thrown from a hundred places, across each kind of cover, none slips through)
+  let through = 0, thrownAt = 0;
+  for (const c of [rock, tree, mound]) for (let i = 0; i < 34; i++) {
+    const l = new DuelLink({ x: ARENA.x - 4 - i * 0.13, y: Y, z: ARENA.z + (i % 5) * 0.05 });
+    l.setClass('pyro'); l.ground.cover = [c];
+    l.rival(2, { cls: 'guard', slots: null, at: () => ({ x: ARENA.x + 3 + (i % 7) * 0.4, y: Y, z: ARENA.z, yaw: 0 }) });
+    l.cast(0, { dx: 1, dy: 0, dz: 0, px: ARENA.x + 6, pz: ARENA.z });
+    for (let t = 0; t < 1; t += 0.1) l.update(0.1, ARENA.x - 4 - i * 0.13, Y, ARENA.z + (i % 5) * 0.05, 0);
+    thrownAt++; through += l.tell().reduce((x, w) => x + w.n, 0) > 0 ? 1 : 0;
+  }
+  check('what a hero throws at another across the open floor strikes it; with a stone between the two, a trunk or a mound, nothing does: it stops there — and strikes again once the stone has sunk',
+    far.length >= 2 && IDS.every((cls, i) => open[i] === 0 || (behind.rock[i] === 0 && behind.tree[i] === 0 && behind.mound[i] === 0)) && sunk > 0 && thrownAt === 102 && through === 0, { dartsThrough: `${through} of ${thrownAt}`, open: Object.fromEntries(IDS.map((c, i) => [c, Math.round(open[i])])), behindAStone: behind.rock, aTrunk: behind.tree, aMound: behind.mound, sunk: Math.round(sunk) });
+  // where one is put
+  const spots = [];
+  let clear = true;
+  for (let t = 9000; t < 9600; t += 7) { const list = coverAt(t, []); for (const n of [2, 3, 4, 5]) for (let i = 0; i < n; i++) { const [x, z] = corner(i, n), [px, pz] = clearSpot(list, x, z); spots.push(Math.hypot(px - x, pz - z)); if (coverHeight(list, px, pz, false, 0.5) >= 0.15 || Math.hypot(px - ARENA.x, pz - ARENA.z) > ARENA.ring - 1.2) clear = false; } }
+  check('who comes into the ring, or begins a round, is put on its floor where no cover is: at its corner — or a step or two from it, when something stands there', clear && spots.filter((d) => d === 0).length > spots.length * 0.5 && Math.max(...spots) <= 7.3, { moved: spots.filter((d) => d > 0).length, of: spots.length, furthest: +Math.max(...spots).toFixed(1) });
 }
 
 const failed = results.filter((r) => !r).length;

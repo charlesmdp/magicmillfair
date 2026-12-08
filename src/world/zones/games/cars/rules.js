@@ -33,11 +33,11 @@
 
 export const CARS = {
   name: 'Karting Simulator',
-  at: { x: -243.5, z: -55.8 }, // the middle of the table, in the meadow
+  at: { x: -252, z: -44 }, // the middle of the table, in the meadow (it stood fifteen metres north-east of there, on the flattest of the terrace: the owner moved it "a little to the left", 2026-12-08, to let the arena stand before the wall)
   half: { x: 13.5, z: 7.8 }, // half its width, half its depth
   rise: 0.6, // its top stands so far over the highest ground under it: the grass of the meadow is tall
-  gate: { x: -243.5, z: -45.9, yaw: Math.PI }, // where one asks to play: on the grass before the stand, looking at the table (a heading of the valley: 0 looks south)
-  stand: { z: -47.25, w: 2.8, d: 1.5, up: 0.5 }, // the stand against the table, where one's robot is while one drives: its middle, its size, its height over the grass
+  gate: { x: -252, z: -34.1, yaw: Math.PI }, // where one asks to play: on the grass before the stand, looking at the table (a heading of the valley: 0 looks south)
+  stand: { z: -35.45, w: 2.8, d: 1.5, up: 0.5 }, // the stand against the table, where one's robot is while one drives: its middle, its size, its height over the grass
   view: Math.PI, // "up" on the picture: north, away from the stand (the camera turns it for a phone held upright)
   step: 1 / 120,
   laps: 3, limit: 180, // a race; the second after which it is called off

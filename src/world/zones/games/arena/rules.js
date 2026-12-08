@@ -10,14 +10,16 @@
 // it; when it leaves, the next lowest carries on from where it was.
 
 export const ARENA = {
-  // the middle of the ring: on the slope of the north-western meadow, on the line the wall of thanks looks along —
-  // seventy metres before it, past the games of the terrace. (It stood on its piles in the bay at first: the owner
-  // found it in the wrong place, and wanted it before the wall of the sponsors.)
-  x: -196, z: -58,
-  floor: 30.9, // m over the sea: the deck — a good metre over the highest ground under it (the grass of the meadow is tall, and comes through whatever lies lower)
-  ring: 11.5, // m: the floor one fights on, inside its parapet
-  deck: 16, // m: the whole deck — a gallery round the ring, for who watches
-  shore: [-217.5, -58], // where the walkway leaves the terrace
+  // the middle of the ring: before the wall of thanks, fifty-odd metres from it, where the terrace of the north-western
+  // meadow ends — half of it on the terrace, half over the slope. (It stood on its piles in the bay at first: the
+  // owner found it in the wrong place, and wanted it before the wall of the sponsors. Then on the slope, seventy
+  // metres from the wall, past the games of the terrace: "make it more central in front of the wall", 2026-12-08,
+  // "and 15 % larger" — the karts' table went south to let it in.)
+  x: -217, z: -56,
+  floor: 31.4, // m over the sea: the deck — a metre over the highest ground under it (the grass of the meadow is tall, and comes through whatever lies lower)
+  ring: 13.2, // m: the floor one fights on, inside its parapet
+  deck: 18.4, // m: the whole deck — a gallery round the ring, for who watches
+  shore: [-236.5, -56], // where the walkway comes up to the deck, from the terrace
   most: 5, // contenders in a round
   lobby: 30, // s to choose one's class and powers, once there are two
   go: 3, // …or so long after the last of them said it was ready
@@ -144,6 +146,77 @@ export class Round {
   word() { return this.host() === this.me && this.mine.at !== AT.out ? { phase: this.phase, round: this.round, t0: this.t0, winner: this.winner } : null; }
 }
 
+/**
+ * The cover: stones, trees and small mounds that stand on the floor of the ring, and change all the time (the
+ * owner, 2026-12-08: "generate stones, trees, small hills on it all the time, so that people can hide from the
+ * spells"). Each of `slots` places — three round the middle, six further out — has a thing of its own: it rises
+ * out of the floor, stands a while, sinks again, and after a moment another rises a few steps from there. What
+ * stands where is told by the clock everybody shares: the same on every page, with nothing said. A stone and the
+ * trunk of a tree stop who walks and what flies; a mound is walked over, and hides who is behind it.
+ */
+export const COVER = {
+  slots: 9,
+  life: [24, 38], // s from one thing to the next, in a place (each place has its own, so that they do not change together) …
+  gap: 3.5, // … of which so long with nothing there
+  rise: 2.4, // s a thing takes to come out of the floor, and to go back into it
+  roam: 2.6, // m round its place: where the next thing rises
+  kinds: { rock: { r: [1.1, 1.7], h: [2.0, 2.7] }, mound: { r: [2.5, 3.2], h: [1.6, 2.0] }, tree: { r: [0.42, 0.5], h: [5.2, 6.2] } },
+  crown: 2.3, // m: how wide the head of a tree is, as it is drawn
+  shade: 0.3, // m round its trunk: what flies that near a tree stops in it (its low branches: a trunk alone hides nobody)
+};
+const hash = (a, b, c = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263) ^ Math.imul(c + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const ease = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+/** Where the place `k` of the cover is: [x, z]. (None on the spokes the contenders start from, a round of two or of three.) */
+export function coverHome(k) {
+  const inner = k < 3, a = inner ? (k / 3) * Math.PI * 2 + Math.PI / 6 : ((k - 3) / 6) * Math.PI * 2, r = ARENA.ring * (inner ? 0.3 : 0.68);
+  return [ARENA.x + Math.cos(a) * r, ARENA.z + Math.sin(a) * r];
+}
+/**
+ * The cover as it stands at `t` (the clock everybody shares, s): one entry for each place — { k, n: which of its
+ * things, kind, x, z, r: how wide, h: how high, up: 0 (nothing there) to 1 (all of it out of the floor), yaw }.
+ * `out`: the list to write into (it is given back).
+ */
+export function coverAt(t, out = []) {
+  const C = COVER;
+  for (let k = 0; k < C.slots; k++) {
+    const P = C.life[0] + (C.life[1] - C.life[0]) * hash(k, 77), T = t + hash(k, 91) * P, n = Math.floor(T / P), u = T - n * P;
+    const o = out[k] || (out[k] = { k });
+    o.up = u < C.gap ? 0 : ease(Math.min((u - C.gap) / C.rise, (P - u) / C.rise));
+    if (o.n === n && o.kind) continue;
+    const pick = hash(k, n, 1), kind = pick < 0.4 ? 'rock' : pick < 0.72 ? 'mound' : 'tree', K = C.kinds[kind], [hx, hz] = coverHome(k), a = hash(k, n, 2) * Math.PI * 2, d = C.roam * Math.sqrt(hash(k, n, 3));
+    o.n = n; o.kind = kind;
+    o.r = K.r[0] + (K.r[1] - K.r[0]) * hash(k, n, 4); o.h = K.h[0] + (K.h[1] - K.h[0]) * hash(k, n, 5); o.yaw = hash(k, n, 6) * Math.PI * 2;
+    // (a few steps from its place — and all of it on the floor, clear of the parapet)
+    const x = hx + Math.cos(a) * d - ARENA.x, z = hz + Math.sin(a) * d - ARENA.z, far = Math.hypot(x, z), most = ARENA.ring - 0.5 - (kind === 'tree' ? C.crown / 2 : o.r), pull = far > most ? most / far : 1;
+    o.x = ARENA.x + x * pull; o.z = ARENA.z + z * pull;
+  }
+  out.length = C.slots;
+  return out;
+}
+/**
+ * How high the cover stands over the floor at (x, z). `solid`: only what stops a walker — the stones and the
+ * trunks, `pad` m wider than they are (half the breadth of who walks); otherwise all of it, as the rules of the
+ * fight feel it (a tree: its trunk and what is round it, COVER.shade).
+ */
+export function coverHeight(list, x, z, solid = false, pad = 0) {
+  let top = 0;
+  for (const c of list) {
+    if (!(c.up > 0) || (solid && c.kind === 'mound')) continue;
+    const R = c.r + (c.kind === 'mound' ? 0 : pad) + (c.kind === 'tree' && !solid ? COVER.shade : 0), d = Math.hypot(x - c.x, z - c.z);
+    if (d >= R) continue;
+    const f = d / R, shape = c.kind === 'mound' ? (1 - f * f) ** 2 : c.kind === 'rock' && f > 0.7 ? 1 - ((f - 0.7) / 0.3) ** 2 : 1, h = shape * c.h * c.up;
+    if (h > top) top = h;
+  }
+  return top;
+}
+/** A place to stand near (x, z) where no cover is: that very spot — or the nearest free one round it, on the floor of the ring. → [x, z] */
+export function clearSpot(list, x, z) {
+  const free = (px, pz) => coverHeight(list, px, pz, false, 0.5) < 0.15 && Math.hypot(px - ARENA.x, pz - ARENA.z) < ARENA.ring - 1.2;
+  if (free(x, z)) return [x, z];
+  for (let r = 1.2; r <= 7.2; r += 1.2) for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (free(px, pz)) return [px, pz]; }
+  return [x, z];
+}
+
 /** Where the contenders stand when a round begins: spread round the ring, each facing its middle. → [x, z, yaw] */
 export function corner(i, n) {
   const a = (i / Math.max(1, n)) * Math.PI * 2 + Math.PI / 2, r = ARENA.ring * 0.7;
@@ -175,7 +248,12 @@ export function duelTables({ TUNING, POWERS, CLASSES, MONSTERS }) {
   return { TUNING: T, POWERS: P, CLASSES, MONSTERS: M };
 }
 
-/** The floor of the ring as the RPG's rules want a ground (src/rpg/core/ground.js: `Ground`, and its LAND): flat, round, every cell linked to its neighbours. */
+/**
+ * The floor of the ring as the RPG's rules want a ground (src/rpg/core/ground.js: `Ground`, and its LAND): flat,
+ * round, every cell linked to its neighbours — and the cover on it: `ground.cover` is the list of what stands now
+ * (coverAt: who runs the fight keeps it up to date); the ground is as high as the cover where it stands, so that
+ * what the rules ask of a ground — does a shot meet it, is one seen from the other — is asked of the cover too.
+ */
 export function ringGround(Ground, LAND) {
   const cell = 2.5, W = Math.ceil((ARENA.ring * 2 + 10) / cell), x0 = ARENA.x - (W * cell) / 2, z0 = ARENA.z - (W * cell) / 2, N = W * W;
   const type = new Uint8Array(N), hgt = new Float32Array(N).fill(ARENA.floor), link = new Uint8Array(N);
@@ -188,5 +266,23 @@ export function ringGround(Ground, LAND) {
     type[i] = LAND;
     for (const [dx, dz, bit] of MINE) if (on(cx + dx, cz + dz)) link[i] |= 1 << bit;
   }
-  return new Ground({ W, H: W, x0, z0, cell, type, hgt, link });
+  const g = new Ground({ W, H: W, x0, z0, cell, type, hgt, link }), flat = g.heightAt.bind(g);
+  g.cover = [];
+  g.heightAt = (x, z, none = -1000) => { const h = flat(x, z, none); return h === none || !g.cover.length ? h : h + coverHeight(g.cover, x, z); };
+  // (a trunk is thinner than a cell of this ground: the line of sight is walked in short steps)
+  g.sees = (ax, ay, az, bx, by, bz) => {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35);
+    for (let k = 1; k < n; k++) { const f = k / n; if (g.heightAt(ax + (bx - ax) * f, az + (bz - az) * f, -1000) > ay + (by - ay) * f + 0.2) return false; }
+    return true;
+  };
+  // (…and so is the way of what flies: a dart makes five metres in a step of the rules, which ask the ground twice
+  // in it — it would pass through a stone. The rules ask this first, where a ground has it: how far along its way,
+  // 0 to 1, a shot meets what stands on the ground — 2: it does not)
+  g.stops = (ax, ay, az, bx, by, bz) => {
+    if (!g.cover.length) return 2;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25));
+    for (let k = 1; k <= n; k++) { const f = k / n, c = coverHeight(g.cover, ax + (bx - ax) * f, az + (bz - az) * f); if (c > 0 && ARENA.floor + c > ay + (by - ay) * f) return f; }
+    return 2;
+  };
+  return g;
 }

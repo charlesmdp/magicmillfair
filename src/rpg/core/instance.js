@@ -1323,7 +1323,9 @@ export class Instance {
           if (k < best) { best = k; hit = null; dome = true; }
         }
       }
-      if (!hit && !dome) {
+      // (what stands on the ground, where the ground knows of it — the cover of the arena —: met before whatever is behind it)
+      if (g.stops) { const k = g.stops(s.x, s.y, s.z, x1, y1, z1); if (k < best) { best = k; hit = null; dome = false; ground = true; } }
+      if (!hit && !dome && !ground) {
         for (const k of [0.5, 1]) {
           if (g.heightAt(s.x + (x1 - s.x) * k, s.z + (z1 - s.z) * k, -1000) > s.y + (y1 - s.y) * k) { best = k; ground = true; break; }
         }

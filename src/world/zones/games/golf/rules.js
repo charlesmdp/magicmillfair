@@ -30,7 +30,7 @@ export const GOLF = {
   name: 'Balthazar Golf',
   acid: { x: -236, z: -82, r: 4.2 }, // the pond (ACID of the layout: the checks compare them)
   gate: { x: -225.5, z: -75.6, yaw: -1.87 }, // where one asks to play, south-east of the pond, looking at it (a heading of the valley: 0 looks south)
-  stand: { x: -225.2, z: -71.3, yaw: 1.27 }, // the board of scores: on the left of the gate (as one looks through it), facing those who come; not on the right, where the acid puts back those it dissolved
+  stand: { x: -219.2, z: -79.6, yaw: -0.8 }, // the board of scores: behind the kiosk, facing those who come round the arena to the gate (it stood on the left of the gate, where the gallery of the arena is now; not on the right of it, where the acid puts back those it dissolved)
   step: 1 / 120,
   ball: 0.085, cup: 0.19, // their radius (m): a ball one sees from above the whole hole
   take: 1.7, // m/s: the fastest ball the cup takes, when it crosses its very middle

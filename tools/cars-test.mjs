@@ -12,6 +12,7 @@
 // usage: node tools/cars-test.mjs
 import { check, done, ground } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
+import { ARENA } from '../src/world/zones/games/arena/rules.js';
 import { CARS, TRACK, GATE, PAD, SAND, RAMP, OIL, JETS, RACING, RIVALS, SHOWMAN, SHORTEST, BOARD, gateEnds, jetTime, jetOn, flight, inZone, rampAt, putCar, startRace, stepRace, placeOf, aheadBy, packOf, lapsDone, lapOf, botInput, idleInput, clumsyInput, keysInput, raceRun } from '../src/world/zones/games/cars/rules.js';
 
 const C = CARS, T = TRACK, M = T.m, DS = T.ds, LIM = C.wall - C.body, TAU = Math.PI * 2;
@@ -36,10 +37,12 @@ const height = await ground();
 {
   // ---- where it stands
   const x0 = C.at.x - C.half.x, x1 = C.at.x + C.half.x, z0 = C.at.z - C.half.z, z1 = C.at.z + C.half.z, g = C.gate;
-  check('the table, its stand and its arch are in the meadow, inside their rectangle', x0 >= -257 && x1 <= -223 && z0 >= -65 && g.z + 0.6 <= -45 && Math.abs(g.x - C.at.x) < 2 && C.stand.z > z1 && C.stand.z + C.stand.d / 2 < g.z, `x ${x0} … ${x1}, z ${z0.toFixed(1)} … ${(g.z + 0.6).toFixed(1)} (the rectangle: x -257 … -223, z -65 … -45)`);
+  // (south-west of where the arena stands, before the wall of thanks: clear of its deck and of its ramp, and of the foot of the cliff)
+  check('the table, its stand and its arch are in the meadow, inside their rectangle — clear of the arena and of its ramp', x0 >= -267 && x1 <= -237 && z0 >= -53 && g.z + 0.6 <= -33 && Math.abs(g.x - C.at.x) < 2 && C.stand.z > z1 && C.stand.z + C.stand.d / 2 < g.z
+    && Math.hypot(Math.max(x0 - ARENA.x, 0, ARENA.x - x1), Math.max(z0 - ARENA.z, 0, ARENA.z - z1)) > ARENA.deck + 2 && (z0 > ARENA.shore[1] + 3 || x1 < ARENA.shore[0] - 6), `x ${x0} … ${x1}, z ${z0.toFixed(1)} … ${(g.z + 0.6).toFixed(1)} (the rectangle: x -267 … -237, z -53 … -33)`);
   let lo = 99, hi = -99; for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) { const h = height(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   const top = hi + C.rise;
-  check('the ground under it is nearly level, not quite: its top is level, over the grass everywhere', hi - lo < 0.9 && lo > 29 && C.rise >= 0.5, `the grass ${lo.toFixed(2)} to ${hi.toFixed(2)} m, the tarmac at ${top.toFixed(2)} m: ${C.rise} to ${(top - lo).toFixed(2)} m over it`);
+  check('the ground under it is nearly level, not quite: its top is level, over the grass everywhere', hi - lo < 1.3 && lo > 28.8 && C.rise >= 0.5, `the grass ${lo.toFixed(2)} to ${hi.toFixed(2)} m, the tarmac at ${top.toFixed(2)} m: ${C.rise} to ${(top - lo).toFixed(2)} m over it`);
   const hg = height(g.x, g.z), tilt = Math.max(...[[1.7, 0], [-1.7, 0], [0, 1.2], [0, -1.2]].map(([ax, az]) => Math.abs(height(g.x + ax, g.z + az) - hg))), looks = Math.atan2(C.at.x - g.x, C.at.z - g.z);
   const deck = height(C.at.x, C.stand.z) + C.stand.up;
   check('the arch is on grass one can walk on, level, and looks at the table; the stand lifts one to the height of a table', hg > 20 && tilt < 0.25 && Math.abs(wrap(looks - g.yaw)) < 0.1 && top - deck > 0.5 && top - deck < 1.0 && C.stand.up <= 0.6, `${hg.toFixed(2)} m, ${tilt.toFixed(2)} m of tilt under the arch; the tarmac ${(top - deck).toFixed(2)} m over the boards of the stand`);
