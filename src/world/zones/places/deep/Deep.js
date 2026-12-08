@@ -2,7 +2,11 @@
 // glows and what was left in it — and the sea as it looks from under: a veil of colour that thickens with the
 // depth, the surface seen from below, bubbles, weed on the bed, a shoal round the rock.
 //
-// It costs little. Above the water only the rock is drawn (one mesh, with the stone of the world); the cave and
+// One gets onto the rock from the water: a landing of planks on piles, a flight of timber steps up to its shoulder,
+// and from there the rock itself, to its top, where palms grow (the forest's own palm, drawn whole however far).
+//
+// It costs little. Above the water only the rock is drawn (one mesh, with the stone of the world), its landing and
+// its palms (five small draw calls); the cave and
 // what is in it are drawn for who is under the water near it, or inside. Everything of the sea from under — four
 // small draw calls — is drawn only while the camera is under, when the game no longer renders its mirrored view of
 // the world for the water: under the water a frame is cheaper than above it. The veil is the haze of the world
@@ -13,7 +17,8 @@ import { G, makeMaterial, GLSL_COMMON, GLSL_LIGHTING } from '../../../../render/
 import { LAYER } from '../../../../render/Shadows.js';
 import { Parts } from '../../../props/MeshBuilder.js';
 import { seatAt } from '../../../../player/PlayerController.js';
-import { DEEP, CELL, WALL, toWorld, toLocal, grid, mesh, solid, away, hull, hollow, inCave, strand, inChamber, top, walls } from './plan.js';
+import { SPECIES_ORDER } from '../../../vegetation/TreeBuilder.js';
+import { DEEP, CELL, WALL, WALL_HIGH, ASHORE, PALMS, toWorld, toLocal, grid, mesh, solid, away, hull, hollow, inCave, strand, inChamber, top, walls, flight, ashore } from './plan.js';
 
 const TEAL = [0.12, 0.85, 1.0], VIOLET = [0.55, 0.4, 1.0];
 // The crystals: each cluster grows on the rock met from a point of the hollow, going that way — [from, way, colour, how
@@ -161,6 +166,8 @@ export class Deep {
     this._crystals();
     this._rock();
     this._things();
+    this._ashore();
+    this._palms();
     frame.updateMatrixWorld(true);
     this._sea();
     this._solid();
@@ -358,15 +365,89 @@ export class Deep {
     this.group.add(group);
   }
 
+  // The way onto the rock from the water: a landing of planks on piles, and a flight of open steps on two stringers
+  // up to the shoulder — built in the frame of the flight (plan.js: s out from the middle of the rock, t across).
+  _ashore() {
+    const A = ASHORE, F = flight(), parts = new Parts(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const deck = parts.get('woodDeck'), wet = parts.get('woodWet'), turn = new THREE.Matrix4().makeRotationY(-A.yaw);
+    const hw = A.width / 2, lw = A.landing[1] / 2, yAt = (s) => F.high - ((s - A.head) / A.tread) * F.rise; // (the line of the flight)
+    for (const b of [deck, wet]) b.push(turn);
+    // the landing
+    deck.tint(1, 0.96, 0.9, 1).quad(V(F.foot - 0.02, A.low, -lw), V(F.foot - 0.02, A.low, lw), V(F.end, A.low, lw), V(F.end, A.low, -lw), { tile: 2, u0: 0, v0: F.foot });
+    deck.tint(0.7, 0.66, 0.6, 0.85).box(F.foot - 0.02, A.low - 0.3, -lw, F.end, A.low - 0.001, lw, { tile: 2, faces: 'xXzZy' });
+    // the treads, and the two stringers they lie on
+    deck.tint(1, 0.96, 0.9, 1);
+    for (let k = 0; k < A.steps; k++) { const y = F.high - k * F.rise, s0 = A.head + k * A.tread; deck.box(s0, y - 0.06, -hw, s0 + A.tread + 0.03, y, hw, { tile: 2 }); }
+    wet.tint(0.8, 0.72, 0.62, 1);
+    for (const t of [-hw + 0.14, hw - 0.14]) wet.beam(V(A.head + 0.05, F.high - 0.24, t), V(F.foot + 0.05, A.low - 0.2, t), 0.12, 0.3, { tile: 1.2 });
+    // piles, down to the bed of the bay: under the corners of the landing — the two outer ones stand up, to moor
+    // at —, and under the flight where it is over the water
+    const pile = (s, t, y) => wet.cylinder(s, -8.4, t, 0.2, 0.17, y + 8.4, 7, { tile: 1.2, capTop: y > A.low });
+    for (const t of [-lw + 0.2, lw - 0.2]) { pile(F.foot + 0.3, t, A.low - 0.3); pile(F.end - 0.2, t, A.low + 0.95); }
+    for (const f of [0.55, 0.8]) for (const t of [-hw + 0.14, hw - 0.14]) { const s = A.head + (F.foot - A.head) * f; pile(s, t, yAt(s) - 0.4); }
+    // a handrail down each side of the flight
+    for (const t of [-hw, hw]) {
+      wet.beam(V(A.head, F.high + 0.98, t), V(F.foot, A.low + 0.98, t), 0.09, 0.07, { tile: 1 });
+      for (let k = 0; k <= A.steps; k += 5) { const s0 = A.head + k * A.tread, y = F.high - k * F.rise; wet.box(s0 - 0.05, y - 0.25, t - 0.05, s0 + 0.05, y + 1, t + 0.05, { tile: 1 }); }
+    }
+    for (const b of [deck, wet]) b.pop();
+    const tier = this.world.engine.tier;
+    this.shore = parts.toMeshes(this.world.materials, { name: 'dive-ashore', layers: tier.phone ? [LAYER.STATIC_CASTER] : [LAYER.STATIC_CASTER, LAYER.DYNAMIC_CASTER] });
+    this.frame.add(this.shore);
+  }
+
+  // The palms on its top: the forest's own palm — its shapes, its bark and its fronds, which sway as the forest's
+  // do — but drawn whole whatever the distance (the forest swaps its trees for flat pictures from afar: these
+  // few stand alone on a rock that is looked at from the beaches). Two draw calls a shape.
+  _palms() {
+    const { world } = this, F = world.forest, sp = F?.species?.[SPECIES_ORDER.indexOf('palm')];
+    if (!sp?.models?.length || !F._mkWood) return; // (a world without its forest: no palms)
+    const tier = world.engine.tier, always = (m) => { m.uniforms.uLodMode.value = 2; return m; };
+    const wood = always(F._mkWood(sp.sp.bark)), leaf = always(F._mkLeaf(sp.sp, sp.tex, 2, F.a2c ? { USE_A2C: 1 } : {}, { alphaToCoverage: !!F.a2c }));
+    const woodShade = always(F._mkWood(sp.sp.bark, { DEPTH_ONLY: 1 })), leafShade = F._mkLeaf(sp.sp, sp.tex, 2, { DEPTH_ONLY: 1 });
+    woodShade.colorWrite = leafShade.colorWrite = false;
+    const group = (this.palms = new THREE.Group()), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+    group.name = 'dive-palms';
+    const shapes = F.oneShape ? 1 : Math.min(2, sp.models.length);
+    for (let v = 0; v < shapes; v++) {
+      const mine = PALMS.filter((p) => p[4] % shapes === v);
+      if (!mine.length) continue;
+      for (const [geo, mat, shade, name] of [[sp.models[v].wood0, wood, woodShade, 'wood'], [sp.models[v].leaf0, leaf, leafShade, 'leaf']]) {
+        const im = new THREE.InstancedMesh(geo, mat, mine.length);
+        im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 3), 3);
+        mine.forEach(([u, w, scale, lean], k) => {
+          const [x, z] = toWorld(u, w);
+          m.compose(at.set(x, top(u, w) - 0.2, z), q.setFromAxisAngle(up, lean), size.set(scale, scale * (0.96 + 0.08 * rnd(k * 3.1 + v)), scale));
+          im.setMatrixAt(k, m);
+          const tone = 0.94 + 0.12 * rnd(k * 5.7 + v);
+          im.instanceColor.setXYZ(k, tone, tone * 1.02, tone * 0.96);
+        });
+        im.name = `dive:palm-${name}${v}`;
+        im.frustumCulled = false; im.matrixAutoUpdate = false;
+        im.userData.depthMaterial = shade;
+        im.layers.enable(LAYER.STATIC_CASTER);
+        if (!tier.phone) im.layers.enable(LAYER.DYNAMIC_CASTER);
+        group.add(im);
+      }
+    }
+    this.group.add(group);
+  }
+
   // What stops the game's own walker, swimmer and camera: the rock at the height of the water (round obstacles),
   // its top and the strand of the chamber (floors), no jetpack over it; and the log is a seat.
   _solid() {
     const { world } = this, col = world.collision, [cx, cz] = [DEEP.at.x, DEEP.at.z], R2 = DEEP.r * DEEP.r, p = [0, 0];
-    for (const [u, w] of walls()) { const [x, z] = toWorld(u, w); col.addCircle(x, z, WALL, -3, (top(u, w) ?? 1.3) - 0.3); }
+    // (a wall stands as high as who it stops may be: a swimmer outside, somebody who jumps on the strand inside —
+    // never as high as the top of the rock, which is walked)
+    for (const [u, w, inner] of walls()) { const [x, z] = toWorld(u, w); col.addCircle(x, z, WALL, -3, Math.min((top(u, w) ?? 1.3) - 0.3, WALL_HIGH[inner])); }
     const local = (x, z) => { const dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > R2) return null; const q = toLocal(x, z); p[0] = q[0]; p[1] = q[1]; return p; };
     const bounds = [cx - DEEP.r, cz - DEEP.r, cx + DEEP.r, cz + DEEP.r]; // (where they are: Collision.changes)
     col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); return q ? top(q[0], q[1]) : null; }, bounds });
     col.addPlatform({ heightAt: (x, z) => { const q = local(x, z); if (!q || !inChamber(q[0], q[1], 0.2)) return null; const h = strand(q[0], q[1]); return h > -0.95 ? h : null; }, bounds });
+    // the landing and the flight of steps (they stand out further than the rock: a floor of their own), and the trunks
+    const F = flight(), reach = F.end + 2, ca = Math.cos(DEEP.yaw), sa = Math.sin(DEEP.yaw);
+    col.addPlatform({ clearance: 1.7, bounds: [cx - reach, cz - reach, cx + reach, cz + reach], heightAt: (x, z) => { const dx = x - cx, dz = z - cz; return dx * dx + dz * dz > reach * reach ? null : ashore(dx * ca + dz * sa, -dx * sa + dz * ca); } });
+    for (const [u, w, size] of PALMS) { const [x, z] = toWorld(u, w), y = top(u, w); col.addCircle(x, z, 0.12 + 0.24 * size, y - 1, y + 10 * size); }
     world.noFly.push({ x: cx, z: cz, r: 12.5 });
     // (the game renders its mirrored view of the world when it has water in sight — it knows its ponds, its streams
     // and the open sea east of the coast: the pool of the chamber is told to it as one more, never drawn)
@@ -400,7 +481,8 @@ export class Deep {
 
   /** What is drawn: `under` — the camera is under the water —, `inside` — one is in the cave —, `far` m from the rock. */
   show(under, inside, far) {
-    this.rock.visible = far < 900;
+    this.rock.visible = this.shore.visible = far < 900;
+    if (this.palms) this.palms.visible = far < 900;
     this.cave.visible = this.things.visible = far < 80 && (under || inside);
     this.veil.visible = this.cave.visible && !inside;
     this.hint.visible = far < 90;

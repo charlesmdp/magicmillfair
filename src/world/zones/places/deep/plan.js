@@ -8,6 +8,9 @@
 // game (walls(): rings of small obstacles; top(), strand(): what one stands on), what the camera may not cross.
 // Nothing here knows the 3D library: the checks read it as it is (tools/dive-test.mjs).
 //
+// One gets onto it, too: a landing of planks in the water and a flight of steps up to its shoulder (ASHORE), from
+// where the rock itself is walked to its top, under the palms (PALMS).
+//
 // Its own frame: u runs out to sea through the mouth, w across (the strand is on the +w side), y is up (m over the sea).
 export const DEEP = {
   name: "The Diver's Rest",
@@ -15,7 +18,7 @@ export const DEEP = {
   // the way its mouth looks, radians from east (+x) towards south (+z): south-south-east — away from the beaches and
   // the pier, into the sun, and along the edge of the open sea, not at it (the water before the arch is not the shark's)
   yaw: 1.2,
-  r: 15, // nothing of it is further from its middle than that (m) …
+  r: 15, // nothing of the rock is further from its middle than that (m) — its landing stands out a little more — …
   low: -8.8, high: 9.2, // … nor lower, nor higher
   mouth: { u: 11.4, y: -6.2, w: 0.2 }, // the middle of the arch
   pool: { u: -0.9, w: -2.0 }, // where the chimney comes up into the pool
@@ -190,9 +193,15 @@ function build() {
   }
   for (let k = 0; k < m; k++) for (let i = 0; i < m; i++) {
     if (!shut[k * m + i]) continue;
-    let edge = false; // (only the rock one can come up against: two cells from where one can be)
-    for (let b = -2; b <= 2 && !edge; b++) for (let a = -2; a <= 2; a++) { const p = i + a, q = k + b; if (p < 0 || q < 0 || p >= m || q >= m || !shut[q * m + p]) { edge = true; break; } }
-    if (edge) circles.push([-R + i, -R + k]);
+    // (only the rock one can come up against: two cells from where one can be — and is that in the chamber, deep
+    // inside the stack, or out at sea?)
+    let edge = false, inner = false;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+      const p = i + a, q = k + b;
+      if (p < 0 || q < 0 || p >= m || q >= m) edge = true;
+      else if (!shut[q * m + p]) { edge = true; if (hull(-R + p, 0.4, -R + q) < -1.2) inner = true; }
+    }
+    if (edge) circles.push([-R + i, -R + k, inner ? 1 : 0]);
   }
   return { n, top, circles };
 }
@@ -206,5 +215,53 @@ export function top(u, w) {
   const x = fi - i, z = fk - k;
   return a + (b - a) * x + (c - a) * z + (a - b - c + d) * x * z;
 }
-/** The rock as the game's walker and swimmer meet it: [[u, w], …], the middles of round obstacles (WALL m in radius). */
+/**
+ * The rock as the game's walker and swimmer meet it: [[u, w, inner], …], the middles of round obstacles (WALL m in
+ * radius). `inner`: 1 for a wall of the chamber — it stops who walks the strand, as high as one jumps there —, 0 for
+ * the cliff outside, which stops who swims. Who walks on top of the rock passes over both (WALL_HIGH).
+ */
 export const walls = () => (tables ||= build()).circles;
+/** How high a wall of the rock stands (m over the sea), at most: of the chamber, of the cliff outside. */
+export const WALL_HIGH = [0.25, 2.6];
+
+// ---- the way onto it from the water, and what grows on it
+// The rock is a cliff all round, and a swimmer of the game climbs only onto what stands lower than 0.4 m over the
+// sea: so a landing of planks stands in the water on piles, on the side of the pier and the beaches, and a flight of
+// timber steps goes up from it, over the rim, to the shoulder of the rock. From there the rock itself is walked, to
+// its top. Its own frame: s runs out from the middle of the rock along `yaw`, t across.
+export const ASHORE = {
+  yaw: 2.5, // radians from +u towards +w: it points at the far end of the pier
+  head: 9.4, // m from the middle of the rock: where the flight comes onto it …
+  over: 0.15, // … standing that much over the rock there (a last low step down: no stone comes through the treads)
+  steps: 20, tread: 0.29, // so many risers down to the landing; each tread so long
+  width: 1.5, // m, of the flight
+  low: 0.3, // m over the sea: the landing
+  landing: [2.6, 2.8], // the landing: so long (beyond the foot of the flight), so wide
+};
+/**
+ * The palms: [u, w, how large (1: the forest's palm, thirteen metres), which way it leans (radians), which of the
+ * forest's shapes]. Each stands on top(u, w): the level places of the top, well apart, clear of the way up.
+ */
+export const PALMS = [
+  [0, -1.5, 0.72, 0.6, 0], [-0.5, 2.5, 0.58, 2.4, 1], [-3.5, -1.5, 0.52, 4.0, 1], [4, -1, 0.5, 5.4, 0],
+  [7, -6.5, 0.46, 5.9, 1], [2, 6, 0.56, 1.5, 0], [-5.5, 8, 0.62, 2.7, 0],
+];
+const AC = Math.cos(ASHORE.yaw), AS = Math.sin(ASHORE.yaw);
+/** A point of the plan (u, w) in the frame of the flight: [s, t] … */
+export const toStair = (u, w) => [u * AC + w * AS, -u * AS + w * AC];
+/** …and back: [u, w]. */
+export const fromStair = (s, t) => [s * AC - t * AS, s * AS + t * AC];
+let stair = null;
+/** The flight in figures: how high its head stands (m over the sea), the rise of a step, where its foot is and where the landing ends (m along s). */
+export function flight() {
+  if (stair) return stair;
+  const A = ASHORE, high = top(...fromStair(A.head, 0)) + A.over, foot = A.head + A.steps * A.tread;
+  return (stair = { high, rise: (high - A.low) / A.steps, foot, end: foot + A.landing[0] });
+}
+/** What one stands on of the flight and its landing at (u, w): m over the sea — null anywhere else. */
+export function ashore(u, w) {
+  const A = ASHORE, s = u * AC + w * AS, t = Math.abs(-u * AS + w * AC), F = flight();
+  if (s < A.head || s > F.end) return null;
+  if (s >= F.foot) return t <= A.landing[1] / 2 ? A.low : null;
+  return t <= A.width / 2 ? F.high - Math.min(A.steps - 1, Math.floor((s - A.head) / A.tread)) * F.rise : null;
+}
