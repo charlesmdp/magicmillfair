@@ -86,19 +86,19 @@ hits, when a ship fires).
 
 | Beats | Shot (`tools/film3.mjs`) | The word | What one sees |
 |---|---|---|---|
-| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot at the rail of the end of the pier waves; the lens goes round it, back and up over the sea — the stones under it, a galleon at her berth, the volcano's crater beside it, the tower — until the bay, the valley and the mountains are all in the picture; far below two ships exchange broadsides |
+| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot at the rail of the end of the pier waves; the lens goes round it, back and up over the sea — the stones under it, the volcano's crater beside it, the tower, the galleons at anchor — until the bay, the valley and the mountains are all in the picture; far below two ships exchange broadsides |
 | 3 | `crowd` | 100 ROBOTS — one world | seventy robots run down the pier between the stalls, at the lens |
 | 2 | `wheel` | RIDE | the big wheel from under it |
 | 3 | `race` | RACE | sixteen sprint along the water's edge, the lens running beside them in the shallows |
-| 3 | `fish` | FISH — 75 things to catch | a golden shark three metres long held up at the rail, the others cheering, the galleons behind |
-| 4 | `fight` | FIGHT | the arena: fire rain, lightning, ice and a dome between four robots, the gallery full |
+| 3 | `fish` | FISH — 75 things to catch | a golden shark three metres long held up at the rail, the others cheering, the sea and the island behind |
+| 4 | `fight` | FIGHT | the arena, on its piles before the wall of thanks: fire rain, lightning, ice and a dome between four robots, the gallery full |
 | 3 | `sail` | SAIL | The Golden Goose under all her sail, from the water off her bow |
 | 5 | `fire` | FIRE! | two galleons abreast out at sea: the one fires (the fair behind her), the other answers (the open sea behind her), then both from above as the second goes down |
 | 2 | `stones` | JUMP | robots hop from stone to stone to the volcano |
 | 3 | `dance` | DANCE | forty dance on the pier under the wheel, rockets bursting over them |
 | 6 | `games` | GAMES · AND GAMES · AND MORE | the gate of a game every half beat, five robots running in under each |
 | 3 | `together` | TOGETHER | eighty-four robots in the shape of a heart on the planks of the pier, waving, the lens lifting away |
-| 2 | `free` | FREE · NOW | the bay from the air, a word a beat |
+| 2 | `free` | FREE · NOW | from the air out at sea — the galleons at anchor below, the bay beyond —, a word a beat |
 | 10 | `title` | ATOMIC OASIS · a whole world, free, in your browser · atomicoasis.io | the name over the mountains, the fair under it |
 
 **The words** are part of the page while it is filmed (an overlay of the tool, nothing of the game): Inter Display,
@@ -143,5 +143,7 @@ node tools/film3-cut.mjs <frames> <frames>/music.wav film.mp4
   before its first picture (`pre`: pictures run and not kept). The same for a model that is fetched (the fish).
 - The fleet of the galleons is where the clock says: the film takes it as it finds it (`sail`, `free`).
 - A `//` note at the end of a line that goes on swallows the rest of the line. Twice.
-- The film shows the bay as it was on 2026-12-07 — galleons at the head of the pier, the arena north of it. When
-  they move, `world`, `fish`, `free` and `title` are to be made again.
+- The film was first made on 2026-12-07, with the galleons along the head of the pier and the arena in the bay.
+  The next day both had moved (the galleons out to sea, the arena before the wall of thanks): `world`, `fish`,
+  `fight`, `sail`, `free` and `title` were made again — the other shots are the first day's. **When something the
+  film shows moves, make its shots again**: a folder a shot is there for that.

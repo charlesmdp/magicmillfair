@@ -28,9 +28,9 @@ They are done in this order — the shortest first, the film last so that it can
 |---|---|---|---|
 | 3 | The stepping stones to the volcano | `stones` | **online since 2026-12-07** (commit `96e9f61`; Cloudflare built it) |
 | 2 | Fishing | `fish` | **online since 2026-12-07** (commit `93a353c`; Cloudflare built it) |
-| 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`; Cloudflare built it) — three more powers a class came after |
+| 1 | The arena | `arena` | **online since 2026-12-07** (commit `185a57a`) — three more powers a class came after; **before the wall of thanks since 2026-12-08** (commit `2627ab8`; Cloudflare built it) |
 | 4 | The galleons | `galleons` | **online since 2026-12-07** (commit `8f06b70`); **out at sea since 2026-12-08** (commit `17025e7`; Cloudflare built it) |
-| 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07** (an MP4; its tools are in the repository) — see *5. The film* below |
+| 5 | The film | (none: a file) | **delivered to the owner on 2026-12-07**, and again on 2026-12-08 with the shots of what had moved made again (an MP4; its tools are in the repository) — see *5. The film* below |
 
 ## What the owner said after trying them (2026-12-07, evening) — to do once the film is delivered
 
@@ -54,9 +54,10 @@ Each is the owner's word on something already online: when done and tested it go
 switch; "ship as you go" was said of these five things, and these are corrections to them). **Where each of the
 five stands**: 1 and 2 mended (one cause, below), 3 done (the galleons are out at sea), 5 done (fishing says what
 to do, and a catch stays) — and 4 half done, on purpose: the arena stands before the wall, the minigolf and the
-karts were not moved, and the owner is asked (*Point 4*, below). The film shows the bay as it was — the galleons
-at the pier, the arena north of it —: its shots that show them (`world`, `fish`, `fight`, `free`, `title`) are to
-be made again once point 4 is settled (`node tools/film3.mjs <frames> --only=…`).
+karts were not moved, and the owner is asked (*Point 4*, below). The film showed the bay as it was — the galleons
+at the pier, the arena north of it —: its shots that showed them (`world`, `fish`, `fight`, `sail`, `free`,
+`title`) were made again on 2026-12-08 and the film delivered a second time (`node tools/film3.mjs <frames>
+--only=…`; the frames are not kept in the repository: making it again from nothing takes some forty minutes).
 
 ### Point 4, the arena: before the wall — and what was not moved (2026-12-08)
 
@@ -88,6 +89,13 @@ and the whole valley behind. Nothing else was moved: the minigolf and the karts 
 - **To ask the owner**: is that "in front of the wall"? If the karts and the minigolf are still to go down the
   slope, the karts want a levelled timber terrace under their table (a build of its own) and the minigolf a
   course laid out again for a hillside, with a pond of its own — both can be done; neither is a move.
+- **Tested** in a fresh clone of `2627ab8`: the build, `node tools/arena-test.mjs` (34),
+  `node tools/arena-two-test.mjs` (17), `node tools/all-extras-test.mjs` (11), `node tools/smoke.mjs`,
+  `node tools/play-test.mjs golf` (13), `node tools/play-test.mjs cars` (13) — the neighbours still play —,
+  `node tools/rpg-sim-test.mjs` (230), `npm run test:update` (16), `npm test` (358), `npm run test:cf` (271).
+  `2627ab8` is what went to production: the workflow ran, *Workers Builds* said success.
+- **Not verified**: a fight seen by somebody who plays golf thirty metres away (does it disturb?), and how the
+  ring looks from the valley floor in the game drawn light.
 
 ### One cause for three of them: the extras were built twice (found 2026-12-07, reading the picture)
 
@@ -442,6 +450,8 @@ it is made again, and what was learned making it.
 that runs in the page), `tools/film3-music.mjs` (the music, written sample by sample: no sample file, nothing
 borrowed), `tools/film3-cut.mjs` (ffmpeg), `tools/lib/film3-plan.mjs` (the beats, the words and the guns, for the
 three). Nothing of the game was changed for it.
+
+**Still waited for**: the owner has said nothing of the film yet — neither of its pictures nor of its music.
 
 **Not verified.** **Whether it is "the best film in the world"** is the owner's to say — and **the music was never
 heard**: it was made and balanced by figures (how loud each second is, how much of it lies in each band) and by a

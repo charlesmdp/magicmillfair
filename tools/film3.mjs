@@ -163,8 +163,8 @@ async function stage({ BEAT, GUNS }) {
   const S = F.shots;
 
   // ---- the world: from the face of a robot at the rail of the end of the pier, round it and back and up over the sea
-  // — the stones under the lens, the volcano's sunny flank beside it — until the bay, the valley and the mountains
-  // are all in it. (The sun is in the south-east: the lens goes that way, and looks back at lit things.)
+  // — the stones under the lens, the volcano's sunny flank beside it, the galleons at anchor further out — until the
+  // bay, the valley and the mountains are all in it. (The sun is in the south-east: the lens goes that way, and looks back at lit things.)
   const H0 = onPier(131, -8.5), EYE = deckY + 1.14, AZ = [0.25, 0.75, 0.45], END = [116, 6, 14]; // (END: what the last picture looks at — from there the castle, the tower, the pier, the volcano and the island stand side by side)
   S.world = {
     begin() {
@@ -230,7 +230,7 @@ async function stage({ BEAT, GUNS }) {
     end() { plain(); },
   };
 
-  // ---- a catch: something golden, far too big, held up at the rail — the sea it came from behind it
+  // ---- a catch: something golden, far too big, held up at the rail — the sea it came from, and the island, behind it
   const FISHER = onPier(112, -22.6);
   S.fish = {
     pre: 60,
@@ -252,7 +252,7 @@ async function stage({ BEAT, GUNS }) {
     end() { if (F.gear) m.fishing.view.remove(F.gear); F.gear = null; plain(); },
   };
 
-  // ---- the arena: fire, ice and lightning between four robots
+  // ---- the arena, on its piles before the wall of thanks: fire, ice and lightning between four robots
   S.fight = {
     pre: 26,
     begin() {
@@ -372,10 +372,10 @@ async function stage({ BEAT, GUNS }) {
     end() { plain(); },
   };
 
-  // ---- two last words, over the bay from the air
+  // ---- two last words, from the air out at sea: the galleons at anchor under the lens, the bay beyond
   S.free = {
     begin() { plain(); clear(); cast(CAST); away(); deckCrowd(0, 46, 2, 11); },
-    frame(i, n) { const t = clamp(i / (n - 1)); cam(300 - t * 26, 62 - t * 6, 96 - t * 18, 120, 8, 4); hit(i < BEAT ? 'FREE' : 'NOW', i % BEAT, { gold: i >= BEAT, hold: 10 }); },
+    frame(i, n) { const t = clamp(i / (n - 1)); cam(452 - t * 26, 84 - t * 6, 196 - t * 18, 150, 8, 10); hit(i < BEAT ? 'FREE' : 'NOW', i % BEAT, { gold: i >= BEAT, hold: 10 }); },
     end() { plain(); },
   };
 
