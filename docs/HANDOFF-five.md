@@ -72,16 +72,16 @@ the five were:
 | b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
 | c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`, then `3b40497` for the two things that were left; Cloudflare built both): *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
-| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **the new ship and the walk are online since 2026-12-08** (commits `8c1485a`, `c88e2a3`; Cloudflare built both); the reefs and the islands come with g: *e, where it stands*, below |
+| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **online since 2026-12-08**, in three steps — the new ship (`8c1485a`), the walk on deck and up the mast (`c88e2a3`), the reefs and the islands with the bigger sea of g (`6888b9f`); Cloudflare built all three: *e, where it stands*, below |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
-| g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea: being done with the reefs and the islands of e — *e, where it stands* |
+| g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | **online since 2026-12-08**: the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea is twice as large (`6888b9f`) — *e, where it stands* |
 | h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | to do: after the sea, before f (*h: notes*, below) |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
 what you have and write it in a file I can hand to another session" — this file). Another session took it up the
-same day, on the production branch itself, and did d, then the two things that were left of c, then e — the new
-ship, the walk on deck and up the mast. **Next: the sea of the galleons (g, with the reefs and the islands of e),
-then the arena (h), then f.**
+same day, on the production branch itself, and did d, then the two things that were left of c, then e and g — the
+new ship, the walk on deck and up the mast, a sea twice as large with its reefs and its far islands. **Next: the
+arena (h), then f.**
 
 ### c, where it stands (2026-12-08)
 
@@ -229,7 +229,32 @@ off its top and find the jetpack dead there; say if it should go.
 - The panel's two lights say *Left guns* and *Right guns* (the owner did not know what *Port* and *Starboard*
   were).
 
-**Tested** in fresh clones of `8c1485a` and of `c88e2a3`: the build, `galleons-test` (23: seven of the plan — the
+**The sea, the reefs, the islands** (commit `6888b9f`; g and the last of e):
+- **`SEA` is 310 m by 570** (x 300 to 610, z −270 to 300; it was 208 by 430, and ended at the edge of the map of
+  the world, x 508). The bed was measured from the world's own files (`public/assets/world/height.png` inside the
+  map, `backdrop.png` beyond it): the sea is 9 to 18 m deep everywhere east of x 320, a kilometre out. **What
+  bounds it is the relay**: a ship's word is handed on 560 m (`THING_FAR` in `server/protocol.js`), and who stands
+  at the boards on the pier must hear of every ship that is out — or a berth whose ship is far away would look
+  free. The farthest corner is 556 m from the boards (`galleons-test` checks it). To go further: raise
+  `THING_FAR[4]` in the server, and the sea with it.
+- **Five reefs** (`REEFS`, `reefAt`, `rockAt`, `inReef` in `rules.js`): a hull finds no water within a reef's
+  radius (`free()` in the extra: it is stopped with a bump and a word, and sails round), and a ball that meets
+  its rock — a mound, as high as the reef in its middle — stops there on every page (`Galleons.update`): who
+  lies behind a reef is out of the guns of who is on the other side. They are clear of the anchorage, of the way
+  out of each berth and of the fleet's round. Drawn in `Galleons._sea()` with the game's own boulders
+  (`boulder` is exported from `props/Rocks.js` now), a beacon on each.
+- **The fleet's round is wider** (`ROUTE`: round the largest reef, 843 m, three minutes a lap), a hundred metres
+  from the anchorage.
+- **Three islands far to the east** (`_sea()`): beyond the edge of the sea, never reached — scenery.
+
+**Tested** in a fresh clone of `6888b9f`: the build, `galleons-test` (27: four more — the size of the sea and the
+relay's reach, the reefs' places, a hull stopped by one, a broadside that ends in the rock of the reef a ship lies
+behind), `galleons-two-test` (16: its check of the water now also asks every place of the sea beyond the map's
+edge, and the reefs), `all-extras-test` (11), `door-test` (14), `smoke.mjs`, `npm test` (358). The workflow ran,
+*Workers Builds* said success. **Looked at**: a reef with a ship behind it, the islands from the edge of the sea
+and from the end of the pier — where they are shapes in the haze, as meant.
+
+**Tested** (the ship and the walk) in fresh clones of `8c1485a` and of `c88e2a3`: the build, `galleons-test` (23: seven of the plan — the
 ship of the rules, the decks and stairs, a walk from the wheel to the bow and to the stern rail, the rail and
 the jump, six thousand turns at random that never leave her, what is walked round, the way up — and one of what
 travels), `galleons-two-test` (16: four more — she leaves the wheel and the ship sails on, walks to the
