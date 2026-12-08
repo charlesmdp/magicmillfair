@@ -5,6 +5,7 @@
 // what travels, there and back; and how many broadsides a hull takes.
 // usage: node tools/galleons-test.mjs
 import { SHIP, FLEET, BERTHS, ROUTE, SEA, BOARD_YAW, QUAY_ROW, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip } from '../src/world/zones/games/galleons/rules.js';
+import { GALLEON, DECKS, STAIRS, THINGS, CLIMB, PACE, floorAt, breadth, aboard, sideAt, sheer, section, wales, tAt, zAt } from '../src/world/zones/games/galleons/plan.js';
 import { PIER, pierToWorld, ISLAND } from '../src/world/layout/layout.js';
 import { LAVA, CONE } from '../src/world/zones/games/lava/rules.js';
 
@@ -102,6 +103,59 @@ const run = (s, secs, sails, rudder, free = open) => { let bumps = 0; for (let t
     BERTHS.length === 4 && Math.min(...gaps) > SHIP.length + 9 && off > SHIP.length + 20 && clearOut && far > 150 && BERTHS.every((b) => hullPoints(b.x, b.z, b.heading).every(([x, z]) => atSea(x, z, 10)))
     && boards.every((o) => o.u > PIER.length - 2.5 && o.u < PIER.length - 0.3 && Math.abs(o.v) < PIER.headWidth / 2 - 1.5) && steps.every((d) => d > QUAY_ROW.wide && d < 5) && boards.every((o) => o.v - QUAY_ROW.wide / 2 > 8.1 && o.v + QUAY_ROW.wide / 2 < 15.7 && o.u < PIER.length - 1.2) && Math.abs(QUAY_ROW.mast - (boards[0].v + boards[3].v) / 2) < 0.1 && faces[0] * c6 + faces[1] * s6 < -0.99,
     { apart: Math.round(Math.min(...gaps)), fromTheRound: Math.round(off), fromThePier: far, boards: boards.map((o) => `${o.u.toFixed(1)}/${o.v.toFixed(1)}`).join(' ') });
+}
+
+// ---------------------------------------------------------------- the ship herself: her plan (plan.js)
+{
+  const G = GALLEON, N = G.stations;
+  // (her lines: as long and as wide as the rules have her; fair from one section to the next; her guns between her two wales)
+  let jump = 0, lean = true, ports = true;
+  for (let i = 0; i < N; i++) { const a = section(i / N), b = section((i + 1) / N); for (let j = 0; j < a.length; j++) jump = Math.max(jump, Math.abs(a[j][0] - b[j][0]), Math.abs(a[j][1] - b[j][1])); }
+  for (let i = 3; i <= N * 0.6; i++) { const t = i / N; if (!(sideAt(t, sheer(t)) < sideAt(t, wales(t)[0]) && sideAt(t, sheer(t) + 1.5) < sideAt(t, sheer(t)))) lean = false; }
+  const muzzles = Array.from({ length: G.guns }, (_, k) => -7.2 + k * 2.55).map((z) => ({ z, x: sideAt(tAt(z), 1.12) + 0.64, w: wales(tAt(z)) }));
+  for (const m of muzzles) if (!(m.w[0] < 0.82 && m.w[1] > 1.42 && Math.abs(m.x - (SHIP.beam / 2 + 0.5)) < 0.9)) ports = false;
+  check('the ship as drawn is the ship of the rules — as long, as wide, as many guns, each muzzle where its ball leaves, between her two wales —, her lines fair from stern to bow, her sides leaning in over the wale',
+    G.length === SHIP.length && G.beam === SHIP.beam && G.guns === SHIP.guns && Math.abs(sideAt(0.42, wales(0.42)[0]) - SHIP.beam / 2) < 0.01 && jump < 0.75 && lean && ports, { mostBetweenTwoSections: +jump.toFixed(2), muzzles: muzzles.map((m) => +m.x.toFixed(2)) });
+  // her decks
+  const joined = DECKS.every((d, i) => i === 0 || Math.abs(d.z0 - DECKS[i - 1].z1) < 1e-9), room = DECKS.map((d) => +breadth((d.z0 + d.z1) / 2, d.y).toFixed(2));
+  const stairs = STAIRS.every((st) => { const lowDeck = DECKS.find((d) => d.y === st.low), highDeck = DECKS.find((d) => d.y === st.high), run = Math.abs(st.head - st.foot), dir = Math.sign(st.head - st.foot);
+    return lowDeck && highDeck && Math.abs(floorAt(st.x, st.foot + dir * 0.01) - st.low) < 0.02 && Math.abs(floorAt(-st.x, st.head - dir * 0.01) - st.high) < 0.02 && floorAt(st.x, st.head + dir * 0.05) === st.high && (st.high - st.low) / run < 1.15 && st.x + st.half < breadth(st.head, st.high) + 0.3 + 0.01; });
+  check('she has four decks from the stern to the bow — the poop, the quarterdeck, the waist, the forecastle —, each with room to walk, and a stair on each side from one to the next: from the foot of each to its head one climbs what one can walk',
+    DECKS.map((d) => d.name).join() === 'poop,quarter,waist,fore' && joined && room.every((r) => r > 1.5) && STAIRS.length === 3 && stairs && floorAt(0, 0) === G.deck && floorAt(9, 0) === null && floorAt(0, 20) === null, { halfWidths: room });
+  // a walk, by the game's paces: from the wheel to the bow and back to the stern rail
+  const walk = (p, pts, speed = PACE.walk) => { for (const [tx, tz] of pts) { let n = 0; while (Math.hypot(tx - p.x, tz - p.z) > 0.15 && n++ < 400) { const d = Math.hypot(tx - p.x, tz - p.z); aboard(p, 0.05, ((tx - p.x) / d) * speed, ((tz - p.z) / d) * speed); } if (n >= 400) return false; } return true; };
+  const p = { x: G.helm[0], y: G.helm[1], z: G.helm[2], vy: 0, on: true }, seen = [];
+  const there = walk(p, [[1.8, -5.5], [1.8, -4.3], [1.8, -2.0], [1.2, 0], [1.8, 4.2], [1.8, 7.0], [0.9, 9.0], [0.6, 10.1]]); seen.push([p.y, +p.z.toFixed(1)]);
+  const back = walk(p, [[1.8, 7.0], [1.8, 4.5], [-1, 0], [-1.8, -2.0], [-1.8, -4.8], [-1.8, -7.6], [-1.8, -10], [-1.2, -13.8]]); seen.push([p.y, +p.z.toFixed(1)]);
+  check('who stands at the wheel walks down to the waist, up on the forecastle and forward to the bow, then back aft, over the quarterdeck, up on the poop and to the stern rail — by the stairs, at a walk',
+    G.helm[1] === G.quarter[2] && floorAt(G.helm[0], G.helm[2]) === G.quarter[2] && there && back && seen[0][0] === G.fore[2] && seen[0][1] > 9.9 && seen[1][0] === G.poop[2] && seen[1][1] < -13.5, seen);
+  // the edges: a rail, her sides; a jump
+  const q = { x: 0.9, y: G.quarter[2], z: -5.2, vy: 0, on: true };
+  for (let i = 0; i < 60; i++) aboard(q, 0.05, 0, PACE.run);
+  const held = q.z < zAt(G.quarter[1]) + 0.01 && q.y === G.quarter[2];
+  aboard(q, 0.05, 0, PACE.run, true);
+  for (let i = 0; i < 30; i++) aboard(q, 0.05, 0, PACE.run);
+  const over = q.z > zAt(G.quarter[1]) + 0.5 && q.y === G.deck && q.on;
+  let r = { x: 0, y: G.deck, z: 2, vy: 0, on: true }, seed = 12345, out = 0, most = 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let i = 0; i < 6000; i++) {
+    const a = rnd() * Math.PI * 2, v = rnd() < 0.5 ? PACE.walk : PACE.run;
+    for (let k = 0; k < 12; k++) { aboard(r, 0.05, Math.sin(a) * v, Math.cos(a) * v, rnd() < 0.08); const f = floorAt(r.x, r.z); if (f === null || r.y < f - 1e-6 || Math.abs(r.x) > sideAt(tAt(r.z), f + 0.5) - G.side) out++; most = Math.max(most, r.y - (f ?? 0)); }
+  }
+  check('the edge of a deck is a rail — who runs at it stays on it, who jumps goes over and lands on the deck below —, and nobody ever goes over her side or through a deck: six thousand turns at random, running and jumping', held && over && out === 0 && most > 1.5 && most < 4, { railHeld: held, jumpedOver: over, timesOutside: out, highestOverADeck: +most.toFixed(2) });
+  // what stands on deck
+  const main = THINGS[0], w = { x: 0.05, y: G.deck, z: 1.6, vy: 0, on: true };
+  let nearest = 9;
+  for (let i = 0; i < 80; i++) { aboard(w, 0.05, 0, -PACE.walk); nearest = Math.min(nearest, Math.hypot(w.x - main[0], w.z - main[1])); }
+  check('what stands on a deck is walked round — the masts, the wheel, the capstan, the guns —: who walks at the main mast slides past it', THINGS.length >= 9 && THINGS.every(([x, z, , y]) => floorAt(x, z) === y) && nearest > main[2] + 0.25 && w.z < main[1] - 0.5, { nearest: +nearest.toFixed(2), passedTo: +w.z.toFixed(1) });
+  // the way up the main mast
+  const m = G.masts.main;
+  let up = true, same = true, step = 0;
+  for (let s = 0; s < CLIMB.length; s += 0.25) { const a = CLIMB.at(1, s), b = CLIMB.at(1, s + 0.25), c = CLIMB.at(-1, s); if (b[1] < a[1] - 1e-9) up = false; if (Math.abs(c[0] + a[0]) > 1e-9 || c[1] !== a[1] || c[2] !== a[2]) same = false; step = Math.max(step, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+  const foot = CLIMB.at(1, 0), top = CLIMB.at(1, CLIMB.top), nest = CLIMB.at(1, CLIMB.nest);
+  check('the way up the main mast, on either side: from the deck by the rail, up the shrouds to the top, then up the shrouds of the topmast to the nest at its head, twenty-two metres over the deck — it only ever goes up, and one stands on something at both ends',
+    up && same && step < 0.26 && floorAt(foot[0], foot[2]) === G.deck && Math.abs(foot[1] - G.deck) < 1e-9 && Math.abs(top[1] - m.top) < 1e-9 && Math.abs(nest[1] - m.head) < 1e-9 && Math.hypot(top[0], top[2] - m.z) < 1.0 && Math.hypot(nest[0], nest[2] - m.z) < 0.5 && m.head - G.deck > 20 && CLIMB.top > 12 && CLIMB.nest > CLIMB.top + 7,
+    { length: +CLIMB.length.toFixed(1), top: top.map((v) => +v.toFixed(2)), nest: nest.map((v) => +v.toFixed(2)) });
 }
 
 // ---------------------------------------------------------------- what travels

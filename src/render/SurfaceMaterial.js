@@ -608,7 +608,11 @@ void main() {
   }
   #endif
   vec3 V = normalize(cameraPosition - vWorld);
+  #ifdef CLOTH
+  float shadow = 1.0; // (a sail is thin, and its own shadow would speckle it: nothing shades it)
+  #else
   float shadow = sunShadow(vWorld, Ng);
+  #endif
   Surface s;
   s.albedo = albedo * cav; s.N = N; s.Ng = Ng; s.rough = rough; s.spec = spec; s.sss = 0.0;
   #if defined(USE_FADE) || defined(TINT_MASK)
@@ -617,6 +621,10 @@ void main() {
   s.ao = vColor.a * uAmbient;
   #endif
   vec3 col = shadeSurface(s, vWorld, V, shadow);
+  #ifdef CLOTH
+  // canvas: the sun goes through it — a sail seen against the light glows, where it would have gone grey
+  col += albedo * uSunColor * saturate(-dot(Ng, uSunDir)) * 0.5;
+  #endif
   #ifdef METAL
   {
     // polished metal: little of its own colour, a lot of what is round it, in the colour of the metal — dark
@@ -710,6 +718,7 @@ void main() {
  * @param {object} o map, normalMap (textures), color [r,g,b], rough, spec, normalScale, uvScale, emissive [r,g,b];
  *   fade: the vertex alpha is an opacity (soft-edged ground decals) instead of ambient occlusion;
  *   metal: polished metal, which shows the sky and the ground round it;
+ *   cloth: canvas the sun goes through (the sails of the galleons);
  *   paint: an avatar's paint jobs (the uniform uPaint says which). The first nine — gold, chrome, atomic,
  *          candy, meltdown, plasma, hazard stripes, mirror ball, galaxy — are in the program the material is
  *          made with; those that came after are another program, PAINT 2 (see paintSet)
@@ -722,6 +731,7 @@ export function surfaceMaterial(o = {}) {
   if (o.fade) defines.USE_FADE = 1;
   if (o.tintMask) defines.TINT_MASK = 1;
   if (o.metal) defines.METAL = 1;
+  if (o.cloth) defines.CLOTH = 1;
   if (o.paint) defines.PAINT = 1;
   const mat = makeMaterial({
     ...(o.fade ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}),
