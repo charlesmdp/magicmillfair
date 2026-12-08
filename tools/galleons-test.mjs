@@ -4,9 +4,10 @@
 // sea, told by the clock; the anchorage and its boards on the pier; the sea that is theirs — and the bay that is not;
 // what travels, there and back; and how many broadsides a hull takes.
 // usage: node tools/galleons-test.mjs
-import { SHIP, FLEET, BERTHS, ROUTE, SEA, BOARD_YAW, QUAY_ROW, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip, packCrew, readCrew, OP } from '../src/world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, ROUTE, SEA, REEFS, KIND, BOARD_YAW, QUAY_ROW, reefAt, rockAt, inReef, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip, packCrew, readCrew, OP } from '../src/world/zones/games/galleons/rules.js';
 import { GALLEON, DECKS, STAIRS, THINGS, CLIMB, PACE, floorAt, breadth, aboard, sideAt, sheer, section, wales, tAt, zAt } from '../src/world/zones/games/galleons/plan.js';
 import { PIER, pierToWorld, ISLAND } from '../src/world/layout/layout.js';
+import { THING_FAR } from '../server/protocol.js';
 import { LAVA, CONE } from '../src/world/zones/games/lava/rules.js';
 
 const results = [];
@@ -87,7 +88,27 @@ const run = (s, secs, sails, rudder, free = open) => { let bumps = 0; for (let t
   let worst = '';
   for (let s = 0; s < W.length; s += 2) { const [x, z, h] = W.at(s); if (!hullPoints(x, z, h).every(([px, pz]) => atSea(px, pz, 2))) worst = `the round leaves the sea at ${Math.round(x)}, ${Math.round(z)}`; }
   const bay = [[pierToWorld(PIER.length, 0), 'the end of the pier'], [[ISLAND.x, ISLAND.z], 'the island'], [[LAVA.at.x, LAVA.at.z], 'the volcano']].map(([[x, z], what]) => ({ what, x, z, far: Math.round(SEA.x[0] - x - (what === 'the volcano' ? CONE.foot : 0)) }));
-  check('their sea is the open water east of the bay: the round of the fleet is inside it, a hull and all — and the pier, the island and the volcano are a long way west of where it begins', worst === '' && ROUTE.length >= 12 && bay.every((o) => o.far > 80) && SEA.x[1] <= 512 && Math.abs(SEA.z[0]) <= 512 && SEA.z[1] <= 512, worst || bay.map((o) => `${o.what}: ${o.far} m`).join(' · '));
+  check('their sea is the open water east of the bay: the round of the fleet is inside it, a hull and all — and the pier, the island and the volcano are a long way west of where it begins', worst === '' && ROUTE.length >= 12 && bay.every((o) => o.far > 80), worst || bay.map((o) => `${o.what}: ${o.far} m`).join(' · '));
+  // (how large it is: it ended at the edge of the map at first, and the owner found it small. What bounds it is
+  // how far the relay hands a ship's word on: who stands at the boards on the pier is to hear of every ship that is out)
+  const corners = [[SEA.x[0], SEA.z[0]], [SEA.x[0], SEA.z[1]], [SEA.x[1], SEA.z[0]], [SEA.x[1], SEA.z[1]]], reach = Math.max(...corners.flatMap(([x, z]) => BERTHS.map((b) => Math.hypot(x - b.quay[0], z - b.quay[1]))));
+  check('that sea is three hundred metres by five hundred and seventy — a hundred metres further east than the map of the world goes —, and all of it is within the reach of a great ship\'s word from the boards on the pier', SEA.x[1] - SEA.x[0] >= 300 && SEA.z[1] - SEA.z[0] >= 560 && SEA.x[1] >= 610 && reach < THING_FAR[KIND] - 2, { wide: SEA.x[1] - SEA.x[0], long: SEA.z[1] - SEA.z[0], farthestFromTheBoards: Math.round(reach), theRelayHandsOn: THING_FAR[KIND] });
+  // the reefs
+  const toRound = REEFS.map(([x, z, r]) => { let d = 1e9; for (let s = 0; s < W.length; s += 2) { const [px, pz] = W.at(s); d = Math.min(d, Math.hypot(px - x, pz - z)); } return Math.round(d - r); });
+  const toBerth = REEFS.map(([x, z, r]) => Math.round(Math.min(...BERTHS.map((b) => Math.hypot(b.x - x, b.z - z))) - r)), reefsApart = Math.min(...REEFS.flatMap((a, i) => REEFS.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2])));
+  const lanes = BERTHS.every((b) => { for (let d = 0; d < 110; d += 2) if (reefAt(b.x + Math.sin(b.heading) * d, b.z + Math.cos(b.heading) * d, SHIP.beam)) return false; return true; });
+  check('five reefs stand out of it, each inside it with room to sail round, clear of the anchorage, of the way out of each berth and of the round of the fleet — the largest in the middle of that round —, and far from one another',
+    REEFS.length === 5 && REEFS.every(([x, z, r, h]) => atSea(x, z, r + SHIP.length) && r >= 10 && h >= 6) && toRound.every((d) => d > SHIP.length) && toBerth.every((d) => d > SHIP.length * 2) && lanes && reefsApart > 100 && REEFS[0][2] === Math.max(...REEFS.map((r) => r[2])) && toRound[0] === Math.min(...toRound),
+    { fromTheRound: toRound, fromABerth: toBerth, nearestTwo: Math.round(reefsApart) });
+  // (a hull finds no water on one: it is stopped, and sails round)
+  const [rx, rz, rr, rh] = REEFS[0], water = (x, z) => !reefAt(x, z), runAt = newShip(rx, rz - 90, 0), hits = run(runAt, 30, 2, 0, water), bowAt = runAt.z + SHIP.length / 2 - 1.5;
+  run(runAt, 16, 1, 1, water); run(runAt, 40, 2, 0, water);
+  check('a hull finds no water on a reef: who sails at one is stopped short of its rock, with a bump — and gets off, the rudder over, and sails on', hits >= 1 && bowAt < rz - rr + 0.01 && bowAt > rz - rr - 8 && Math.hypot(runAt.x - rx, runAt.z - rz) > rr + 30 && hullPoints(runAt.x, runAt.z, runAt.heading).every(([x, z]) => water(x, z)), { bumps: hits, bowStopped: +(rz - bowAt).toFixed(1), reef: rr });
+  // (a ball stops in its rock: who lies behind it is sheltered)
+  const fireAt = (tx, tz, from, seed = 9) => { const far = Math.hypot(tx - from[0], tz - from[1]), heading = Math.atan2(tx - from[0], tz - from[1]) - Math.PI / 2; let struck = 0, stopped = 0; for (const b of broadside(from[0], from[1], heading, 1, layFor(far - SHIP.beam / 2), seed)) { let done = false; while (!done && fly(b, 0.03)) { if (inReef(b, 0.03)) { stopped++; done = true; } else if (b.t > 0.12 && strikes(b, 0.03, tx, tz, heading)) { struck++; done = true; } } } return { struck, stopped }; };
+  const inOpen = fireAt(rx + 150, rz + 60, [rx + 150, rz], 4), sheltered = fireAt(rx, rz + 34, [rx, rz - 34], 4), dome = [rockAt(rx, rz), rockAt(rx + rr * 0.4, rz), rockAt(rx + rr, rz)];
+  check('a ball that meets the rock of a reef stops there: a broadside that strikes a ship lying in the open strikes nothing of one lying behind a reef — every ball of it ends in the rock',
+    inOpen.struck >= 4 && inOpen.stopped === 0 && sheltered.struck === 0 && sheltered.stopped === SHIP.guns && dome[0] === rh && dome[1] > rh * 0.6 && dome[2] === 0, { inTheOpen: inOpen, behindTheReef: sheltered, rock: dome.map((v) => +v.toFixed(1)) });
   const gaps = BERTHS.flatMap((a, i) => BERTHS.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
   // (a ship at anchor: inside the sea, clear of the next and of the fleet's round; sailing straight ahead from it, a
   // hundred metres of sea and nothing in the way — not another ship at anchor)

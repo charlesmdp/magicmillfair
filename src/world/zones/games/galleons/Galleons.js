@@ -1,17 +1,19 @@
 // The galleons, as they are drawn (rules.js says how they sail and fight; Galleon.js builds one): the ships at
-// anchor out at sea, with a board for each at the far end of the pier; a ship wherever its captain's page —
+// anchor out at sea, with a board for each at the far end of the pier; the reefs that stand out of their sea, and
+// islands far beyond it; a ship wherever its captain's page —
 // or the clock, for the two of the fleet — says it is, riding the swell, heeling as it turns, going down by the
 // stern when it has nothing left; the balls of a broadside in the air, the smoke of the guns, the white water where
 // a ball falls, the splinters where one strikes; and, for who lays the guns, the marks on the sea where the balls
 // would fall.
 import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
+import { boulder } from '../../../props/Rocks.js';
 import { staticCaster } from '../../../../render/Shadows.js';
 import { PIER } from '../../../layout/layout.js';
 import { V, gateArch } from '../gates.js';
 import { canvasBoard } from '../Boards.js';
 import { buildGalleon, GALLEON, LIVERIES } from './Galleon.js';
-import { SHIP, BERTHS, BOARD_YAW, QUAY, QUAY_ROW, broadside, fly, fall, strikes } from './rules.js';
+import { SHIP, BERTHS, BOARD_YAW, QUAY, QUAY_ROW, REEFS, SEA, broadside, fly, fall, strikes, inReef } from './rules.js';
 
 const BALLS = 96;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -72,6 +74,7 @@ export class Galleons {
       for (const t of tails) paint.tri(...t).tri(...t.slice().reverse());
     }
     this.group.add(parts.toMeshes(world.materials, { name: 'galleons-quay', layers: staticCaster(world.engine.tier) }));
+    this._sea();
     // the balls: small dark spheres, as many as may be in the air
     const ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0x18181c }), BALLS);
     ball.count = 0; ball.frustumCulled = false; ball.name = 'galleons-balls';
@@ -82,6 +85,49 @@ export class Galleons {
     this.marks = Array.from({ length: SHIP.guns }, () => { const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85, depthWrite: false })); m.visible = false; m.renderOrder = 12; this.group.add(m); return m; });
     world.scene.add(this.group);
     return this;
+  }
+
+  /**
+   * What stands in their sea, and beyond it. The reefs (REEFS in rules.js): a stack of rock each, with smaller
+   * rocks round it, as wide and as high as the rules have it — a hull goes round it, a ball stops in it —, and a
+   * beacon on top. And three islands far off to the east, beyond where anybody sails: rock, a green back — they
+   * are scenery, to give that horizon something to sail towards.
+   */
+  _sea() {
+    const world = this.world, parts = new Parts(), rock = parts.get('rock'), green = parts.get('matte'), wood = parts.get('woodWet'), lamp = parts.get('glow');
+    const lumps = [boulder(11), boulder(47), boulder(83)], rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    const lump = (b, k, x, y, z, sx, sy, sz, yaw, c) => b.add(lumps[k % 3], new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sx, sy, sz)), c);
+    REEFS.forEach(([x, z, r, h], i) => {
+      // (a lump of the game's own rocks is about 0.6 high and 0.8 wide: the middle one is as high as the reef, the others lean on it)
+      lump(rock, i, x, -h * 0.25, z, r * 0.62, h * 2.05, r * 0.55, rnd(i) * 6, [0.86, 0.84, 0.8, 1]);
+      const n = 6 + (i % 2);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + rnd(i * 7 + k) * 0.7, d = r * (0.42 + 0.3 * rnd(i * 13 + k)), s = r * (0.22 + 0.16 * rnd(i * 5 + k * 3)), tall = h * (0.5 + 0.7 * rnd(i * 3 + k * 11));
+        lump(rock, i + k + 1, x + Math.cos(a) * d, -tall * 0.3, z + Math.sin(a) * d, s, tall * 1.6, s * (0.8 + 0.4 * rnd(k + i)), rnd(k * 9 + i) * 6, [0.8 + 0.12 * rnd(k), 0.78 + 0.12 * rnd(k), 0.74 + 0.1 * rnd(k), 1]);
+      }
+      // the beacon: a post on the rock, a light at its head
+      wood.tint(0.8, 0.72, 0.6, 1).cylinder(x, h * 0.9, z, 0.14, 0.1, 2.6, 6);
+      lamp.tint(1, 0.62, 0.25, 1).cylinder(x, h * 0.9 + 2.6, z, 0.2, 0.26, 0.45, 6);
+      wood.tint(0.5, 0.42, 0.32, 1).cylinder(x, h * 0.9 + 3.05, z, 0.34, 0.03, 0.3, 6);
+    });
+    // the islands, far beyond the edge of their sea: [x, z, how wide, how high] — a strand, rocks round a green
+    // back, a bare summit
+    const far = SEA.x[1], sand = parts.get('paint');
+    [[far + 190, -170, 78, 40], [far + 320, 210, 120, 58], [far + 160, 470, 64, 32]].forEach(([x, z, r, h], i) => {
+      lump(sand, i, x, -1.2, z, r * 1.12, 4.2, r * 0.92, rnd(i + 30) * 6, [0.9, 0.8, 0.56, 1]);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + rnd(i * 9 + k) * 0.8, d = r * (0.45 + 0.25 * rnd(i * 5 + k)), w = r * (0.3 + 0.2 * rnd(i * 3 + k * 7)), tall = h * (0.35 + 0.45 * rnd(i * 11 + k));
+        lump(rock, i + k, x + Math.cos(a) * d, -tall * 0.2, z + Math.sin(a) * d * 0.8, w, tall * 1.6, w * 0.85, rnd(k + i * 17) * 6, [0.76 + 0.08 * rnd(k), 0.72 + 0.08 * rnd(k), 0.66 + 0.08 * rnd(k), 1]);
+      }
+      // (its green back: low lumps that lie over the rocks; its summit, bare)
+      lump(green, i + 1, x, h * 0.12, z, r * 0.74, h * 0.9, r * 0.58, rnd(i + 70) * 6, [0.11, 0.3, 0.08, 1]);
+      lump(green, i, x + r * 0.34, h * 0.08, z - r * 0.2, r * 0.46, h * 0.7, r * 0.4, rnd(i + 80) * 6, [0.14, 0.34, 0.1, 1]);
+      lump(green, i + 2, x - r * 0.36, h * 0.06, z + r * 0.18, r * 0.42, h * 0.62, r * 0.36, rnd(i + 90) * 6, [0.09, 0.27, 0.09, 1]);
+      lump(rock, i + 2, x - r * 0.06, h * 0.35, z + r * 0.04, r * 0.3, h * 1.15, r * 0.26, rnd(i + 60) * 6, [0.8, 0.77, 0.72, 1]);
+    });
+    const group = parts.toMeshes(world.materials, { name: 'galleons-sea', layers: staticCaster(world.engine.tier) });
+    this.group.add(group);
+    this.reefs = group;
   }
 
   /** A ship of that livery (0 to 5), at (x, z, heading): drawn from now on, under `key`. */
@@ -139,6 +185,8 @@ export class Galleons {
           break;
         }
         if (gone) this.splinters(b.x, b.y, b.z);
+        // (…or into the rock of a reef: it goes no further — who lies behind is sheltered)
+        else if (inReef(b, dt)) { gone = true; this.dust(b.x, b.y, b.z); }
       }
       if (!afloat) {
         // white water where it falls
@@ -186,6 +234,14 @@ export class Galleons {
     for (let k = 0; k < 9; k++) world.sparks?._spawn({ x, y, z, vx: rnd(-4, 4), vy: rnd(1, 6), vz: rnd(-4, 4), life: rnd(0.5, 1), r: 0.62, g: 0.42, b: 0.22, glow: 0.7, size: rnd(0.15, 0.32), grav: 12 });
     for (let k = 0; k < 3; k++) world.sparks?._spawn({ x, y, z, vx: rnd(-1, 1), vy: rnd(0.5, 1.5), vz: rnd(-1, 1), life: rnd(0.8, 1.4), r: 0.5, g: 0.5, b: 0.5, glow: 0.4, size: rnd(0.7, 1.2), drag: 1.5 });
     this.play('whack', { volume: Math.max(0.1, 0.9 - Math.hypot(x - cam.x, z - cam.z) / 160), rate: rnd(0.55, 0.75) });
+  }
+
+  /** Stone flies where a ball strikes a reef. */
+  dust(x, y, z) {
+    const world = this.world, cam = world.engine.camera.position;
+    for (let k = 0; k < 7; k++) world.sparks?._spawn({ x, y, z, vx: rnd(-3, 3), vy: rnd(1, 5), vz: rnd(-3, 3), life: rnd(0.5, 1), r: 0.62, g: 0.6, b: 0.56, glow: 0.7, size: rnd(0.15, 0.35), grav: 12 });
+    for (let k = 0; k < 3; k++) world.sparks?._spawn({ x, y, z, vx: rnd(-1, 1), vy: rnd(0.5, 1.5), vz: rnd(-1, 1), life: rnd(0.9, 1.5), r: 0.7, g: 0.68, b: 0.64, glow: 0.5, size: rnd(0.8, 1.4), drag: 1.5 });
+    this.play('whack', { volume: Math.max(0.08, 0.7 - Math.hypot(x - cam.x, z - cam.z) / 160), rate: rnd(0.9, 1.1) });
   }
 
   /** The marks on the sea: where the balls of that side would fall, the guns laid `up`. `ready`: 0 to 1 — the side is loaded at 1. null: none shown. */

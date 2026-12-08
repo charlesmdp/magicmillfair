@@ -19,7 +19,7 @@ import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { freePort } from './lib/net.mjs';
 import { PIER } from '../src/world/layout/layout.js';
-import { SHIP, FLEET, BERTHS, KIND, fleetWay } from '../src/world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, KIND, SEA, REEFS, fleetWay } from '../src/world/zones/games/galleons/rules.js';
 import { GALLEON, CLIMB } from '../src/world/zones/games/galleons/plan.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -119,7 +119,10 @@ try {
   const way = fleetWay(), pts = [];
   for (let s = 0; s < way.length; s += 3) pts.push(way.at(s));
   const dry = await alice.page.evaluate(([pts, berths]) => { const g = window.__mmf.galleons, bad = []; const pointsOf = (x, z, h) => { const s = Math.sin(h), c = Math.cos(h), L = 12, Bm = 3.4; return [[x, z], [x + s * L, z + c * L], [x - s * L, z - c * L], [x + c * Bm, z - s * Bm], [x - c * Bm, z + s * Bm]]; }; for (const [x, z, h] of pts) if (!pointsOf(x, z, h).every(([px, pz]) => g.free(px, pz))) bad.push(`the round at ${Math.round(x)}, ${Math.round(z)}`); for (const b of berths) if (!pointsOf(b.x, b.z, b.heading).every(([px, pz]) => g.free(px, pz))) bad.push(`berth ${b.k}`); return bad; }, [pts, BERTHS]);
-  check('there is water for a hull at every anchorage and all along the round the fleet sails, in the world as it is — and none of it is in the bay', dry.length === 0, dry.slice(0, 5).join(' | ') || `${pts.length} places`);
+  // (their sea goes a hundred metres beyond the edge of the map of the world: there is water for a hull out there, in the
+  // world as it is — and none on a reef)
+  const beyond = await alice.page.evaluate(([sea, reefs]) => { const g = window.__mmf.galleons, wet = []; for (let x = 520; x <= sea.x[1] - 14; x += 18) for (let z = sea.z[0] + 14; z <= sea.z[1] - 14; z += 28) if (!reefs.some(([rx, rz, r]) => Math.hypot(x - rx, z - rz) < r + 14)) wet.push(g.free(x, z)); return { places: wet.length, dry: wet.filter((w) => !w).length, onReefs: reefs.filter(([rx, rz]) => g.free(rx, rz)).length, built: !!window.__mmf.world.scene.getObjectByName('galleons-sea') }; }, [SEA, REEFS]);
+  check('there is water for a hull at every anchorage and all along the round the fleet sails, in the world as it is — and none of it is in the bay; their sea goes on a hundred metres beyond the edge of the map, with water everywhere but on its reefs, which stand out of it', dry.length === 0 && beyond.places > 60 && beyond.dry === 0 && beyond.onReefs === 0 && beyond.built, dry.slice(0, 5).join(' | ') || { places: pts.length, beyondTheMap: beyond });
   await listen(alice); await listen(bob);
 
   // ---------------------------------------------------------------- Alice takes a ship, and sails

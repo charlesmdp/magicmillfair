@@ -44,9 +44,32 @@ export const OP = { ship: 1, fire: 2, hit: 3, fleet: 4 };
 
 /**
  * The sea of the great ships (the game's own world: x from, to; z from, to): the open water east of the bay — beyond
- * where one swims, as far as the map knows the bed. The bay itself is not theirs.
+ * where one swims. The bay itself is not theirs. (It ended where the map of the world ends at first: the owner
+ * found it small, 2026-12-08 — "enlarge where one can sail by a hundred metres or so". The sea is deep well beyond
+ * the edge of the map; what bounds it now is how far the relay hands a ship's word on — THING_FAR, 560 m, in
+ * server/protocol.js: who stands on the quay is to know of every ship that is out, so every place of this sea is
+ * within that of the boards.)
  */
-export const SEA = { x: [300, 508], z: [-230, 200] };
+export const SEA = { x: [300, 610], z: [-270, 300] };
+/**
+ * The reefs: stacks of rock that stand out of that sea — [x, z, how far round its middle a hull finds no water, how
+ * high it stands]. A hull goes round one; a ball that meets its rock stops there: who lies behind a reef is out of
+ * the guns of who is on the other side of it. They are clear of the anchorage, of the way each ship takes out of
+ * it, and of the round of the fleet — the largest stands in the middle of that round.
+ */
+export const REEFS = [[500, 10, 16, 9.5], [392, -178, 12, 7], [566, -226, 13, 8], [568, 258, 12, 7.5], [398, 248, 11, 6.5]];
+/** The reef whose shoal (x, z) is on — `room` m further out —, or null. */
+export const reefAt = (x, z, room = 0) => REEFS.find(([rx, rz, r]) => (x - rx) ** 2 + (z - rz) ** 2 < (r + room) ** 2) || null;
+/** How high the rock of a reef stands at (x, z): a mound, highest at its middle, down to the water before its shoal ends (0: none there). */
+export function rockAt(x, z) {
+  for (const [rx, rz, r, h] of REEFS) { const d = Math.hypot(x - rx, z - rz) / (r * 0.85); if (d < 1) return h * (1 - d * d); }
+  return 0;
+}
+/** Has a ball met the rock of a reef? (between where it was and where it is: it is fast) */
+export function inReef(b, dt = 0) {
+  for (let k = 0; k <= 2; k++) { const t = (k / 2) * dt; if (b.y - b.vy * t < rockAt(b.x - b.vx * t, b.z - b.vz * t)) return true; }
+  return false;
+}
 
 /**
  * The anchorage: where a ship lies until somebody takes it — four in a line out at sea, south-east of the volcano,
@@ -77,9 +100,10 @@ export const QUAY = (() => {
 
 /**
  * Where the fleet sails (the game's own world: x, z): a long round of the open sea that never crosses itself, well
- * east of the anchorage — who weighs anchor has seventy metres to gather way before meeting it.
+ * east of the anchorage — who weighs anchor has a hundred metres to gather way before meeting it —, round the
+ * largest of the reefs.
  */
-export const ROUTE = Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return [456 + 44 * Math.cos(a), -20 + 118 * Math.sin(a)]; });
+export const ROUTE = Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return [500 + 62 * Math.cos(a), 10 + 190 * Math.sin(a)]; });
 
 /** A closed way through points, smooth, known by how far along it one is. */
 export class Way {

@@ -20,7 +20,7 @@
 import { Galleons } from '../world/zones/games/galleons/Galleons.js';
 import { LIVERIES } from '../world/zones/games/galleons/Galleon.js';
 import { GALLEON, CLIMB, PACE, aboard, floorAt } from '../world/zones/games/galleons/plan.js';
-import { SHIP, FLEET, BERTHS, KIND, OP, newShip, sail, fleetAt, hullPoints, layFor, fall, packShip, readShip, packCrew, readCrew, SEA, BOARD_YAW } from '../world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, KIND, OP, newShip, sail, fleetAt, hullPoints, layFor, fall, packShip, readShip, packCrew, readCrew, reefAt, SEA, BOARD_YAW } from '../world/zones/games/galleons/rules.js';
 import { PIER } from '../world/layout/layout.js';
 import { ANIM } from '../player/Character.js';
 import { sharedNow } from '../net/api.js';
@@ -60,9 +60,9 @@ export function attach(app) {
   const nameOf = (id) => app.presence?.peers?.get(id)?.name || 'A captain';
   /** Is that the sea of the great ships? The open water east of the bay, as far as the map knows the bed. */
   const atSea = (x, z) => x >= SEA.x[0] && x <= SEA.x[1] && z >= SEA.z[0] && z <= SEA.z[1];
-  /** Is there water for a hull there? At sea, deep enough, and nothing standing in it. */
+  /** Is there water for a hull there? At sea, off the reefs, deep enough, and nothing standing in it. */
   const free = (x, z) => {
-    if (!atSea(x, z)) return false;
+    if (!atSea(x, z) || reefAt(x, z)) return false;
     const w = data.waterAt(x, z);
     if (!(w > -500) || w > 0.6 || w - data.heightAt(x, z) < SHIP.water) return false;
     return col.groundAt(x, z, 1e4) <= 0.25;
@@ -305,7 +305,7 @@ export function attach(app) {
             // (what stopped her: the bottom — or the edge of her sea, which is the bay on one side and the end of the map on the others)
             const sn = Math.sin(s.heading), cs = Math.cos(s.heading), ahead = [s.x + sn * (SHIP.length / 2 + 2), s.z + cs * (SHIP.length / 2 + 2)];
             play('whack', { volume: 0.5, rate: 0.6 });
-            hud.note(atSea(ahead[0], ahead[1]) ? 'Aground! Less sail, and turn away.' : ahead[0] < SEA.x[0] ? 'The bay is not for great ships: less sail, and turn away.' : 'The charts end here: less sail, and turn away.', 2400);
+            hud.note(reefAt(ahead[0], ahead[1], 4) ? 'A reef! Less sail, and turn away.' : atSea(ahead[0], ahead[1]) ? 'Aground! Less sail, and turn away.' : ahead[0] < SEA.x[0] ? 'The bay is not for great ships: less sail, and turn away.' : 'The charts end here: less sail, and turn away.', 2400);
           }
           // (two ships do not sail through each other: the nearer one comes, the harder it is pushed off)
           for (const o of view.ships.values()) {

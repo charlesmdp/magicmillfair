@@ -10,7 +10,7 @@ function hash(n) {
 }
 
 // A lump: a subdivided icosahedron pushed around by a few random planes, a little flattened.
-function boulder(seed) {
+export function boulder(seed) {
   const geo = new THREE.IcosahedronGeometry(1, 1); // 80 triangles: the facets are the look
   const pos = geo.attributes.position;
   const planes = [];
