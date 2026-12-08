@@ -1,10 +1,12 @@
 // Checks of the galleons (src/extras/galleons.js) with two browsers in one room of the game as built: the site is
-// built, the game's own server started (rooms, relay), and Alice and Bob walk onto the pier. As delivered there is
-// no ship. Switched on as the owner does: four galleons lie at their berths and two sail a round of the bay — in the
-// same place on both pages, with water under them all the way. Alice takes the helm of one on the quay: Bob sees her
-// ship leave its berth and sail; he takes another. She lays her guns on him and fires: the balls fly on both pages,
-// his hull gives way on his own page, and she is told; he goes down, and is back on the pier. She fires on one of
-// the fleet, which fires back. She leaves her ship: it lies at its berth again.
+// built, the game's own server started (rooms, relay), and Alice and Bob walk to the far end of the pier. As
+// delivered there is no ship. Switched on as the owner does: four galleons lie at anchor out at sea and two sail a
+// round of it — in the same place on both pages, with water under them all the way. Alice takes the helm of one at
+// its board on the pier — she is aboard at once, two hundred metres out —: Bob, who stayed on the pier, sees her
+// ship weigh anchor and sail (the relay hands a great ship's word on that far); he takes another. She lays her guns
+// on him and fires: the balls fly on both pages, his hull gives way on his own page, and she is told; he goes down,
+// and is back on the pier. She fires on one of the fleet, which fires back. She leaves her ship: it lies at anchor
+// again, and she stands on the pier.
 // usage: node tools/galleons-two-test.mjs [--q=low] [--shots=<folder>]   (--shots: pictures of what each sees)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -92,11 +94,12 @@ try {
   const knows = (v, id) => v.page.evaluate((id) => { const p = window.__mmf.presence; return p.mode === 'online' && p.peers.has(id); }, id);
   const both = await until(async () => { const [a, b] = [await state(alice).catch(() => ({})), await state(bob).catch(() => ({}))]; const ia = await alice.page.evaluate(() => window.__mmf.presence.id || 0), ib = await bob.page.evaluate(() => window.__mmf.presence.id || 0); return ia && ib && ia !== ib && await knows(alice, ib) && await knows(bob, ia) ? [ia, ib] : null; }, 60000);
   check('Alice and Bob are in one room of the game as built, through its relay', !!both, both ? `visitors ${both[0]} and ${both[1]}` : 'timeout');
-  const A = both[0], B = both[1], quay = (k) => BERTHS[k].quay;
+  // (where one stands to ask for a ship: a step before its board, on the deck side)
+  const A = both[0], B = both[1], quay = (k) => [BERTHS[k].quay[0] - Math.cos(PIER.heading) * 1.3, BERTHS[k].quay[1] - Math.sin(PIER.heading) * 1.3];
   await put(alice, quay(0)[0], quay(0)[1], 0, PIER.deckY);
-  await put(bob, quay(1)[0], quay(1)[1], 0, PIER.deckY); // (the relay hands a ship's word on to those within 160 m of its captain: Bob is on the pier too)
+  await put(bob, quay(1)[0], quay(1)[1], 0, PIER.deckY); // (the relay hands a great ship's word on far — THING_FAR, server/protocol.js: from the pier Bob hears of all that happens out at sea)
   const off = await alice.page.evaluate(() => ({ built: !!window.__mmf.galleons, group: !!window.__mmf.world.scene.getObjectByName('galleons') })), offer0 = await action(alice);
-  check('as the game is delivered there is no ship at the pier, and nothing to ask on the quay', !off.built && !off.group && !/helm/i.test(offer0), { offer: offer0 });
+  check('as the game is delivered there is no ship out at sea, and nothing to ask on the pier', !off.built && !off.group && !/helm/i.test(offer0), { offer: offer0 });
 
   // ---------------------------------------------------------------- switched on, as the owner does on /admin
   const set = await release({ lava: true, stones: true, galleons: true });
@@ -104,42 +107,44 @@ try {
   await sleep(1500);
   let a = await state(alice), b = await state(bob);
   const fleetApart = Math.max(...a.fleet.map((f, k) => Math.hypot(f[0] - b.fleet[k][0], f[1] - b.fleet[k][1]) - Math.abs(a.now - b.now) * FLEET.speed / 1000));
-  check('switched on by the owner, four galleons lie at their berths in every browser, and two more sail the bay — where the clock says: in the same place on both pages', set.status === 200 && !!on && a.berths.join() === 'true,true,true,true' && b.berths.join() === 'true,true,true,true' && a.ships.join() === 'berth0,berth1,berth2,berth3,fleet0,fleet1' && fleetApart < 3, { ships: a.ships, fleet: a.fleet, apart: +fleetApart.toFixed(1) });
+  check('switched on by the owner, four galleons lie at anchor out at sea in every browser, and two more sail a round of it — where the clock says: in the same place on both pages', set.status === 200 && !!on && a.berths.join() === 'true,true,true,true' && b.berths.join() === 'true,true,true,true' && a.ships.join() === 'berth0,berth1,berth2,berth3,fleet0,fleet1' && fleetApart < 3, { ships: a.ships, fleet: a.fleet, apart: +fleetApart.toFixed(1) });
   // (in the world as it is: water under every hull, at the berths and all along the fleet's round)
   const way = fleetWay(), pts = [];
   for (let s = 0; s < way.length; s += 3) pts.push(way.at(s));
   const dry = await alice.page.evaluate(([pts, berths]) => { const g = window.__mmf.galleons, bad = []; const pointsOf = (x, z, h) => { const s = Math.sin(h), c = Math.cos(h), L = 12, Bm = 3.4; return [[x, z], [x + s * L, z + c * L], [x - s * L, z - c * L], [x + c * Bm, z - s * Bm], [x - c * Bm, z + s * Bm]]; }; for (const [x, z, h] of pts) if (!pointsOf(x, z, h).every(([px, pz]) => g.free(px, pz))) bad.push(`the round at ${Math.round(x)}, ${Math.round(z)}`); for (const b of berths) if (!pointsOf(b.x, b.z, b.heading).every(([px, pz]) => g.free(px, pz))) bad.push(`berth ${b.k}`); return bad; }, [pts, BERTHS]);
-  check('there is water for a hull at every berth and all along the round the fleet sails — clear of the pier, the island, the stones and the cone, in the world as it is', dry.length === 0, dry.slice(0, 5).join(' | ') || `${pts.length} places`);
+  check('there is water for a hull at every anchorage and all along the round the fleet sails, in the world as it is — and none of it is in the bay', dry.length === 0, dry.slice(0, 5).join(' | ') || `${pts.length} places`);
   await listen(alice); await listen(bob);
 
   // ---------------------------------------------------------------- Alice takes a ship, and sails
   const offer = await action(alice, true);
   a = await until(async () => { const s = await state(alice); return s.mine ? s : null; }, 20000);
   b = await until(async () => { const s = await state(bob); return s.others.some((o) => o.id === A) && !s.berths[0] ? s : null; }, 20000);
-  check('on the quay, by its board, the action key gives Alice the helm of The Scarlet Gull: she stands at it, the ship is hers — and Bob sees it leave its berth', offer === 'Take the helm of The Scarlet Gull' && !!a && a.driver && a.panel && !a.berths[0] && a.pos[1] > 3.5 && !!b && b.ships.includes(`peer${A}`), a ? { helm: a.pos, run: a.run } : 'not taken');
+  const out = a ? Math.round(Math.hypot(a.pos[0] - quay(0)[0], a.pos[2] - quay(0)[1])) : 0;
+  check('on the pier, by its board, the action key gives Alice the helm of The Scarlet Gull: she is aboard at once, at the wheel, out at sea — and Bob, who stayed on the pier, sees the ship taken', /^Take the helm of The Scarlet Gull/.test(offer) && !!a && a.driver && a.panel && !a.berths[0] && a.pos[1] > 3.5 && Math.hypot(a.pos[0] - BERTHS[0].x, a.pos[2] - BERTHS[0].z) < 16 && out > 150 && !!b && b.ships.includes(`peer${A}`), a ? { helm: a.pos, fromThePier: out, run: a.run } : 'not taken');
   await put(bob, quay(0)[0], quay(0)[1], 0, PIER.deckY);
   const gone = await action(bob);
   for (let k = 0; k < 3; k++) { await alice.page.keyboard.down('KeyW'); await frames(alice, 3); await alice.page.keyboard.up('KeyW'); await frames(alice, 3); }
-  // (straight out of her berth — her bow is swung clear of the ship ahead —, then the rudder over for a moment)
-  const way0 = await until(async () => { const s = await state(alice); return s.mine.v > 5 && Math.hypot(s.mine.x - BERTHS[0].x, s.mine.z - BERTHS[0].z) > 45 ? s : null; }, 120000, 200);
+  // (straight ahead from where she lay — away from the others at anchor —, then the rudder over for a moment: all of
+  // it well short of the round of the fleet, which is where the clock says and no test's to choose)
+  const way0 = await until(async () => { const s = await state(alice); return s.mine.v > 4 && Math.hypot(s.mine.x - BERTHS[0].x, s.mine.z - BERTHS[0].z) > 22 ? s : null; }, 120000, 200);
   await alice.page.keyboard.down('KeyD');
   const under = await until(async () => { const s = await state(alice); return way0 && s.mine.heading < way0.mine.heading - 0.2 ? s : null; }, 60000, 150);
   await alice.page.keyboard.up('KeyD');
   await alice.page.keyboard.down('KeyS'); await frames(alice, 3); await alice.page.keyboard.up('KeyS');
   b = await until(async () => { const s = await state(bob), me = await state(alice), o = s.others.find((q) => q.id === A); return o && Math.hypot(o.x - me.mine.x, o.z - me.mine.z) < 9 ? { o, me: me.mine } : null; }, 20000);
-  check('W sets more sail, D puts the rudder over: she gathers way and sails out, clear of the next ship — and on Bob\'s page her ship is where she is; at her berth the key says she is at sea', !!way0 && Math.abs(way0.mine.heading - BERTHS[0].heading) < 0.02 && !!under && under.mine.sails === 3 && under.mine.hull === 100 && !!b && /at sea/.test(gone), under && b ? { alice: [under.mine.x, under.mine.z, under.mine.v], heading: [way0.mine.heading, under.mine.heading], hull: under.mine.hull, bobSees: [b.o.x, b.o.z], asked: gone } : 'did not sail');
+  check('W sets more sail, D puts the rudder over: she gathers way and sails off, clear of the ships at anchor — and on Bob\'s page, on the pier, her ship is where she is; at her board the key says she is at sea', !!way0 && Math.abs(way0.mine.heading - BERTHS[0].heading) < 0.02 && !!under && under.mine.sails === 3 && under.mine.hull === 100 && !!b && /at sea/.test(gone), under && b ? { alice: [under.mine.x, under.mine.z, under.mine.v], heading: [way0.mine.heading, under.mine.heading], hull: under.mine.hull, bobSees: [b.o.x, b.o.z], asked: gone } : 'did not sail');
 
   // ---------------------------------------------------------------- Bob takes another; a broadside
   await put(bob, quay(1)[0], quay(1)[1], 0, PIER.deckY);
   const offerB = await action(bob, true);
   b = await until(async () => { const s = await state(bob); return s.mine ? s : null; }, 20000);
-  // (the two are put where a broadside tells: Bob lying still in the channel, Alice abeam of him fifty-five metres off — and the fleet,
-  // which sails within its reach of nearly everywhere, is kept from firing meanwhile: this is between the two of them)
+  // (the two are put where a broadside tells: Bob lying still in the north of their sea, Alice abeam of him fifty-five
+  // metres off — and the fleet is kept from firing meanwhile: this is between the two of them)
   for (const v of [alice, bob]) await v.page.evaluate(() => { for (const f of window.__mmf.galleons.fleet) f.firedAt = Infinity; });
-  await bob.page.evaluate(() => { const m = window.__mmf.galleons.mine(); Object.assign(m.s, { x: 120, z: -40, heading: 0, v: 0, sails: 0 }); });
-  await alice.page.evaluate(() => { const m = window.__mmf.galleons.mine(); Object.assign(m.s, { x: 175, z: -40, heading: 0, v: 0, sails: 0 }); });
-  const seen = await until(async () => { const s = await state(alice), o = s.others.find((q) => q.id === B); return o && Math.hypot(o.x - 120, o.z + 40) < 4 ? s : null; }, 20000);
-  await lookAt(alice, 120, -40);
+  await bob.page.evaluate(() => { const m = window.__mmf.galleons.mine(); Object.assign(m.s, { x: 330, z: -120, heading: 0, v: 0, sails: 0 }); });
+  await alice.page.evaluate(() => { const m = window.__mmf.galleons.mine(); Object.assign(m.s, { x: 385, z: -120, heading: 0, v: 0, sails: 0 }); });
+  const seen = await until(async () => { const s = await state(alice), o = s.others.find((q) => q.id === B); return o && Math.hypot(o.x - 330, o.z + 120) < 4 ? s : null; }, 20000);
+  await lookAt(alice, 330, -120);
   await frames(alice, 4);
   const marks = await alice.page.evaluate(() => { const g = window.__mmf.galleons; return g.view.marks.filter((m) => m.visible).map((m) => [+m.position.x.toFixed(0), +m.position.z.toFixed(0)]); });
   const hullB = (await state(bob)).mine.hull;
@@ -148,10 +153,10 @@ try {
   const struck = await until(async () => { const s = await state(bob); return s.mine && s.mine.hull < hullB ? s : null; }, 15000, 60);
   a = await until(async () => { const s = await state(alice), o = s.others.find((q) => q.id === B); return o && o.hull < 0.999 && s.notes.some((n) => /A hit on Bob/.test(n)) ? s : null; }, 15000);
   check('Bob takes The Azure Wake. Alice looks at him over her side — six marks lie on the sea where he is — and fires: her balls fly on his page too, his hull gives way on his own page, and she is told she hit',
-    offerB === 'Take the helm of The Azure Wake' && !!seen && marks.length === SHIP.guns && marks.every(([x, z]) => Math.hypot(x - 120, z + 40) < 16) && !!flew && !!struck && struck.mine.hull <= hullB - SHIP.harm && !!a, { marks: marks.slice(0, 2), bobHull: [hullB, struck ? struck.mine.hull : null], balls: flew ? flew.theirs : 0 });
-  if (SHOTS) { await until(() => alice.page.evaluate(() => window.__mmf.galleons.mine().s.loaded.every((v) => v <= 0)), 60000); await lookAt(alice, 120, -40); await alice.page.mouse.click(W / 2, H / 2); await frames(alice, 3); await bob.page.screenshot({ path: path.join(SHOTS, 'galleons-under-fire.png') }); await alice.page.screenshot({ path: path.join(SHOTS, 'galleons-broadside.png') }); }
+    /^Take the helm of The Azure Wake/.test(offerB) && !!seen && marks.length === SHIP.guns && marks.every(([x, z]) => Math.hypot(x - 330, z + 120) < 16) && !!flew && !!struck && struck.mine.hull <= hullB - SHIP.harm && !!a, { marks: marks.slice(0, 2), bobHull: [hullB, struck ? struck.mine.hull : null], balls: flew ? flew.theirs : 0 });
+  if (SHOTS) { await until(() => alice.page.evaluate(() => window.__mmf.galleons.mine().s.loaded.every((v) => v <= 0)), 60000); await lookAt(alice, 330, -120); await alice.page.mouse.click(W / 2, H / 2); await frames(alice, 3); await bob.page.screenshot({ path: path.join(SHOTS, 'galleons-under-fire.png') }); await alice.page.screenshot({ path: path.join(SHOTS, 'galleons-broadside.png') }); }
   // …again and again, until he goes down
-  const down = await until(async () => { await lookAt(alice, 120, -40); await alice.page.mouse.click(W / 2, H / 2); const s = await state(bob); return !s.mine || s.mine.down ? s : null; }, 180000, 900);
+  const down = await until(async () => { await lookAt(alice, 330, -120); await alice.page.mouse.click(W / 2, H / 2); const s = await state(bob); return !s.mine || s.mine.down ? s : null; }, 180000, 900);
   const ashore = await until(async () => { const s = await state(bob); return !s.mine && !s.driver ? s : null; }, 40000);
   a = await until(async () => { const s = await state(alice); return s.mine && s.mine.sunk === 1 ? s : null; }, 20000);
   check('broadside after broadside, his ship goes down: he is back on the pier, by his quay, his berth empty for a while — and the sinking is Alice\'s', !!down && !!ashore && Math.abs(ashore.pos[1] - PIER.deckY) < 0.3 && Math.hypot(ashore.pos[0] - quay(1)[0], ashore.pos[2] - quay(1)[1]) < 2 && !ashore.berths[1] && !!a && a.notes.some((n) => /goes down — yours/.test(n)), { bob: ashore ? ashore.pos : 'still at sea', aliceSunk: a ? a.mine.sunk : 0 });
@@ -161,8 +166,9 @@ try {
   // (she is put where the Goose will be in a few seconds, some fifty metres to one side of its way, lying still along
   // it: it sails past her. The two ships of the fleet are where the clock says, which no test chooses — so the place is
   // one that suits whatever the hour: water for a hull, away from every other stretch of the round and from the ships
-  // at their berths, where the other ship of the fleet does not come within its guns' reach before this is over, and
-  // near enough to Bob for the relay to hand him her word. If there is none at this moment of their round: a little later.)
+  // at anchor, where the other ship of the fleet does not come within its guns' reach before this is over, and
+  // near enough to Bob, on the pier, for the relay to hand him her word. If there is none at this moment of their
+  // round: a little later.)
   const bobAt = (await state(bob)).pos;
   const ahead = await until(() => alice.page.evaluate(([speed, round, table, reach, bx, bz]) => {
     const g = window.__mmf.galleons, f = g.fleet[0].ship, m = g.mine();
@@ -172,7 +178,7 @@ try {
     table.forEach((p, i) => { const d = Math.hypot(p[0] - f.x, p[1] - f.z); if (d < best) { best = d; k = i; } });
     const where = (far) => { far = ((far % round) + round) % round; let lo = 0, hi = table.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (table[mid][2] < far) lo = mid + 1; else hi = mid; } return table[lo]; };
     const quiet = (x, z, lead) => {
-      if (Math.hypot(x - bx, z - bz) > 140) return false;
+      if (Math.hypot(x - bx, z - bz) > 520) return false;
       for (const b of g.berth) if (Math.hypot(b.x - x, b.z - z) < 32) return false;
       for (const p of table) if (Math.hypot(p[0] - x, p[1] - z) < 38) return false;
       for (let dt = 0; dt <= lead + 22; dt += 1) { const p = where(table[k][2] + round / 2 + speed * dt); if (Math.hypot(p[0] - x, p[1] - z) < reach + 12) return false; }
@@ -203,7 +209,7 @@ try {
   await action(alice, true);
   a = await until(async () => { const s = await state(alice); return !s.mine && !s.driver && s.berths[0] ? s : null; }, 20000);
   b = await until(async () => { const s = await state(bob); return !s.others.some((o) => o.id === A) && s.berths[0] ? s : null; }, 20000);
-  check('the action key takes her off her ship: she stands on the quay again, and The Scarlet Gull lies at her berth — on both pages', !!a && Math.abs(a.pos[1] - PIER.deckY) < 0.3 && !a.panel && !!b, a ? { pos: a.pos } : 'still aboard');
+  check('the action key takes her off her ship: she stands on the pier again, before her board, and The Scarlet Gull lies at anchor — on both pages', !!a && Math.abs(a.pos[1] - PIER.deckY) < 0.3 && !a.panel && !!b, a ? { pos: a.pos } : 'still aboard');
   // (counted as the relay counts — server/protocol.js: eight in a row at the most, eight a second after that; what is over is not handed on)
   const sent = await Promise.all([alice, bob].map((v) => v.page.evaluate(() => { const s = window.__sent; let tokens = 8, at = s.length ? s[0][0] : 0, lost = 0, low = 8; for (const [t] of s) { tokens = Math.min(8, tokens + ((t - at) * 8) / 1000); at = t; if (tokens < 1) lost++; else tokens -= 1; low = Math.min(low, tokens); } return { n: s.length, lost, low: +low.toFixed(1), ops: [...new Set(s.map((e) => e[1]))].sort() }; })));
   check('what each told the others is little: the relay hands on every word of it', sent.every((s) => s.lost === 0 && s.n > 10) && sent[0].ops.includes(1) && sent[0].ops.includes(2), sent);

@@ -1,9 +1,10 @@
 // Checks of the galleons (src/extras/galleons.js), without a browser: their rules
 // (src/world/zones/games/galleons/rules.js). How a ship answers its sails and its rudder, and what stops it; what a
-// broadside is — the same balls on every page —, where they fall, what they strike; the fleet's round of the bay,
-// told by the clock; the berths; what travels, there and back; and how many broadsides a hull takes.
+// broadside is — the same balls on every page —, where they fall, what they strike; the fleet's round of the open
+// sea, told by the clock; the anchorage and its boards on the pier; the sea that is theirs — and the bay that is not;
+// what travels, there and back; and how many broadsides a hull takes.
 // usage: node tools/galleons-test.mjs
-import { SHIP, FLEET, BERTHS, ROUTE, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip } from '../src/world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, ROUTE, SEA, BOARD_YAW, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip } from '../src/world/zones/games/galleons/rules.js';
 import { PIER, pierToWorld, ISLAND } from '../src/world/layout/layout.js';
 import { LAVA, CONE } from '../src/world/zones/games/lava/rules.js';
 
@@ -76,22 +77,29 @@ const run = (s, secs, sails, rudder, free = open) => { let bumps = 0; for (let t
   let close = 1e9;
   for (let s = 0; s < W.length; s += 3) for (let u = s + 60; u < W.length - 60 + s && u < W.length; u += 3) { const p = W.at(s), q = W.at(u); close = Math.min(close, Math.hypot(p[0] - q[0], p[1] - q[1])); }
   const a0 = fleetAt(0, 1000), a1 = fleetAt(0, 1000 + lap), ahead = fleetAt(0, 1000.5);
-  check('the fleet is where the clock says: each sails its round of the bay without a jump or a sudden turn, looking where it goes, and is back where it was a lap later; the round never crosses itself — where two stretches of it run side by side, two ships pass with room —, and the two keep half of it between them',
+  check('the fleet is where the clock says: each sails its round of the open sea without a jump or a sudden turn, looking where it goes, and is back where it was a lap later; the round never crosses itself — where two stretches of it run side by side, two ships pass with room —, and the two keep half of it between them',
     jump < FLEET.speed * 0.25 * 1.35 && turn < 0.14 && Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 0.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(ahead[0] - a0[0], ahead[1] - a0[1]) - a0[2]), 1)) < 0.2 && close > SHIP.beam * 2 && apart > SHIP.beam * 2,
     { round: Math.round(W.length), lap: Math.round(lap), mostInAQuarterSecond: +jump.toFixed(2), sharpestTurn: +turn.toFixed(3), nearestItComesToItself: Math.round(close), apart: Math.round(apart) });
-  // (what stands in the bay: the head of the pier, the island, the cone of the volcano — the fleet keeps a hull's length off them all)
-  const c6 = Math.cos(PIER.heading), s6 = Math.sin(PIER.heading);
-  const pier = (x, z) => { const dx = x - PIER.rootX, dz = z - PIER.rootZ, u = dx * c6 + dz * s6, v = -dx * s6 + dz * c6; return u < PIER.length + 18 && Math.abs(v) < (u > PIER.length - PIER.headLength - 18 ? PIER.headWidth / 2 : PIER.width / 2) + 18; };
+  // (the sea of the great ships: the open water east of the bay — the round, the anchorage and a hull's length round
+  // each are inside it; the pier, the island, the volcano and everything of the bay are well outside)
+  const c6 = Math.cos(PIER.heading), s6 = Math.sin(PIER.heading), atSea = (x, z, room = 0) => x >= SEA.x[0] + room && x <= SEA.x[1] - room && z >= SEA.z[0] + room && z <= SEA.z[1] - room;
   let worst = '';
-  for (let s = 0; s < W.length; s += 2) { const [x, z] = W.at(s); if (pier(x, z)) worst = `the pier at ${Math.round(x)}, ${Math.round(z)}`; if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r0 + 14) worst = `the island at ${Math.round(x)}, ${Math.round(z)}`; if (Math.hypot(x - LAVA.at.x, z - LAVA.at.z) < CONE.foot + 12) worst = `the cone at ${Math.round(x)}, ${Math.round(z)}`; }
-  check('…clear of the pier, of the island and of the cone of the volcano', worst === '' && ROUTE.length >= 12, worst);
+  for (let s = 0; s < W.length; s += 2) { const [x, z, h] = W.at(s); if (!hullPoints(x, z, h).every(([px, pz]) => atSea(px, pz, 2))) worst = `the round leaves the sea at ${Math.round(x)}, ${Math.round(z)}`; }
+  const bay = [[pierToWorld(PIER.length, 0), 'the end of the pier'], [[ISLAND.x, ISLAND.z], 'the island'], [[LAVA.at.x, LAVA.at.z], 'the volcano']].map(([[x, z], what]) => ({ what, x, z, far: Math.round(SEA.x[0] - x - (what === 'the volcano' ? CONE.foot : 0)) }));
+  check('their sea is the open water east of the bay: the round of the fleet is inside it, a hull and all — and the pier, the island and the volcano are a long way west of where it begins', worst === '' && ROUTE.length >= 12 && bay.every((o) => o.far > 80) && SEA.x[1] <= 512 && Math.abs(SEA.z[0]) <= 512 && SEA.z[1] <= 512, worst || bay.map((o) => `${o.what}: ${o.far} m`).join(' · '));
   const gaps = BERTHS.flatMap((a, i) => BERTHS.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
-  // (a hull at its berth: none of its points over the deck; and sailing straight ahead from it, nothing in the way — not the ship that lies ahead)
-  const deck = (x, z) => { const dx = x - PIER.rootX, dz = z - PIER.rootZ, u = dx * c6 + dz * s6, v = -dx * s6 + dz * c6; return u < PIER.length + 0.5 && Math.abs(v) < PIER.headWidth / 2 + 0.8; };
-  const clearOut = BERTHS.every((b) => { for (let d = 0; d < 80; d += 2) { const x = b.x + Math.sin(b.heading) * d, z = b.z + Math.cos(b.heading) * d; if (hullPoints(x, z, b.heading).some(([px, pz]) => deck(px, pz))) return false; if (BERTHS.some((o) => o !== b && Math.hypot(o.x - x, o.z - z) < SHIP.reach * 2)) return false; } return true; });
-  check('four berths, two on each side of the head of the pier: a ship at each lies clear of the next and of the deck, its bow swung out to sea — who sails straight ahead from one runs into nothing —, with its quay on the deck beside it',
-    BERTHS.length === 4 && Math.min(...gaps) > SHIP.length + 9 && clearOut && BERTHS.every((b) => { const q = -(b.quay[0] - PIER.rootX) * s6 + (b.quay[1] - PIER.rootZ) * c6, v = -(b.x - PIER.rootX) * s6 + (b.z - PIER.rootZ) * c6; return Math.abs(q) < PIER.headWidth / 2 - 0.5 && Math.sign(q) === Math.sign(v) && Math.hypot(b.quay[0] - b.x, b.quay[1] - b.z) < 16; }),
-    { nearest: Math.round(Math.min(...gaps)) });
+  // (a ship at anchor: inside the sea, clear of the next and of the fleet's round; sailing straight ahead from it, a
+  // hundred metres of sea and nothing in the way — not another ship at anchor)
+  const off = Math.min(...BERTHS.map((b) => { let d = 1e9; for (let s = 0; s < W.length; s += 2) { const [x, z] = W.at(s); d = Math.min(d, Math.hypot(x - b.x, z - b.z)); } return d; }));
+  const clearOut = BERTHS.every((b) => { for (let d = 0; d < 100; d += 2) { const x = b.x + Math.sin(b.heading) * d, z = b.z + Math.cos(b.heading) * d; if (!hullPoints(x, z, b.heading).every(([px, pz]) => atSea(px, pz))) return false; if (BERTHS.some((o) => o !== b && Math.hypot(o.x - x, o.z - z) < SHIP.reach * 2)) return false; } return true; });
+  // (its board: on the deck of the head of the pier, by the rail of the far end, a few steps from the next, facing who walks up)
+  const boards = BERTHS.map((b) => { const dx = b.quay[0] - PIER.rootX, dz = b.quay[1] - PIER.rootZ; return { u: dx * c6 + dz * s6, v: -dx * s6 + dz * c6 }; });
+  const steps = boards.slice(1).map((o, i) => Math.hypot(o.u - boards[i].u, o.v - boards[i].v)), faces = [Math.sin(BOARD_YAW), Math.cos(BOARD_YAW)];
+  const far = Math.round(Math.min(...BERTHS.map((b) => Math.hypot(b.x - pierToWorld(PIER.length, 0)[0], b.z - pierToWorld(PIER.length, 0)[1]))));
+  check('four ships at anchor in a line out at sea, far from the pier: each lies clear of the next and of the round of the fleet — who sails straight ahead from one has a hundred metres of sea and runs into nothing —; and each has its board on the pier, by the rail of the far end, a few steps from the next, turned to who walks up',
+    BERTHS.length === 4 && Math.min(...gaps) > SHIP.length + 9 && off > SHIP.length + 20 && clearOut && far > 150 && BERTHS.every((b) => hullPoints(b.x, b.z, b.heading).every(([x, z]) => atSea(x, z, 10)))
+    && boards.every((o) => o.u > PIER.length - 2.5 && o.u < PIER.length - 0.3 && Math.abs(o.v) < PIER.headWidth / 2 - 1.5) && steps.every((d) => d > 2.6 && d < 5) && faces[0] * c6 + faces[1] * s6 < -0.99,
+    { apart: Math.round(Math.min(...gaps)), fromTheRound: Math.round(off), fromThePier: far, boards: boards.map((o) => `${o.u.toFixed(1)}/${o.v.toFixed(1)}`).join(' ') });
 }
 
 // ---------------------------------------------------------------- what travels

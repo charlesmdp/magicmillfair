@@ -1,5 +1,5 @@
 // The galleons, as they are drawn (rules.js says how they sail and fight; Galleon.js builds one): the ships at
-// their berths along the head of the pier, with a board on the quay for each; a ship wherever its captain's page —
+// anchor out at sea, with a board for each at the far end of the pier; a ship wherever its captain's page —
 // or the clock, for the two of the fleet — says it is, riding the swell, heeling as it turns, going down by the
 // stern when it has nothing left; the balls of a broadside in the air, the smoke of the guns, the white water where
 // a ball falls, the splinters where one strikes; and, for who lays the guns, the marks on the sea where the balls
@@ -10,7 +10,7 @@ import { staticCaster } from '../../../../render/Shadows.js';
 import { PIER } from '../../../layout/layout.js';
 import { stakeSign } from '../gates.js';
 import { buildGalleon, GALLEON, LIVERIES } from './Galleon.js';
-import { SHIP, BERTHS, broadside, fly, fall, strikes } from './rules.js';
+import { SHIP, BERTHS, BOARD_YAW, broadside, fly, fall, strikes } from './rules.js';
 
 const BALLS = 96;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -29,8 +29,8 @@ export class Galleons {
 
   build() {
     const world = this.world, parts = new Parts();
-    // a board on the quay for each berth: the name of the ship that lies there
-    BERTHS.forEach((b) => stakeSign(this.group, parts.get('woodDark'), b.quay[0], PIER.deckY, b.quay[1], b.side > 0 ? Math.PI - PIER.heading : -PIER.heading, LIVERIES[b.k].name.toUpperCase(), { w: 2.3, h: 0.44, up: 1.5 }));
+    // a board on the pier for each ship: its name — by the rail of the far end, from where one sees them at anchor
+    BERTHS.forEach((b) => stakeSign(this.group, parts.get('woodDark'), b.quay[0], PIER.deckY, b.quay[1], BOARD_YAW, LIVERIES[b.k].name.toUpperCase(), { w: 2.3, h: 0.44, up: 1.5 }));
     this.group.add(parts.toMeshes(world.materials, { name: 'galleons-quay', layers: staticCaster(world.engine.tier) }));
     // the balls: small dark spheres, as many as may be in the air
     const ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0x18181c }), BALLS);

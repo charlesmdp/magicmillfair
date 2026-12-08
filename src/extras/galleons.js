@@ -1,18 +1,19 @@
-// The galleons (an extra, behind the owner's switch `galleons`): four great ships lie along the head of the pier.
-// On the quay, by the board that says its name, the action key gives one the helm of a ship: one sails it round
-// the bay — more sail, less sail, the rudder —, looks to one side or the other, and fires that side's guns where
-// the marks lie on the sea. A hull takes what it takes; with nothing left the ship goes down, and its captain is
-// back on the pier. Two more galleons sail a round of the bay for ever, and fire back at who fires on them.
+// The galleons (an extra, behind the owner's switch `galleons`): four great ships lie at anchor out at sea, beyond
+// the volcano. On the pier, at the rail of its far end, by the board that says its name, the action key gives one
+// the helm of a ship — one is aboard at once —: one sails it on the open sea — more sail, less sail, the rudder —,
+// looks to one side or the other, and fires that side's guns where the marks lie on the sea. A hull takes what it
+// takes; with nothing left the ship goes down, and its captain is back on the pier. Two more galleons sail a round
+// of that sea for ever, and fire back at who fires on them. The bay is not theirs: the owner found that they took
+// too much room in it.
 //
 // What is drawn is world/zones/games/galleons/Galleons.js (and Galleon.js: a ship); how they sail and fight, and
-// what travels, rules.js beside them. The server is not changed: a captain's page says where its ship is (the
-// relay's small message, Presence.sendThing, kind 4), a broadside is told once and every page flies its balls, and
-// a page says what struck its own ship.
+// what travels, rules.js beside them. A captain's page says where its ship is (the relay's small message,
+// Presence.sendThing, kind 4 — handed on further than the others: server/protocol.js, THING_FAR), a broadside is
+// told once and every page flies its balls, and a page says what struck its own ship.
 import { Galleons } from '../world/zones/games/galleons/Galleons.js';
 import { GALLEON, LIVERIES } from '../world/zones/games/galleons/Galleon.js';
-import { SHIP, FLEET, BERTHS, KIND, OP, newShip, sail, fleetAt, hullPoints, layFor, fall, packShip, readShip } from '../world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, KIND, OP, newShip, sail, fleetAt, hullPoints, layFor, fall, packShip, readShip, SEA, BOARD_YAW } from '../world/zones/games/galleons/rules.js';
 import { PIER } from '../world/layout/layout.js';
-import { LAVA, CONE } from '../world/zones/games/lava/rules.js';
 import { ANIM } from '../player/Character.js';
 import { sharedNow } from '../net/api.js';
 import { keysHelp } from './help.js';
@@ -49,14 +50,14 @@ export function attach(app) {
 
   const now = () => sharedNow() / 1000, me = () => app.presence?.id || 0;
   const nameOf = (id) => app.presence?.peers?.get(id)?.name || 'A captain';
-  /** Is there water for a hull there? Deep enough, in the bay, and nothing standing in it or over it (a pier, a deck, stones, the cone). */
+  /** Is that the sea of the great ships? The open water east of the bay, as far as the map knows the bed. */
+  const atSea = (x, z) => x >= SEA.x[0] && x <= SEA.x[1] && z >= SEA.z[0] && z <= SEA.z[1];
+  /** Is there water for a hull there? At sea, deep enough, and nothing standing in it. */
   const free = (x, z) => {
-    if (!col.walkable(x, z)) return false;
+    if (!atSea(x, z)) return false;
     const w = data.waterAt(x, z);
     if (!(w > -500) || w > 0.6 || w - data.heightAt(x, z) < SHIP.water) return false;
-    if (col.groundAt(x, z, 1e4) > 0.25) return false;
-    // (the volcano of No Touch Lava!, when it stands: its cone is rock one sees and does not stand on)
-    return !app.extras?.lava || (x - LAVA.at.x) ** 2 + (z - LAVA.at.z) ** 2 > (CONE.foot + 2) ** 2;
+    return col.groundAt(x, z, 1e4) <= 0.25;
   };
 
   // ---- the ships: those at their berths, the two of the fleet, the others' — and one's own
@@ -114,7 +115,8 @@ export function attach(app) {
 
   // ---- taking a ship, and leaving it
   const busy = () => !!app.fair?.session || player.dead || !!player.driver || !!player.seat || player.riding || player.swimming || !!app.busyNow?.();
-  const ashore = (b) => { player.teleport(b.quay[0], b.quay[1], b.side > 0 ? Math.PI - PIER.heading + Math.PI : -PIER.heading + Math.PI, PIER.deckY); player.vel.set(0, 0, 0); app.rig.snap(player.pos, player.yaw + Math.PI); };
+  // (back on the pier: before one's board, a step from it, looking out to sea)
+  const ashore = (b) => { const yaw = BOARD_YAW + Math.PI; player.teleport(b.quay[0] - Math.sin(yaw) * 1.4, b.quay[1] - Math.cos(yaw) * 1.4, yaw, PIER.deckY); player.vel.set(0, 0, 0); app.rig.snap(player.pos, player.yaw + Math.PI); };
   const keys = () => (app.input?.isTouch
     ? 'Stick up, down: more sail, less sail · stick left, right: the rudder · look to one side and press the round button: that side fires · the action button: back to the pier'
     : 'W, S: more sail, less sail · A, D: the rudder · look to one side: the marks on the sea are where that side would hit — click (or Space): fire · the mouse wheel: nearer, further · E: back to the pier');
@@ -152,8 +154,11 @@ export function attach(app) {
   world.actionSources.unshift((p) => {
     if (mine) return mine.down ? null : { label: 'Leave the ship — back to the pier', run: () => leave() };
     if (busy() || Math.abs(p.pos.y - PIER.deckY) > 1.2) return null;
-    for (const b of berth) if ((p.pos.x - b.quay[0]) ** 2 + (p.pos.z - b.quay[1]) ** 2 < 3.2 * 3.2) return b.ship && !b.taken ? { label: `Take the helm of ${LIVERIES[b.k].name}`, run: () => take(b) } : { label: `${LIVERIES[b.k].name} is at sea`, run: () => hud.note('That ship is at sea. Another one, perhaps?', 2600) };
-    return null;
+    // (the boards stand a few steps apart: the nearest one within reach is the one asked)
+    let b = null, near = 2.6 * 2.6;
+    for (const o of berth) { const d = (p.pos.x - o.quay[0]) ** 2 + (p.pos.z - o.quay[1]) ** 2; if (d < near) { near = d; b = o; } }
+    if (!b) return null;
+    return b.ship && !b.taken ? { label: `Take the helm of ${LIVERIES[b.k].name} — she lies at anchor out at sea`, run: () => take(b) } : { label: `${LIVERIES[b.k].name} is at sea`, run: () => hud.note('That ship is at sea. Another one, perhaps?', 2600) };
   });
   // (the guns: a click, or Space — while one has the helm)
   const canvas = app.engine.renderer.domElement;
@@ -195,7 +200,12 @@ export function attach(app) {
           if (up && !was.up) { s.sails = Math.min(3, s.sails + 1); play('click', { volume: 0.4 }); }
           if (down && !was.down) { s.sails = Math.max(0, s.sails - 1); play('click', { volume: 0.4, rate: 0.8 }); }
           was = { up, down };
-          if (sail(s, dt, s.sails, -input.move.x, free)) { play('whack', { volume: 0.5, rate: 0.6 }); hud.note('Aground! Less sail, and turn away.', 2200); }
+          if (sail(s, dt, s.sails, -input.move.x, free)) {
+            // (what stopped her: the bottom — or the edge of her sea, which is the bay on one side and the end of the map on the others)
+            const sn = Math.sin(s.heading), cs = Math.cos(s.heading), ahead = [s.x + sn * (SHIP.length / 2 + 2), s.z + cs * (SHIP.length / 2 + 2)];
+            play('whack', { volume: 0.5, rate: 0.6 });
+            hud.note(atSea(ahead[0], ahead[1]) ? 'Aground! Less sail, and turn away.' : ahead[0] < SEA.x[0] ? 'The bay is not for great ships: less sail, and turn away.' : 'The charts end here: less sail, and turn away.', 2400);
+          }
           // (two ships do not sail through each other: the nearer one comes, the harder it is pushed off)
           for (const o of view.ships.values()) {
             if (o.key === 'mine' || o.down >= 0) continue;

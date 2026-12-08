@@ -272,14 +272,16 @@ success a minute after the push. It is that check that says whether the site was
 
 ## 4. The galleons (`galleons`)
 
-**What it is.** Four galleons lie at berths along both sides of the head of the pier (their bows swung out to
-sea), each in its livery, its name on a board on the quay. By a board the action key gives one the helm: the
-robot stands at the wheel, the camera goes round the ship. `W`/`S`: more sail, less sail (four settings);
+**What it is** (as moved on 2026-12-08, after the owner's word that they "take too much room in the bay": see
+*Out of the bay*, below). Four galleons lie at anchor in a line out at sea, two hundred metres beyond the end of
+the pier, each in its livery; each has its name on a board at the far end of the pier (the south corner of its
+rail, from where one sees them past the cone). By a board the action key gives one the helm — one is aboard at
+once —: the robot stands at the wheel, the camera goes round the ship. `W`/`S`: more sail, less sail (four settings);
 `A`/`D`: the rudder. Looking out over a side shows six marks on the sea — where that side's balls would fall,
 further off the higher one looks —; a click or `Space` fires it; four seconds to load again. A hull has 100, a
-ball takes 7; at nothing the ship goes down, and her captain stands on the quay again; she lies at her berth
-fourteen seconds later. Two more galleons — the fleet — sail a round of the bay east of the pier (470 m, a
-hundred seconds) and fire back at a captain whose balls struck one of them in the last fifty seconds, when that
+ball takes 7; at nothing the ship goes down, and her captain stands on the pier again; she lies at anchor
+fourteen seconds later. Two more galleons — the fleet — sail a round of the open sea east of the anchorage (560 m,
+two minutes) and fire back at a captain whose balls struck one of them in the last fifty seconds, when that
 captain is within 78 m and abeam of them (their gunners train their guns: they do not fire straight across their
 keel as a captain's do); each has 160, and is back fifty seconds after going down. Who does not fire on them is
 left alone.
@@ -298,9 +300,10 @@ left alone.
   captain's page knows of the fleet is said every three seconds (`OP.fleet`), so that who comes later knows too.
   The fleet's own broadsides are fired by the page of the captain they are aimed at, and told like any other.
   What struck is told with the ship's own word, a few at a time: the relay takes eight messages a second.
-- **Where a hull has water** (`free`, in the extra): inside the playable sea, 2.7 m of water or more, nothing
-  standing in it or over it (`col.groundAt(x, z, 1e4)`: the pier, the arena, the stones), and not the cone of the
-  volcano when it stands (`LAVA`, `CONE`). So whatever is built in the bay later stops a ship without being told.
+- **Where a hull has water** (`free`, in the extra): inside the sea of the great ships (`SEA` in `rules.js`: the
+  open water east of the bay, x 300 to 508 — the map knows the bed as far as 512 —, z −230 to 200), 2.7 m of
+  water or more, nothing standing in it (`col.groundAt(x, z, 1e4)`). Who runs into its edge is told which edge
+  it is: the bay, or the end of the charts.
 - **What is drawn** (`Galleon.js`): one group for each livery, made once and cloned; the ship's frame is +z to
   the bow, y up, the waterline at 0. `Galleons.js` puts each where it is (the swell, the heel, down by the stern
   as it sinks), flies the balls, and makes smoke, white water and splinters out of the world's own sparks and
@@ -317,9 +320,9 @@ game's own server). The README has its paragraph (*The galleons*).
 - **The relay carries no number over ten million** (`THING_LIMIT`), and drops the whole message that has one: the
   first broadsides were told with a seed of thirty-one bits, and no other page ever heard of them — the test saw
   balls on the other page all the same, which were the fleet's. A seed is under nine million now (`newSeed`).
-- **The relay hands a message on to those within 160 m of who sends it** (`THING_REACH`): the bay is larger. A
-  ship further off than that lies at its berth on one's page until one comes nearer — and two captains at either
-  end of the bay do not see each other move.
+- **The relay hands a message on to those within 160 m of who sends it** (`THING_REACH`): the bay was larger —
+  a ship further off than that lay at its berth on one's page until one came nearer. *(No longer: since the ships
+  went out to sea their kind is handed on 560 m — `THING_FAR`, below.)*
 - **West of the island there is not 2.7 m of water**, and the ships at their berths swing their bows nearly twenty
   metres out: the fleet's round keeps east of the pier, in the deep water (the two-browser test asks the real
   world for water under every hull all along it, and at every berth).
@@ -349,12 +352,31 @@ test alone: the build, `node tools/galleons-test.mjs` (16), and `node tools/gall
 at two moments of the fleet's round. `8f06b70` is what went to production: the workflow ran, and the check
 *Workers Builds* of the commit said success a minute later.
 
+**Out of the bay** (2026-12-08). The owner, having tried them: "the galleons must be much further out to sea
+after all: there, they take too much room in the bay."
+- The berths along the head of the pier are gone; `BERTHS` is the anchorage (x 340, z 40 to 172: 194 m from the
+  end of the pier, sterns to the bay) and, for each, the place of its board on the pier (`quay`; `BOARD_YAW`).
+  One is put aboard, and put back before one's board (`ashore`).
+- `SEA` is theirs and the bay is not; the fleet's `ROUTE` is an oval of that sea, seventy metres east of the
+  anchorage (who weighs anchor has room to gather way).
+- **The relay hands the ships' word on further than the others**: `THING_FAR = { 4: 560 }` in
+  `server/protocol.js` (the Worker runs the same file). Without it nobody on the pier knew which ship was taken —
+  two captains could have asked for the same one — nor saw anything of what happened out there. It is the one
+  thing of the server that the galleons changed; `tools/net-test.mjs` has its check (a ship's word reaches who is
+  400 m away, a boat's does not; 700 m away, nothing).
+- The tests were rewritten for it (`galleons-test`: the sea, the anchorage, the boards; `galleons-two-test`:
+  Alice aboard two hundred metres out, Bob watching from the pier).
+- **The film shows them along the pier** (it was made the day before): its shots `world`, `fish`, `sail`, `free`
+  and `title` are to be made again once the arena has moved too (`tools/TRAILER.md`).
+- The fleet's first round ran six metres from the tower of the Spiral of Death when that extra was on (the
+  two-browser test switched on the volcano and the stones only, and never saw it): out at sea there is nothing.
+
 **Still to do, or to decide.**
 - A count of the ships sunk that outlives the visit; a board at the pier. Wind. Boarding. More than one aboard.
 - Whether a captain who strikes one ship of the fleet should be fired on by both (as now) or by that one alone:
   where the two cross it is the difference between a hard fight and going down in ten seconds.
-- What the fleet has left is known on a page only from a captain within the relay's reach (160 m): who watches
-  from further off sees a ship of the fleet sail on whole after it was sunk, until a captain comes nearer.
+- What the fleet has left is known on a page only while a captain is at sea (it is said with a captain's word,
+  every three seconds): who comes when nobody sails sees the fleet whole.
 - The galleons do not stop the *boats* of other games (the raft, the regatta are elsewhere), nor swimmers: one
   swims through a hull. The regulars never go to sea.
 - A phone: the stick sets the sails and the rudder, the jump button fires; nobody held one.

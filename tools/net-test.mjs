@@ -2375,9 +2375,21 @@ async function testThings({ port }) {
   for (let i = 0; i < 40; i++) a.send({ t: 'v', k: 1, n: 2, d: [i] });
   await sleep(600);
   const all = b.msgs.filter((m) => m.t === 'v'), flood = all.filter((m) => m.n === 2).length, bads = all.filter((m) => m.n === 1 || m.n === -1 || m.k === 99).length, farGot = far.msgs.filter((m) => m.t === 'v').length;
-  a.ws.close(); b.ws.close(); far.ws.close();
   check('a thing one steers in a game — a boat of the regatta — is handed on to those near enough, carried to the hundredth, with whose it is; what has not its shape is not; a flood is cut to a few a second; who is far away is told nothing',
     got?.id === a.id && got.k === 1 && got.n === 17955 && JSON.stringify(got.d) === '[12.35,-7.89,0.5,6,120.4,2,31000,0]' && bads === 0 && flood >= 1 && flood <= 14 && farGot === 0, [got, bads, flood, farGot]);
+  // (a kind that is seen from far — the great ships, kind 4 — goes further: to who is 400 m away, not to who is 700)
+  const off = new Client(port, 'pondside');
+  await off.hello('Off The Map', 4);
+  off.send({ t: 's', p: [700, 10, 0, 0], a: 0 });
+  await sleep(1300); // (the flood has emptied what `a` may send: it fills again)
+  a.send({ t: 'v', k: 4, n: 33, d: [340, 40, 1.57] });
+  a.send({ t: 'v', k: 1, n: 34, d: [1, 2] });
+  const ship = await far.wait((m) => m.t === 'v' && m.k === 4);
+  await sleep(500);
+  const farAll = far.msgs.filter((m) => m.t === 'v'), nearShip = b.msgs.filter((m) => m.t === 'v' && m.k === 4).length, nearBoat = b.msgs.filter((m) => m.t === 'v' && m.n === 34).length, offGot = off.msgs.filter((m) => m.t === 'v').length;
+  a.ws.close(); b.ws.close(); far.ws.close(); off.ws.close();
+  check('a great ship is seen from far: what its captain tells (kind 4) reaches who is 400 m away — who is told nothing of a boat sent at the same moment —, and who is near as well; 700 m away, nothing',
+    ship?.id === a.id && ship.n === 33 && JSON.stringify(ship.d) === '[340,40,1.57]' && farAll.length === 1 && nearShip === 1 && nearBoat === 1 && offGot === 0, { far: farAll.map((m) => m.k), nearShip, nearBoat, offGot });
 }
 
 // ------------------------------------------------------------------- what a stranger can make the server do

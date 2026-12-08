@@ -37,7 +37,7 @@ export const EXTRAS = {
   bar: { name: 'The Velvet Gasket — a hidden cabaret of robots in a cave of its own: the cover is flowers, the drinks are oil', load: () => import('./bar.js') },
   fish: { name: 'Fishing — a line cast into any water: the sea from the pier, the beach or the stones, the ponds, the pool of acid; seventy-five things to catch, a book to fill, a better rod as it fills', load: () => import('./fish.js') },
   arena: { name: 'The arena — a ring on piles in the bay where robots fight each other with the powers of the RPG: a class and four of its powers, thirty seconds to choose (less once everybody is ready), the last one standing wins the round', load: () => import('./arena.js') },
-  galleons: { name: 'The galleons — four great ships lie along the head of the pier: one takes the helm of one, sails it round the bay and fires its broadsides; two more sail a round of the bay by themselves, and fire back', load: () => import('./galleons.js') },
+  galleons: { name: 'The galleons — four great ships lie at anchor out at sea: at its board on the far end of the pier one takes the helm of one, sails it on the open sea and fires its broadsides; two more sail a round of that sea by themselves, and fire back', load: () => import('./galleons.js') },
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 

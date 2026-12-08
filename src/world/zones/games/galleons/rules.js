@@ -1,13 +1,15 @@
-// The galleons: great ships one takes at the pier and sails round the bay, and their battles — broadsides of round
-// shot, hulls that give way, ships that go down. These are their rules, as plain JavaScript with nothing of the page
+// The galleons: great ships one takes at the pier and sails on the open sea, and their battles — broadsides of round
+// shot, hulls that give way, ships that go down. (They lay along the pier at first, and sailed the bay: the owner
+// found that they took too much room in it. They lie at anchor out at sea now, and the bay is not theirs.) These are their rules, as plain JavaScript with nothing of the page
 // in them, so that a test can sail them (tools/galleons-test.mjs): how a ship answers its sails and its rudder, what
 // stops it, how its guns throw and what a ball strikes, and where the two ships that sail by themselves are at any
 // moment of the clock everybody shares.
 //
-// Nobody referees, and the server is not changed (the relay's small message: Presence.sendThing, kind 4). A ship
-// is its captain's page's word: where it is, what it has left. A broadside is told once — from where, which way,
+// Nobody referees (the relay's small message: Presence.sendThing, kind 4 — which the relay hands on further than
+// the others, THING_FAR in server/protocol.js: a great ship is seen from far, and who stands on the pier must know
+// which ones are at sea). A ship is its captain's page's word: where it is, what it has left. A broadside is told once — from where, which way,
 // how high — and every page flies the same balls: a page whose own ship they strike takes it, and says so. The
-// fleet — two galleons that sail a round of the bay for ever — is where the clock says it is, the same on every
+// fleet — two galleons that sail a round of the open sea for ever — is where the clock says it is, the same on every
 // page; what a page's balls take from one of them, that page tells, and all add it up.
 import { PIER, pierToWorld } from '../../../layout/layout.js';
 
@@ -41,22 +43,28 @@ export const KIND = 4; // (the relay's "kind" of these messages: the boats have 
 export const OP = { ship: 1, fire: 2, hit: 3, fleet: 4 };
 
 /**
- * The berths, along both sides of the head of the pier: where a ship lies until somebody takes it — its bow swung a
- * little out to sea, so that who sails straight ahead clears the ship that lies ahead —, and the place on the deck
- * where one asks for it.
+ * The sea of the great ships (the game's own world: x from, to; z from, to): the open water east of the bay — beyond
+ * where one swims, as far as the map knows the bed. The bay itself is not theirs.
  */
-export const BERTHS = [[90, -1], [128, -1], [90, 1], [128, 1]].map(([along, side], k) => {
-  const off = PIER.headWidth / 2 + SHIP.beam / 2 + 8.6, [x, z] = pierToWorld(along, side * off), [qx, qz] = pierToWorld(along + 1.5, side * (PIER.headWidth / 2 - 1.3));
-  return { k, x, z, heading: Math.PI / 2 - PIER.heading - side * 0.56, quay: [qx, qz], side };
-});
+export const SEA = { x: [300, 508], z: [-230, 200] };
 
 /**
- * Where the fleet sails (the game's own world: x, z): a round that never crosses itself, in the deep water of the
- * bay, east of the pier — north past the volcano, close to its cone; a loop between the island and the open sea;
- * south again on the seaward side; a loop in the southern water. (West of the island there is not water enough for a
- * hull, and the ships at their berths swing their bows out on both sides of the pier: the fleet keeps east of them.)
+ * The anchorage: where a ship lies until somebody takes it — four in a line out at sea, south-east of the volcano,
+ * their sterns to the bay —, and its board on the rail of the far end of the pier, where one asks for it (from
+ * there one sees them all, past the cone).
  */
-export const ROUTE = [[226, -6], [223, -27], [211, -46], [199, -62], [198, -69], [201, -77], [207, -82], [214, -83], [222, -80], [227, -74], [234, -46], [241, -22], [244, 6], [244, 36], [240, 66], [226, 90], [208, 100], [190, 100], [182, 98], [176, 92], [174, 84], [176, 76], [182, 70], [190, 68], [208, 66], [221, 52], [226, 30]];
+export const BERTHS = [0, 1, 2, 3].map((k) => {
+  const [qx, qz] = pierToWorld(PIER.length - 0.8, 11 + k * 3.4);
+  return { k, x: 340, z: 40 + k * 44, heading: Math.PI / 2, quay: [qx, qz] };
+});
+/** The way a board faces: back along the pier, to who walks up to it (a heading: 0 looks south). */
+export const BOARD_YAW = -Math.PI / 2 - PIER.heading;
+
+/**
+ * Where the fleet sails (the game's own world: x, z): a long round of the open sea that never crosses itself, well
+ * east of the anchorage — who weighs anchor has seventy metres to gather way before meeting it.
+ */
+export const ROUTE = Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return [456 + 44 * Math.cos(a), -20 + 118 * Math.sin(a)]; });
 
 /** A closed way through points, smooth, known by how far along it one is. */
 export class Way {

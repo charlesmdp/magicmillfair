@@ -24,7 +24,7 @@
 //                     {t:'v',k,n,d}   a thing I steer in a game, which is not my avatar — a boat of the regatta:
 //                     its kind (k: 0 to 15, which game), the run it belongs to (n: a whole number — the start
 //                     one left with), and up to eight numbers (d: where it is, how it goes — the game knows).
-//                     Handed on as {t:'v',id,k,n,d} to those within THING_REACH metres of who steers it
+//                     Handed on as {t:'v',id,k,n,d} to those within THING_REACH metres of who steers it (THING_FAR for a kind seen from far)
 //                     {t:'ping',c}   {t:'admin',key}   and, from an administrator: {t:'who'}   {t:'kick',id}
 //                     {t:'ban',id,h,q?} (q: in silence — the visitor stays, and is no longer heard: see below)
 //                     {t:'promote',id} (names that visitor an administrator)   {t:'demote',key}
@@ -101,6 +101,8 @@ export const BLAST_EVERY = 15 * 60_000; // ms between two presses of the big red
 export const THING_MAX = 8, THING_LIMIT = 1e7; // a thing one steers ({t:'v'}): how many numbers it is told with, and how large one may be
 export const THING_RATE = 8, THING_BURST = 8; // …how many of them a second are handed on from one visitor (eight in a row at the most)
 export const THING_REACH = 160; // …and how far from who steers it (m)
+/** …but some kinds are seen from further: the great ships (kind 4) sail the open sea, and who stands on the pier is to know which are out. */
+export const THING_FAR = { 4: 560 };
 export const EMOTE_RATE = 4, EMOTE_BURST = 8; // emotes handed on from one visitor: four a second, eight in a row at the most (each goes to everybody around)
 export const NAME_BURST = 3, NAME_EVERY = 2000; // names looked up for one connection (io.named): three in a row, then one every two seconds
 const AREA_MS = 400, MAP_MS = 2000; // how often the circles and the map are worked out
@@ -432,7 +434,7 @@ export class Room {
       row += `${row ? ',' : ''}${round(v, 100)}`;
     }
     p.things -= 1;
-    if (!p.mute) this.around(p, THING_REACH, `{"t":"v","id":${p.id},"k":${m.k},"n":${m.n},"d":[${row}]}`);
+    if (!p.mute) this.around(p, THING_FAR[m.k] || THING_REACH, `{"t":"v","id":${p.id},"k":${m.k},"n":${m.n},"d":[${row}]}`);
   }
 
   // The big red button: one explosion for the whole room, and no other before BLAST_EVERY has gone by.
