@@ -188,6 +188,58 @@ try {
   s = await stay([PLAIN], 'hand', 'show');
   check('by hand: one strikes when the float goes under, holds the bar round what is on the hook, and lands it', s.started && s.won === 1 && s.log.join() === 'cast,wait,bite,fight,show' && s.hookId === 'paparazzo', { states: s.log.join(' → '), caught: s.card.name });
   await leave();
+  // ---- a catch is there to be looked at, and what to do is said
+  const kept = await page.evaluate(([head, headYaw, seed]) => {
+    const a = window.__mmf, f = a.fishing, { player, input } = a, dt = 1 / 60;
+    f.leave(); player.teleport(head[0], head[1], headYaw);
+    f.seeds.length = 0; f.seeds.push(seed, seed, seed);
+    const run = f.start();
+    if (!run) return null;
+    const hand = (g) => g.fish > g.bar + g.v * 0.16, step = () => { input.move.x = 0; input.move.y = 0; input.jump = false; player.update(dt, 0, true); };
+    const land = () => { for (let i = 0; i < 3600 && run.state !== 'show'; i++) { if (run.state === 'bite') run.strike(); run.held = !!run.fight && hand(run.fight); step(); } };
+    land();
+    const out = { landed: run.state === 'show' };
+    // (the hand that was reeling presses again at once, and again: nothing puts the catch away yet)
+    let early = 0;
+    for (let i = 0; i < 80; i++) { run.strike(); step(); if (run.state !== 'show') early++; }
+    Object.assign(out, { early, readyEarly: run.ready, held: !![...f.view.shown][0]?.wanted });
+    for (let i = 0; i < 30; i++) step();
+    out.ready = run.ready;
+    run.strike(); step();
+    out.after = run.state;
+    // (left alone, it is held up nine seconds)
+    land();
+    let stayed = 0;
+    for (let i = 0; i < 60 * 14 && run.state === 'show'; i++) { step(); stayed += dt; }
+    Object.assign(out, { stayed: +stayed.toFixed(1), then: run.state });
+    f.leave();
+    return out;
+  }, [head, headYaw, PLAIN]);
+  check('a catch is there to be looked at: a key pressed at once — the hand was still reeling — does not put it away; a second and a half later one press casts again; left alone it is held up nine seconds', !!kept && kept.landed && kept.early === 0 && !kept.readyEarly && kept.held && kept.ready && kept.after === 'cast' && kept.stayed > 8.5 && kept.stayed < 9.6 && kept.then === 'cast', kept);
+  // (what the middle of the picture says at each step — to who has not caught much yet: the book is nearly empty here)
+  const said = {};
+  for (const [at, seed] of [['wait', PLAIN], ['nibble', TWITCH], ['bite', PLAIN], ['fight', PLAIN], ['show', PLAIN], ['ready', PLAIN]]) {
+    const reached = await page.evaluate(([head, headYaw, seed, at]) => {
+      const a = window.__mmf, f = a.fishing, { player, input } = a, dt = 1 / 60;
+      f.leave(); player.teleport(head[0], head[1], headYaw);
+      f.seeds.length = 0; f.seeds.push(seed, seed);
+      const run = f.start();
+      if (!run) return false;
+      const hand = (g) => g.fish > g.bar + g.v * 0.16, step = () => { input.move.x = 0; input.move.y = 0; input.jump = false; player.update(dt, 0, true); };
+      const there = () => (at === 'nibble' ? run.nibble : at === 'ready' ? run.ready : run.state === at);
+      for (let i = 0; i < 3600 && !there(); i++) { if (run.state === 'bite' && at !== 'bite') run.strike(); run.held = !!run.fight && hand(run.fight); step(); }
+      run.still = true; // (held as it is, for the page to say its word)
+      return there();
+    }, [head, headYaw, seed, at]);
+    await frames(4);
+    said[at] = await page.evaluate((reached) => { const c = document.querySelector('.fish-coach'), q = (sel) => document.querySelector(sel); return { reached, on: c.classList.contains('on'), now: c.classList.contains('now'), big: c.firstChild.textContent, small: c.lastChild.textContent, card: q('.fish-card').classList.contains('on'), next: q('.fish-next').classList.contains('on'), nextText: q('.fish-next').textContent, reel: q('.fish-reel').textContent, action: (() => { for (const src of window.__mmf.world.actionSources) { const o = src(window.__mmf.player); if (o) return o.label; } return ''; })() }; }, reached);
+  }
+  await leave();
+  const cardGone = await page.evaluate(() => !document.querySelector('.fish-card').classList.contains('on') && !document.querySelector('.fish-coach').classList.contains('on'));
+  check('what to do is said in the middle of the picture, step by step: wait for a bite — not yet, on a nibble — NOW, when it bites — hold to reel in, in the fight; then the card of the catch alone, and how to cast again once it has been looked at; nothing of it is left when one goes',
+    Object.values(said).every((v) => v.reached) && said.wait.on && !said.wait.now && /Wait for a bite/.test(said.wait.big) && /press Space at once/.test(said.wait.small) && /Not yet/.test(said.nibble.big) && said.bite.on && said.bite.now && said.bite.big === 'NOW!' && /press Space/.test(said.bite.small) && /Hold Space/.test(said.fight.big) && /green/.test(said.fight.small)
+    && !said.show.on && said.show.card && !said.show.next && said.show.action !== 'Cast again' && said.ready.card && said.ready.next && /cast again/.test(said.ready.nextText) && said.ready.action === 'Cast again' && cardGone,
+    { wait: said.wait.big, nibble: said.nibble.big, bite: `${said.bite.big} ${said.bite.small}`, fight: said.fight.big, show: [said.show.on, said.show.card, said.show.next, said.show.reel], ready: [said.ready.next, said.ready.reel, said.ready.action], cardGone });
   s = await stay([TWITCH, PLAIN], 'early', 'wait');
   check('a twitch is not a bite: who strikes at it has lost what was nosing at the hook, and is told', s.started && s.won === 0 && /Too soon/.test(s.note) && s.state === 'wait' && s.hookId === 'paparazzo', { note: s.note, next: s.hookId });
   await leave();

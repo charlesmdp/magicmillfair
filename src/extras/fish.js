@@ -11,6 +11,7 @@ import { keysHelp } from './help.js';
 const KIND = 2; // (the relay's "kind" of what a fisher tells: the boats have 1, who plays what 15)
 const SILENT = 2600; // ms without a word: that visitor fishes no more
 const KEY = 'mmf.fish.book';
+const NOVICE = 6; // kinds caught: under that, every step of a catch is said in the middle of the picture (after it, only the bite)
 const TONE = ['', '#aab4bb', '#57c27a', '#4d9bf0', '#b06cf0', '#f6b93b'];
 const COATS = ['', 'gold', 'atomic'], COAT_WORD = { gold: 'Golden', atomic: 'Atomic' };
 
@@ -30,6 +31,14 @@ const css = `
 .fish-reel{position:absolute;right:max(18px,4vw);bottom:max(96px,14vh);width:104px;height:104px;border-radius:50%;border:3px solid #f6efdc;background:rgba(20,60,84,.82);color:#f6efdc;font:700 15px/1.15 system-ui,sans-serif;letter-spacing:.04em;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .fish-reel.on{display:block}
 .fish-reel.now{background:#e2562f;animation:fish-now .28s infinite alternate}
+.fish-coach{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:none;text-align:center;pointer-events:none;padding:10px 20px 11px;border-radius:14px;background:rgba(10,24,34,.8);border:2px solid rgba(246,239,220,.45);color:#f6efdc;width:max-content;max-width:min(92vw,520px)}
+.fish-coach.on{display:block}
+.fish-coach b{display:block;font:800 25px/1.12 system-ui,sans-serif;letter-spacing:.01em}
+.fish-coach span{display:block;margin-top:4px;font:500 14px/1.3 system-ui,sans-serif;color:#cfe3ee}
+.fish-coach.now{background:#e2562f;border-color:#fff;animation:fish-coach .28s infinite alternate}
+.fish-coach.now b{font-size:36px}
+.fish-coach.now span{color:#fff;font-weight:700;font-size:16px}
+@keyframes fish-coach{to{transform:translateX(-50%) scale(1.07)}}
 .fish-reel:active,.fish-reel.held{background:#2d8a5a}
 @keyframes fish-now{to{transform:scale(1.08)}}
 .fish-open{position:absolute;left:calc(50% + 46px);top:54px;display:none;white-space:nowrap;font:600 12px/1 system-ui,sans-serif;letter-spacing:.04em;color:#f6efdc;background:rgba(20,26,30,.62);border:1px solid rgba(246,239,220,.4);border-radius:999px;padding:7px 12px}
@@ -43,6 +52,8 @@ const css = `
 .fish-card .fish-tags{margin-top:9px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .fish-card .fish-tags b{font:700 11px/1 system-ui,sans-serif;letter-spacing:.06em;padding:5px 8px;border-radius:999px;background:#f6b93b;color:#2a1c05}
 .fish-card .fish-tags b.rod{background:#57c27a;color:#06210f}
+.fish-card .fish-next{margin-top:10px;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.05em;color:#b9cbd6;opacity:0;transition:opacity .3s}
+.fish-card .fish-next.on{opacity:1}
 .fish-book{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,10,16,.6)}
 .fish-book.on{display:flex}
 .fish-book .fish-sheet{width:min(94vw,860px);max-height:min(88vh,720px);display:flex;flex-direction:column;border-radius:18px;background:#10202c;border:2px solid rgba(246,239,220,.35);box-shadow:0 16px 50px rgba(0,0,0,.6)}
@@ -56,7 +67,8 @@ const css = `
 .fish-book .fish-cell small{display:block;color:#b9cbd6;font-size:12px}
 .fish-book .fish-cell.none{opacity:.62}
 .fish-book .fish-cell.none b{color:#b9cbd6;font-weight:600}
-@media (max-width:640px){.fish-bar{height:min(38vh,240px)}.fish-reel{width:92px;height:92px}}
+@media (max-width:640px){.fish-bar{height:min(38vh,240px)}.fish-reel{width:92px;height:92px}.fish-coach b{font-size:20px}.fish-coach.now b{font-size:30px}}
+@media (min-width:900px){.fish-bar{right:auto;left:calc(50% + 200px)}}
 `;
 
 export function attach(app) {
@@ -65,9 +77,9 @@ export function attach(app) {
   if (!document.getElementById('fishing-style')) { const st = document.createElement('style'); st.id = 'fishing-style'; st.textContent = css; document.head.append(st); }
   const ui = document.createElement('div');
   ui.className = 'fishing';
-  ui.innerHTML = '<button type="button" class="fish-open">Fish book · J</button><div class="fish-bar"><div class="fish-track"><div class="fish-zone"></div><div class="fish-it"></div></div><div class="fish-fill"><i></i></div></div><button type="button" class="fish-reel">HOLD<br>TO REEL</button><div class="fish-card"><div class="fish-rare"></div><h3></h3><div class="fish-size"></div><p class="fish-says"></p><div class="fish-tags"></div></div><div class="fish-book"><div class="fish-sheet"><header><h2>Fish book</h2><p></p><button type="button">Close</button></header><div class="fish-grid"></div></div></div>';
+  ui.innerHTML = '<button type="button" class="fish-open">Fish book · J</button><div class="fish-bar"><div class="fish-track"><div class="fish-zone"></div><div class="fish-it"></div></div><div class="fish-fill"><i></i></div></div><button type="button" class="fish-reel">HOLD<br>TO REEL</button><div class="fish-coach" role="status"><b></b><span></span></div><div class="fish-card"><div class="fish-rare"></div><h3></h3><div class="fish-size"></div><p class="fish-says"></p><div class="fish-tags"></div><div class="fish-next"></div></div><div class="fish-book"><div class="fish-sheet"><header><h2>Fish book</h2><p></p><button type="button">Close</button></header><div class="fish-grid"></div></div></div>';
   document.body.append(ui);
-  const q = (sel) => ui.querySelector(sel), bar = q('.fish-bar'), zone = q('.fish-zone'), it = q('.fish-it'), fill = q('.fish-fill i'), reel = q('.fish-reel'), card = q('.fish-card'), bookEl = q('.fish-book'), openBtn = q('.fish-open');
+  const q = (sel) => ui.querySelector(sel), bar = q('.fish-bar'), zone = q('.fish-zone'), it = q('.fish-it'), fill = q('.fish-fill i'), reel = q('.fish-reel'), card = q('.fish-card'), bookEl = q('.fish-book'), openBtn = q('.fish-open'), coach = q('.fish-coach'), next = q('.fish-next');
 
   // ---- the book: what was caught, kept in this browser — { n: [how many, the longest (mm), coats seen (1 gold, 2 atomic)] }
   const read = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
@@ -101,7 +113,6 @@ export function attach(app) {
   });
 
   // ---- a catch is landed: kept in the book, said on its card, told by a sound
-  let cardTimer = 0;
   const landed = (hook) => {
     const c = hook.catch, s = SPECIES[c.n], before = kinds(), was = book[c.n], word = sizeWord(s, c.cm), tags = [];
     const e = (book[c.n] = was ? [...was] : [0, 0, 0]);
@@ -116,8 +127,8 @@ export function attach(app) {
     q('.fish-card .fish-size').textContent = `${lengthWords(c.cm)} · ${weightWords(c.kg)}`;
     q('.fish-card .fish-says').textContent = c.says;
     q('.fish-card .fish-tags').replaceChildren(...tags.map(([cls, text]) => { const b = document.createElement('b'); b.className = cls; b.textContent = text; return b; }));
-    card.classList.add('on');
-    clearTimeout(cardTimer); cardTimer = setTimeout(() => card.classList.remove('on'), 5200);
+    next.textContent = app.input?.isTouch ? 'Tap the round button: cast again · push the stick: stop' : 'Space: cast again · walk away: stop';
+    card.classList.add('on'); // (it stays as long as the catch is held up: the frame takes it away — a timer would not know when)
     app.audio?.play(s.rarity >= 4 || c.coat ? 'victory' : !was ? 'rank' : 'coin', { volume: 0.7 });
     if (app.me?.emote) { app.me.emote(2); app.presence?.sendEmote?.(2); } // (thumbs up)
     app.fishCaught?.(hook); // (for whoever keeps a count)
@@ -142,7 +153,7 @@ export function attach(app) {
     s.drop(player);
     hud.setRun(null);
     keysHelp(app).clear(); keys = '';
-    for (const el of [bar, reel, openBtn]) el.classList.remove('on');
+    for (const el of [bar, reel, openBtn, coach, card, next]) el.classList.remove('on');
     reel.classList.remove('now', 'held');
     showBook(false);
     player.vel.set(0, 0, 0);
@@ -157,7 +168,7 @@ export function attach(app) {
     keys = app.input?.isTouch
       ? 'The float goes under: press the round button · then hold it to reel in — keep what is on the hook inside the green bar · a twitch is not a bite: wait · push the stick to walk away'
       : 'The float goes under: Space (or E) · then hold Space to reel in — keep what is on the hook inside the green bar · a twitch is not a bite: wait · J: the fish book · walk away to stop';
-    keysHelp(app).set(keys);
+    keysHelp(app).set(keys, { quiet: true }); // (kept for the asking — H, the button: what to do is said step by step in the middle of the picture, and five lines over it hid it)
     return run;
   };
   // (the round button: a press strikes, a hold reels in — the mouse or a finger)
@@ -168,7 +179,7 @@ export function attach(app) {
 
   // (asked after the world's own actions and the games': fishing is what the action key means only where nothing else is)
   world.actionSources.push((p) => {
-    if (run) return run.state === 'bite' ? { label: 'Strike!', run: () => run.strike() } : run.state === 'show' ? { label: 'Cast again', run: () => run.strike() } : run.state === 'fight' ? null : { label: 'Reel in and go', run: leave };
+    if (run) return run.state === 'bite' ? { label: 'Strike!', run: () => run.strike() } : run.state === 'show' ? (run.ready ? { label: 'Cast again', run: () => run.strike() } : null) : run.state === 'fight' ? null : { label: 'Reel in and go', run: leave };
     if (busy()) return null;
     const at = view.spot(p.pos.x, p.pos.y, p.pos.z, p.yaw);
     return at ? { label: `Cast a line — ${WATERS[at.water]}`, run: () => start(at) } : null;
@@ -215,7 +226,18 @@ export function attach(app) {
       if (run.state !== 'show') card.classList.remove('on'); // (the line is in the water again: the card of the last catch goes)
       bar.classList.toggle('on', !!f);
       reel.classList.toggle('now', run.state === 'bite');
-      reel.innerHTML = run.state === 'bite' ? 'STRIKE!' : run.state === 'fight' ? 'HOLD<br>TO REEL' : run.state === 'show' ? 'CAST<br>AGAIN' : 'WAIT…';
+      reel.innerHTML = run.state === 'bite' ? 'STRIKE!' : run.state === 'fight' ? 'HOLD<br>TO REEL' : run.state === 'show' ? (run.ready ? 'CAST<br>AGAIN' : 'GOT IT!') : 'WAIT…';
+      // what to do now, said in the middle of the picture: always when it bites (the one moment that does not wait);
+      // every step of it to who has not caught much yet
+      const touch = !!app.input?.isTouch, st = run.state, novice = kinds() < NOVICE;
+      const say = st === 'bite' ? ['NOW!', touch ? 'tap the round button' : 'press Space']
+        : !novice ? null
+        : st === 'fight' ? [touch ? 'Hold the round button to reel in' : 'Hold Space to reel in', 'keep the fish inside the green — let go when it slips out']
+        : st === 'show' ? null
+        : run.nibble ? ['Not yet…', 'a nibble — wait for the float to go right under'] : ['Wait for a bite…', touch ? 'the float goes under, a bell rings: tap the round button at once' : 'the float goes under, a bell rings: press Space at once'];
+      coach.classList.toggle('on', !!say); coach.classList.toggle('now', st === 'bite');
+      if (say && coach.dataset.said !== say.join('|')) { coach.dataset.said = say.join('|'); coach.firstChild.textContent = say[0]; coach.lastChild.textContent = say[1]; }
+      next.classList.toggle('on', st === 'show' && !!run.ready);
       if (f) {
         zone.style.top = `${(1 - f.bar - f.half) * 100}%`; zone.style.height = `${f.half * 200}%`;
         zone.classList.toggle('out', !f.inside);

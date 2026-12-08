@@ -175,6 +175,23 @@ its `LICENSES.md` said CC0 for every pack on 2026-10-10. Still there, unused: si
 `npm run test:update` (16), `npm test` (357), `npm run test:cf` (270). `93a353c` is what went to production.
 (One thing came after it and rides with the next delivery: the fish book, open, is over the button of the keys.)
 
+**After the owner tried it** ("catastrophic: one does not understand how to fish, and there is no time to see the
+fish — one presses a key and everything goes away fast"). Two things were behind it. The first was not fishing's:
+the extra was there twice (see *One cause for three of them*, above), and one key was a cast and a strike, a catch
+shown and a catch put away. The second was: what to do was a box of five lines at the top of the picture, read
+once or not at all — and it covered the middle of the picture —, and a catch went as soon as a key was pressed,
+while the hand that had been reeling was still on that key. Now (`src/extras/fish.js`, `Fishing.js`):
+- **A catch is there to be looked at**: held up nine seconds (`HOLD`), and nothing puts it away during the first
+  second and a half (`LOOK`; the session says `ready` after it); then one press casts again, and the card says so.
+- **What to do is said in the middle of the picture, a step at a time** (`.fish-coach`): *Wait for a bite…* (the
+  float goes under, a bell rings: press Space at once), *Not yet…* on a nibble, *Hold Space to reel in* (keep the
+  fish inside the green), to who has caught fewer than six kinds (`NOVICE`) — and **NOW!**, when it bites, to
+  everybody. The long list of keys is no longer opened over the picture (`H` shows it).
+- The bar of the fight stands beside the middle of the picture on a wide screen, not at its edge.
+- `tools/fish-test.mjs` has two more checks (26): the catch that stays, and what is said at each step.
+**Not verified**: whether it is clear and pleasant now — **the owner is to try it again**; a phone (the same
+words say "the round button": nobody held one).
+
 **Not verified.**
 - How the fight feels, and whether the numbers are right: a bot lands everything, slow hands lose a quarter of the
   epic ones on the first rod — that is what the rules say, not what a hand says. The owner is to try it.

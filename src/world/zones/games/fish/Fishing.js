@@ -15,7 +15,8 @@ import { SPECIES, RODS } from './species.js';
 
 const LINE = 14; // the line is drawn in so many straight pieces
 const SHOWN = [0.24, 6.5]; // m: nothing is held up smaller than this (a tetra would not be seen), nor longer (a whale is)
-const HOLD = 5.2; // s: a catch is held up so long, unless one casts again sooner
+const HOLD = 9; // s: a catch is held up so long, unless one casts again sooner…
+const LOOK = 1.6; // s: …but never before that: the hand that was reeling is still on the key, and a catch is there to be looked at
 const kept = new Map(); // a model, read once: what was asked for → the promise of { scene, clips, long }
 
 /**
@@ -249,7 +250,8 @@ export class Fishing {
    *   io: { play(name, options), note(text, ms), splash(x, y, z, strength), seed() → a whole number for the next cast,
    *         rod() → which rod one holds (0 to 4), caught(hook) (a catch is landed: it is kept, told, shown),
    *         say(state, hook) (the others are told: 1 waiting, 2 fighting, 3 holding a catch up, 0 gone) }
-   * The session: step(dt, player, control), state ('cast' | 'wait' | 'bite' | 'fight' | 'show'), fight (the state of the
+   * The session: step(dt, player, control), state ('cast' | 'wait' | 'bite' | 'fight' | 'show'), nibble (the float
+   * twitches: not a bite), ready (the catch has been looked at: a press casts again), fight (the state of the
    * fight, for who draws its bar), hook, held (set by who reads the keys: the line is being reeled in), strike() (the
    * float is under: now!), ended, drop(player), auto (true: a bot holds the line), line (what the HUD says).
    */
@@ -259,12 +261,12 @@ export class Fishing {
     const yaw = Math.atan2(spot.x - player.pos.x, spot.z - player.pos.z);
     const throwIn = () => { hook = cast(io.seed(), spot.water, io.rod()); t = 0; state = 'cast'; flown = 0; this.setRod(gear, io.rod()); io.play('jump', { volume: 0.25 }); };
     const session = {
-      state, fight: null, hook: null, held: false, auto: false, still: false, ended: false, riding: false, anim: ANIM.idle, spot, line: '', won: 0, lost: 0,
+      state, fight: null, hook: null, held: false, auto: false, still: false, ended: false, riding: false, anim: ANIM.idle, spot, line: '', won: 0, lost: 0, nibble: false, ready: false,
       strike: () => {
         if (state === 'bite') { state = 'fight'; fight = startFight(hook); io.play('pick'); return true; }
         // (too soon — on a twitch of the float: whatever was nosing at the hook is gone, and one waits again)
         if (state === 'wait' && twitch > 0) { twitch = 0; io.play('miss'); io.note('Too soon! It is gone.', 1800); hook = cast(io.seed(), spot.water, io.rod()); t = 0; return false; }
-        if (state === 'show') { this.drop(gear); throwIn(); return false; }
+        if (state === 'show') { if (t < LOOK) return false; this.drop(gear); throwIn(); return false; }
         return false;
       },
       step: (dt, pl, control) => {
@@ -315,6 +317,7 @@ export class Fishing {
         // (the others are told what one is at, twice a second)
         if ((told -= dt) <= 0) { told = 0.45; io.say(state === 'show' ? 3 : state === 'fight' ? 2 : 1, hook, gear.at); }
         session.state = state; session.fight = state === 'fight' ? fight : null; session.hook = hook;
+        session.nibble = state === 'wait' && twitch > 0; session.ready = state === 'show' && t >= LOOK; // (for who says what to do: a twitch is on; the catch may be put away)
         session.anim = ANIM.idle;
       },
       camera: () => null,
