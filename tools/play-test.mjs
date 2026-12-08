@@ -24,7 +24,7 @@ const SPECS = {
   flip: { offer: /Mostly Up & Down/, score: (ms) => ms > 10000 && ms < 900000 },
   spiral: { offer: /Spiral of Death/, score: (ms) => ms > 20000 && ms < 900000, also: swimOut }, // (its gate is on the beach at the foot of the tower, out in the bay: swum to)
   cars: { offer: /Karting Simulator/, score: (ms) => ms > 5000 && ms < 900000 },
-  golf: { offer: /Balthazar Golf/, score: (n) => n > 0, star: false }, // (the golf has no star on the map)
+  golf: { offer: /Balthazar Golf/, score: (n) => n > 0 }, // (the golf has its star on the map again: the owner asked for it back, 2026-12-08)
   ages: { offer: /War Through the Ages/, score: (ms) => ms > 80000 && ms < 900000 }, // (a whole war by its bot: two or three minutes)
   raft: { offer: /Wild River/, score: (ms) => ms > 60000 && ms < 900000 },
   walls: { offer: /Run the Walls/, score: (ms) => ms > 38000 && ms < 900000 },
@@ -165,7 +165,7 @@ try {
     check(`${id}: and the player is let go at the gate, the camera given back`, !done.driver && done.fov === null && Math.hypot(done.x - built.gate.x, done.z - built.gate.z) < 1.5);
   }
   const after = await world();
-  check('each adds one group to the world, one action and one thing that goes by the clock (and, once for them all, what tells who shares a run with whom: src/extras/mates.js); each has its board, its panel and its star (but the golf)', after.groups === ids.length && after.games === ids.length && after.sources === before.sources + ids.length && after.zones === before.zones + ids.length + 1 && after.stands === ids.length && after.slots === ids.length && after.stars === ids.filter((id) => SPECS[id].star !== false).length, after);
+  check('each adds one group to the world, one action and one thing that goes by the clock (and, once for them all, what tells who shares a run with whom: src/extras/mates.js); each has its board, its panel and its star', after.groups === ids.length && after.games === ids.length && after.sources === before.sources + ids.length && after.zones === before.zones + ids.length + 1 && after.stands === ids.length && after.slots === ids.length && after.stars === ids.filter((id) => SPECS[id].star !== false).length, after);
   check('nothing was reported wrong by the browser', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {
   await browser.close();
