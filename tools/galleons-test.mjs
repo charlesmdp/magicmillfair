@@ -4,7 +4,7 @@
 // sea, told by the clock; the anchorage and its boards on the pier; the sea that is theirs — and the bay that is not;
 // what travels, there and back; and how many broadsides a hull takes.
 // usage: node tools/galleons-test.mjs
-import { SHIP, FLEET, BERTHS, ROUTE, SEA, BOARD_YAW, QUAY_ROW, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip } from '../src/world/zones/games/galleons/rules.js';
+import { SHIP, FLEET, BERTHS, ROUTE, SEA, BOARD_YAW, QUAY_ROW, Way, newShip, sail, hullPoints, broadside, fly, fall, layFor, strikes, fleetAt, fleetWay, packShip, readShip, packCrew, readCrew, OP } from '../src/world/zones/games/galleons/rules.js';
 import { GALLEON, DECKS, STAIRS, THINGS, CLIMB, PACE, floorAt, breadth, aboard, sideAt, sheer, section, wales, tAt, zAt } from '../src/world/zones/games/galleons/plan.js';
 import { PIER, pierToWorld, ISLAND } from '../src/world/layout/layout.js';
 import { LAVA, CONE } from '../src/world/zones/games/lava/rules.js';
@@ -166,6 +166,10 @@ const run = (s, secs, sails, rudder, free = open) => { let bumps = 0; for (let t
   check('what a captain\'s page says of its ship comes back as it was said: eight numbers the relay carries', d.length === 8 && d.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e7) && Math.abs(back.x - s.x) < 0.01 && Math.abs(back.z - s.z) < 0.01 && Math.abs(back.heading - 2.5) < 0.01 && Math.abs(back.v - 7.25) < 0.01
     && Math.abs(back.rudder - s.rudder) < 0.02 && back.sails === 2 && back.hull === 43 && back.berth === 3 && back.sunk === 2 && back.down && !back.left && left.left && !left.down && left.berth === 1, d);
   check('…and what is not such a word is not taken for one', readShip([1, 2, 3]) === null && readShip(null) === null);
+  // (where the captain is on board, when not at the wheel: in the number of the ship's word)
+  const spots = [[0, 4.9, -6.75], [3.31, 3.68, -1.65], [-0.24, 24.6, -0.09], [-2.9, 2.6, 10.3], [1.7, 6.9, -14.2]], codes = spots.map((q) => packCrew(...q));
+  check('where a captain is on board travels in the number of the ship\'s word — a whole number the relay takes —, and is read back to the tenth of a metre: on her decks, on her shrouds, in the nest; no such number: at the wheel',
+    codes.every((n) => Number.isInteger(n) && n >= 1 && OP.ship + 16 * n <= 0xffffffff) && spots.every((q, i) => { const b = readCrew(codes[i]); return !!b && Math.hypot(b[0] - q[0], b[1] - q[1], b[2] - q[2]) < 0.09; }) && readCrew(0) === null && readCrew(-3) === null && readCrew(1.5) === null && readCrew(1e9) === null, codes);
 }
 
 const failed = results.filter((r) => !r).length;

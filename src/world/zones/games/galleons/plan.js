@@ -3,7 +3,7 @@
 // from them; who walks about on board walks by them (aboard(), below — the extra carries the walker with the ship:
 // src/extras/galleons.js); a test walks her decks and climbs her mast without a browser (tools/galleons-test.mjs).
 //
-// The ship's own frame: +z towards the bow, +x to starboard, y up, the waterline at y = 0.
+// The ship's own frame: +z towards the bow, +x to port (her left, for who looks forward), y up, the waterline at y = 0.
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -20,6 +20,7 @@ export const GALLEON = {
   side: 0.16, // how thick her sides are over the decks
   wheel: [0, 4.9, -6.0],
   helm: [0, 4.9, -6.75], // where who steers stands, behind the wheel
+  aside: [1.8, 4.9, -6.4], // …and where one stands on leaving it: beside it, in line with the stair down to the waist
   brace: 0.44, // radians: how far the yards are swung round the masts — the sails take the wind on the quarter
   guns: 6, // a side
   // her masts: where each stands along the keel, the deck it stands on, its top (the round platform at the head
@@ -63,7 +64,7 @@ export function halfDeck(t) {
 }
 /** Her two wales — the main one, where she is widest, and the one over her guns: they sweep up with the sheer, less than it. */
 export const wales = (t) => { const rise = sheer(t) - 3.55; return [0.55 + 0.45 * rise, 1.75 + 0.7 * rise]; };
-/** A section of the hull, on the starboard side, from the keel up to the sheer: [x, y] × 7 (the fifth and sixth: her wales). */
+/** A section of the hull, on her +x side, from the keel up to the sheer: [x, y] × 7 (the fifth and sixth: her wales). */
 export function section(t) {
   const b = halfBeam(t), d = keel(t), top = halfDeck(t), [w1, w2] = wales(t);
   return [[0, -d], [b * 0.5, -d * 0.95], [b * 0.87, -d * 0.52], [b * 0.985, -0.08], [b, w1], [mix(b * 0.97, top * 1.08, 0.55), w2], [top, sheer(t)]];
@@ -76,6 +77,8 @@ export function sideAt(t, y) {
   return top[0];
 }
 /** Where a point of the hull is along the keel: her stern rakes aft as it rises, her stem forward. */
+/** Where the topmast of a mast stands: before the head of the lower mast, which it overlaps. */
+export const topmastZ = (m) => m.z + m.r * 1.3;
 export const zOf = (t, y) => zAt(t) - 0.2 * Math.max(0, y - 1) * smooth((0.1 - t) / 0.1) + 0.16 * Math.max(0, y + 0.5) * smooth((t - 0.9) / 0.1);
 
 // ---- her decks, and what one walks on
@@ -137,7 +140,10 @@ export function aboard(p, dt, vx, vz, jump = false) {
   };
   const n = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / 0.15)), dx = (vx * dt) / n, dz = (vz * dt) / n;
   for (let i = 0; i < n && (dx || dz); i++) {
-    if (!to(p.x + dx, p.z + dz) && !(dx && to(p.x + dx, p.z)) && !(dz && to(p.x, p.z + dz))) break;
+    const x0 = p.x, z0 = p.z;
+    if (!to(x0 + dx, z0 + dz) && !(dx && to(x0 + dx, z0)) && !(dz && to(x0, z0 + dz))) break;
+    // (pushed straight back by what stands in the way: round it, on one side or the other)
+    if (Math.hypot(p.x - x0, p.z - z0) < 0.2 * Math.hypot(dx, dz) && !to(x0 + dx * 0.45 - dz * 0.89, z0 + dx * 0.89 + dz * 0.45)) to(x0 + dx * 0.45 + dz * 0.89, z0 - dx * 0.89 + dz * 0.45);
     if (p.on) p.y = floorAt(p.x, p.z);
   }
   const f = floorAt(p.x, p.z) ?? p.y;
@@ -154,13 +160,13 @@ export function aboard(p, dt, vx, vz, jump = false) {
 // ---- the way up the main mast
 /**
  * By the shrouds, on one side or the other: from the rail of the waist to the top (the platform at the head of
- * the lower mast), then by the shrouds of the topmast to the nest at its head. `way`: the points of it on the
- * starboard side (to port: x the other way); `at(side, s)`: where one is `s` metres along it; `top`, `nest`: how
+ * the lower mast), then by the shrouds of the topmast to the nest at its head. `way`: the points of it on her
+ * +x side (on the other: x the other way); `at(side, s)`: where one is `s` metres along it; `top`, `nest`: how
  * far along each is; `ask`: where one stands on deck to start, and from how far.
  */
 export const CLIMB = (() => {
-  const m = G.masts.main, z = m.z - 1.3, t = tAt(z), out = sideAt(t, sheer(t));
-  const way = [[out - G.side - BODY, G.deck, z], [out - 0.05, sheer(t) + 0.12, z + 0.05], [1.1, m.top - 0.3, m.z - 0.52], [0.7, m.top, m.z - 0.3], [0.52, m.head - 0.4, m.z - 0.16], [0.36, m.head, m.z - 0.06]];
+  const m = G.masts.main, z = m.z - 1.3, t = tAt(z), out = sideAt(t, sheer(t)), tz = topmastZ(m);
+  const way = [[out - G.side - BODY, G.deck, z], [out - 0.05, sheer(t) + 0.12, z + 0.05], [1.1, m.top - 0.3, m.z - 0.52], [0.7, m.top, m.z - 0.3], [0.42, m.head - 0.4, tz - 0.2], [0.24, m.head, tz - 0.16]];
   const far = [0];
   for (let k = 1; k < way.length; k++) far.push(far[k - 1] + Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1], way[k][2] - way[k - 1][2]));
   const at = (side, s) => {

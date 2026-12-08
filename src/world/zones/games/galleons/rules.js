@@ -182,6 +182,21 @@ export function layFor(far) {
   return (lo + hi) / 2;
 }
 
+/**
+ * Where a captain is on board when not at the wheel — in the ship's own frame, to the tenth of a metre —, as one
+ * whole number: it travels in the `run` of the ship's word (`OP.ship + 16 ×` that; 0: at the wheel), so that every
+ * page puts the robot on the deck of the ship as that page draws her.
+ */
+export function packCrew(x, y, z) {
+  const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return 1 + Math.round((cl(x, -4.6, 4.6) + 4.6) * 10) + 93 * (Math.round((cl(z, -15, 15) + 15) * 10) + 301 * Math.round(cl(y, 0, 26) * 10));
+}
+export function readCrew(n) {
+  if (!Number.isInteger(n) || n < 1) return null;
+  const ix = (n - 1) % 93, r = (n - 1 - ix) / 93, iz = r % 301, iy = (r - iz) / 301;
+  return iy > 260 ? null : [ix / 10 - 4.6, iy / 10, iz / 10 - 15];
+}
+
 /** What a captain's page says of its ship, as eight numbers: where, which way, how fast, its rudder and its sails, what it has left, how many it has sent down, its berth — and whether it is going down, or was left. */
 export function packShip(s, berth, sunk, down, left = false) { return [s.x, s.z, s.heading, s.v, Math.round(s.rudder * 50) + 100 * s.sails, Math.max(0, Math.round(s.hull)), sunk, berth + (down ? 8 : 0) + (left ? 16 : 0)]; }
 export function readShip(d) {

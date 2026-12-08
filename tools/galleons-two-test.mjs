@@ -6,7 +6,9 @@
 // ship weigh anchor and sail (the relay hands a great ship's word on that far); he takes another. She lays her guns
 // on him and fires: the balls fly on both pages, his hull gives way on his own page, and she is told; he goes down,
 // and is back on the pier. She fires on one of the fleet, which fires back. She leaves her ship: it lies at anchor
-// again, and she stands on the pier.
+// again, and she stands on the pier. And she is not only at the helm: she leaves the wheel and walks her decks —
+// down to the waist, up on the forecastle —, climbs the shrouds of the main mast to the top and to the nest, comes
+// down and takes the wheel again; Bob sees her robot where it is on board.
 // usage: node tools/galleons-two-test.mjs [--q=low] [--shots=<folder>]   (--shots: pictures of what each sees)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -18,6 +20,7 @@ import { stubOutside } from './lib/outside.mjs';
 import { freePort } from './lib/net.mjs';
 import { PIER } from '../src/world/layout/layout.js';
 import { SHIP, FLEET, BERTHS, KIND, fleetWay } from '../src/world/zones/games/galleons/rules.js';
+import { GALLEON, CLIMB } from '../src/world/zones/games/galleons/plan.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,13 +68,17 @@ const put = (v, x, z, yaw = 0, y = null) => v.page.evaluate(([x, z, yaw, y]) => 
 const state = (v) => v.page.evaluate(() => {
   const a = window.__mmf, g = a.galleons, p = a.player, m = g && g.mine();
   return { id: (a.presence && a.presence.id) || 0, built: !!g, ships: g ? [...g.view.ships.keys()].sort() : [], berths: g ? g.berth.map((b) => !!b.ship) : [], fleet: g ? g.fleet.map((f) => (f.ship ? [+f.ship.x.toFixed(1), +f.ship.z.toFixed(1), Math.round(f.hull), f.downAt ? 1 : 0] : [0, 0, 0, 1])) : [],
-    mine: m ? { x: +m.s.x.toFixed(1), z: +m.s.z.toFixed(1), heading: +m.s.heading.toFixed(2), v: +m.s.v.toFixed(1), sails: m.s.sails, hull: Math.round(m.s.hull), sunk: m.sunk, down: !!m.down, berth: m.b.k, by: m.by } : null,
+    mine: m ? { x: +m.s.x.toFixed(1), z: +m.s.z.toFixed(1), heading: +m.s.heading.toFixed(2), v: +m.s.v.toFixed(1), sails: m.s.sails, hull: Math.round(m.s.hull), sunk: m.sunk, down: !!m.down, berth: m.b.k, by: m.by, mode: m.mode, at: m.at ? [m.at.x, m.at.y, m.at.z].map((n) => +n.toFixed(2)) : null, climb: m.climb ? +m.climb.s.toFixed(2) : null, bob: +m.ship.group.position.y.toFixed(2) } : null,
     others: g ? [...g.others].map(([id, o]) => ({ id, x: +o.ship.x.toFixed(1), z: +o.ship.z.toFixed(1), hull: +o.ship.hull.toFixed(2), down: o.ship.down >= 0, berth: o.state.berth })) : [],
     balls: g ? g.view.balls.length : 0, theirs: g ? g.view.balls.filter((b) => !b.mine).length : 0, panel: !!document.querySelector('.ships.on'), run: document.querySelector('.hud .run')?.textContent || '', driver: !!p.driver, dead: !!p.dead,
     pos: [p.pos.x, p.pos.y, p.pos.z].map((n) => +n.toFixed(2)), notes: window.__notes ? window.__notes.slice() : [], sent: window.__sent ? window.__sent.length : 0, now: Date.now() };
 });
-/** The action key, where one stands: what it offers — and, with `go`, done. */
-const action = (v, go = false) => v.page.evaluate((go) => { const a = window.__mmf; for (const src of a.world.actionSources) { const o = src(a.player); if (o) { if (go) o.run(); return o.label; } } return ''; }, go);
+/** The action keys, where one stands: what they offer (the first thing — or, with `like`, the first whose words match) — and, with `go`, done. */
+const action = (v, go = false, like = '') => v.page.evaluate(([go, like]) => { const a = window.__mmf, re = like ? new RegExp(like, 'i') : null; for (const src of a.world.actionSources) { const o = src(a.player); if (o && (!re || re.test(o.label))) { if (go) o.run(); return o.label; } } return ''; }, [go, like]);
+/** Everything the two action keys offer where one stands, in their order. */
+const offers = (v) => v.page.evaluate(() => { const a = window.__mmf, out = []; for (const src of a.world.actionSources) { const o = src(a.player); if (o) out.push(o.label); } return out.slice(0, 2); });
+/** Where the captain `id` is on board, as that page shows it: its robot, in the frame of its ship as drawn there. */
+const crewSeen = (v, id) => v.page.evaluate((id) => { const a = window.__mmf, o = a.galleons.others.get(id), peer = a.presence.peers.get(id); if (!o || !peer) return null; const s = o.ship, dx = peer.x - s.x, dz = peer.z - s.z, sn = Math.sin(s.heading), cs = Math.cos(s.heading); return [cs * dx - sn * dz, peer.y - s.group.position.y, sn * dx + cs * dz].map((n) => +n.toFixed(2)); }, id);
 /** From now on, on that page: what it sends of the galleons is counted, and what it is told is kept. */
 const listen = (v) => v.page.evaluate((KIND) => {
   const a = window.__mmf, p = a.presence, send = p.sendThing.bind(p), note = a.hud.note.bind(a.hud);
@@ -133,6 +140,53 @@ try {
   await alice.page.keyboard.down('KeyS'); await frames(alice, 3); await alice.page.keyboard.up('KeyS');
   b = await until(async () => { const s = await state(bob), me = await state(alice), o = s.others.find((q) => q.id === A); return o && Math.hypot(o.x - me.mine.x, o.z - me.mine.z) < 9 ? { o, me: me.mine } : null; }, 20000);
   check('W sets more sail, D puts the rudder over: she gathers way and sails off, clear of the ships at anchor — and on Bob\'s page, on the pier, her ship is where she is; at her board the key says she is at sea', !!way0 && Math.abs(way0.mine.heading - BERTHS[0].heading) < 0.02 && !!under && under.mine.sails === 3 && under.mine.hull === 100 && !!b && /at sea/.test(gone), under && b ? { alice: [under.mine.x, under.mine.z, under.mine.v], heading: [way0.mine.heading, under.mine.heading], hull: under.mine.hull, bobSees: [b.o.x, b.o.z], asked: gone } : 'did not sail');
+
+  // ---------------------------------------------------------------- not only at the helm: her decks, her mast
+  {
+    const G = GALLEON, m = G.masts.main, near = (p, q, by) => !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < by;
+    const atWheel = await offers(alice), before = await state(alice);
+    await action(alice, true, 'Leave the wheel');
+    await sleep(1500);
+    const left = await state(alice), onDeck = await offers(alice);
+    check('at the wheel the action keys offer to leave it, and to go back to the pier; she leaves it: she stands beside it on the quarterdeck, the wheel is hers to take again — and the ship sails on as she was set',
+      /^Leave the wheel/.test(atWheel[0]) && /pier/.test(atWheel[1] || '') && left.mine.mode === 'deck' && near(left.mine.at, G.aside, 0.05) && /^Take the wheel/.test(onDeck[0]) && /pier/.test(onDeck[1] || '') && before.mine.v > 3 && left.mine.v > before.mine.v * 0.85 && Math.hypot(left.mine.x - before.mine.x, left.mine.z - before.mine.z) > 3,
+      { offers: atWheel, onDeck, at: left.mine.at, way: [before.mine.v, left.mine.v] });
+    // (the rest lying still: where each page has her ship is then the same to the centimetre)
+    await alice.page.evaluate(() => { const s = window.__mmf.galleons.mine().s; s.sails = 0; s.v = 0; });
+    // straight ahead from where she stands: down the stair, along the waist, up the stair of the forecastle
+    await alice.page.keyboard.down('KeyW');
+    const fore = await until(async () => { const st = await state(alice); return st.mine.at && st.mine.at[2] > 8.5 ? st : null; }, 90000, 150);
+    await alice.page.keyboard.up('KeyW');
+    const seenFore = await until(async () => { const c = await crewSeen(bob, A), st = await state(alice); return near(c, st.mine.at, 0.7) ? { c, at: st.mine.at } : null; }, 20000);
+    check('W walks her forward as on land: down the stair to the waist, along it, up the stair of the forecastle — and Bob\'s page has her robot there, on the deck of her ship as he sees her',
+      !!fore && fore.mine.at[1] === G.fore[2] && Math.abs(fore.pos[1] - (G.fore[2] + fore.mine.bob)) < 0.5 && !!seenFore, fore ? { at: fore.mine.at, bobSees: seenFore && seenFore.c } : 'she did not get there');
+    // the shrouds of the main mast: to the top, to the nest, and down again
+    await alice.page.evaluate(([x, y, z]) => { const mm = window.__mmf.galleons.mine(); mm.at = { x, y, z, vy: 0, on: true }; }, [CLIMB.ask[0], G.deck, CLIMB.ask[1]]);
+    await frames(alice, 3);
+    const byShrouds = await offers(alice);
+    await action(alice, true, 'Climb');
+    await alice.page.keyboard.down('KeyW');
+    const top = await until(async () => { const st = await state(alice); return st.mine.climb >= CLIMB.top - 0.02 ? st : null; }, 120000, 80);
+    await alice.page.keyboard.up('KeyW');
+    const seenTop = await until(async () => { const c = await crewSeen(bob, A); return c && Math.abs(c[1] - m.top) < 0.8 && Math.hypot(c[0], c[2] - m.z) < 1.6 ? c : null; }, 20000);
+    await alice.page.keyboard.down('KeyW');
+    const nest = await until(async () => { const st = await state(alice); return st.mine.climb >= CLIMB.nest - 0.01 ? st : null; }, 120000, 150);
+    await alice.page.keyboard.up('KeyW');
+    const seenNest = await until(async () => { const c = await crewSeen(bob, A); return c && Math.abs(c[1] - m.head) < 0.8 ? c : null; }, 20000);
+    check('by the shrouds of the main mast the action key climbs: W takes her up the ratlines to the top, and on to the nest at the head of the topmast, twenty-two metres over the deck — where Bob sees her too',
+      /^Climb the shrouds/.test(byShrouds[0]) && !!top && top.mine.mode === 'climb' && !!seenTop && !!nest && Math.abs(nest.pos[1] - (m.head + nest.mine.bob)) < 0.6 && nest.notes.some((n) => /The nest/.test(n)) && !!seenNest,
+      { offer: byShrouds[0], top: top ? top.pos : null, nest: nest ? nest.pos : null, bobSees: [seenTop, seenNest] });
+    await alice.page.keyboard.down('KeyS');
+    const down = await until(async () => { const st = await state(alice); return st.mine.mode === 'deck' ? st : null; }, 180000, 150);
+    await alice.page.keyboard.up('KeyS');
+    await alice.page.evaluate(([x, y, z]) => { const mm = window.__mmf.galleons.mine(); if (mm.mode === 'deck') mm.at = { x: x + 0.9, y, z, vy: 0, on: true }; }, G.helm);
+    await frames(alice, 3);
+    const byWheel = await offers(alice);
+    await action(alice, true, 'Take the wheel');
+    const again = await state(alice);
+    check('S brings her down to the deck, at the foot of the shrouds; at the wheel the action key takes it: she has the helm again', !!down && Math.abs(down.mine.at[1] - G.deck) < 0.01 && Math.abs(Math.abs(down.mine.at[0]) - CLIMB.ask[0]) < 0.3 && /^Take the wheel/.test(byWheel[0]) && again.mine.mode === 'wheel' && Math.hypot(again.pos[0] - again.mine.x, again.pos[2] - again.mine.z) < 8,
+      { down: down ? down.mine.at : null, offer: byWheel[0], mode: again.mine.mode });
+  }
 
   // ---------------------------------------------------------------- Bob takes another; a broadside
   await put(bob, quay(1)[0], quay(1)[1], 0, PIER.deckY);
@@ -206,7 +260,7 @@ try {
     fired && !fired.lost && b ? { at: [ahead.x, ahead.z], ship: ['The Golden Goose', 'The Plum Duchess'][fired.k], hull: [FLEET.hull, fired.fleet[fired.k][2]], bobKnows: b.fleet[fired.k][2], aliceHull: fired.mine.hull, by: fired.mine.by } : { ahead, lost: !!(fired && fired.lost), notes: fired ? fired.notes.slice(-4) : [], fleet: fired ? fired.fleet : [], bobKnows: !!b });
 
   // ---------------------------------------------------------------- she leaves her ship
-  await action(alice, true);
+  await action(alice, true, 'back to the pier');
   a = await until(async () => { const s = await state(alice); return !s.mine && !s.driver && s.berths[0] ? s : null; }, 20000);
   b = await until(async () => { const s = await state(bob); return !s.others.some((o) => o.id === A) && s.berths[0] ? s : null; }, 20000);
   check('the action key takes her off her ship: she stands on the pier again, before her board, and The Scarlet Gull lies at anchor — on both pages', !!a && Math.abs(a.pos[1] - PIER.deckY) < 0.3 && !a.panel && !!b, a ? { pos: a.pos } : 'still aboard');

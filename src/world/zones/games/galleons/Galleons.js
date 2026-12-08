@@ -167,6 +167,11 @@ export class Galleons {
     }
     return out;
   }
+  /** Where a point of a ship's own frame is in the world, as she is drawn now — the swell, her heel and all. → a vector (`out`, or one of its own) */
+  where(s, x, y, z, out = (this._w ||= new THREE.Vector3())) {
+    s.group.updateMatrix();
+    return out.set(x, y, z).applyMatrix4(s.group.matrix);
+  }
   /** Where a ship is drawn: riding the swell, heeling, down by the stern as it sinks. */
   _place(s, time) {
     const g = s.group, sunk = s.down >= 0 ? Math.min(1, s.down / SHIP.sink) : 0, e = sunk * sunk;

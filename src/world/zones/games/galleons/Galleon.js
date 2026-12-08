@@ -10,12 +10,12 @@
 // bowsprit; pennants, an ensign. Built once for each livery from the game's own materials, as everything in this
 // world is; a ship is that, in a group one moves.
 //
-// The ship's own frame: +z towards the bow, +x to starboard, y up, the waterline at y = 0.
+// The ship's own frame: +z towards the bow, +x to port (her left, for who looks forward), y up, the waterline at y = 0.
 import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
 import { LAYER } from '../../../../render/Shadows.js';
 import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
-import { GALLEON, STAIRS, section, sideAt, sheer, wales, keel, zAt, tAt, zOf, partAt, deckOf, topOf } from './plan.js';
+import { GALLEON, STAIRS, section, sideAt, sheer, wales, keel, zAt, tAt, zOf, partAt, deckOf, topOf, topmastZ } from './plan.js';
 
 export { GALLEON };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -53,10 +53,10 @@ export function buildGalleon(world, livery) {
   const G = GALLEON, L = livery, N = G.stations, parts = new Parts(), fine = new Parts(); // (fine: what is too small to throw a shadow or to show in the water)
   const dark = parts.get('woodDark'), painted = parts.get('woodPaint'), deck = parts.get('woodDeck'), flat = parts.get('paint'), cloth = parts.get('doubleSided'), sailcloth = parts.get('canvas'), glow = parts.get('glow');
   const rope = fine.get('matte'), gilt = fine.get('paint'), timber = fine.get('woodDark');
-  const tar = [0.15, 0.125, 0.11], oak = [0.5, 0.36, 0.22], pine = [0.8, 0.5, 0.22], pale = [0.86, 0.66, 0.4], spar = [0.82, 0.6, 0.38], cream = [0.93, 0.88, 0.74], iron = [0.09, 0.09, 0.1], cord = [0.2, 0.17, 0.14];
+  const tar = [0.15, 0.125, 0.11], oak = [0.5, 0.36, 0.22], pine = [0.8, 0.5, 0.22], pale = [0.86, 0.66, 0.4], spar = [0.95, 0.66, 0.36], cream = [0.93, 0.88, 0.74], iron = [0.09, 0.09, 0.1], cord = [0.2, 0.17, 0.14];
   const [hr, hg, hb] = L.hull, [tr, tg, tb] = L.trim, [mr, mg, mb] = L.mark;
   const col = (b, c, k = 1) => b.tint(c[0] * k, c[1] * k, c[2] * k, 1);
-  /** A face of her side, given as it is to starboard (low aft, high aft, high forward, low forward): drawn on that side, looking out — or in. */
+  /** A face of her side, given as it is on her +x side (low aft, high aft, high forward, low forward): drawn on that side, looking out — or in. */
   const face = (b, s, p, o, inward = false) => { const q = p.map(([x, y, z]) => V(s * x, y, z)); return (s > 0) !== inward ? b.quad(q[0], q[1], q[2], q[3], o) : b.quad(q[0], q[3], q[2], q[1], o); };
   const X = sideAt, Z = zOf, T = (i) => i / N;
 
@@ -353,10 +353,10 @@ export function buildGalleon(world, livery) {
   const M = G.masts;
   for (const [name, m] of Object.entries(M)) {
     const tall = name !== 'mizzen';
-    col(flat, spar).cylinder(0, m.foot - 0.4, m.z, m.r, m.r * 0.78, (tall ? m.top + 1.1 : m.head) - m.foot + 0.4, 8);
-    if (tall) flat.cylinder(0, m.top - 0.5, m.z + m.r * 1.3, m.r * 0.62, m.r * 0.42, m.head + 0.6 - m.top + 0.5, 7);
-    const zt = tall ? m.z + m.r * 1.3 : m.z;
-    flat.cylinder(0, tall ? m.head + 0.3 : m.head, zt, m.r * 0.32, m.r * 0.14, m.pole - m.head - (tall ? 0.3 : 0), 6);
+    col(painted, spar).cylinder(0, m.foot - 0.4, m.z, m.r, m.r * 0.78, (tall ? m.top + 1.1 : m.head) - m.foot + 0.4, 8, { tile: 1.2 });
+    const zt = tall ? topmastZ(m) : m.z;
+    if (tall) painted.cylinder(0, m.top - 0.5, zt, m.r * 0.62, m.r * 0.42, m.head + 0.6 - m.top + 0.5, 7, { tile: 1.2 });
+    painted.cylinder(0, tall ? m.head + 0.3 : m.head, zt, m.r * 0.32, m.r * 0.14, m.pole - m.head - (tall ? 0.3 : 0), 6, { tile: 1.2 });
     for (let y = m.foot + 2.4; y < (tall ? m.top : m.head) - 1; y += 2.6) col(flat, tar, 1.6).cylinder(0, y, m.z, m.r * 0.97 + 0.012, m.r * 0.96 + 0.012, 0.14, 8, { capTop: false }); // (its hoops)
     col(flat, L.trim).cylinder(0, m.pole, zt, 0.09, 0.01, 0.28, 5);
     pennant(0, m.pole - 0.05, zt, name === 'main' ? 5.2 : name === 'fore' ? 3.8 : 3.0, name === 'main' ? 0.85 : 0.65);
@@ -372,7 +372,7 @@ export function buildGalleon(world, livery) {
   // the sails of the fore and of the main: a course — the mark of her livery on it — and a topsail
   for (const [m, wide] of [[M.fore, 5.7], [M.main, 6.9]]) {
     const y0 = m.foot + (m === M.main ? 3.7 : 2.3), y1 = m.top - 1.2, y2 = m.top + 0.95, y3 = m.head - 1.2;
-    yard(m.z, y1 + 0.15, wide + 0.35, 0.13); yard(m.z + m.r * 1.3, y3 + 0.12, wide * 0.66 + 0.3, 0.1);
+    yard(m.z, y1 + 0.15, wide + 0.35, 0.13); yard(topmastZ(m), y3 + 0.12, wide * 0.66 + 0.3, 0.1);
     sail(m.z, y0, y1, wide * 0.93, wide, 1.5, EMBLEMS[L.emblem]);
     sail(m.z + m.r * 0.6, y2, y3, wide * 0.9, wide * 0.66, 1.1);
   }
