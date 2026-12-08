@@ -71,13 +71,14 @@ the five were:
 | a | **The film's opening**: "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms out — your first eleven seconds lack WOW"; "up to 200 live players" where it said "100 robots"; the jump on Mostly Up. Then: "the robot must not be hidden by rails at the start". | **delivered on 2026-12-08** (the third film: *5. The film*) |
 | b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
 | c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`; Cloudflare built it) — two things left to better: *c, where it stands*, below |
-| d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | to do (notes below) |
+| d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
 | e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do (notes below) |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
-what you have and write it in a file I can hand to another session" — this file). **Next: d, then e, then f** —
-and the two things of c that its last lines name, which are small.
+what you have and write it in a file I can hand to another session" — this file). Another session took it up the
+same day, on the production branch itself, and did d. **Next: the two things of c that its last lines name, which
+are small; then e, then f.**
 
 ### c, where it stands (2026-12-08)
 
@@ -124,16 +125,49 @@ stands by the rail near 7 or 8; `BERTHS[k].quay` and `QUAY` in `galleons/rules.j
 not seen** in any of the pictures taken: it stands in the corner behind that booth (`QUAY.mast`) — move it to the
 rail in the middle of the row, and look at it from the beach.
 
-### d, e, f: notes for who does them
+### d, where it stands (2026-12-08)
 
-**d — the small island.** It is **The Diver's Rest** (the extra `dive`; `src/world/zones/places/deep/`: `plan.js`
-says where the rock is solid — one function, `solid(u, y, w)` — and `walls()`, `top()`, `strand()` are drawn from
-it; `Deep.js` builds it): a stack of rock 15 m across in the south-east of the bay, hollow, entered by diving.
-One swims to it already (the shark's water begins 30 m from the edge of the open sea, `SHARK.near`; the rock is
-further in), but one cannot get **onto** it: its sides are steep, and a swimmer climbs only onto what stands under
-0.4 m over the sea (`PlayerController`; the stones of the volcano are built so). Wanted: a low landing on the side
-of the beach, a way up to the top (which can be stood on: `top()`), palms on it. `tools/dive-test.mjs` checks the
-rock.
+The small island is **The Diver's Rest** (the extra `dive`; `src/world/zones/places/deep/`: `plan.js` says where
+the rock is solid and everything is drawn from it; `Deep.js` builds it): a stack of rock in the south-east of the
+bay, hollow, its cave entered by diving. One swam to it already, but its sides are a cliff all round and a swimmer
+of the game climbs only onto what stands lower than 0.4 m over the sea: nobody had ever stood on it.
+
+**What was written** (commit `174eb60`; the rock itself, its cave and the dive are untouched):
+- **A landing and a flight of steps** (`ASHORE`, `flight()`, `ashore()` in `plan.js`; `Deep._ashore`): planks on
+  piles in open water, 30 cm over the sea, on the side one comes from — its line points at the far end of the
+  pier —, and twenty open steps with a handrail, over the rim, onto the shoulder of the rock (3.9 m). From there
+  the rock itself is walked, to its top (8.5 m).
+- **Seven palms on its top** (`PALMS`; `Deep._palms`): the forest's own palm — its shapes, its bark, its fronds
+  that sway — at the level places of the top, each with a trunk one walks round. They are drawn whole whatever the
+  distance (the forest swaps its trees for flat pictures from afar, by materials that fade with the distance:
+  these are made by the forest's own two makers, `forest._mkWood` and `_mkLeaf`, with the mode that never fades —
+  the one its own bakes use). Four draw calls, and two for the timber.
+- **The walls of the rock stand only as high as who they stop** (`WALL_HIGH`; `walls()` now says which is which):
+  they were as high as the rock, which was right while nobody could be on it — on its top they would have stopped
+  a walker at every rise. A wall of the chamber stands 2.6 m (who jumps on the strand does not reach that), the
+  cliff outside 0.25 m (it stops who swims). **This is the one thing that changed for what was there before**: the
+  test still shuts a walker in the chamber with the chamber's walls alone, and a swimmer out.
+- `/admin`: the switch's note says there is a rock to climb. Nothing in the README: this extra is told in
+  `lab/NEWGAMES.md`, which is the owner's to have changed (`lab/` is changed only when asked) — **what is written
+  there about the rock ("nobody stands on it") is no longer true; ask before touching it.**
+
+**Tested** in a fresh clone of `174eb60`: the build, `node tools/dive-test.mjs` (51: ten more — the landing, every
+step of the flight, the walk from its head to the very top and to every palm, the cliff that still holds everywhere
+else; and in the game a bot that swims to the landing, climbs out, goes up to the top, meets a palm and walks off
+again), `node tools/dive-duo.mjs` (7), `node tools/all-extras-test.mjs` (11), `node tools/smoke.mjs`,
+`node tools/extras-test.mjs` (15), `node tools/door-test.mjs` (14), `npm test` (358). `174eb60` is what went to
+production: the workflow ran, and *Workers Builds* said success (two builds are listed on that commit — Cloudflare's
+own trigger and the workflow's hook both fired —: the one that finished said success).
+
+**Looked at** in a browser, the extra switched on, from the sea and from above: the rock with its tuft of palms,
+the stair coming down to the landing.
+
+**Not verified.** The live site. How it looks from the beach on a real screen (the palms are six to nine metres
+tall on a rock of eight: they are meant to be seen from far). A phone. And one thing left as it was: **no jetpack
+over the rock** (`world.noFly`, 12.5 m round its middle) — now that one walks on it, somebody will try to fly
+off its top and find the jetpack dead there; say if it should go.
+
+### e, f: notes for who does them
 
 **e — the galleons.** One is at the helm only today: `player.driver` is the session, which puts the robot at
 `GALLEON.helm` every frame (`src/extras/galleons.js`). To walk on deck: the session lets go of the robot and
