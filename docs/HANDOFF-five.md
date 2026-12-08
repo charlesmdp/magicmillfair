@@ -72,13 +72,16 @@ the five were:
 | b | **Everything loaded on arrival**: "have the whole game loaded when one arrives, so that it does not lag for the first five or ten seconds". | **online since 2026-12-08** (commit `6b030af`): *The door*, below |
 | c | **Stars on the map** for the arena, the minigolf and the galleons. **The place where one starts sailing is not visible enough**: "move all the panels of the lava to the foot of the island (where you already put a No Touch Lava panel), and put the galleons' entrance about where you put it, but make it clearer that one can go on the ships". | **online since 2026-12-08** (commit `a966100`, then `3b40497` for the two things that were left; Cloudflare built both): *c, where it stands*, below |
 | d | **The small island with the cave under it**: palms on it, and one must be able to swim to it. | **online since 2026-12-08** (commit `174eb60`; Cloudflare built it): *d, where it stands*, below |
-| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | to do (notes below) |
+| e | **The galleons**: a better design; walk about on deck on foot ("not only at the helm"); climb to the top of the mast; islands in the distance, and reefs one can turn behind and shelter. (The mechanic of the kind — nothing of another game's look: `CLAUDE.md`.) | **the new ship and the walk are online since 2026-12-08** (commits `8c1485a`, `c88e2a3`; Cloudflare built both); the reefs and the islands come with g: *e, where it stands*, below |
 | f | **A timed race on foot**: "each time a different course — they must pass at given places, but it changes; some ten courses that rotate"; "reuse what we have as much as possible, so as not to make the game heavier"; "the start must change place every ten minutes". Last. | to do (notes below) |
+| g | (asked on 2026-12-08, while e was being done) **The galleons' sea**: "isn't the map too small for the galleons? (enlarge where one can sail by a hundred metres or so)". And: "I do not understand the things *port* and *starboard* on the galleon". | the two words are gone (*Left guns*, *Right guns*: with the walk, `c88e2a3`); the sea: being done with the reefs and the islands of e — *e, where it stands* |
+| h | (the same message, with a drawing) **The arena, the karts, the golf**: "move the karting and the golf a little to the left, and make the arena more central in front of the wall of the sponsors; enlarge it by 15 %, and generate stones / trees / small hills on it all the time, so that people can hide from the spells". | to do: after the sea, before f (*h: notes*, below) |
 
 **The session that did a, b and c stopped there: the owner's weekly allowance was all but spent** ("at 99 % ship
 what you have and write it in a file I can hand to another session" — this file). Another session took it up the
-same day, on the production branch itself, and did d, then the two things that were left of c. **Next: e, then
-f.**
+same day, on the production branch itself, and did d, then the two things that were left of c, then e — the new
+ship, the walk on deck and up the mast. **Next: the sea of the galleons (g, with the reefs and the islands of e),
+then the arena (h), then f.**
 
 ### c, where it stands (2026-12-08)
 
@@ -183,17 +186,68 @@ tall on a rock of eight: they are meant to be seen from far). A phone. And one t
 over the rock** (`world.noFly`, 12.5 m round its middle) — now that one walks on it, somebody will try to fly
 off its top and find the jetpack dead there; say if it should go.
 
-### e, f: notes for who does them
+### e, where it stands (2026-12-08)
 
-**e — the galleons.** One is at the helm only today: `player.driver` is the session, which puts the robot at
-`GALLEON.helm` every frame (`src/extras/galleons.js`). To walk on deck: the session lets go of the robot and
-carries it with the ship instead (a walk in the ship's own frame, over her decks: `GALLEON` has their heights —
-the waist, the quarterdeck, the poop, the forecastle), with *take the wheel* / *leave the wheel* at the helm; the
-mast: a climb to a top at the head of it (the film will want it). The design: `Galleon.js` (`buildGalleon`). The
-islands and the reefs: in `SEA` (`rules.js`), clear of the anchorage and of the fleet's round (`ROUTE`); a reef
-stops a hull (`free()` in the extra: depth and ground) and a ball (`strikes`); islands far off are scenery. Others
-must see who walks aboard: the relay carries kind 4 to 560 m (`THING_FAR`). When the ships change, the film's
-shots `sail`, `fire`, `free` and the end of `world` are to be made again (`tools/TRAILER.md`).
+**The new ship** (commit `8c1485a`). A galleon is drawn from her plan now:
+- **`galleons/plan.js`** (new, nothing of the page in it): her measures (`GALLEON`), the lines of her hull
+  (`section`, `sideAt`, `sheer`, `wales`, `zOf`: thirty-six sections, a sheer, sides that lean in, a bow full at
+  the deck), her four decks and the three pairs of stairs (`DECKS`, `STAIRS`, `floorAt`), what stands on them
+  (`THINGS`), the walk (`aboard`, `PACE`) and the way up the main mast (`CLIMB`). The frame: +z the bow, **+x her
+  left** (the old file said starboard, and was wrong: `broadside` in `rules.js` has side 1 to port, at +x).
+- **`Galleon.js`** builds her from it: the hull and its wales, a strake of varnished wood with the ports and
+  their lids, upper works in her colours with a band of teeth; sides with an inside and a rail; stairs,
+  bulkheads with a door and lit windows; a raking stern with two rows of windows, a balcony, a crest, lanterns,
+  a gallery on each quarter; a beakhead and its figure, anchors; masts with tops, a nest on the main, shrouds
+  with ratlines; a course and a topsail on the fore and the main, a lateen, a spritsail; a mark on the courses
+  of each livery (`EMBLEMS`). Two sets of parts: what throws a shadow and shows in the water, and what is too
+  small to (ropes, rails, anchors: the main pass only). 9,465 triangles — 9,458 before —, ten draw calls a
+  ship in the main pass (seven before), seven in the two others.
+- **The sails**: `canvasMaterial()` — the game's surface material with a new option, `cloth` (**the one line of
+  this that touches a file everything shares**, `src/render/SurfaceMaterial.js`: under `#ifdef CLOTH`, nothing
+  else compiles it): lit on both sides, the sun goes through, and no shadow map (a sail speckled itself). And
+  `sheet()`: every corner of a cloth carries the sail's own normal — lit cloth by cloth, a sail was a set of
+  facets, which is what made the old ones look like slabs of grey stone.
+- The rules did not change: the hull the balls strike, the muzzles, the helm's camera.
+
+**The walk on deck, the climb** (commit `c88e2a3`; `src/extras/galleons.js`):
+- `mine.mode` is `'wheel'`, `'deck'` or `'climb'`. At the wheel, as before. The first action key *leaves the
+  wheel* (one stands beside it, in line with the stair: `GALLEON.aside`), the second goes *back to the pier* (two
+  sources in `world.actionSources`: `Interact` shows the first two). On deck `session.step` reads the keys from
+  where the camera looks, turns them into the ship's frame and calls `aboard()`; by the wheel the key *takes*
+  it, by the shrouds of the main mast it *climbs* (`CLIMB.ask`), and `W`/`S` go up and down `CLIMB`, with a word
+  at the top and at the nest. She sails on meanwhile as she was set, rudder amidships.
+- **The robot is put where it is once the ship is placed** (`stand()`, after `view.update`, with
+  `Galleons.where`: the swell and the heel are in it), and the camera of the deck is the extra's own — round the
+  robot, by the rig's yaw, pitch and distance; a higher deck between it and the robot brings it nearer, a lower
+  rise lifts it. (`player.update` runs before the world: without that the robot was a frame late on a ship that
+  makes ten metres a second.)
+- **What travels**: nothing more. Where the captain is on board is packed into the `run` of the ship's own word
+  (`packCrew`/`readCrew` in `rules.js`: `OP.ship + 16 ×` it; 0 at the wheel — what an older page sends, and
+  reads as the wheel). A page that hears it puts that visitor's robot on the ship **as that page draws her**
+  (`peer.x/y/z`, set after `presence.update` and before the avatars are placed), eased from one word to the
+  next: the relay's eight a second are what they were (`galleons-two-test` counts them).
+- The panel's two lights say *Left guns* and *Right guns* (the owner did not know what *Port* and *Starboard*
+  were).
+
+**Tested** in fresh clones of `8c1485a` and of `c88e2a3`: the build, `galleons-test` (23: seven of the plan — the
+ship of the rules, the decks and stairs, a walk from the wheel to the bow and to the stern rail, the rail and
+the jump, six thousand turns at random that never leave her, what is walked round, the way up — and one of what
+travels), `galleons-two-test` (16: four more — she leaves the wheel and the ship sails on, walks to the
+forecastle, climbs to the top and to the nest, comes down and takes the wheel; Bob's page has her robot where she
+is each time, to half a metre), `all-extras-test` (11), `door-test` (14), `smoke.mjs`. Both pushes: the workflow
+ran, *Workers Builds* said success.
+
+**Looked at** in a browser: the ship from afar and from every side, in three liveries, from the helm's camera;
+her decks with a robot on them — the waist, the stairs, the forecastle, the poop —, the climb, the top, the
+nest.
+
+**Not verified.** The live site. A phone (the stick walks and climbs; the two action buttons are the game's
+own). How it feels by hand — nobody has played it: the paces are the game's (4.4 and 8.2 m/s), which is fast
+for a deck of twenty-seven metres. **The film still shows the old ships** (`tools/TRAILER.md`: the shots
+`sail`, `fire`, `free` and the end of `world`): it was not made again — say if it should be, and whether a shot
+on deck or in the nest is wanted in it.
+
+### f, h: notes for who does them
 
 **f — the race on foot.** Nothing written. To reuse: the gates and starts of the games (`games/gates.js`:
 `gateArch`, `nextStart`, `worldClock`), a board of scores like every game's (`LAB_GAMES`, `LAB_BOARD` in
@@ -202,8 +256,17 @@ shots `sail`, `fire`, `free` and the end of `world` are to be made again (`tools
 for everybody, as the fleet of the galleons is. Checkpoints at places that exist (the pier, the mill, the ponds,
 the wall of thanks…): rings to run through, nothing heavy. A switch of its own, off as delivered.
 
-Still the owner's to say, asked and not answered: the minigolf and the karts (*Point 4*, below), and whether both
-ships of the fleet should hold a grudge (*4. The galleons*).
+**h — the arena, the karts, the golf** (the owner's drawing of 2026-12-08: the karts and the golf circled, an
+arrow to the left of them, towards the open grass; the arena circled, an arrow to where the golf stands, before
+the wall of thanks). This answers what *Point 4* below had left to the owner — the golf and the karts are to be
+moved after all, a little; read that section first: it says what stands where and why moving them means
+rebuilding them. The arena: central before the wall, 15 % bigger, and **cover that changes all the time** —
+stones, trees, small mounds that rise and go, so that one can hide from the spells: the same for everybody (the
+shared clock, as the fleet of the galleons), and what stops a spell must be in the arena's rules
+(`src/extras/arena.js` and its folder), not only drawn.
+
+Still the owner's to say, asked and not answered: whether both ships of the fleet should hold a grudge (*4. The
+galleons*), and whether the film is to be made again with the new ships.
 
 ### The door: everything is built before anybody is let in (2026-12-08)
 
