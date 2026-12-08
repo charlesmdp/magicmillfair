@@ -10,11 +10,14 @@
 // it; when it leaves, the next lowest carries on from where it was.
 
 export const ARENA = {
-  x: 74, z: -44, // the middle of the ring: in the shallows of the bay, north of the pier
-  floor: 2.3, // m over the sea: the deck
+  // the middle of the ring: on the slope of the north-western meadow, on the line the wall of thanks looks along —
+  // seventy metres before it, past the games of the terrace. (It stood on its piles in the bay at first: the owner
+  // found it in the wrong place, and wanted it before the wall of the sponsors.)
+  x: -196, z: -58,
+  floor: 30.9, // m over the sea: the deck — a good metre over the highest ground under it (the grass of the meadow is tall, and comes through whatever lies lower)
   ring: 11.5, // m: the floor one fights on, inside its parapet
   deck: 16, // m: the whole deck — a gallery round the ring, for who watches
-  shore: [44.5, -44], // where the walkway leaves the beach
+  shore: [-217.5, -58], // where the walkway leaves the terrace
   most: 5, // contenders in a round
   lobby: 30, // s to choose one's class and powers, once there are two
   go: 3, // …or so long after the last of them said it was ready

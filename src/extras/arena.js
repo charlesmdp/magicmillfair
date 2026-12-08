@@ -1,4 +1,4 @@
-// The arena (an extra, behind the owner's switch `arena`): a ring on piles in the bay where robots fight each other
+// The arena (an extra, behind the owner's switch `arena`): a ring on piles before the wall of thanks where robots fight each other
 // with the powers of the RPG — two to five of them, each for itself, a round at a time. One walks out along the
 // walkway and asks under the arch: one is in the ring, and chooses a class and four of its powers; thirty seconds
 // once there are two (three once everybody has said "ready"), then the round: the last one standing wins it. Alone,

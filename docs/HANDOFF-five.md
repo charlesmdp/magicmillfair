@@ -51,11 +51,43 @@ order, after the film:
    one presses a key and everything goes away fast."
 
 Each is the owner's word on something already online: when done and tested it goes the same way (behind its
-switch; "ship as you go" was said of these five things, and these are corrections to them). The owner asked for
-the minigolf and the karts to move "onto the plain": where exactly is ours to choose — **show where they landed**
-(a picture from above), they are games of the main game. The film shows the bay as it is today — the galleons at
-the pier, the arena north of it: once they have moved, its shots that show them (`world`, `fish`, `free`, `title`)
-are to be made again (`node tools/film3.mjs <frames> --only=…`).
+switch; "ship as you go" was said of these five things, and these are corrections to them). **Where each of the
+five stands**: 1 and 2 mended (one cause, below), 3 done (the galleons are out at sea), 5 done (fishing says what
+to do, and a catch stays) — and 4 half done, on purpose: the arena stands before the wall, the minigolf and the
+karts were not moved, and the owner is asked (*Point 4*, below). The film shows the bay as it was — the galleons
+at the pier, the arena north of it —: its shots that show them (`world`, `fish`, `fight`, `free`, `title`) are to
+be made again once point 4 is settled (`node tools/film3.mjs <frames> --only=…`).
+
+### Point 4, the arena: before the wall — and what was not moved (2026-12-08)
+
+The owner's words were: the arena "in front of the sponsors' wall", the minigolf and the karts "onto the plain".
+**The ground decides otherwise, and the owner is to be told and to choose** (measured in the page:
+`data.heightAt`, every six metres):
+- The meadow before the wall of thanks has **one flat terrace** (x −268 to −212, z −74 to −44, at 29.5–30.4 m),
+  and the karts' table stands on the flattest of it (66 cm of drop under its 27 × 16 m: there is no flatter place
+  that size in the whole valley), the minigolf north of it round its pond of acid, Jump the Logs south of it.
+- What looks like a plain east of the terrace, from above, is **a slope of one in six** (28 m at x −215, 17 m at
+  x −150): 7.5 m of drop under the karts' table wherever it is put there, 9 to 11 m under the minigolf. Nothing
+  else in the valley is flat and free either (a map of it was made: the few flat places are the wheat field, the
+  seafront and this terrace).
+- The minigolf is built round the pond of acid (`GOLF.acid` is the layout's `ACID`): two of its holes, *The Plank*
+  and *The Acid Test*, play over it. Moving the course means making it a pond of its own.
+
+**What was done**: the arena went where its build is at home — a deck on piles —: **on the slope, on the line the
+wall looks along** (the wall's own heading, seventy metres from it), its floor a metre over the terrace, reached
+by a walkway that leaves the terrace by the karts' table. From its gallery one sees the wall, the games before it
+and the whole valley behind. Nothing else was moved: the minigolf and the karts are where the ground is flat.
+- `ARENA` (`x`, `z`, `floor`, `shore`) and `RING.ramp` say where; a pile goes into the ground now, or into the bed
+  under water (`bed` in `Ring.js`); the deck stands a metre over the highest ground under it because **the grass
+  of the meadow is tall and comes through whatever lies lower** (the first build, level with the terrace, had
+  grass growing through the planks of its walkway).
+- Golf players stand within `ARENA.watch` (46 m) of the ring: their page fetches the RPG's files when a fight
+  begins there, as a spectator's does.
+- The regulars' map is of the world as delivered (`tools/bake-nav.mjs`): they know nothing of the walkway's
+  rails, as of any extra on land.
+- **To ask the owner**: is that "in front of the wall"? If the karts and the minigolf are still to go down the
+  slope, the karts want a levelled timber terrace under their table (a build of its own) and the minigolf a
+  course laid out again for a hillside, with a pond of its own — both can be done; neither is a move.
 
 ### One cause for three of them: the extras were built twice (found 2026-12-07, reading the picture)
 
@@ -199,8 +231,9 @@ words say "the round button": nobody held one).
 
 ## 1. The arena (`arena`)
 
-**What it is.** A round timber deck on piles in the shallows of the bay, north of the pier (its middle at
-(74, −44) of the game's world), with a ramp and a walkway from the beach. In its middle the ring, inside a red
+**What it is.** A round timber deck on piles on the slope of the north-western meadow, before the wall of thanks
+(its middle at (−196, −58) of the game's world, its floor at 30.9 — since 2026-12-08: see *Point 4, the arena*,
+near the top; it stood in the bay, at (74, −44), at first), with a ramp and a walkway from the terrace of the games. In its middle the ring, inside a red
 parapet nobody gets over; round it a gallery. Under the arch on the gallery the action key lets one in: a panel —
 the five classes of the RPG, the powers of the one chosen (its first power and its greatest are worn anyway; one
 takes four of the others), *Ready*, *Spar with machines*, *Leave the ring*. Alone one waits, or spars (waves of

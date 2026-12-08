@@ -1,6 +1,6 @@
 // Checks of the arena (src/extras/arena.js) with two browsers in one room of the game as built: the site is built,
 // the game's own server started (rooms, relay), and Alice and Bob walk in. As delivered there is no arena and
-// nothing of the RPG is fetched. Switched on as the owner does: the ring stands in the bay; Alice walks in under
+// nothing of the RPG is fetched. Switched on as the owner does: the ring stands before the wall of thanks; Alice walks in under
 // the arch — the RPG's files are fetched then, in her browser only —, spars with machines while Bob watches from the
 // gallery (he sees her powers); Bob walks in: both choose, both say ready, and the round begins three seconds
 // later, not thirty. Alice's casts take Bob's shield on Bob's own page, her ice stops him where he stands, his fire
@@ -105,7 +105,7 @@ try {
   // ---------------------------------------------------------------- off, as the game is delivered
   await put(alice, GATE[0], GATE[1], Math.PI / 2);
   const off = await state(alice), offer0 = await action(alice);
-  check('as the game is delivered there is no arena: nothing in the bay, nothing to ask, nothing of the RPG fetched', !off.built && !off.ring && off.rpg === 0 && !/arena/i.test(offer0), { offer: offer0, rpg: off.rpg, y: off.pos[1] });
+  check('as the game is delivered there is no arena: nothing on the slope before the wall, nothing to ask, nothing of the RPG fetched', !off.built && !off.ring && off.rpg === 0 && !/arena/i.test(offer0), { offer: offer0, rpg: off.rpg, y: off.pos[1] });
 
   // ---------------------------------------------------------------- switched on, as the owner does on /admin
   const set = await release({ arena: true });
@@ -113,7 +113,7 @@ try {
   await put(alice, GATE[0], GATE[1], Math.PI / 2, ARENA.floor);
   await put(bob, GATE[0] - 0.5, GATE[1] + 4, Math.PI / 2, ARENA.floor);
   let a = await state(alice), b = await state(bob);
-  check('switched on by the owner, the ring stands in the bay in every browser at once — and still nothing of the RPG is fetched', set.status === 200 && !!on && a.built && b.built && a.rpg === 0 && b.rpg === 0 && Math.abs(a.pos[1] - ARENA.floor) < 0.05, { y: a.pos[1] });
+  check('switched on by the owner, the ring stands before the wall of thanks in every browser at once — and still nothing of the RPG is fetched', set.status === 200 && !!on && a.built && b.built && a.rpg === 0 && b.rpg === 0 && Math.abs(a.pos[1] - ARENA.floor) < 0.05, { y: a.pos[1] });
   await listen(alice); await listen(bob);
 
   // ---------------------------------------------------------------- Alice walks in, alone
