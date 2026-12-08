@@ -86,15 +86,15 @@ hits, when a ship fires).
 
 | Beats | Shot (`tools/film3.mjs`) | The word | What one sees |
 |---|---|---|---|
-| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot at the rail of the end of the pier waves; the lens goes round it, back and up over the sea — the stones under it, the volcano's crater beside it, the tower, the galleons at anchor — until the bay, the valley and the mountains are all in the picture; far below two ships exchange broadsides |
-| 3 | `crowd` | 100 ROBOTS — one world | seventy robots run down the pier between the stalls, at the lens |
+| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot waves in the open of the pier's deck, in the sun; the lens goes round it once and a little more, out and up at once — over the rails and the boards of the deck before it is as far out as they stand, under the big wheel, out over the sea, round by the north over the beach and the valley, and back to the sea south of east, twelve seconds for the whole turn — until the bay, the valley and the mountains are all in the picture, the galleons firing out at sea |
+| 3 | `crowd` | UP TO 200 — live players | seventy robots run down the pier between the stalls, at the lens |
 | 2 | `wheel` | RIDE | the big wheel from under it |
 | 3 | `race` | RACE | sixteen sprint along the water's edge, the lens running beside them in the shallows |
 | 3 | `fish` | FISH — 75 things to catch | a golden shark three metres long held up at the rail, the others cheering, the sea and the island behind |
 | 4 | `fight` | FIGHT | the arena, on its piles before the wall of thanks: fire rain, lightning, ice and a dome between four robots, the gallery full |
 | 3 | `sail` | SAIL | The Golden Goose under all her sail, from the water off her bow |
 | 5 | `fire` | FIRE! | two galleons abreast out at sea: the one fires (the fair behind her), the other answers (the open sea behind her), then both from above as the second goes down |
-| 2 | `stones` | JUMP | robots hop from stone to stone to the volcano |
+| 2 | `climb` | JUMP | seven robots hop from stone to stone high on Mostly Up, the beach far below |
 | 3 | `dance` | DANCE | forty dance on the pier under the wheel, rockets bursting over them |
 | 6 | `games` | GAMES · AND GAMES · AND MORE | the gate of a game every half beat, five robots running in under each |
 | 3 | `together` | TOGETHER | eighty-four robots in the shape of a heart on the planks of the pier, waving, the lens lifting away |
@@ -143,7 +143,20 @@ node tools/film3-cut.mjs <frames> <frames>/music.wav film.mp4
   before its first picture (`pre`: pictures run and not kept). The same for a model that is fetched (the fish).
 - The fleet of the galleons is where the clock says: the film takes it as it finds it (`sail`, `free`).
 - A `//` note at the end of a line that goes on swallows the rest of the line. Twice.
+- **Nothing between the lens and the robot — and say how it turns.** The owner, of the first film's opening
+  (2026-12-08): "much faster, and somewhat circular, so that one sees the whole oasis and the cove while it zooms
+  out — your first eleven seconds lack WOW". It became one spiral (`SPIRAL` in the tool): the angle runs a turn and a
+  seventh at an even pace, the distance grows from two metres to four hundred and seventy (fast at first), what it
+  looks at slides from the robot to the heart of the oasis. Its first version stood the robot at the rail of the far
+  end: the lens went out over the sea and looked back at it **through the rail** — "the robot must not be hidden by
+  rails". The robot stands in the open of the deck now, nine metres from anything, and the lens climbs at once
+  (`up`): before it is as far out as a rail, a board or an arch stands, it is over them. And out of the shadow of
+  the wheel's leg, which a rehearsal in small pictures showed lying across the first spot tried.
+- "Up to 200 live players", not "100 robots" (the owner): what the fair holds, said as what one will meet. And the
+  jump is the one of Mostly Up (`climb`: `world.games.course`, the stones of the climb), not the stones of the
+  volcano.
 - The film was first made on 2026-12-07, with the galleons along the head of the pier and the arena in the bay.
   The next day both had moved (the galleons out to sea, the arena before the wall of thanks): `world`, `fish`,
   `fight`, `sail`, `free` and `title` were made again — the other shots are the first day's. **When something the
-  film shows moves, make its shots again**: a folder a shot is there for that.
+  film shows moves, make its shots again**: a folder a shot is there for that. On 2026-12-08, the third film: `world`,
+  `crowd`, `climb` (in the place of `stones`) and `title` again, and the music (its plan had changed).

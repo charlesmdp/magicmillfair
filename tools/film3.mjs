@@ -68,7 +68,7 @@ async function film() {
 async function stage({ BEAT, GUNS }) {
   const m = window.__mmf, { world, engine, player } = m, scene = engine.scene, col = world.collision;
   const { CharacterFactory, ANIM } = await import('/src/player/Character.js');
-  const { PIER, pierToWorld } = await import('/src/world/layout/layout.js');
+  const { PIER, pierToWorld, CLIMB } = await import('/src/world/layout/layout.js');
   const { ARENA, corner } = await import('/src/world/zones/games/arena/rules.js');
   const { layFor: lay } = await import('/src/world/zones/games/galleons/rules.js');
   const factory = await new CharacterFactory({ blobShadow: !engine.tier.shadowDynamic }).load();
@@ -120,12 +120,12 @@ async function stage({ BEAT, GUNS }) {
    * size two pictures later, with a white flash and a shake that dies away; `hold` pictures on, it is thrown at the
    * lens and gone — what it named is left to be seen. `sub`: a line under it; `gold`.
    */
-  const hit = (text, k, { sub = '', gold = false, shake = 1, hold = 11 } = {}) => {
+  const hit = (text, k, { sub = '', gold = false, shake = 1, hold = 11, big = false } = {}) => {
     const e = el('.f3-hit'), flash = el('.f3-flash');
     if (k < 0 || !text || k >= hold + 3) { e.style.display = 'none'; flash.style.opacity = '0'; return; }
     e.style.display = 'block';
     e.className = `f3-hit${gold ? ' gold' : ''}`;
-    const html = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+    const html = `${text}${sub ? `<small${big ? ' style="font-size:.52em"' : ''}>${sub}</small>` : ''}`;
     if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; }
     e.style.fontSize = `${Math.min(19, 135 / Math.max(4, text.length)).toFixed(2)}vw`;
     const out = Math.max(0, k - hold + 1), s = out ? 1 + out * 0.55 : [2.7, 1.22, 0.95, 1.03, 1][Math.min(4, k)], a = Math.max(0, 1 - k / 7) * shake, dx = (rnd(k, 3) - 0.5) * 34 * a, dy = (rnd(k, 5) - 0.5) * 26 * a, rot = (rnd(k, 7) - 0.5) * 3.2 * a - 2;
@@ -144,10 +144,10 @@ async function stage({ BEAT, GUNS }) {
   const STANDS = [[86, 107.5, -6, 14], [95, 107, -19, 19], [120.5, 132, -24, -15.5], [115, 125, 17, 24], [125.5, 131.5, -6, 8.5], [72, 84, -24, -12], [72, 80, 14, 24]];
   const open = (al, sd) => !STANDS.some(([a0, a1, s0, s1]) => al > a0 - 1 && al < a1 + 1 && sd > s0 - 1 && sd < s1 + 1);
   /** `n` robots about the head of the pier (from robot `from` on): standing, or strolling in a small round. `t`: seconds. */
-  const deckCrowd = (from, n, t = 0, seed = 1, keep = null) => {
+  const deckCrowd = (from, n, t = 0, seed = 1, keep = null, clear = 2.6) => {
     for (let k = 0, put1 = 0, tries = 0; put1 < n && tries < n * 9; k++, tries++) {
       const al = 74 + rnd(k, seed) * 56, sd = (rnd(k, seed + 1) - 0.5) * 44;
-      if (!open(al, sd) || (keep && Math.hypot(...[0, 1].map((q) => onPier(al, sd)[q] - keep[q])) < 2.6)) continue;
+      if (!open(al, sd) || (keep && Math.hypot(...[0, 1].map((q) => onPier(al, sd)[q] - keep[q])) < clear)) continue;
       const stroll = rnd(k, seed + 2) < 0.45, a = rnd(k, seed + 3) * TAU + (stroll ? t * 0.5 * (rnd(k, seed + 5) < 0.5 ? 1 : -1) : 0), r = stroll ? 2.2 : 0, [x, z] = onPier(al, sd), turn = rnd(k, seed + 5) < 0.5 ? 1 : -1;
       put(from + put1++, x + Math.cos(a) * r, z + Math.sin(a) * r, stroll ? Math.atan2(-Math.sin(a) * turn, Math.cos(a) * turn) : rnd(k, seed + 4) * TAU, stroll ? ANIM.walk : ANIM.idle, stroll ? 1.1 : 0, deckY);
     }
@@ -162,35 +162,45 @@ async function stage({ BEAT, GUNS }) {
   // ================================================================= the shots: { pre (pictures run before the first kept), begin(), frame(i, n), end() }
   const S = F.shots;
 
-  // ---- the world: from the face of a robot at the rail of the end of the pier, round it and back and up over the sea
-  // — the stones under the lens, the volcano's sunny flank beside it, the galleons at anchor further out — until the
-  // bay, the valley and the mountains are all in it. (The sun is in the south-east: the lens goes that way, and looks back at lit things.)
-  const H0 = onPier(131, -8.5), EYE = deckY + 1.14, AZ = [0.25, 0.75, 0.45], END = [116, 6, 14]; // (END: what the last picture looks at — from there the castle, the tower, the pier, the volcano and the island stand side by side)
+  // ---- the world: from the face of a robot at the rail of the pier, a spiral — fast, once round and more, wider and
+  // higher all the way: round the head of the pier, out over the sea and the volcano, north over the bay and the
+  // Golden Cove, west over the mountains (the whole valley and the sea beyond it), south over the Secret Cove, and
+  // round to the south-east, where everything is in the picture. (The owner found the first opening, one straight
+  // pull-back, short of a "wow".)
+  const H0 = onPier(112, -1.5), EYE = deckY + 1.14, END = [116, 6, 14]; // (the robot: in the open of the deck and in the sun, out of the shadow of the wheel's leg — a rail between the lens and it hides it)
+  const SPIRAL = { from: 0.4 + TAU * 1.14, to: 0.4, r: [2.3, 470], up: [0.03, 0.44, 0.06], heart: [-30, 12, -30] }; // (from, to: where the lens is, round what it looks at — 0 east, a quarter turn south; up: how high it looks from, radians — at the start, a second and a half later, and what the rest of the shot adds; heart: the middle of the oasis)
   S.world = {
     begin() {
       plain(); clear(); cast(CAST);
-      hero(H0[0], H0[1], Math.atan2(Math.cos(AZ[0]), Math.sin(AZ[0])), deckY);
-      deckCrowd(0, 46, 0, 11, H0);
-      // on the stem of the pier, on the beach, in the ring of the arena and round it
+      hero(H0[0], H0[1], Math.atan2(Math.cos(SPIRAL.from), Math.sin(SPIRAL.from)), deckY);
+      deckCrowd(0, 46, 0, 11, H0, 5.2); // (nobody strolls between the lens and the robot)
+      // on the stem of the pier, on the beach
       for (let k = 0; k < 10; k++) { const [x, z] = onPier(12 + rnd(k, 21) * 56, (rnd(k, 22) - 0.5) * 5); put(46 + k, x, z, rnd(k, 23) < 0.5 ? EAST : EAST + Math.PI, ANIM.walk, 1.3, deckY); }
       for (let k = 0; k < 14; k++) put(56 + k, 43 + rnd(k, 31) * 6, -84 + rnd(k, 32) * 70, rnd(k, 33) * TAU, ANIM.idle);
-      for (let k = 0; k < 4; k++) { const [x, z, yaw] = corner(k, 4); put(70 + k, x, z, yaw, ANIM.idle, 0, ARENA.floor); }
-      for (let k = 0; k < 8; k++) { const a = Math.PI + (k - 3.5) * 0.3; put(74 + k, ARENA.x + Math.cos(a) * 13.6, ARENA.z + Math.sin(a) * 13.6, Math.atan2(-Math.cos(a), -Math.sin(a)), ANIM.idle, 0, ARENA.floor); }
-      // two ships further out, on opposite courses: they will have words
+      // two ships out at sea, on opposite courses: they will have words
       F.A = stageShip('filmA', 2, 256, -52, 0, 3.4); F.B = stageShip('filmB', 3, 292, 22, Math.PI, 3.4);
     },
     frame(i, n) {
-      const t = Math.max(0, i) / (n - 1), d = 2.3 * (420 / 2.3) ** ease(t), az = t < 0.42 ? lerp(AZ[0], AZ[1], ease(t / 0.42)) : lerp(AZ[1], AZ[2], ease((t - 0.5) / 0.5)), up = lerp(0.02, 0.42, ease((t - 0.05) / 0.7));
-      const k = ease((t - 0.3) / 0.6);
-      cam(H0[0] + d * Math.cos(up) * Math.cos(az), EYE + d * Math.sin(up), H0[1] + d * Math.cos(up) * Math.sin(az), lerp(H0[0], END[0], k), lerp(EYE - 0.04, END[1], k), lerp(H0[1], END[2], k));
-      if (i === 6) m.me.emote(0);
-      if (i === 80 || i === 170) for (let q = 0; q < 46; q += 3) emote(q, (q / 3) % 2 ? 0 : 1);
-      deckCrowd(0, 46, Math.max(0, i) / 30, 11, H0);
+      const t = Math.max(0, i) / (n - 1), Z = SPIRAL;
+      // (how far round: slow for a breath on the robot's wave, then all but even to the end, which eases in; how far
+      // out: quickly at first; how high: up at once — over the boards and the rails of the deck before it is as far
+      // out as they stand, so that nothing ever comes between the lens and the robot — then a little more)
+      const t1 = 0.07, t2 = 0.88, v = 2 / (1 + t2 - t1), turn = t < t1 ? (v * t * t) / (2 * t1) : t > t2 ? 1 - (v * (1 - t) ** 2) / (2 * (1 - t2)) : v * (t - t1 / 2);
+      const wide = 1 - (1 - t) ** 2.3, d = Z.r[0] * (Z.r[1] / Z.r[0]) ** wide, a = lerp(Z.from, Z.to, clamp(turn)), up = lerp(Z.up[0], Z.up[1], ease(t / 0.17)) + Z.up[2] * ease((t - 0.17) / 0.6), k = ease((t - 0.12) / 0.62);
+      // (what it looks at, and goes round: the robot, then the heart of the oasis — and at the very end, the fair)
+      const e = ease((t - 0.86) / 0.14), cx = lerp(lerp(H0[0], Z.heart[0], k), END[0], e * 0.6), cy = lerp(lerp(EYE - 0.04, Z.heart[1], k), END[1], e * 0.6), cz = lerp(lerp(H0[1], Z.heart[2], k), END[2], e * 0.6);
+      const x = cx + d * Math.cos(up) * Math.cos(a), z = cz + d * Math.cos(up) * Math.sin(a);
+      // (never into a mountain: thirty metres over whatever lies under the lens)
+      const y = Math.max(cy + d * Math.sin(up), d > 40 ? world.data.heightAt(x, z) + 30 : -1e9);
+      cam(x, y, z, cx, cy, cz);
+      if (i === 3) m.me.emote(0);
+      if (i === 30 || i === 90) for (let q = 0; q < 46; q += 2) emote(q, (q / 2) % 2 ? 0 : 1);
+      deckCrowd(0, 46, Math.max(0, i) / 30, 11, H0, 5.2);
       for (let q = 0; q < 10; q++) { const r = F.actors[46 + q].c.root, dir = Math.cos(r.rotation.y - EAST) > 0 ? 1 : -1; r.position.x += (U[0] * dir * 1.3) / 30; r.position.z += (U[1] * dir * 1.3) / 30; }
       sailOn(F.A, 3.4); sailOn(F.B, 3.4);
       const g = gun('world', i);
       if (g) { const s = g[2] ? F.B : F.A; ships().fire(s.x, s.z, s.heading, 1, lay(34), 311 + i, { by: 1 + g[2] }); }
-      caption('One world · Open to all', (t - 0.8) / 0.08);
+      caption('One world · Open to all', (t - 0.84) / 0.07);
     },
     end() { dropShip('filmA'); dropShip('filmB'); plain(); },
   };
@@ -204,7 +214,7 @@ async function stage({ BEAT, GUNS }) {
       for (let k = 0; k < 70; k++) { const row = Math.floor(k / 5), c = k % 5, al = front - row * 1.75 - rnd(k, 41) * 0.8, sd = (c - 2) * 1.25 + (rnd(k, 42) - 0.5) * 0.5 + (row % 2) * 0.5, [x, z] = onPier(al, sd); put(k, x, z, EAST, ANIM.run, 7.6, deckY); }
       const [cx, cz] = onPier(front + 4.6 - t * 1.5, 0.7), [tx, tz] = onPier(front - 3, 0);
       cam(cx, deckY + 0.62, cz, tx, deckY + 1.25, tz);
-      hit('100 ROBOTS', i, { sub: 'one world' });
+      hit('UP TO 200', i, { sub: 'live players', big: true });
     },
     end() { plain(); },
   };
@@ -307,14 +317,16 @@ async function stage({ BEAT, GUNS }) {
     end() { dropShip('filmA'); dropShip('filmB'); plain(); },
   };
 
-  // ---- the stones to the volcano: robots hop from one to the next
-  S.stones = {
-    begin() { plain(); clear(); cast(CAST); away(); F.tops = m.extras?.stones?.built?.tops || []; },
+  // ---- Mostly Up: robots hop from stone to stone, fifty metres over the valley — the beach, the pier and the sea far below
+  S.climb = {
+    begin() { plain(); clear(); cast(CAST); away(); F.course = world.games.course || []; },
     frame(i, n) {
-      const tops = F.tops, t = (i + 30) / 30;
-      if (tops.length > 3) for (let k = 0; k < 8; k++) { const u = ((t * 2.6 + k * 1.3) % (tops.length - 1)), a = tops[Math.floor(u)], b = tops[Math.floor(u) + 1], f = u % 1, hop = Math.sin(f * Math.PI) * 0.75; put(k, lerp(a[0], b[0], f), lerp(a[1], b[1], f), Math.atan2(b[0] - a[0], b[1] - a[1]), f > 0.12 && f < 0.88 ? ANIM.jump : ANIM.idle, 3, lerp(a[3], b[3], f) + hop); }
-      const mid = tops[Math.floor(tops.length / 2)] || [168, 14, 0, 0.3], k = clamp(i / (n - 1));
-      cam(mid[0] - 7 + k * 3, 1.3, mid[1] + 10.5, mid[0] + 6, 5 + k * 1.5, mid[1] - 9);
+      const C = F.course, N = C.length, t = (i + 30) / 30, k0 = Math.floor(N * 0.58);
+      if (N < 12) return;
+      for (let q = 0; q < 7; q++) { const u = k0 + ((t * 2.3 + q * 1.25) % 9), a = C[Math.min(N - 1, Math.floor(u))], b = C[Math.min(N - 1, Math.floor(u) + 1)], f = u % 1, hop = Math.sin(f * Math.PI) * 0.9; put(q, lerp(a.x, b.x, f), lerp(a.z, b.z, f), Math.atan2(b.x - a.x, b.z - a.z), f > 0.1 && f < 0.9 ? ANIM.jump : ANIM.idle, 3, lerp(a.y, b.y, f) + hop); }
+      // (from beside the stones, a little over them and further from the middle of the climb: they hop past, the valley below)
+      const s0 = C[k0 + 2], s1 = C[k0 + 7], mx = (s0.x + s1.x) / 2, mz = (s0.z + s1.z) / 2, ox = mx - CLIMB.x, oz = mz - CLIMB.z, ol = Math.hypot(ox, oz) || 1, k = clamp(i / (n - 1));
+      cam(mx + (ox / ol) * (7.5 - k * 1.5) - (oz / ol) * 5, (s0.y + s1.y) / 2 + 2.6, mz + (oz / ol) * (7.5 - k * 1.5) + (ox / ol) * 5, mx + (oz / ol) * 3, (s0.y + s1.y) / 2 + 0.4, mz - (ox / ol) * 3);
       hit('JUMP', i);
     },
     end() { plain(); },
@@ -382,7 +394,7 @@ async function stage({ BEAT, GUNS }) {
   // ---- the name, over the whole of it (the lens looks over the fair: the name is above it, the fair under the name)
   S.title = {
     begin() { plain(); clear(); cast(CAST); away(); deckCrowd(0, 46, 3, 11); },
-    frame(i, n) { const t = clamp(i / (n - 1)); cam(493 + t * 12, 177 + t * 6, 176 + t * 8, END[0], END[1] + 62, END[2]); title(1, i); el('.f3-flash').style.opacity = String([0.9, 0.4, 0.12, 0][Math.min(3, Math.max(0, i))]); },
+    frame(i, n) { const t = clamp(i / (n - 1)); cam(438 + t * 12, 234 + t * 6, 157 + t * 8, END[0], END[1] + 80, END[2]); title(1, i); el('.f3-flash').style.opacity = String([0.9, 0.4, 0.12, 0][Math.min(3, Math.max(0, i))]); },
     end() { plain(); },
   };
 
