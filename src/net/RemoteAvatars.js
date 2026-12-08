@@ -71,6 +71,10 @@ export class RemoteAvatars {
   _make(it) {
     const character = (it.character = this.factory.create(it.peer.color));
     character.root.visible = false;
+    // (a robot that is not drawn — out of sight, too far — costs nothing: the matrices of its bones, fifty and more,
+    // are not worked out while it is hidden; update() works them out the moment it is seen again)
+    const root = character.root, work = root.updateMatrixWorld;
+    root.updateMatrixWorld = function (force) { if (this.visible) work.call(this, force); };
     this.scene.add(character.root);
     this._kit(it);
   }
@@ -137,6 +141,8 @@ export class RemoteAvatars {
         root.position.set(peer.x, peer.y + (peer.lift || 0), peer.z);
         root.rotation.set(0, peer.yaw, peer.roll || 0);
       }
+      if (seen && !it.seen) root.updateMatrixWorld(true); // (back in sight: where it is now, for the passes that come before the picture)
+      it.seen = seen;
       if (seen) {
         character.setAnim(peer.anim, peer.speed);
         character.setLook(peer.flags);

@@ -121,7 +121,12 @@ export class Shadows {
     list.length = 0;
   }
 
-  _render(scene, camera, target) {
+  /**
+   * `settled`: the matrices of the scene are taken as the last picture left them — a frame old at the most —
+   * instead of being worked out again for this pass: every object of the scene, every bone of every robot, once
+   * a frame and not once a pass. (The picture itself works them out: main.js.)
+   */
+  _render(scene, camera, target, settled = false) {
     const r = this.renderer;
     const prevTarget = r.getRenderTarget();
     const prevAuto = r.autoClear;
@@ -129,7 +134,10 @@ export class Shadows {
     r.setRenderTarget(target);
     r.autoClear = true;
     r.clear();
+    const auto = scene.matrixWorldAutoUpdate;
+    if (settled) scene.matrixWorldAutoUpdate = false;
     r.render(scene, camera);
+    scene.matrixWorldAutoUpdate = auto;
     r.setRenderTarget(prevTarget);
     r.autoClear = prevAuto;
     this._restore();
@@ -180,7 +188,7 @@ export class Shadows {
     cam.near = 10; cam.far = 320;
     cam.updateProjectionMatrix();
     for (const h of this.hooks) h.before?.(cam, false);
-    this._render(scene, cam, this.dynTarget);
+    this._render(scene, cam, this.dynTarget, true);
     for (const h of this.hooks) h.after?.(false);
     G.uShadowDynMat.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     G.uShadowParams.value.z = 1;

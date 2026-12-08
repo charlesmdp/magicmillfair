@@ -1376,7 +1376,13 @@ Techniques:
 - **Terrain**: a single instanced mesh (CDLOD), continuous levels of detail without seams — the detail of a
   vertex depends on its distance alone, so that neighbouring pieces always meet, even on a sea cliff; steep
   ground turns to rock textured from the side, or to hanging greenery on the sea cliffs.
-- **Avatars**: each visitor is one skinned mesh — one draw call, whatever it wears.
+- **Avatars**: each visitor is one skinned mesh — one draw call, whatever it wears. A robot out of sight is
+  neither animated nor worked out: the matrices of its bones — fifty and more — are left alone until it is seen
+  again (`net/RemoteAvatars.js`).
+- **The matrices of the scene are worked out once a frame**, by the picture: the two passes that come before
+  it — the shadows that follow the camera, the mirror of the water — take them as the last picture left them, a
+  frame old at the most (`Shadows._render`, `PlanarReflection`). With fifty robots in the valley that was three
+  milliseconds of a frame; it is under one.
 - **Trees**: about 2,400 trees and shrubs in three levels of detail (full mesh, simplified mesh, impostors
   relit from atlases baked at load), all instanced, cross-faded. The old tree keeps its detail three times
   further.

@@ -104,7 +104,11 @@ export class PlanarReflection {
     r.autoClear = true;
     r.setClearColor(0x000000, 0);
     r.clear();
+    // (the matrices of the scene as the last picture left them — a frame old at the most: see Shadows._render)
+    const auto = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false;
     r.render(scene, cam);
+    scene.matrixWorldAutoUpdate = auto;
     G.uReflectPass.value = 0;
     r.setRenderTarget(prev);
     r.autoClear = prevAuto;

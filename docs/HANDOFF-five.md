@@ -499,8 +499,8 @@ Written by the owner while f was being finished (in French; these are the words,
 |---|---|---|
 | i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
 | j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | to do |
-| k | **Smoothness**: "improve the smoothness for everybody!!!" | to do |
-| l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **written, tested and pushed on 2026-12-08**: *l, where it stands*, below |
+| k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **in hand** — measured, a first step pushed: *k, where it stands*, below |
+| l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **online since 2026-12-08** (commit `d6bd79b`; Cloudflare built it): *l, where it stands*, below |
 
 **The order they are taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
 film shows the arena (its shot *FIGHT*) and the ships (*SAIL*, *FIRE!*), which are the new galleons now, so it is
@@ -515,6 +515,47 @@ filmed once the arena is what it will be. Each is published when it is written a
 - **k**: to be measured before anything is changed (where the time of a frame goes, at each quality), and said
   plainly: a sandbox draws without a graphics card, so what is gained there is the page's own work, not the
   card's.
+
+### k, where it stands (2026-12-08)
+
+**What was measured** (a sandbox draws without a graphics card: frames a second mean nothing there; the time the
+page's own script takes for a frame, the draw calls and the triangles do). On the Balanced quality, from the
+plaza, looking up the pier:
+
+| | Script, ms a frame | Draw calls a frame | Triangles a frame |
+|---|---|---|---|
+| The game as delivered | 6 to 8 | 311 | 650,000 |
+| … with the galleons | + 1.4 | **437** (+126) | 758,000 |
+| … with every extra on | 15 | **708** | 1,100,000 |
+| … with sixty regulars (44 of them drawn) | **+ 4 to 5** for good, and + 20 to 40 while their ways are worked out | + 40 | + 30,000 |
+
+- **The regulars were the first cost.** Not their drawing: the matrices of their bones — fifty and more a robot —
+  were worked out three times a frame (once for each pass: the shadows, the mirror of the water, the picture), for
+  every robot, in sight or not: 3.2 ms a frame with sixty of them. And when they come — a visitor arrives, the
+  switch goes on — the ways of all of them are worked out at once (2 s of work for sixty, here), which took over a
+  fifth of every frame until it was done.
+- **The galleons are the heaviest thing to draw**: six ships of ten meshes each, drawn in the picture and again in
+  the mirror of the water — 126 draw calls of a frame, from anywhere the sea is in sight.
+- **The new games together**, seen from the plaza: the raft's river 65 draw calls, the slide 35, the spiral's tower
+  30, the walls 25, the machine of girders 20, the others under 15 each. Each is merged by material, none is hidden
+  with distance.
+- The scratch tools that measured it are not in the repository (they are a few lines each: a page opened as a
+  visitor, a place, `engine.perf`, the browser's own profiler through `Profiler.start`; hiding each child of the
+  scene in turn and counting what a frame then draws).
+
+**Step 1, pushed** (not behind a switch: it draws the same picture): the matrices of the scene are worked out once
+a frame — by the picture; the shadows that follow the camera and the mirror take them as the last picture left
+them —, a robot that is not in sight is left alone altogether, and the working out of the regulars' ways takes an
+eighth of a frame at the most (it was over a fifth). With sixty regulars the matrices went from 3.2 ms a frame to
+0.8. Looked at: a robot's shadow on the pier, a swimmer's reflection in the pond — as before.
+
+**Next steps, in this order**: the galleons (a ship in two or three meshes, one from afar, and out of the mirror
+beyond a distance); the extras one sees from far (the raft, the slide, the spiral, the walls: fewer meshes, or
+hidden with distance); what an extra's zone works out every frame when nobody is near (the karts' table and the
+waves were seen at a quarter of a millisecond each); then the base of the fair itself (the booths of the pier: 72
+draw calls).
+
+**Not verified**: a real graphics card, a telephone — the gains are those of the page's own work, measured here.
 
 ### l, where it stands (2026-12-08)
 

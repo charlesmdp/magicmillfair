@@ -1261,11 +1261,12 @@ export class Regulars {
     const p = this.presence;
     // only where everybody may come: a common room, on line — not a room a player made, one by address, a private village
     if (!this.on || !p || p.mode !== 'online' || !commonIndex(p.room)) { if (this.here.size) this._dismiss(); return; }
-    // (a share of the time the page has: a fifth of it while they are still to come — the map of the world, the first
-    // chapters —, a twelfth after; never much at once, however slowly the page draws)
+    // (a share of the time the page has: an eighth of it while they are still to come — the map of the world, the
+    // first chapters: it was over a fifth, and a page felt it —, a twelfth after; never much at once, however slowly
+    // the page draws)
     const now = performance.now(), frame = Math.min(250, now - (this._frame || now));
     this._frame = now;
-    this._work(Math.max(2, Math.min(40, frame * (this.jobs.length > 4 || !this.places ? 0.22 : 0.08))));
+    this._work(Math.max(2, Math.min(40, frame * (this.jobs.length > 4 || !this.places ? 0.12 : 0.08))));
     // (a page that has shed all the detail it could — Engine._adapt — and has stayed there for twenty seconds draws
     // fewer of them from then on: those it no longer draws go at the end of what they were doing)
     const e = this.world.engine;
