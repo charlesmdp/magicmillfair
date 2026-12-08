@@ -2138,12 +2138,16 @@ round between two browsers.
 the end of the pier, south-east of the volcano, each in its livery: *The Scarlet Gull*, *The Azure Wake*, *The
 Jade Tide*, *The Black Comet*. (They lay along the head of the pier at first and sailed the bay: the owner found
 that they took too much room in it. The bay is the swimmers' and the small boats'.) Each has its name on a board
-at the far end of the pier, by the south corner of its rail — from there one sees them all, past the cone —: by
-its board the action key gives one the helm, and one is aboard at once. That corner is **the quay** (`QUAY` in
+at the far end of the pier, south of its middle — from there one sees them all, past the cone —: by its board the
+action key gives one the helm, and one is aboard at once. That place is **the quay** (`QUAY` and `QUAY_ROW` in
 `rules.js`; the owner, 2026-12-08: "one does not see well enough where one starts sailing"): an arch like every
-game's stands across the way of who walks up the pier, *THE GALLEONS — take the helm of a great ship*; each
-board wears its ship's colours and says *take her helm here*; a mast eleven metres tall flies a long pennant
-over the corner, to be seen from the beach; and the map shows the place with a star. One sails **the open sea east of the
+game's stands across the way of who walks up the pier, *THE GALLEONS — take the helm of a great ship*, and the
+four boards are seen through it, in a row a step before the rail — in the one stretch of that end which nothing
+hides from the deck: seven metres between a small machine at the rail and the board of scores of *Ring the Bell*
+(the row stood further south at first, and two of its boards were behind that booth) —; each board wears its
+ship's colours and says *take her helm here*; a mast fourteen metres tall, standing in the sea behind the middle
+of the row, flies a long pennant, to be seen from the deck and from the beach; and the map shows the place with
+a star. One sails **the open sea east of the
 bay** (`SEA` in `rules.js`: some two hundred metres by four hundred): `W` and `S` set more sail and less (none, a
 third, two thirds, all of it — ten metres a second), `A` and `D` are the rudder, which the ship answers the better
 the more way she has; she wants 2.7 m of water, and the edge of her sea — the bay on one side, the end of the

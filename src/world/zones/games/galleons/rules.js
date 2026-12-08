@@ -51,21 +51,27 @@ export const SEA = { x: [300, 508], z: [-230, 200] };
 /**
  * The anchorage: where a ship lies until somebody takes it — four in a line out at sea, south-east of the volcano,
  * their sterns to the bay —, and its board on the rail of the far end of the pier, where one asks for it (from
- * there one sees them all, past the cone).
+ * there one sees them all, past the cone). The four boards stand in a row in the one stretch of that end which is
+ * in sight of who walks up the deck — between a small machine that stands at the rail and the board of scores of
+ * the booth beside it, seven metres —, a good step before the rail: one of the pier's lamps stands on the rail
+ * there, and is behind them (QUAY_ROW: how far across the pier each board stands, how wide it is, how far before
+ * the end of the pier; and the mast, which stands in the sea just beyond the rail, behind the middle of the row).
  */
+export const QUAY_ROW = { boards: [9.05, 10.8, 12.55, 14.3], wide: 1.65, before: 1.7, mast: 11.675 };
 export const BERTHS = [0, 1, 2, 3].map((k) => {
-  const [qx, qz] = pierToWorld(PIER.length - 0.8, 11 + k * 3.4);
+  const [qx, qz] = pierToWorld(PIER.length - QUAY_ROW.before, QUAY_ROW.boards[k]);
   return { k, x: 340, z: 40 + k * 44, heading: Math.PI / 2, quay: [qx, qz] };
 });
 /** The way a board faces: back along the pier, to who walks up to it (a heading: 0 looks south). */
 export const BOARD_YAW = -Math.PI / 2 - PIER.heading;
 /**
- * The quay: the corner of the far end of the pier where the boards stand. An arch across the way of who walks up
- * the pier says what it is, and a mast flies a pennant over it, to be seen from the beach: { x, z: the arch; yaw:
- * the way one goes through it — towards the boards; mast: [x, z] }.
+ * The quay: the stretch of the far end of the pier where the boards stand. An arch across the way of who walks up
+ * the pier says what it is — the row of boards is seen through it —, and a mast behind the middle of the row,
+ * standing in the sea, flies a pennant, to be seen from the beach: { x, z: the arch; yaw: the way one goes through
+ * it — towards the boards; mast: [x, z] }.
  */
 export const QUAY = (() => {
-  const [x, z] = pierToWorld(PIER.length - 6.4, 13.4), mast = pierToWorld(PIER.length - 0.9, 23);
+  const [x, z] = pierToWorld(PIER.length - 6.4, QUAY_ROW.mast), mast = pierToWorld(PIER.length + 0.6, QUAY_ROW.mast);
   return { x, z, yaw: Math.PI / 2 - PIER.heading, mast };
 })();
 

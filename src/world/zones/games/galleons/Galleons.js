@@ -11,7 +11,7 @@ import { PIER } from '../../../layout/layout.js';
 import { V, gateArch } from '../gates.js';
 import { canvasBoard } from '../Boards.js';
 import { buildGalleon, GALLEON, LIVERIES } from './Galleon.js';
-import { SHIP, BERTHS, BOARD_YAW, QUAY, broadside, fly, fall, strikes } from './rules.js';
+import { SHIP, BERTHS, BOARD_YAW, QUAY, QUAY_ROW, broadside, fly, fall, strikes } from './rules.js';
 
 const BALLS = 96;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -40,27 +40,32 @@ export class Galleons {
     const css = (c) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join()})`;
     BERTHS.forEach((b) => {
       const L = LIVERIES[b.k], [x, z] = b.quay, rx = Math.cos(BOARD_YAW), rz = -Math.sin(BOARD_YAW);
-      for (const side of [-1, 1]) wood.tint(0.9, 0.85, 0.8, 1).cylinder(x + rx * side * 1.05, Y - 0.4, z + rz * side * 1.05, 0.06, 0.05, 2.5, 6);
-      const board = canvasBoard(512, 208, (ctx, w, h) => {
+      // (narrow and tall: four of them in seven metres — her name on two lines)
+      const wide = QUAY_ROW.wide, words = L.name.toUpperCase().replace(/^THE /, '').split(' ');
+      for (const side of [-1, 1]) wood.tint(0.9, 0.85, 0.8, 1).cylinder(x + rx * side * (wide / 2 - 0.07), Y - 0.4, z + rz * side * (wide / 2 - 0.07), 0.06, 0.05, 2.75, 6);
+      const board = canvasBoard(384, 300, (ctx, w, h) => {
         ctx.fillStyle = '#0e1630'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = css(L.hull); ctx.fillRect(0, 0, w, 18); ctx.fillStyle = css(L.trim); ctx.fillRect(0, 18, w, 6);
+        ctx.fillStyle = css(L.hull); ctx.fillRect(0, 0, w, 30); ctx.fillStyle = css(L.trim); ctx.fillRect(0, 30, w, 8);
         ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 7; ctx.strokeRect(6, 6, w - 12, h - 12);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f6e7b8'; ctx.font = "700 62px Georgia, 'Times New Roman', serif"; ctx.fillText(L.name.toUpperCase(), w / 2, 88, w * 0.9);
-        ctx.fillStyle = '#f2c14e'; ctx.font = '600 32px system-ui, sans-serif'; ctx.fillText('TAKE HER HELM HERE', w / 2, 158, w * 0.9);
-      }, 2.4, 0.975, { both: true });
-      board.mesh.position.set(x, Y + 1.62, z); board.mesh.rotation.y = BOARD_YAW; board.mesh.name = 'galleons-board';
+        ctx.fillStyle = '#f2c14e'; ctx.font = "600 26px Georgia, 'Times New Roman', serif"; ctx.fillText('THE', w / 2, 66);
+        ctx.fillStyle = '#f6e7b8'; ctx.font = "700 62px Georgia, 'Times New Roman', serif";
+        words.forEach((word, i) => ctx.fillText(word, w / 2, 118 + i * 62, w * 0.86));
+        ctx.fillStyle = '#f2c14e'; ctx.font = '700 25px system-ui, sans-serif'; ctx.fillText('TAKE HER HELM HERE', w / 2, 258, w * 0.86);
+      }, wide, wide * (300 / 384), { both: true });
+      board.mesh.position.set(x, Y + 1.72, z); board.mesh.rotation.y = BOARD_YAW; board.mesh.name = 'galleons-board';
       this.group.add(board.mesh);
     });
-    // …and a mast in the corner, a long pennant at its head: the place is seen from the beach
+    // …and a mast behind the middle of the row — it stands in the sea, just beyond the rail —, a long pennant at
+    // its head: the place is seen from the deck, over the boards, and from the beach
     {
-      const [mx, mz] = QUAY.mast, top = Y + 11.5, ux = Math.sin(QUAY.yaw), uz = Math.cos(QUAY.yaw);
-      wood.tint(0.82, 0.74, 0.62, 1).cylinder(mx, Y - 0.4, mz, 0.16, 0.08, 11.9, 8);
+      const [mx, mz] = QUAY.mast, top = Y + 14, ux = Math.sin(QUAY.yaw), uz = Math.cos(QUAY.yaw);
+      wood.tint(0.82, 0.74, 0.62, 1).cylinder(mx, -9, mz, 0.2, 0.08, top + 9, 8);
       paint.tint(1.5, 1.05, 0.2, 1).place(mx, top, mz).lathe([[0.001, 0.3], [0.12, 0.25], [0.17, 0.13], [0.12, 0.02], [0.001, 0]], 8).pop();
-      wood.tint(0.82, 0.74, 0.62, 1).rod(V(mx - ux * 1.5, Y + 8.2, mz - uz * 1.5), V(mx + ux * 1.5, Y + 8.2, mz + uz * 1.5), 0.05, 6); // (a yard, as on a ship's mast)
+      wood.tint(0.82, 0.74, 0.62, 1).rod(V(mx - ux * 1.9, Y + 9.6, mz - uz * 1.9), V(mx + ux * 1.9, Y + 9.6, mz + uz * 1.9), 0.05, 6); // (a yard, as on a ship's mast)
       // (the pennant streams back along the pier, towards the beach: two colours, a forked tail — drawn on both
       // of its faces)
-      const at = (d, h) => V(mx - ux * d, top - 0.35 - h, mz - uz * d);
+      const at = (d, h) => V(mx - ux * d * 1.4, top - 0.35 - h * 1.5, mz - uz * d * 1.4);
       const red = [at(0, 0), at(3.4, 0.25), at(3.4, 0.65), at(0, 0.9)], tails = [[at(3.4, 0.25), at(5.2, 0.1), at(3.4, 0.45)], [at(3.4, 0.45), at(5.2, 0.8), at(3.4, 0.65)]];
       paint.tint(0.86, 0.1, 0.1, 1).quad(...red).quad(...red.slice().reverse());
       paint.tint(1.25, 1.1, 0.8, 1);
