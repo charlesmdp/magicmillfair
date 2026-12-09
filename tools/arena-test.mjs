@@ -6,9 +6,13 @@
 // heroes. Then the fight: every power of every class does something to another hero; what stops a hero stops it
 // for a short while; a ghost casts what its page says; rounds between bots end, in a time one can watch. And the
 // cover of the ring — stones, trees, mounds that rise and sink by the clock: the same for everybody, always on the
-// floor, smoothly; what flies stops on it, who stands behind it is not seen; where one is put is clear of it.
+// floor, smoothly; what flies stops on it, who stands behind it is not seen; where one is put is clear of it. And
+// the champions of the fair (champion.js), played as the page plays them: five of them, each harder than the one
+// before; they stay on the floor, keep their distance, shoot at what they see, and take what a hero takes.
 // usage: node tools/arena-test.mjs
 import { ARENA, DUEL, PHASE, AT, FLAG, COVER, Round, corner, packHere, readHere, packBuild, readBuild, unwrap, duelTables, ringGround, coverAt, coverHeight, coverHome, clearSpot } from '../src/world/zones/games/arena/rules.js';
+import { CHAMPION, LADDER, Champion, traits, shut } from '../src/world/zones/games/arena/champion.js';
+import { PAINTS, COLORS } from '../server/items.js';
 import { DuelLink, GHOST } from '../src/rpg/play/DuelLink.js';
 import { Ground, LAND } from '../src/rpg/core/ground.js';
 import { TUNING } from '../src/rpg/tables/tuning.js';
@@ -308,6 +312,144 @@ function duel(a, b, far = 8) {
   let clear = true;
   for (let t = 9000; t < 9600; t += 7) { const list = coverAt(t, []); for (const n of [2, 3, 4, 5]) for (let i = 0; i < n; i++) { const [x, z] = corner(i, n), [px, pz] = clearSpot(list, x, z); spots.push(Math.hypot(px - x, pz - z)); if (coverHeight(list, px, pz, false, 0.5) >= 0.15 || Math.hypot(px - ARENA.x, pz - ARENA.z) > ARENA.ring - 1.2) clear = false; } }
   check('who comes into the ring, or begins a round, is put on its floor where no cover is: at its corner — or a step or two from it, when something stands there', clear && spots.filter((d) => d === 0).length > spots.length * 0.5 && Math.max(...spots) <= 7.3, { moved: spots.filter((d) => d > 0).length, of: spots.length, furthest: +Math.max(...spots).toFixed(1) });
+}
+
+// ---------------------------------------------------------------- the champions of the fair
+{
+  // (what the rules draw their chances from is seeded here: the same bouts at every run)
+  const seeded = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const chance = Math.random, DT = 1 / 30;
+  const fighter = (def, x, z, seed = 1) => { const c = new Champion(def, new DuelLink({ x, y: Y, z }), { seed }); c.begin(x, z, ARENA.great); return c; };
+  /** A fighter, as the page of the other knows it. */
+  const as = (c) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, cls: c.hero.cls, slots: c.hero.slots, flags: c.flags, left: c.left });
+  /** Somebody who stands there and does nothing, to try a champion on. */
+  const still = (x, z, cls = 'guard') => ({ x, y: Y, z, yaw: 0, cls, slots: CLASSES[cls].slots, flags: 0, left: -1 });
+  /**
+   * A bout as the page plays it, thirty times a second: a champion against a stand-in for the visitor — another of
+   * the same make —, on a floor whose cover changes by the clock. → who won (1: the champion — at the time limit,
+   * who is the more whole), when, and what was seen of the two on the way.
+   */
+  function bout(def, other, seed) {
+    Math.random = seeded(seed * 7919 + 13);
+    const [ax, az] = corner(0, 2), [bx, bz] = corner(1, 2), A = fighter(def, ax, az, seed * 2 + 1), B = fighter(other, bx, bz, seed * 2 + 2), cover = [], in0 = [0, 0];
+    let t = 0, out = 0, inside = 0;
+    for (; t < ARENA.limit && !A.dead && !B.dead; t += DT) {
+      coverAt(5000 + seed * 100 + t, cover);
+      const ma = as(A), mb = as(B);
+      for (const w of A.update(DT, mb, cover)) B.struck(w.n, w.daze, cover);
+      for (const w of B.update(DT, ma, cover)) A.struck(w.n, w.daze, cover);
+      A.casts.length = 0; B.casts.length = 0;
+      [A, B].forEach((c, k) => {
+        out = Math.max(out, Math.hypot(c.x - ARENA.x, c.z - ARENA.z));
+        // (in a stone or a trunk that is well out of the floor: for how long at a stretch)
+        in0[k] = coverHeight(cover, c.x, c.z, true) > 0.8 ? in0[k] + DT : 0;
+        inside = Math.max(inside, in0[k]);
+      });
+    }
+    Math.random = chance;
+    const a = A.left / A.whole, b = B.left / B.whole;
+    return { t, margin: a - b, won: A.dead !== B.dead ? (B.dead ? 1 : 2) : a > b ? 1 : 2, out, inside };
+  }
+
+  check('the champions of the fair: five of them, each of a class of its own, in the colours of the fair — and each more skilled than the one before',
+    LADDER.length === 5 && new Set(LADDER.map((d) => d.name)).size === 5 && new Set(LADDER.map((d) => d.cls)).size === 5 && LADDER.every((d) => !!CLASSES[d.cls] && PAINTS.includes(d.paint) && Number.isInteger(d.color) && d.color >= 0 && d.color < COLORS && d.near > 1 && d.near < ARENA.ring)
+    && LADDER.every((d, k) => k === 0 || d.skill > LADDER[k - 1].skill) && LADDER[0].skill < 0.3 && LADDER[4].skill === 1 && CHAMPION > 1e6 && traits(1).speed < 8.2 && traits(0).miss > traits(1).miss * 4,
+    LADDER.map((d) => `${d.name} (${CLASSES[d.cls]?.name}, ${d.skill})`).join(' · '));
+
+  // each of them against a stand-in of middling skill, of every class, six times
+  const NEAR = { pyro: 8.5, guard: 2.3, storm: 7, cryo: 8, void: 2.6 }, N = 6;
+  let out = 0, inside = 0;
+  const rows = LADDER.map((def) => {
+    let wins = 0, margin = 0, time = 0, n = 0;
+    for (const cls of IDS) for (let seed = 1; seed <= N; seed++) { const r = bout(def, { name: 'stand-in', cls, near: NEAR[cls], skill: 0.5 }, seed); wins += r.won === 1 ? 1 : 0; margin += r.margin; time += r.t; n++; out = Math.max(out, r.out); inside = Math.max(inside, r.inside); }
+    return { name: def.name, wins, n, margin: margin / n, time: time / n };
+  });
+  check('they are a ladder: against the same fighter of middling skill — of each class, six bouts — the first is taken apart every time, each one after it does better, and the last wins more often than not',
+    rows.every((r, k) => k === 0 || r.margin > rows[k - 1].margin + 0.05) && rows[0].wins === 0 && rows[0].margin < -0.6 && rows[1].wins <= 2 && rows[4].wins > rows[4].n / 2 && rows[4].margin < 0.45,
+    rows.map((r) => `${r.name} ${r.wins}/${r.n} (${r.margin > 0 ? '+' : ''}${r.margin.toFixed(2)})`).join(' · '));
+  check('…and a bout is neither over in a blink nor a bore: half a minute or so, the longest under a minute and a half on average', rows.every((r) => r.time > 15 && r.time < 90), rows.map((r) => `${r.name} ${r.time.toFixed(0)} s`).join(' · '));
+  check('in all those bouts — the cover rising and sinking under them, charges, steps through nothing, blows that throw — nobody leaves the floor of the ring, and nobody stays in a stone', out <= ARENA.ring - 0.5 && inside < 2, { furthest: +out.toFixed(2), ring: ARENA.ring, inStone: `${inside.toFixed(2)} s at the most` });
+
+  // where it walks: a caster keeps its distance, a blade comes close
+  {
+    Math.random = seeded(5);
+    const walk = (def, secs, cover = []) => {
+      const [x, z] = corner(1, 2), [mx, mz] = corner(0, 2), c = fighter(def, x, z, 3), me = still(mx, mz), d = [];
+      let path = 0, px = c.x, pz = c.z;
+      for (let t = 0; t < secs; t += DT) { c.update(DT, me, cover); c.casts.length = 0; path += Math.hypot(c.x - px, c.z - pz); px = c.x; pz = c.z; d.push(Math.hypot(c.x - me.x, c.z - me.z)); }
+      return { d, path, c };
+    };
+    const caster = walk(LADDER[1], 20), blade = walk(LADDER[0], 20), late = (o) => o.d.slice(Math.round(8 / DT));
+    const near1 = LADDER[1].near, near0 = LADDER[0].near, close = late(blade).filter((d) => d < near0 * 2).length / late(blade).length;
+    // (a blade's charge carries it through the other and past it: it is not on it all the time)
+    check('a champion that casts keeps its distance and goes round the other; one that fights with a blade comes up to it, and is on it most of the time',
+      Math.min(...late(caster)) > near1 * 0.55 && Math.max(...late(caster)) < near1 * 1.6 && caster.path > 25 && blade.d[0] > 15 && close > 0.6 && Math.max(...late(blade)) < 10,
+      { caster: `${Math.min(...late(caster)).toFixed(1)} … ${Math.max(...late(caster)).toFixed(1)} m (likes ${near1})`, blade: `within ${near0 * 2} m ${Math.round(close * 100)} % of the time, ${Math.max(...late(blade)).toFixed(1)} m at the most`, walked: +caster.path.toFixed(0) });
+    Math.random = chance;
+  }
+  // what it shoots at: what it sees
+  {
+    Math.random = seeded(9);
+    const rock = { k: 0, n: 0, kind: 'rock', x: ARENA.x, z: ARENA.z, r: 1.6, h: 2.6, up: 1, yaw: 0 };
+    const shots = (cover, secs = 8) => {
+      const c = fighter({ ...LADDER[1], near: 8 }, ARENA.x, ARENA.z - 5, 4), me = still(ARENA.x, ARENA.z + 5), all = [];
+      c.T.speed = 0; // (held where it stands)
+      for (let t = 0; t < secs; t += DT) { c.update(DT, me, cover); all.push(...c.casts); c.casts.length = 0; }
+      return { all, c };
+    };
+    const hidden = shots([rock]), open = shots([]), o = open.all[0];
+    check('it shoots at what it sees: nothing at who stands behind a stone — and, the stone gone, its powers: each told with where it stood and where it aimed, to be shown',
+      hidden.all.length === 0 && open.all.length >= 3 && open.all.every((k) => k.slot >= 0 && k.slot < 6 && Math.abs(k.x - ARENA.x) < 1e-6 && Math.abs(k.z - (ARENA.z - 5)) < 1e-6 && k.dz > 0.8 && Number.isFinite(k.px) && Number.isFinite(k.pz)),
+      { behindAStone: hidden.all.length, inTheOpen: open.all.length, first: o ? { slot: o.slot, dz: +o.dz.toFixed(2) } : null });
+    Math.random = chance;
+  }
+  // what stops it, what throws it, what it takes
+  {
+    Math.random = seeded(11);
+    const c = fighter(LADDER[2], ARENA.x, ARENA.z - 4, 6), me = still(ARENA.x, ARENA.z + 5), run = (secs) => { let n = 0, path = 0, px = c.x, pz = c.z; for (let t = 0; t < secs; t += DT) { c.update(DT, me, []); n += c.casts.length; c.casts.length = 0; path += Math.hypot(c.x - px, c.z - pz); px = c.x; pz = c.z; } return { n, path }; };
+    run(2);
+    c.struck(0, { freeze: 1.2, slow: 0, shock: 0, dx: 0, dz: 0 }, []);
+    const flags = c.flags, iced = run(1), until = c.frozenUntil;
+    c.struck(0, { freeze: 1.2, slow: 0, shock: 0, dx: 0, dz: 0 }, []); // (again, at once: it does not take)
+    const again = c.frozenUntil, free = run(2);
+    check('frozen, a champion stands and casts nothing, for as long as a hero would — then walks and casts again; and a second freeze does not take at once',
+      (flags & FLAG.frozen) === FLAG.frozen && iced.path === 0 && iced.n === 0 && again === until && free.path > 2 && free.n > 0 && c.flags === 0, { frozen: iced, after: { n: free.n, path: +free.path.toFixed(1) } });
+    // thrown from the middle of the floor, then against the wall
+    const t = fighter(LADDER[2], ARENA.x, ARENA.z, 7);
+    t.T.speed = 0;
+    t.struck(0, { freeze: 0, slow: 0, shock: 0, dx: 40, dz: 0 }, []);
+    for (let k = 0; k < 20; k++) t.update(DT, me, []);
+    const flew = t.x - ARENA.x;
+    t.struck(0, { freeze: 0, slow: 0, shock: 0, dx: 40, dz: 0 }, []);
+    for (let k = 0; k < 20; k++) t.update(DT, me, []);
+    check('what throws a hero throws it: nine metres at the most, and no further than the wall of the ring', Math.abs(flew - 9) < 0.3 && Math.abs(t.z - ARENA.z) < 1e-6 && !shut([], t.x, t.z) && t.x - ARENA.x > 11 && t.x - ARENA.x <= ARENA.ring - 1.05 + 1e-6, { first: +flew.toFixed(2), then: +(t.x - ARENA.x).toFixed(2) });
+    // what it takes, and what it gives
+    const soft = fighter(LADDER[0], ARENA.x, ARENA.z, 8), whole = soft.left;
+    soft.struck(100, null, []);
+    const took = whole - soft.left;
+    const told = (def) => { Math.random = seeded(21); const f = fighter(def, ARENA.x, ARENA.z - 4, 9), target = still(ARENA.x, ARENA.z + 4); let n = 0; f.T.speed = 0; for (let k = 0; k < 20 / DT; k++) { for (const w of f.update(DT, target, [])) n += w.n; f.casts.length = 0; } return n; };
+    const full = told({ ...LADDER[1], hits: 1 }), half = told({ ...LADDER[1], hits: 0.5 });
+    check('the first of them are taken apart sooner, and strike softly: what a blow takes from one is so much more, what its own take so much less — by its place on the ladder', Math.abs(took - 100 * LADDER[0].takes) < 1e-6 && LADDER[0].takes > 1 && full > 100 && Math.abs(half - full / 2) < 1e-6 && LADDER[0].hits < LADDER[4].hits,
+      { aBlowOf100Takes: took, itsBlows: [Math.round(full), Math.round(half)] });
+    Math.random = chance;
+  }
+  // a charge carries it
+  {
+    Math.random = seeded(31);
+    const c = fighter({ ...LADDER[0], skill: 1 }, ARENA.x, ARENA.z - 8, 5), me = still(ARENA.x, ARENA.z + 4), charge = c.hero.slots.indexOf('charge');
+    let fast = 0, from = null, to = null;
+    for (let t = 0; t < 30 && !to; t += DT) {
+      const [x, z] = [c.x, c.z];
+      c.update(DT, me, []);
+      const k = c.casts.find((q) => q.slot === charge);
+      if (k && !from) from = [k.x, k.z];
+      c.casts.length = 0;
+      if (from) { fast = Math.max(fast, Math.hypot(c.x - x, c.z - z) / DT); if (!c.carry) to = [c.x, c.z]; }
+    }
+    const far = from && to ? Math.hypot(to[0] - from[0], to[1] - from[1]) : 0;
+    check('a charge of its own carries it, as it carries a visitor\'s robot: told from where it stood, and it is some way off a moment later — faster than it walks', charge > 0 && !!from && far > 2 && fast > 15 && !shut([], to[0], to[1]), { carried: +far.toFixed(1), fastest: +fast.toFixed(0) });
+    Math.random = chance;
+  }
 }
 
 const failed = results.filter((r) => !r).length;

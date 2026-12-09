@@ -1,8 +1,10 @@
 // Checks of the arena (src/extras/arena.js) with two browsers in one room of the game as built: the site is built,
 // the game's own server started (rooms, relay), and Alice and Bob walk in. As delivered there is no arena and
 // nothing of the RPG is fetched. Switched on as the owner does: the ring stands before the wall of thanks; Alice walks in under
-// the arch — the RPG's files are fetched then, in her browser only —, spars with machines while Bob watches from the
-// gallery (he sees her powers); Bob walks in: both choose, both say ready, and the round begins three seconds
+// the arch — the RPG's files are fetched then, in her browser only. Alone, she is offered the first champion of the
+// fair: it steps in, comes for her and strikes, she strikes back, it falls, the next one is offered; that one is
+// called and given up (and at the end: one is called, and goes the moment Bob walks in). She spars with machines
+// while Bob watches from the gallery (he sees her powers); Bob walks in: both choose, both say ready, and the round begins three seconds
 // later, not thirty. Alice's casts take Bob's shield on Bob's own page, her ice stops him where he stands, his fire
 // reaches her; she takes him down: he is put on the gallery, out of the round, and she has won it.
 // usage: node tools/arena-two-test.mjs [--q=low] [--shots=<folder>]   (--shots: pictures of what each sees)
@@ -15,6 +17,7 @@ import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { freePort } from './lib/net.mjs';
 import { ARENA, AT, PHASE, KIND } from '../src/world/zones/games/arena/rules.js';
+import { CHAMPION, LADDER } from '../src/world/zones/games/arena/champion.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -122,6 +125,51 @@ try {
   b = await state(bob);
   check('under the arch the action key lets Alice into the ring: she stands on its floor, the panel is open — and the RPG\'s files are fetched now, in her browser only', offer === 'Enter the arena' && !!a && a.inside && a.rpg > 0 && b.rpg === 0 && a.hero && a.hero[2] === 900, a ? { rpgFiles: a.rpg, hero: a.hero, head: a.head } : 'not in');
   await tap(alice);
+
+  // ---------------------------------------------------------------- alone: the champions of the fair
+  // (the floor is kept bare meanwhile — `arena.bare` —: whether a champion gets round a stone in time is the clock's doing)
+  await alice.page.evaluate(() => { window.__mmf.arena.bare = true; });
+  /** What a page knows of the champions: the bout that is on, what its panel offers, how far up the ladder it is. */
+  const champ = (v) => v.page.evaluate((ID) => {
+    const m = window.__mmf, r = m.arena, k = r && r.bout(), q = (sel) => document.querySelector(sel);
+    return { on: !!k, name: k ? k.def.name : '', robot: !!(k && k.robot && k.robot.root.parent), tag: k ? k.tag.textContent : '', left: k ? k.champ.left : 0, whole: k ? k.champ.whole : 0, far: k ? Math.hypot(k.at.x - m.player.pos.x, k.at.z - m.player.pos.z) : 0,
+      seen: r && r.brawl && r.brawl.link.rivals.has(ID) ? +r.brawl.link.rivals.get(ID).hp.toFixed(3) : -1, button: q('.arena-champ') ? `${q('.arena-champ').textContent}${q('.arena-champ').hidden ? ' (hidden)' : ''}` : '',
+      ladder: [...document.querySelectorAll('.arena-ladder button')].map((e) => `${e.textContent}${e.disabled ? ' (shut)' : ''}`), beat: r ? r.beat : 0, rung: r ? r.ladder() : null, stored: localStorage.getItem('mmf.arena.rung') };
+  }, CHAMPION);
+  const offered = await champ(alice);
+  await alice.page.click('.arena-champ');
+  const met = await until(async () => { const s = await champ(alice); return s.on && s.robot ? s : null; }, 30000);
+  a = await state(alice);
+  check('alone, the panel offers the first of the champions of the fair, and none of those after it; asked for, it steps into the ring — its robot on the floor, its name over it — and the bout is on: the bars up, the hands on the powers',
+    offered.button === `Fight ${LADDER[0].name}` && offered.ladder.length === LADDER.length && !/shut/.test(offered.ladder[0]) && offered.ladder.slice(1).every((l) => /shut/.test(l)) && !!met && met.name === LADDER[0].name && met.tag === LADDER[0].name && met.far > 4
+    && a.live && a.bars && !a.lobby && a.at === AT.lobby && a.rivals.length === 1 && a.rivals[0].id === CHAMPION && a.run.includes(LADDER[0].name), { offered: offered.button, ladder: offered.ladder, met: met ? { name: met.name, far: +met.far.toFixed(1) } : 'nobody came', run: a.run });
+  // it comes for her and strikes
+  const hit = await until(async () => { const s = await state(alice); return s.heard.ghostCasts > 0 && s.heard.hurt > 0 && s.hero[0] + s.hero[1] < s.hero[2] + s.hero[3] - 5 ? s : null; }, 120000);
+  check('it comes for her and strikes: she sees its powers, and her own hero takes what they take', !!hit, hit ? { itsCasts: hit.heard.ghostCasts, hero: hit.hero } : 'nothing reached her');
+  // she strikes back
+  await hands(alice, [0, 1, 2, 3, 4]);
+  const struck = await until(async () => { const s = await champ(alice); return s.on && s.left < s.whole - 30 && s.seen >= 0 && s.seen < 0.99 ? s : null; }, 120000);
+  const bobs = await champ(bob);
+  b = await state(bob);
+  check('she strikes back: what her powers take is taken from the champion\'s own hero, and her page shows what it has left — a bout of her own page: Bob\'s knows no champion',
+    !!struck && !bobs.on && b.rivals.every((q) => q.id !== CHAMPION), struck ? { left: Math.round(struck.left), of: struck.whole, shown: struck.seen } : 'nothing struck it');
+  // (the checks do not wait for the end of a bout: the champion is left with next to nothing)
+  await alice.page.evaluate(() => { const h = window.__mmf.arena.bout().champ.hero; h.shield = 0; h.integrity = 1; });
+  const fallen = await until(async () => { const s = await champ(alice); return s.beat === 1 ? s : null; }, 60000);
+  await hands(alice, []);
+  const next = await until(async () => { const s = await champ(alice); return !s.on && (await state(alice)).lobby ? s : null; }, 30000);
+  check('the champion falls: the panel comes back and offers the next one — and the browser remembers how far up the ladder she is', !!fallen && fallen.stored === '1' && !!next && next.button === `Fight ${LADDER[1].name}` && /✓/.test(next.ladder[0]) && !/shut/.test(next.ladder[1]) && /shut/.test(next.ladder[2]) && next.rung.beaten === 1 && next.rung.offered === 1,
+    next ? { offered: next.button, ladder: next.ladder, stored: next.stored } : 'it did not fall');
+  // the next one: called, and given up
+  await alice.page.click('.arena-champ');
+  const second = await until(async () => { const s = await champ(alice); return s.on ? s : null; }, 30000);
+  const giveUp = await action(alice, true);
+  const gone = await until(async () => { const s = await champ(alice); return !s.on && (await state(alice)).lobby ? s : null; }, 30000);
+  a = await state(alice);
+  check('she calls the next one, and gives the bout up with the action key: the champion goes, the panel is back, her hero whole again', !!second && second.name === LADDER[1].name && giveUp === 'Give up the bout' && !!gone && !a.live && a.hero[0] === a.hero[2] && a.hero[1] === a.hero[3] && a.rivals.length === 0 && a.at === AT.lobby,
+    { second: second ? second.name : 'nobody came', key: giveUp, hero: a.hero });
+  await alice.page.evaluate(() => { window.__mmf.arena.bare = false; });
+
   // she spars with machines; Bob, on the gallery, sees her powers
   await alice.page.click('.arena-spar');
   await hands(alice, [0, 1, 2, 3, 4]);
@@ -209,6 +257,13 @@ try {
   check('Bob stands again on the gallery, out of the ring and out of the round: no bars, no panel — and may ask to come in again', !!b && !b.inside && !b.bars && !b.lobby && Math.abs(b.pos[1] - ARENA.floor) < 0.1 && Math.hypot(b.pos[0] - ARENA.x, b.pos[2] - ARENA.z) < ARENA.deck, b ? { pos: b.pos } : 'not up');
   a = await until(async () => { const s = await state(alice); return s.lobby && s.phase === PHASE.lobby && s.n === 1 && /Waiting/.test(s.head) ? s : null; }, 30000);
   check('…and Alice is in the lobby again, alone, the panel back: the next round waits for somebody', !!a && /Waiting for an opponent/.test(a.head), a ? a.head : 'no panel');
+  // a champion is for who is alone
+  await alice.page.click('.arena-champ');
+  const third = await until(async () => { const s = await champ(alice); return s.on ? s : null; }, 30000);
+  await put(bob, GATE[0], GATE[1], Math.PI / 2, ARENA.floor);
+  await action(bob, true);
+  const two = await until(async () => { const s = await state(alice), k = await champ(alice); return !k.on && s.lobby && s.n === 2 ? s : null; }, 60000);
+  check('a champion is for who is alone: Alice calls one, Bob walks in — it goes at once, and the two of them choose their powers', !!third && !!two && !two.live && two.who.length === 2 && two.rivals.every((q) => q.id !== CHAMPION), two ? { who: two.who, head: two.head } : third ? 'it stayed' : 'nobody came');
   // what went over the relay
   // (counted as the relay counts — server/protocol.js: eight in a row at the most, eight a second after that; what is over is not handed on)
   const sent = await Promise.all([alice, bob].map((v) => v.page.evaluate(() => { const s = window.__sent; let tokens = 8, at = s.length ? s[0][0] : 0, lost = 0, low = 8; for (const [t] of s) { tokens = Math.min(8, tokens + ((t - at) * 8) / 1000); at = t; if (tokens < 1) lost++; else tokens -= 1; low = Math.min(low, tokens); } return { n: s.length, secs: s.length ? Math.round((s[s.length - 1][0] - s[0][0]) / 1000) : 0, lost, low: +low.toFixed(1), ops: [...new Set(s.map((e) => e[1]))].sort() }; })));

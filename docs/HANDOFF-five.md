@@ -498,7 +498,7 @@ Written by the owner while f was being finished (in French; these are the words,
 | | What | Where it stands |
 |---|---|---|
 | i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
-| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **in hand** — its dress and a little of a show pushed; an opponent for who is alone is next: *j, where it stands*, below |
+| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **online since 2026-12-09, in two steps** — its dress and a little of a show (commit `d811994`; Cloudflare built it), then the champions of the fair, an opponent for who is alone: *j, where it stands*, below |
 | k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **online since 2026-12-09, in two steps** (commits `88cb699`, `4cd909e`; Cloudflare built both) — measured first: *k, where it stands*, below, says what cost the most, what was done, and what is left |
 | l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **online since 2026-12-08** (commit `d6bd79b`; Cloudflare built it): *l, where it stands*, below |
 
@@ -519,34 +519,60 @@ filmed once the arena is what it will be. Each is published when it is written a
 ### j, where it stands (2026-12-09)
 
 What "better" is was not said; the pictures said it: the arena was a round deck with railings in a meadow —
-nothing of an arena. Three things are to make it one, in this order:
+nothing of an arena —, and who came alone found nobody to fight. Three things make it one:
 
-1. **Its dress — pushed.** `Ring.js`: a floor of sand, a star of gold in its middle; the red fence of the ring is
+1. **Its dress — online.** `Ring.js`: a floor of sand, a star of gold in its middle; the red fence of the ring is
    a wall of stone with a red rail (the same obstacle: nobody gets over it); ten pillars on it, a fire on each
    (`arena-fires`: one flame drawn twelve times, kept alive by `flicker()`), a banner on both their faces; two rows
    of benches on the gallery, on the side of the valley (`RING.stands`, `rows`, `step`, `aisles`), the second on a
    step — fifty-eight seats (`world.seats`), each looking at the ring —; a gate of stone where the walkway reaches
    the deck, the name over it; five tall flags. Its footprint is what it was (`ARENA.ring`, `deck`): nothing of the
    rules moved. Some 2,500 triangles more, in the materials the deck already had and three more draw calls.
-2. **A little of a show — pushed.** A gong (`gong` in `audio/Effects.js`) and the fires leaping when a round
+2. **A little of a show — online.** A gong (`gong` in `audio/Effects.js`) and the fires leaping when a round
    begins; when it is won: the fires, three rockets from the edge of the ring, a cheer for who watches.
-3. **An opponent for who is alone — to do.** Most visitors come alone, and alone there are only the waves of
-   machines. The plan: a robot of the fair to fight ("the champion"), played by the page itself — a second
-   `DuelLink` (`src/rpg/play/DuelLink.js`: it needs no page; `tools/arena-test.mjs` already makes two of them fight,
-   see its `duel()`), its hero moved and its powers cast by a few rules (keep its distance, go round the cover,
-   aim with an error, wait between two casts), its robot drawn as the regulars' are (`presence.adopt`). What it
-   strikes is given to one's own hero as a visitor's blows are (`brawl.struck`), what one's powers take of it is
-   given to its own (`link.tell()` → its `take`). A ladder of a few of them, each better than the last. Private to
-   the page, as the machines are: it leaves when a visitor walks in.
+3. **An opponent for who is alone — online: the champions of the fair.** Most visitors come alone, and alone
+   there were only the waves of machines. Now the panel of the lobby offers a robot of the fair to fight: five of
+   them, one after the other — Rusty (a Guardian), Sprocket (a Pyromancer), Piston (a Cryomancer), Dynamo (a
+   Stormcaller), The Champion (a Voidwalker) —, each better than the one before; the next one is offered, and
+   those one has beaten, again (the browser remembers how many: `mmf.arena.rung`). How it is made:
+   - `src/world/zones/games/arena/champion.js` — `LADDER` (who they are: class, how far they like to stand,
+     `skill`, `hits`, `takes`, colour and paint), `traits(skill)` (how fast it walks, how long it waits between
+     two powers, how wide it aims) and `Champion`: its hero lives in a `DuelLink` of its own (given to it: the
+     file fetches nothing of the RPG), in which the visitor is a rival; `update(dt, me, cover)` walks it (it
+     keeps its distance or comes close, goes round the other, walks into neither the wall nor a stone; a charge
+     of its own carries it), casts for it (at what it sees only) and gives back what its powers took from the
+     visitor; `casts` is what it cast, to be shown; `struck(n, daze, cover)` is what the visitor's powers did to
+     it. Nothing of the page in it: `tools/arena-test.mjs` plays it.
+   - `src/extras/arena.js` — `duel()`, `endBout()`, `stepBout()`: the bout is a third way of being in the lobby
+     (as sparring is: `round.mine.at` stays `AT.lobby`, so a visitor may walk in — and the champion goes at
+     once). Each frame: what the champion's powers took is given to one's hero as a visitor's blows are
+     (`brawl.struck(CHAMPION, …)`), what it cast is cast by a ghost in one's own rules (`ghostCast`: one sees it),
+     what one's own powers took from its rival is handed to it. Its robot is drawn by the page (a `Character`
+     from the factory of one's own robot, its name over it as over a visitor): it is in no room, it is not
+     counted among the visitors, nobody else sees it. A bout ends when one of the two is down; after
+     `ARENA.limit` seconds it goes to who is the more whole. The action key gives a bout up.
+   - How hard they are was set by play between robots, not by hand: `tools/arena-test.mjs` makes each of them
+     fight a stand-in of middling skill (the same rules, `skill` 0.5) of every class, six times — Rusty never
+     wins (it is left with 86 % less than the stand-in, on average), Sprocket never, Piston never (−40 %), Dynamo
+     twelve times in thirty, The Champion twenty-three. A person runs faster than any of them (8.2 m/s against
+     3.9 to 6.8), dashes, and hides behind the cover — which a stand-in does not: the last two should be within
+     reach of somebody who uses the stones. **Not tried by hand.** If they are too hard or too soft: `hits` and
+     `takes` in `LADDER` (what its blows take, what a blow takes from it), then `skill`.
 
-Then, if the owner wants more: a board of the champions (rounds won; it needs a board on the server — at the end
-of `BOARDS`), names and bars of the fighters on a board over the gate for who watches.
+Then, if the owner wants more: a board of the champions (who beat The Champion, in how short a time; it needs a
+board on the server — at the end of `BOARDS`); the champion shown to who watches (today a watcher sees the
+visitor's powers and nobody in front of it: the champion would have to travel, or be played by every page from a
+seed and the clock everybody shares); names and bars of the fighters on a board over the gate.
 
 **Looked at** (pictures, Balanced quality): the arena from the meadow, from above, from inside the ring, from the
 benches — a robot sitting on the second row —, the gate.
 **Tested**: a robot walks through an aisle up onto the step, is stopped by a bench, by the wall and by a pillar,
-sits on a bench of each row; `arena-test`, `arena-two-test`, `all-extras-test`, `smoke`, the audio test.
-**Not verified**: by hand, at night (the fires are bright shapes: nothing lights the stone), on a phone.
+sits on a bench of each row; `arena-test` (49 checks: ten of them the champions'), `arena-two-test` (24: six of
+them the champions' — offered, met, struck and striking, fallen and the next one offered, given up, gone when a
+visitor walks in), `all-extras-test`, `smoke`, the audio test, the RPG's own two.
+**Not verified**: by hand — how a bout feels, whether the first champion is easy enough and the last hard
+enough for a person —, at night (the fires are bright shapes: nothing lights the stone), on a phone (the powers
+under a finger against a champion).
 
 ### k, where it stands (2026-12-08)
 

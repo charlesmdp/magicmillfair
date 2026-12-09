@@ -2,9 +2,11 @@
 // with the powers of the RPG — two to five of them, each for itself, a round at a time. One walks out along the
 // walkway and asks under the arch: one is in the ring, and chooses a class and four of its powers; thirty seconds
 // once there are two (three once everybody has said "ready"), then the round: the last one standing wins it. Alone,
-// one may spar with machines meanwhile. Who watches from the gallery sees the powers too. On the floor of the ring
-// stones, trees and mounds rise and sink all the time (rules.js: COVER — where the clock everybody shares says):
-// what flies stops on them, and who stands behind one is not seen from the other side.
+// one may spar with machines meanwhile — or fight the champions of the fair, five robots one after the other, each
+// better than the last (champion.js beside the rules: the page plays them, and nobody else sees them). Who watches
+// from the gallery sees the powers too. On the floor of the ring stones, trees and mounds rise and sink all the
+// time (rules.js: COVER — where the clock everybody shares says): what flies stops on them, and who stands behind
+// one is not seen from the other side.
 //
 // The place is world/zones/games/arena/Ring.js; how a round goes and what travels, rules.js beside it; the fight
 // itself is the RPG's (src/rpg/play/Brawl.js), and nothing of the RPG is fetched until somebody needs it: this file
@@ -12,10 +14,14 @@
 // Nothing changes on the server: the relay's small message (Presence.sendThing, kind 3) carries it all.
 import { Ring } from '../world/zones/games/arena/Ring.js';
 import { ARENA, PHASE, AT, OP, KIND, Round, corner, packHere, readHere, packBuild, readBuild, coverAt, coverHeight, clearSpot } from '../world/zones/games/arena/rules.js';
+import { CHAMPION, LADDER, Champion } from '../world/zones/games/arena/champion.js';
+import { ANIM, emoteIndex } from '../player/Character.js';
+import { PAINTS } from '../../server/items.js';
 import { sharedNow } from '../net/api.js';
 import { keysHelp } from './help.js';
 
 const KEYS = ['Left button', 'Right button', '1', '2', '3', 'F'];
+const RUNG = 'mmf.arena.rung'; // (how many of the champions this browser has beaten)
 const WAVES = [['spider', 4], ['spider', 3, 'drone', 2], ['golem', 1, 'spider', 3], ['drone', 3, 'golem', 1], ['golem', 2, 'spider', 4]]; // the machines one spars with, wave after wave: [family, how many, …]
 const css = `
 .arena{position:fixed;inset:0;z-index:27;pointer-events:none;font:500 14px/1.4 system-ui,sans-serif;color:#f6efdc}
@@ -42,7 +48,14 @@ const css = `
 .arena-who span{padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12.5px}
 .arena-who span.ready{background:#2d8a5a;color:#fff}
 .arena-who span i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--tone)}
+.arena-ladder{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12.5px;color:#cfc9e6}
+.arena-ladder[hidden]{display:none}
+.arena-ladder button{padding:5px 10px;border-radius:999px;border:2px solid transparent;background:rgba(255,255,255,.08);color:#f6efdc;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer}
+.arena-ladder button.done{background:#2d8a5a;color:#fff}
+.arena-ladder button.on{border-color:#ffd98a}
+.arena-ladder button:disabled{opacity:.4;cursor:default}
 .arena-lobby footer{display:flex;gap:8px;flex-wrap:wrap}
+.arena-lobby footer .arena-champ{background:#ffd98a;color:#2a1c05}
 .arena-lobby footer button{padding:10px 16px;border-radius:999px;border:0;font:700 14px/1 system-ui,sans-serif;cursor:pointer;background:rgba(255,255,255,.12);color:#f6efdc}
 .arena-lobby footer .arena-ready{background:#e2562f;color:#fff;flex:1}
 .arena-lobby footer .arena-ready.on{background:#2d8a5a}
@@ -52,6 +65,7 @@ html.arena-choosing .arena-layer .rpg-fight{display:none}
 .arena-layer .rpg-xp,.arena-layer .rpg-target small{display:none}
 html.arena-frozen .arena-layer .rpg-vignette{opacity:1;box-shadow:inset 0 0 120px 30px rgba(170,230,255,.55)}
 @media (max-width:560px){.arena-tile{width:46px;height:46px}.arena-tile.great{width:50px;height:50px}.arena-classes button{min-width:30%}}
+@media (max-height:520px){.arena-lobby{max-height:calc(100vh - 16px);overflow-y:auto;bottom:8px;padding:10px 12px}.arena-says{min-height:0;margin:6px 2px}.arena-who{margin:8px 0}.arena-ladder{margin-bottom:8px}}
 `;
 
 export function attach(app) {
@@ -63,20 +77,25 @@ export function attach(app) {
   document.head.append(style);
   const ui = document.createElement('div');
   ui.className = 'arena';
-  ui.innerHTML = '<div class="arena-lobby"><div class="arena-card rpg-card"></div><header><b>The Arena</b><span></span></header><div class="arena-classes"></div><p class="arena-says"></p><div class="arena-powers"></div><div class="arena-who"></div>'
-    + '<footer><button type="button" class="arena-ready">Ready</button><button type="button" class="arena-spar">Spar with machines</button><button type="button" class="arena-leave">Leave the ring</button></footer></div>';
+  ui.innerHTML = '<div class="arena-lobby"><div class="arena-card rpg-card"></div><header><b>The Arena</b><span></span></header><div class="arena-classes"></div><p class="arena-says"></p><div class="arena-powers"></div><div class="arena-who"></div><div class="arena-ladder"></div>'
+    + '<footer><button type="button" class="arena-ready">Ready</button><button type="button" class="arena-champ">Fight a champion</button><button type="button" class="arena-spar">Spar with machines</button><button type="button" class="arena-leave">Leave the ring</button></footer></div>';
   document.body.append(ui);
   const q = (sel) => ui.querySelector(sel), lobby = q('.arena-lobby'), card = q('.arena-card'), root = document.documentElement;
 
   const round = new Round(), now = () => sharedNow() / 1000;
   let rpg = null, brawl = null, loading = null; // (the RPG's own files: asked for when somebody needs them)
   let sparring = false, wave = 0, waveAt = 0, picked = [], beatAt = 0, wasIn = 0, panelAt = 0;
+  // (the champions of the fair: the bout that is on — { k, def, champ, robot, tag, at, me, t0, over, won } —, how many
+  // of them this browser has beaten, and which one the panel offers: the next, or one of those before it again)
+  const climbed = () => { try { return Math.max(0, Math.min(LADDER.length, parseInt(localStorage.getItem(RUNG), 10) || 0)); } catch { return 0; } };
+  let bout = null, beaten = climbed(), rung = Math.min(beaten, LADDER.length - 1);
   const me = () => app.presence?.id || 0;
-  const nameOf = (id) => (id === me() ? app.me?.name || 'You' : app.presence?.peers?.get(id)?.name || 'A robot');
+  const nameOf = (id) => (id === CHAMPION ? bout?.def.name || 'A champion' : id === me() ? app.me?.name || 'You' : app.presence?.peers?.get(id)?.name || 'A robot');
   const ids = () => Object.keys(rpg.CLASSES);
   // (where the robot of one of the others is drawn: an object each, written again at every asking)
   const spots = new Map();
   const where = (id) => {
+    if (id === CHAMPION) return bout ? bout.at : null;
     const r = app.avatars?.items?.get(id)?.character?.root;
     if (!r) return null;
     let o = spots.get(id);
@@ -211,12 +230,25 @@ export function attach(app) {
     ready.disabled = picked.length !== 4;
     ready.classList.toggle('on', round.mine.at === AT.ready);
     ready.textContent = picked.length !== 4 ? 'Choose four powers' : round.mine.at === AT.ready ? 'Ready ✓' : 'Ready';
+    // the champions: those one has beaten, the next one — and the others, not yet
+    q('.arena-ladder').replaceChildren('Champions of the fair:', ...LADDER.map((d, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = `${k < beaten ? 'done' : ''}${k === rung ? ' on' : ''}`; b.disabled = k > beaten; b.dataset.rung = k;
+      b.title = k > beaten ? `Beat ${LADDER[k - 1].name} first` : `${d.name} — ${C[d.cls].name}`;
+      b.textContent = `${d.name}${k < beaten ? ' ✓' : ''}`;
+      b.onclick = () => { rung = k; app.audio?.play('click', { volume: 0.5 }); draw(); };
+      return b;
+    }));
+    const champ = q('.arena-champ');
+    champ.disabled = picked.length !== 4;
+    champ.textContent = `Fight ${LADDER[rung].name}`;
   };
   const unready = () => { if (round.mine.at === AT.ready) round.mine.at = AT.lobby; };
   const show = (on) => { lobby.classList.toggle('on', on); root.classList.toggle('arena-choosing', on); card.classList.remove('on'); if (on) { app.input?.exitLock?.(); draw(); } };
   q('.arena-ready').onclick = () => { if (picked.length !== 4 || !wear()) return; round.mine.at = round.mine.at === AT.ready ? AT.lobby : AT.ready; app.audio?.play('press', { volume: 0.6 }); draw(); beat(true); };
   q('.arena-leave').onclick = () => leave();
   q('.arena-spar').onclick = () => spar(true);
+  q('.arena-champ').onclick = () => duel();
 
   // ---- in and out of the ring
   const busy = () => !!app.fair?.session || player.dead || !!player.driver || !!player.seat || player.riding || player.swimming || Object.entries(app.labGames || {}).some(([id, g]) => id !== 'arena' && g.run?.());
@@ -248,6 +280,7 @@ export function attach(app) {
     wire.here = null; wire.casts.length = 0; wire.hits.clear(); wire.dazes.length = 0;
     if (me()) tell(OP.here, packHere(round.mine, null));
     sparring = false;
+    endBout();
     if (brawl) { brawl.live = false; brawl.here = false; brawl.begin(); }
     show(false);
     hud.setRun(null);
@@ -256,33 +289,125 @@ export function attach(app) {
   }
   /** One's hero has fallen (`by`: whose cast it was): the robot goes down as the fair has it, and stands again on the gallery, out of the round. */
   function fell(by) {
-    if (round.mine.at !== AT.fighting && !sparring) return;
-    const was = sparring;
+    if (round.mine.at !== AT.fighting && !sparring && !bout) return;
+    const was = sparring, words = bout ? `Knocked out by ${bout.def.name}` : was ? 'Taken apart by the machines' : by ? `Knocked out by ${nameOf(by)}` : 'Knocked out';
     sparring = false;
+    // (a champion that won: it cheers over what is left, and goes)
+    if (bout && !bout.over) { bout.over = performance.now() + 3200; bout.robot?.setAnim(ANIM.idle, 0); bout.robot?.emote(emoteIndex('cheer')); }
     round.mine.at = AT.down;
     brawl.live = false;
     beat(true);
     const [x, z, yaw] = ring.out(1);
-    player.die(was ? 'Taken apart by the machines' : by ? `Knocked out by ${nameOf(by)}` : 'Knocked out', [x, z, yaw]);
+    player.die(words, [x, z, yaw]);
   }
   /** Alone in the ring: machines to try one's powers on, wave after wave — until somebody comes. */
   function spar(on) {
     if (!brawl || round.mine.at === AT.out || round.mine.at === AT.fighting) return;
     if (on && (picked.length !== 4 || !wear() || round.list().length > 1)) return;
+    if (on) endBout();
     sparring = on;
     brawl.begin();
     brawl.live = on;
     wave = 0; waveAt = on ? brawl.link.now + 1.2 : 0;
     round.mine.at = AT.lobby;
     show(!on);
-    if (on) { keysHelp(app).set(app.input?.isTouch ? 'Tap a power to cast it · look where you aim' : 'Left button: your first power (hold it) · right button, 1, 2, 3: the others · F: the greatest · Shift: dash · the middle of the screen aims'); brawl.bars.banner('Sparring', 'Machines, wave after wave — until somebody walks in'); }
+    if (on) { hands(); brawl.bars.banner('Sparring', 'Machines, wave after wave — until somebody walks in'); }
     else keysHelp(app).clear();
     beat(true);
   }
+  /** What the hands do in a fight, said at the foot of the picture. */
+  const hands = () => keysHelp(app).set(app.input?.isTouch ? 'Tap a power to cast it · look where you aim' : 'Left button: your first power (hold it) · right button, 1, 2, 3: the others · F: the greatest · Shift: dash · the middle of the screen aims');
+  /** Rockets from the edge of the ring: somebody won. */
+  const rockets = (n) => { for (let k = 0; k < n; k++) setTimeout(() => { const a = Math.random() * Math.PI * 2; world.sparks?.firework(ARENA.x + Math.cos(a) * (ARENA.ring + 1.5), ARENA.floor + 3, ARENA.z + Math.sin(a) * (ARENA.ring + 1.5)); }, k * 380); };
+
+  // ---- the champions of the fair: alone in the ring, one fights them one after the other (champion.js: what a
+  // champion is, and how the page plays it). Its hero has a link of its own; what its powers take from one's hero
+  // is taken as a visitor's blows are (brawl.struck), what it casts is seen as a visitor's casts are (a ghost), and
+  // what one's own powers take from it is handed to it. Its robot is drawn here, with its name over it: it is in
+  // no room, nobody else sees it — and it goes when a visitor walks in.
+  function duel(k = rung) {
+    if (!brawl || bout || round.mine.at === AT.out || round.mine.at === AT.fighting || round.mine.at === AT.down || player.dead) return false;
+    if (picked.length !== 4 || !wear() || round.list().length > 1 || round.phase !== PHASE.lobby) return false;
+    if (sparring) spar(false);
+    k = Math.max(0, Math.min(k, beaten, LADDER.length - 1));
+    const def = LADDER[k], [x, z, yaw] = corner(0, 2), [cx, cz] = corner(1, 2), [fx, fz] = clearSpot(cover, cx, cz);
+    stand(x, z, yaw);
+    round.mine.at = AT.lobby; // (as when one spars: whoever walks in finds somebody choosing)
+    brawl.begin(ARENA.great);
+    brawl.live = true;
+    const champ = new Champion(def, new rpg.DuelLink({ x: fx, y: ARENA.floor, z: fz }), { seed: (Math.random() * 0x7fffffff) | 0 });
+    champ.begin(fx, fz, ARENA.great);
+    const robot = app.me?.factory?.create(def.color) || null;
+    if (robot) { robot.setPaint(Math.max(0, PAINTS.indexOf(def.paint))); robot.root.position.set(fx, ARENA.floor, fz); world.scene.add(robot.root); }
+    const tag = hud.tag(CHAMPION, def.name, def.color);
+    tag.style.display = 'none';
+    bout = { k, def, champ, robot, tag, shown: false, at: { x: fx, y: ARENA.floor, z: fz, yaw: 0 }, me: { x, y: ARENA.floor, z, yaw, cls: '', slots: null, flags: 0, left: 0 }, t0: brawl.link.now, over: 0, won: false };
+    brawl.link.rival(CHAMPION, { name: def.name, cls: def.cls, slots: champ.hero.slots, at: () => (bout ? bout.at : null) });
+    show(false);
+    brawl.bars.banner(`${def.name} steps into the ring`, k + 1 < LADDER.length ? `Champion ${k + 1} of ${LADDER.length} — take it apart to meet the next` : 'The last of them, and the best');
+    hands();
+    ring.flare(); app.audio?.play('gong', { volume: 0.8 });
+    beat(true);
+    return true;
+  }
+  /** The bout is over, or broken off: the champion goes. `panel`: one is back to choosing. */
+  function endBout(panel = false) {
+    const b = bout;
+    if (!b) return;
+    bout = null;
+    b.robot?.dispose(); b.tag.remove();
+    brawl?.link.drop(CHAMPION);
+    if (panel && brawl && (round.mine.at === AT.lobby || round.mine.at === AT.ready) && !player.dead) { brawl.live = false; brawl.begin(); keysHelp(app).clear(); show(true); beat(true); }
+  }
+  /** The champion is down (or the time is up, and one is the more whole): the next one is offered. */
+  const felled = () => {
+    const b = bout, last = b.k + 1 >= LADDER.length;
+    b.over = performance.now() + 3400; b.won = true;
+    if (b.k + 1 > beaten) { beaten = b.k + 1; try { localStorage.setItem(RUNG, String(beaten)); } catch { /* no storage: the ladder lasts as long as the page */ } }
+    rung = Math.min(b.k + 1, LADDER.length - 1);
+    brawl.live = false;
+    keysHelp(app).clear();
+    brawl.bars.banner(last ? 'You are the champion of the arena!' : b.champ.dead ? `${b.def.name} is down!` : `Time — the bout is yours`, last ? `All ${LADDER.length} of them, taken apart` : `Next: ${LADDER[b.k + 1].name}`);
+    app.audio?.play('victory', { volume: 0.8 }); app.me?.emote?.(2); app.presence?.sendEmote?.(2);
+    ring.flare(3.2); rockets(last ? 7 : 3);
+    api.beat = b.k + 1;
+  };
+  const _at = new app.THREE.Vector3();
+  /** A moment of the bout: the champion and one's hero exchange what they did; its robot is where it stands. */
+  const stepBout = (dt) => {
+    const b = bout, c = b.champ, h = brawl.link.hero, p = player.pos, m = b.me, at = b.at;
+    if (!b.over) {
+      m.x = p.x; m.y = p.y; m.z = p.z; m.yaw = player.yaw; m.cls = h.cls; m.slots = h.slots; m.flags = brawl.flags; m.left = h.dead ? 0 : h.integrity + h.shield;
+      for (const w of c.update(dt, m, cover)) brawl.struck(CHAMPION, w.n, w.daze);
+      for (const k of c.casts) brawl.link.ghostCast(CHAMPION, k.slot, k);
+      c.casts.length = 0;
+      for (const w of brawl.link.tell()) c.struck(w.n, w.daze, cover);
+      brawl.link.rival(CHAMPION, { name: b.def.name, cls: b.def.cls, slots: c.hero.slots, flags: c.flags, left: c.left, at: () => (bout ? bout.at : null) });
+      const late = brawl.link.now - b.t0 > ARENA.limit;
+      if (c.dead || (late && m.left / (h.integrityMax + h.shieldMax) >= c.left / c.whole)) felled();
+      else if (late) { hud.note(`Time! ${b.def.name} is the more whole of the two — try again.`, 4200); endBout(true); return; }
+    } else if (performance.now() > b.over) { endBout(true); return; }
+    at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = c.yaw;
+    const r = b.robot, cam = world.engine.camera;
+    if (r) {
+      r.root.position.set(c.x, c.y, c.z); r.root.rotation.y = c.yaw;
+      if (!b.over) r.setAnim(c.speed > 5.6 ? ANIM.run : c.speed > 0.5 ? ANIM.walk : ANIM.idle, Math.min(9, c.speed));
+      else if (b.won) r.setAnim(c.dead ? ANIM.dead : ANIM.idle, 0); // (down — or still up when the time ran out; when it won, it cheers: fell())
+      r.update(dt);
+    }
+    // (its name over it, as over a visitor)
+    let on = false;
+    if (cam && !c.dead) {
+      _at.set(c.x, c.y + 2.05, c.z).project(cam);
+      if (_at.z > -1 && _at.z < 1 && Math.abs(_at.x) < 1.1 && Math.abs(_at.y) < 1.1) { on = true; b.tag.style.transform = `translate(${((_at.x * 0.5 + 0.5) * world.engine.width).toFixed(1)}px, ${((-_at.y * 0.5 + 0.5) * world.engine.height).toFixed(1)}px) translate(-50%, -100%)`; }
+    }
+    if (on !== b.shown) { b.shown = on; b.tag.style.display = on ? '' : 'none'; }
+  };
 
   // (asked before the world's own actions: at the arch one comes in; in the ring the key lets one out of what one is at)
   world.actionSources.unshift((p) => {
     if (round.mine.at === AT.fighting || round.mine.at === AT.down) return null;
+    if (bout) return bout.over ? null : { label: 'Give up the bout', run: () => endBout(true) };
     if (sparring) return { label: 'Stop sparring', run: () => spar(false) };
     if (round.mine.at !== AT.out) return null;
     const g = ring.gate;
@@ -292,7 +417,7 @@ export function attach(app) {
 
   // ---- every frame
   world.zones.push({
-    update: () => {
+    update: (dt) => {
       hear();
       const t = now(), mine = round.mine, p = player.pos, far = Math.hypot(p.x - ARENA.x, p.z - ARENA.z);
       // the cover of the ring, where the clock says: drawn for who is near enough to see it, solid for who walks
@@ -306,10 +431,14 @@ export function attach(app) {
       else if (ring.inside(p.x, p.z)) wasIn = 0;
       if (mine.at === AT.down && !player.dead) leave(false); // (up again, on the gallery)
       const what = round.tick(t), list = round.list().filter((c) => c.at !== AT.down), n = list.length; // (who lies where the last round left it is on its way out)
-      if (brawl) for (const id of [...brawl.link.rivals.keys()]) if (!round.seen.has(id)) brawl.link.drop(id);
+      if (brawl) for (const id of [...brawl.link.rivals.keys()]) if (!round.seen.has(id) && id !== CHAMPION) brawl.link.drop(id);
+      // (a champion is for who is alone: it goes when a visitor walks in)
+      if (bout && n > 1) { endBout(!bout.over); hud.note('A challenger! Choose your powers.', 3600); }
+      if (bout) stepBout(dt);
       if (what === 'go') {
         if (mine.at === AT.lobby || mine.at === AT.ready) {
           if (sparring) { sparring = false; }
+          endBout();
           wear();
           const [x, z, yaw] = corner(Math.max(0, list.findIndex((c) => c.id === round.me)), n);
           stand(x, z, yaw);
@@ -318,7 +447,7 @@ export function attach(app) {
           brawl.live = true;
           show(false);
           brawl.bars.banner(`Round ${round.round} — fight!`, 'The last one standing wins it');
-          keysHelp(app).set(app.input?.isTouch ? 'Tap a power to cast it · look where you aim' : 'Left button: your first power (hold it) · right button, 1, 2, 3: the others · F: the greatest · Shift: dash · the middle of the screen aims');
+          hands();
           app.audio?.play('start', { volume: 0.8 });
           beat(true);
         } else if (far < ARENA.watch) hud.note(`The Arena: round ${round.round} begins!`, 3200);
@@ -336,10 +465,10 @@ export function attach(app) {
           beat(true);
         } else if (far < ARENA.watch) { hud.note(words, 4200); if (won) app.audio?.play('cheer', { volume: 0.6 }); }
         // (a round that somebody won: the fires leap, and three rockets go up from the edge of the ring)
-        if (won && far < 220) { ring.flare(3.2); for (let k = 0; k < 3; k++) setTimeout(() => { const a = Math.random() * Math.PI * 2; world.sparks?.firework(ARENA.x + Math.cos(a) * (ARENA.ring + 1.5), ARENA.floor + 3, ARENA.z + Math.sin(a) * (ARENA.ring + 1.5)); }, k * 380); }
+        if (won && far < 220) { ring.flare(3.2); rockets(3); }
         api.won = won;
       }
-      if (panelAt && performance.now() > panelAt) { panelAt = 0; if ((mine.at === AT.lobby || mine.at === AT.ready) && !sparring) show(true); }
+      if (panelAt && performance.now() > panelAt) { panelAt = 0; if ((mine.at === AT.lobby || mine.at === AT.ready) && !sparring && !bout) show(true); }
       // (alone: sparring stops when somebody walks in; its waves come one after the other)
       if (sparring) {
         if (n > 1) { spar(false); hud.note('A challenger! Choose your powers.', 3600); }
@@ -351,15 +480,16 @@ export function attach(app) {
       if (mine.at !== AT.out) {
         if (lobby.classList.contains('on')) {
           const left = round.t0 ? Math.max(0, Math.ceil(round.t0 - t)) : 0, all = n > 1 && list.every((c) => c.at === AT.ready);
-          q('.arena-lobby header span').textContent = round.phase === PHASE.over ? 'The next round is called in a moment…' : n < 2 ? 'Waiting for an opponent — spar with machines meanwhile' : all ? `Everybody is ready — the round begins in ${left}` : `The round begins in ${left} s — or as soon as everybody is ready`;
+          q('.arena-lobby header span').textContent = round.phase === PHASE.over ? 'The next round is called in a moment…' : n < 2 ? 'Waiting for an opponent — fight a champion of the fair meanwhile' : all ? `Everybody is ready — the round begins in ${left}` : `The round begins in ${left} s — or as soon as everybody is ready`;
           const who = list.map((c) => `${c.id}:${c.at}:${c.cls}`).join();
           if (who !== lobby.dataset.who) {
             lobby.dataset.who = who;
             q('.arena-who').replaceChildren(...list.map((c) => { const s = document.createElement('span'), cls = rpg.CLASSES[ids()[c.cls]]; s.className = c.at === AT.ready ? 'ready' : ''; s.style.setProperty('--tone', `#${((cls?.color || 0xffffff) >>> 0).toString(16).padStart(6, '0')}`); s.innerHTML = '<i></i>'; s.append(`${c.id === round.me ? 'You' : nameOf(c.id)} · ${cls?.name || ''}${c.at === AT.ready ? ' ✓' : ''}`); return s; }));
           }
-          q('.arena-spar').hidden = n > 1 || round.phase !== PHASE.lobby;
+          const alone = n < 2 && round.phase === PHASE.lobby;
+          q('.arena-spar').hidden = !alone; q('.arena-champ').hidden = !alone; q('.arena-ladder').hidden = !alone;
         }
-        hud.setRun(mine.at === AT.fighting ? `The Arena — round ${round.round} · ${list.filter((c) => c.at === AT.fighting).length} standing` : sparring ? `The Arena — sparring · wave ${wave}` : 'The Arena — choose a class and four powers');
+        hud.setRun(mine.at === AT.fighting ? `The Arena — round ${round.round} · ${list.filter((c) => c.at === AT.fighting).length} standing` : bout ? `The Arena — against ${bout.def.name}` : sparring ? `The Arena — sparring · wave ${wave}` : 'The Arena — choose a class and four powers');
         if (brawl && mine.at === AT.fighting) for (const w of brawl.link.tell()) {
           if (w.n > 0) wire.hits.set(w.id, (wire.hits.get(w.id) || 0) + w.n);
           if (w.daze) wire.dazes.push({ run: OP.daze + 16 * w.id, d: [w.daze.freeze, w.daze.slow, w.daze.shock, w.daze.dx, w.daze.dz] });
@@ -370,7 +500,9 @@ export function attach(app) {
     },
   });
 
-  const api = { ring, round, enter, leave, spar, brawl: null, won: 0, need, cover: () => cover, sparring: () => sparring, picked: () => picked.slice(), contender: () => round.mine.at !== AT.out };
+  const api = { ring, round, enter, leave, spar, duel, brawl: null, won: 0, beat: 0, need, cover: () => cover, sparring: () => sparring, picked: () => picked.slice(), contender: () => round.mine.at !== AT.out,
+    /** The bout that is on with a champion of the fair — or null; `ladder()`: how many of them were beaten, and which one is offered. */
+    bout: () => bout, ladder: () => ({ beaten, offered: rung }) };
   app.arena = api;
   app.arenaRun = () => (round.mine.at !== AT.out ? round : null); // (for the game: a round one is in is a game that is on)
   (app.labGames ||= {}).arena = { run: () => (round.mine.at !== AT.out ? round : null), leave };

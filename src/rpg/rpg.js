@@ -13,6 +13,7 @@ import { Bench, tuneFromBrowser } from './ui/Bench.js';
 // it asks for this file when somebody walks into its ring, and never calls `attach`): the fight between heroes, the
 // tables, and what a power's tile and card are made with.
 export { Brawl } from './play/Brawl.js';
+export { DuelLink } from './play/DuelLink.js';
 export { POWERS, CLASSES } from './tables/powers.js';
 export { iconOf } from './ui/Icons.js';
 export { powerCard } from './ui/facts.js';
