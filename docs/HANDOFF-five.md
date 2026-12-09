@@ -543,7 +543,8 @@ plaza, looking up the pier:
   visitor, a place, `engine.perf`, the browser's own profiler through `Profiler.start`; hiding each child of the
   scene in turn and counting what a frame then draws).
 
-**Step 1, pushed** (not behind a switch: it draws the same picture): the matrices of the scene are worked out once
+**Step 1, online since 2026-12-09** (commits `88cb699`, `47fd195`; Cloudflare built it. Not behind a switch: it
+draws the same picture): the matrices of the scene are worked out once
 a frame — by the picture; the shadows that follow the camera and the mirror take them as the last picture left
 them —, a robot that is not in sight is left alone altogether, and the working out of the regulars' ways takes an
 eighth of a frame at the most (it was over a fifth). With sixty regulars the matrices went from 3.2 ms a frame to
@@ -556,6 +557,11 @@ at side by side at 44 m: the same ship without her ropes); the headland of the W
 slide are one mesh each while none of their pieces is near (`_whole`); on the Balanced quality the mirror of the
 water is refreshed one frame in two, on the frames the shadows skip. From the plaza with every extra on: **737
 draw calls a frame down to 531**, the galleons 127 → 30, the river 65 → 21, the slide 35 → under 10.
+
+**Two checks were made exact on the way** — both failed for no fault of the game, and would have again: the
+arena's two-browser test depended on what the clock had raised on the ring between the two robots (it now checks
+that both browsers see the same cover, then keeps the ring bare for the fight: `arena.bare`); the galleons' compared
+where two pages had the fleet without knowing for which moment each had placed it (`galleons.fleetT` says).
 
 **What is left, by what it would save** (from the plaza, every extra on, a whole frame): the fair's own games
 zone 209 draw calls — the booths of the pier are 72 of them, seven a booth —, the forest 49, the spiral's tower
