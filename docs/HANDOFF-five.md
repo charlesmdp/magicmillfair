@@ -498,8 +498,8 @@ Written by the owner while f was being finished (in French; these are the words,
 | | What | Where it stands |
 |---|---|---|
 | i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
-| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | to do |
-| k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **in hand** — measured, a first step pushed: *k, where it stands*, below |
+| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **in hand** — its dress and a little of a show pushed; an opponent for who is alone is next: *j, where it stands*, below |
+| k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **online since 2026-12-09, in two steps** (commits `88cb699`, `4cd909e`; Cloudflare built both) — measured first: *k, where it stands*, below, says what cost the most, what was done, and what is left |
 | l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **online since 2026-12-08** (commit `d6bd79b`; Cloudflare built it): *l, where it stands*, below |
 
 **The order they are taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
@@ -515,6 +515,38 @@ filmed once the arena is what it will be. Each is published when it is written a
 - **k**: to be measured before anything is changed (where the time of a frame goes, at each quality), and said
   plainly: a sandbox draws without a graphics card, so what is gained there is the page's own work, not the
   card's.
+
+### j, where it stands (2026-12-09)
+
+What "better" is was not said; the pictures said it: the arena was a round deck with railings in a meadow —
+nothing of an arena. Three things are to make it one, in this order:
+
+1. **Its dress — pushed.** `Ring.js`: a floor of sand, a star of gold in its middle; the red fence of the ring is
+   a wall of stone with a red rail (the same obstacle: nobody gets over it); ten pillars on it, a fire on each
+   (`arena-fires`: one flame drawn twelve times, kept alive by `flicker()`), a banner on both their faces; two rows
+   of benches on the gallery, on the side of the valley (`RING.stands`, `rows`, `step`, `aisles`), the second on a
+   step — fifty-eight seats (`world.seats`), each looking at the ring —; a gate of stone where the walkway reaches
+   the deck, the name over it; five tall flags. Its footprint is what it was (`ARENA.ring`, `deck`): nothing of the
+   rules moved. Some 2,500 triangles more, in the materials the deck already had and three more draw calls.
+2. **A little of a show — pushed.** A gong (`gong` in `audio/Effects.js`) and the fires leaping when a round
+   begins; when it is won: the fires, three rockets from the edge of the ring, a cheer for who watches.
+3. **An opponent for who is alone — to do.** Most visitors come alone, and alone there are only the waves of
+   machines. The plan: a robot of the fair to fight ("the champion"), played by the page itself — a second
+   `DuelLink` (`src/rpg/play/DuelLink.js`: it needs no page; `tools/arena-test.mjs` already makes two of them fight,
+   see its `duel()`), its hero moved and its powers cast by a few rules (keep its distance, go round the cover,
+   aim with an error, wait between two casts), its robot drawn as the regulars' are (`presence.adopt`). What it
+   strikes is given to one's own hero as a visitor's blows are (`brawl.struck`), what one's powers take of it is
+   given to its own (`link.tell()` → its `take`). A ladder of a few of them, each better than the last. Private to
+   the page, as the machines are: it leaves when a visitor walks in.
+
+Then, if the owner wants more: a board of the champions (rounds won; it needs a board on the server — at the end
+of `BOARDS`), names and bars of the fighters on a board over the gate for who watches.
+
+**Looked at** (pictures, Balanced quality): the arena from the meadow, from above, from inside the ring, from the
+benches — a robot sitting on the second row —, the gate.
+**Tested**: a robot walks through an aisle up onto the step, is stopped by a bench, by the wall and by a pillar,
+sits on a bench of each row; `arena-test`, `arena-two-test`, `all-extras-test`, `smoke`, the audio test.
+**Not verified**: by hand, at night (the fires are bright shapes: nothing lights the stone), on a phone.
 
 ### k, where it stands (2026-12-08)
 
@@ -550,7 +582,8 @@ them —, a robot that is not in sight is left alone altogether, and the working
 eighth of a frame at the most (it was over a fifth). With sixty regulars the matrices went from 3.2 ms a frame to
 0.8. Looked at: a robot's shadow on the pier, a swimmer's reflection in the pond — as before.
 
-**Step 2, pushed** (the same picture from where one stands; from afar, plainer where nobody can tell): a galleon
+**Step 2, online since 2026-12-09** (commits `4cd909e`, `889d970`; Cloudflare built it. The same picture from
+where one stands; from afar, plainer where nobody can tell): a galleon
 further than 75 m from the lens is three meshes instead of ten (`Galleon.js`: the far meshes are built from the
 same parts, the textures replaced by their mean colour; `Galleons._place` shows the ones or the others — looked
 at side by side at 44 m: the same ship without her ropes); the headland of the Wild River and the trough of the

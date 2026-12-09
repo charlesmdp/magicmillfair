@@ -24,6 +24,13 @@ const RECIPES = {
     s.tone(t, 'sine', 250, 520, 0.13, 0.2, 0.012, 0.07, 0.035);
     s.noise(t, 'white', 'bandpass', 900, 2200, 0.8, 0.035, 0.012, 0.05, 0.03);
   },
+  gong(s, t) {
+    // a blow on bronze: a low note that rings on, two over it, the mallet
+    s.tone(t, 'sine', 118, 112, 1.8, 0.34, 0.004, 0.25, 0.6);
+    s.tone(t, 'sine', 237, 231, 1.4, 0.16, 0.004, 0.18, 0.42);
+    s.tone(t, 'triangle', 356, 349, 1.0, 0.07, 0.003, 0.1, 0.28);
+    s.noise(t, 'pink', 'bandpass', 700, 300, 0.9, 0.08, 0.002, 0.03, 0.12);
+  },
   flip(s, t) {
     // a somersault: the air going round, up and down again
     s.noise(t, 'white', 'bandpass', 500, 2600, 1.4, 0.05, 0.03, 0.2, 0.16);

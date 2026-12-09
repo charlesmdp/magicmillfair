@@ -299,7 +299,7 @@ export function attach(app) {
       // there, and — for the rules of the fight — part of the ground
       // (`arena.bare`, for the checks: nothing stands on the floor — a fight between two browsers is then no matter
       // of what the clock had raised between them)
-      if (far < 220) { cover = api.bare ? [] : coverAt(t, cover); ring.show(cover); if (brawl) brawl.link.ground.cover = cover; }
+      if (far < 220) { cover = api.bare ? [] : coverAt(t, cover); ring.show(cover); ring.flicker(world.engine.time); if (brawl) brawl.link.ground.cover = cover; }
       round.me = me();
       // (one that was put out of the ring by something else — a new version of the game, a seat — is out of the round)
       if (mine.at !== AT.out && mine.at !== AT.down && !player.dead && !ring.inside(p.x, p.z) && ++wasIn > 20) leave(false);
@@ -317,11 +317,13 @@ export function attach(app) {
           brawl.begin(ARENA.great);
           brawl.live = true;
           show(false);
-          brawl.bars.banner(`Round ${round.round}`, 'The last one standing wins it');
+          brawl.bars.banner(`Round ${round.round} — fight!`, 'The last one standing wins it');
           keysHelp(app).set(app.input?.isTouch ? 'Tap a power to cast it · look where you aim' : 'Left button: your first power (hold it) · right button, 1, 2, 3: the others · F: the greatest · Shift: dash · the middle of the screen aims');
           app.audio?.play('start', { volume: 0.8 });
           beat(true);
-        }
+        } else if (far < ARENA.watch) hud.note(`The Arena: round ${round.round} begins!`, 3200);
+        // (the gong, and the fires leap — for whoever is near enough to see them)
+        if (far < 220) { ring.flare(); app.audio?.play('gong', { volume: far < ARENA.watch ? 0.8 : 0.35 }); }
       } else if (what === 'over') {
         const won = round.winner, words = won ? `${nameOf(won)} wins the round!` : 'Nobody is left standing';
         if (mine.at === AT.fighting) {
@@ -332,7 +334,9 @@ export function attach(app) {
           keysHelp(app).clear();
           panelAt = performance.now() + 3200; // (the panel of the lobby comes back once the words have been read)
           beat(true);
-        } else if (far < ARENA.watch) hud.note(words, 4200);
+        } else if (far < ARENA.watch) { hud.note(words, 4200); if (won) app.audio?.play('cheer', { volume: 0.6 }); }
+        // (a round that somebody won: the fires leap, and three rockets go up from the edge of the ring)
+        if (won && far < 220) { ring.flare(3.2); for (let k = 0; k < 3; k++) setTimeout(() => { const a = Math.random() * Math.PI * 2; world.sparks?.firework(ARENA.x + Math.cos(a) * (ARENA.ring + 1.5), ARENA.floor + 3, ARENA.z + Math.sin(a) * (ARENA.ring + 1.5)); }, k * 380); }
         api.won = won;
       }
       if (panelAt && performance.now() > panelAt) { panelAt = 0; if ((mine.at === AT.lobby || mine.at === AT.ready) && !sparring) show(true); }

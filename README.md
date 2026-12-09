@@ -2136,8 +2136,15 @@ and the karts. The owner, 2026-12-08, with a drawing: "make the arena more centr
 sponsors, enlarge it by 15 %", "move the karting and the golf a little to the left". The ring is 13.2 m now, the
 deck 18.4; the karts' table went fifteen metres south-west to let it in, onto ground nearly as level — the
 terrace has no other —; the minigolf stays round its pond of acid, which is the world's and does not move: the
-board of its scores went behind its kiosk.) In its middle the ring, inside a parapet nobody gets over; round it
-a gallery, for who watches. **On the floor of the ring the cover changes all the time** (the owner: "generate
+board of its scores went behind its kiosk.) In its middle the ring, inside a wall nobody gets over; round it
+a gallery, for who watches. **It is dressed as an arena** (the owner, 2026-12-08: "make the arena at least twice
+as good: as it is, it is not good enough" — it was a deck with railings): a floor of sand with a star of gold in
+its middle; a wall of stone with a red rail, and on it ten pillars, a fire on each and a banner on both their
+faces, in the colours of the classes; two rows of benches on the gallery, on the side of the valley, the second
+on a step — one sits on them, looking at the ring —, with ways through; a gate of stone where the walkway reaches
+the deck, its name over it; five tall flags. And a round is a little of a show: a gong when it begins, the fires
+leaping; when it is won, the fires again, three rockets from the edge of the ring, and a cheer for who watches
+(`Ring._dress`, `flicker`, `flare`). **On the floor of the ring the cover changes all the time** (the owner: "generate
 stones, trees, small hills on it all the time, so that people can hide from the spells"; `COVER`, `coverAt` in
 `rules.js`): nine places, in each a stone, a mound or a tree that rises out of the floor, stands half a minute,
 sinks, and another rises a few steps from there — seven of them standing, give or take. What stands where is
