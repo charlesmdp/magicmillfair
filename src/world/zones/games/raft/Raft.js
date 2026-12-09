@@ -275,6 +275,13 @@ export class Raft {
       const s = a.geometry.boundingSphere;
       this._pieces.push({ near: a, far: b, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius });
     }
+    // (…and all of them in one mesh, as their far pieces draw them: what is shown while no piece is near — seen from
+    // the fair the headland is one draw call, not one a piece)
+    const whole = new MeshBuilder();
+    for (let j0 = 0; j0 < nz - 1; j0 += CHUNK) for (let i0 = 0; i0 < nx - 1; i0 += CHUNK) piece(whole, i0, j0, 2);
+    this._whole = new THREE.Mesh(whole.build(), this.mats.land);
+    this._whole.name = 'raft-far-whole'; this._whole.matrixAutoUpdate = false; this._whole.visible = false;
+    this.group.add(this._whole);
     this._lattice = { H, kind, isle, E, top, sea, lvl, nx, nz };
   }
 
@@ -703,9 +710,17 @@ export class Raft {
   update(dt, time, camera) {
     if (!camera || !this._cull) return;
     const c = camera.position;
+    let any = false;
     for (const p of this._pieces) {
       const near = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) - p.r < this._near;
-      if (p.near.visible !== near) { p.near.visible = near; p.far.visible = !near; }
+      if (near) any = true;
+      p.is = near;
+    }
+    // (no piece is near: the headland in one mesh; else each piece as it is to be seen)
+    if (!any) { if (!this._whole.visible) { this._whole.visible = true; for (const p of this._pieces) p.near.visible = p.far.visible = false; } }
+    else {
+      this._whole.visible = false;
+      for (const p of this._pieces) { if (p.near.visible !== p.is) p.near.visible = p.is; if (p.far.visible === p.is) p.far.visible = !p.is; }
     }
     this._cull(c);
     // ---- the others: whoever plays the river now, wherever its robot is on it

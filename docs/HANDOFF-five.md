@@ -549,11 +549,19 @@ them —, a robot that is not in sight is left alone altogether, and the working
 eighth of a frame at the most (it was over a fifth). With sixty regulars the matrices went from 3.2 ms a frame to
 0.8. Looked at: a robot's shadow on the pier, a swimmer's reflection in the pond — as before.
 
-**Next steps, in this order**: the galleons (a ship in two or three meshes, one from afar, and out of the mirror
-beyond a distance); the extras one sees from far (the raft, the slide, the spiral, the walls: fewer meshes, or
-hidden with distance); what an extra's zone works out every frame when nobody is near (the karts' table and the
-waves were seen at a quarter of a millisecond each); then the base of the fair itself (the booths of the pier: 72
-draw calls).
+**Step 2, pushed** (the same picture from where one stands; from afar, plainer where nobody can tell): a galleon
+further than 75 m from the lens is three meshes instead of ten (`Galleon.js`: the far meshes are built from the
+same parts, the textures replaced by their mean colour; `Galleons._place` shows the ones or the others — looked
+at side by side at 44 m: the same ship without her ropes); the headland of the Wild River and the trough of the
+slide are one mesh each while none of their pieces is near (`_whole`); on the Balanced quality the mirror of the
+water is refreshed one frame in two, on the frames the shadows skip. From the plaza with every extra on: **737
+draw calls a frame down to 531**, the galleons 127 → 30, the river 65 → 21, the slide 35 → under 10.
+
+**What is left, by what it would save** (from the plaza, every extra on, a whole frame): the fair's own games
+zone 209 draw calls — the booths of the pier are 72 of them, seven a booth —, the forest 49, the spiral's tower
+35, the pier 23, the walls 14, the machine of girders 12, the waves 11; what an extra's zone works out every frame
+when nobody is near (the karts' table and the waves: a quarter of a millisecond each; 1.75 ms for all of them);
+the working out of a regular's way (39 ms a chapter here: the search itself).
 
 **Not verified**: a real graphics card, a telephone — the gains are those of the page's own work, measured here.
 

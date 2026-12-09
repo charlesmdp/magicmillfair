@@ -404,6 +404,29 @@ export function buildGalleon(world, livery) {
   const phone = world.engine.tier.phone, materials = { ...world.materials, canvas: canvasMaterial() };
   const group = parts.toMeshes(materials, { name: `galleon-${L.id}`, layers: phone ? [LAYER.REFLECT] : [LAYER.DYNAMIC_CASTER, LAYER.REFLECT] });
   for (const mesh of [...fine.toMeshes(materials, { name: `galleon-${L.id}-fine` }).children]) group.add(mesh);
+  // From afar she is three meshes instead of ten (Galleons._place shows the ones or the others): her timber and
+  // her paint in one — a plain material, the mean colour of each texture in the colour of its vertices —, her
+  // canvas and her flags in another, her lit windows and her lanterns in the third. Her ropes are not drawn there:
+  // they are thinner than a pixel long before. (FAR: the mean of each texture over that of the plain one, in
+  // linear light.)
+  const far = new Parts(), hull = far.get('matte'), sails = far.get('canvas'), lights = far.get('glow');
+  const FAR = { woodDark: [0.143, 0.075, 0.037], woodDeck: [0.411, 0.301, 0.198], woodPaint: [1.316, 1.302, 1.208], plain: [1, 1, 1], flag: [0.572, 0.572, 0.572] };
+  const pour = (into, from, k) => {
+    const base = into.count;
+    for (const v of from.pos) into.pos.push(v);
+    for (const v of from.nrm) into.nrm.push(v);
+    for (const v of from.uv) into.uv.push(v);
+    for (let i = 0; i < from.col.length; i += 4) into.col.push(from.col[i] * k[0], from.col[i + 1] * k[1], from.col[i + 2] * k[2], from.col[i + 3]);
+    for (const j of from.idx) into.idx.push(base + j);
+    into.count += from.count;
+  };
+  pour(hull, dark, FAR.woodDark); pour(hull, timber, FAR.woodDark); pour(hull, deck, FAR.woodDeck); pour(hull, painted, FAR.woodPaint);
+  pour(hull, flat, FAR.plain); pour(hull, gilt, FAR.plain); pour(lights, glow, FAR.plain);
+  pour(sails, sailcloth, FAR.plain); pour(sails, cloth, FAR.flag);
+  for (const mesh of [...far.toMeshes(materials, { name: `galleon-${L.id}-far`, layers: [LAYER.REFLECT] }).children]) { mesh.visible = false; group.add(mesh); }
   group.userData = { livery: L, guns };
   return group;
 }
+
+/** How far from the lens a ship is drawn in full (m) — and, once she is not, how near she must come to be again. */
+export const NEAR_SHIP = [75, 62];

@@ -1393,6 +1393,13 @@ Techniques:
   are drawn as impostors.
 - **Scenery**: meshes merged per material, small things hidden with distance, boulders instanced and culled
   by map square. All the birds are one draw call.
+- **What is large and seen from afar is drawn in few pieces there**: a galleon is three meshes instead of ten
+  beyond 75 m (her timber and paint in one plain material — the mean colour of each texture in the colour of its
+  vertices —, her canvas, her lights; no ropes: `Galleon.js`, `Galleons._place`); the headland of the Wild River
+  and the trough of the slide, cut into pieces that each have a near and a far version, are one mesh each while
+  none of their pieces is near (`Raft.js`, `Slide.js`: `_whole`).
+- **On the Balanced quality the mirror of the water is refreshed one frame in two**, on the frames the
+  real-time shadows skip — as on Light and on phones: no frame carries both extra passes.
 
 ### Measurements
 

@@ -201,7 +201,7 @@ export class Slide {
     // the trough, a stretch at a time, each three times: as it is seen from near — the stretch one rides, the pipes
     // beside —, with two fifths of the triangles for what is further off, and far more plainly (a sixth of them)
     // for when it is far — which it is from most of the valley, whether or not a hill hides it
-    const lines = course.lines;
+    const lines = course.lines, whole = new Parts();
     this._stretches = [];
     lines.forEach((line, li) => {
       const pts = line.points, CHUNK = 60;
@@ -211,6 +211,7 @@ export class Slide {
         if (near.get('paint').empty) continue;
         this._trough(mid.get('paint'), line, from, to, 3, 2);
         this._trough(far.get('paint'), line, from, to, 2, 4);
+        this._trough(whole.get('paint'), line, from, to, 2, 4);
         const a = near.toMeshes(mats, { name: `slide-trough${li}-${from}`, layers: cast }), m = mid.toMeshes(mats, { name: `slide-mid${li}-${from}`, layers: [] }), b = far.toMeshes(mats, { name: `slide-far${li}-${from}`, layers: [] });
         const sphere = a.children[0].geometry.boundingSphere;
         m.visible = b.visible = false;
@@ -218,6 +219,11 @@ export class Slide {
         this.group.add(a, m, b);
       }
     });
+    // (…and the whole trough at its plainest in one mesh: what is drawn while every stretch is far — one draw call
+    // from most of the valley, not one a stretch)
+    this._whole = whole.toMeshes(mats, { name: 'slide-far-whole', layers: [] });
+    this._whole.visible = false;
+    this.group.add(this._whole);
     this._water(lines);
     this._supports(mats, cast);
     this._ends(mats, cast);
@@ -1170,10 +1176,14 @@ export class Slide {
       if (it.mesh.visible) this._move(it, clock);
     }
     const c = camera.position;
+    let afar = true;
     for (const t of this._stretches) {
       const d = Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z) - t.r, tier = d < this._close ? 0 : d < this._near ? 1 : 2;
-      if (t.tier !== tier) { t.tier = tier; t.near.visible = tier === 0; t.mid.visible = tier === 1; t.far.visible = tier === 2; }
+      if (tier !== 2) afar = false;
+      if (t.tier !== tier) { t.tier = tier; t.near.visible = tier === 0; t.mid.visible = tier === 1; t.far.visible = tier === 2 && !this._whole.visible; }
     }
+    // (every stretch far: the trough in one mesh instead of one a stretch)
+    if (afar !== this._whole.visible) { this._whole.visible = afar; for (const t of this._stretches) t.far.visible = t.tier === 2 && !afar; }
     this._cull(c);
     // the sparks turn where they hang; those one has caught in this ride are gone
     const got = this.session ? this.session.state.got : null;

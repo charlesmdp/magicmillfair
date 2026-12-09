@@ -12,7 +12,7 @@ import { staticCaster } from '../../../../render/Shadows.js';
 import { PIER } from '../../../layout/layout.js';
 import { V, gateArch } from '../gates.js';
 import { canvasBoard } from '../Boards.js';
-import { buildGalleon, GALLEON, LIVERIES } from './Galleon.js';
+import { buildGalleon, GALLEON, LIVERIES, NEAR_SHIP } from './Galleon.js';
 import { SHIP, BERTHS, BOARD_YAW, QUAY, QUAY_ROW, REEFS, SEA, broadside, fly, fall, strikes, inReef } from './rules.js';
 
 const BALLS = 96;
@@ -136,7 +136,9 @@ export class Galleons {
     if (s) return s;
     const model = (this.models[livery] ||= buildGalleon(this.world, LIVERIES[livery])), group = model.clone();
     this.group.add(group);
-    s = { key, group, livery, name: LIVERIES[livery].name, x, z, heading, v: 0, heel: 0, hull: 1, down: -1, wake: 0, phase: Math.random() * 6 };
+    // (her meshes: those of the ship seen from near, those of the ship seen from afar — Galleon.js)
+    const afar = group.children.filter((m) => m.name.includes('-far:')), near = group.children.filter((m) => !m.name.includes('-far:'));
+    s = { key, group, near, afar, far: false, livery, name: LIVERIES[livery].name, x, z, heading, v: 0, heel: 0, hull: 1, down: -1, wake: 0, phase: Math.random() * 6 };
     this.ships.set(key, s);
     this._place(s, 0);
     return s;
@@ -226,6 +228,9 @@ export class Galleons {
     g.position.set(s.x, Math.sin(time * 0.9 + s.phase) * 0.14 - e * (GALLEON.poop[2] + 5.5), s.z);
     g.rotation.set(Math.sin(time * 0.7 + s.phase * 1.7) * 0.012 - sunk * 0.42, s.heading, s.heel + Math.sin(time * 1.1 + s.phase) * 0.022 + sunk * 0.3, 'YXZ');
     g.visible = sunk < 1;
+    // from afar: two meshes for her instead of ten
+    const lens = this.world.engine.camera.position, far = Math.hypot(lens.x - s.x, lens.z - s.z) > NEAR_SHIP[s.far ? 1 : 0];
+    if (far !== s.far) { s.far = far; for (const m of s.near) m.visible = !far; for (const m of s.afar) m.visible = far; }
   }
 
   /** Wood flies where a ball strikes a hull. */

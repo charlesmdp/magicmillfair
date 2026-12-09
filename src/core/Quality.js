@@ -20,7 +20,7 @@ export const TIERS = {
     maxPixelRatio: 1.5, minScale: 0.6,
     post: false, msaa: true,
     shadowStatic: 4096, shadowDynamic: 1024, shadowSoft: true,
-    reflection: 0.4, reflectionEvery: 1, reflectionDetail: 1,
+    reflection: 0.4, reflectionEvery: 2, reflectionDetail: 1, // (the mirror one frame in two, on the frames the shadows skip: no frame carries both)
     terrainRange: 0.85,
     treeNear: 26, treeMid: 80, treeFade: 6,
     grassRange: 38, grassDensity: 0.7,
