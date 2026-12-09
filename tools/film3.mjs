@@ -1,5 +1,7 @@
-// The third film (tools/TRAILER.md, *The blockbuster*): it opens slowly — a robot on the end of the pier, and the
-// picture pulls back and up until the whole bay, the valley and the mountains are in it —, then goes fast: a crowd,
+// The third film (tools/TRAILER.md, *The blockbuster*): an opening of seven seconds — there are three, a film each:
+// a plunge from the sky onto a robot on the pier, a galleon that fires at the lens and throws it back until the
+// whole world is in the picture, a robot that somersaults over the lens, which takes off like a rocket (and the
+// long one of the first cut, `world`: twelve seconds of a spiral away from a robot) —, then fast: a crowd,
 // a race, a catch, a fight in the arena, galleons and their broadsides, a dance under fireworks, game after game —
 // each shot a beat or a few, with words that hit the picture. Frame by frame, as tools/film.mjs does it: the page's
 // clock is stopped and moved on by a thirtieth of a second between two pictures; each shot goes into a folder of its
@@ -8,12 +10,13 @@
 // them: nobody plays them. tools/film3-music.mjs makes the music; tools/film3-cut.mjs puts the two together.
 // usage:
 //   node tools/film3.mjs <out-dir> [--size=1280x720] [--q=high] [--only=a,b] [--frames=N (per shot, for a trial)] [--every=K (one picture in K, for a trial)]
+//   (every shot but `world`, unless --only names it: the three openings and what follows them)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { FPS, BEAT, CUT, GUNS } from './lib/film3-plan.mjs';
+import { FPS, BEAT, SHOTS, GUNS } from './lib/film3-plan.mjs';
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(HERE, 'package.json'));
 const { chromium } = require('playwright');
@@ -44,8 +47,8 @@ async function film() {
   await page.clock.pauseAt(Date.now() + 60_000);
   console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   let total = 0;
-  for (const [name, beats] of CUT) {
-    if (only.length && !only.includes(name)) continue;
+  for (const [name, beats] of SHOTS) {
+    if (only.length ? !only.includes(name) : name === 'world') continue;
     const n = beats * BEAT, count = Math.min(Number(opt.frames) || Infinity, n), dir = path.join(OUT, name), t1 = Date.now();
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
@@ -69,7 +72,8 @@ async function stage({ BEAT, GUNS }) {
   const m = window.__mmf, { world, engine, player } = m, scene = engine.scene, col = world.collision;
   const { CharacterFactory, ANIM } = await import('/src/player/Character.js');
   const { PIER, pierToWorld, CLIMB } = await import('/src/world/layout/layout.js');
-  const { ARENA, corner } = await import('/src/world/zones/games/arena/rules.js');
+  const { ARENA, corner, coverAt, coverHeight, clearSpot } = await import('/src/world/zones/games/arena/rules.js');
+  const { sharedNow } = await import('/src/net/api.js');
   const { layFor: lay } = await import('/src/world/zones/games/galleons/rules.js');
   const factory = await new CharacterFactory({ blobShadow: !engine.tier.shadowDynamic }).load();
   await m.arena.need(); // (the arena's fight is the RPG's: fetched when first wanted)
@@ -169,40 +173,139 @@ async function stage({ BEAT, GUNS }) {
   // pull-back, short of a "wow".)
   const H0 = onPier(112, -1.5), EYE = deckY + 1.14, END = [116, 6, 14]; // (the robot: in the open of the deck and in the sun, out of the shadow of the wheel's leg — a rail between the lens and it hides it)
   const SPIRAL = { from: 0.4 + TAU * 1.14, to: 0.4, r: [2.3, 470], up: [0.03, 0.44, 0.06], heart: [-30, 12, -30] }; // (from, to: where the lens is, round what it looks at — 0 east, a quarter turn south; up: how high it looks from, radians — at the start, a second and a half later, and what the rest of the shot adds; heart: the middle of the oasis)
+  /** Where the spiral has the lens, `t` of the way out — 0: before the robot's face, 1: the whole world in the picture —, and what it looks at: [x, y, z, x, y, z]. */
+  const spiralAt = (t) => {
+    const Z = SPIRAL;
+    // (how far round: slow for a breath on the robot's wave, then all but even to the end, which eases in; how far
+    // out: quickly at first; how high: up at once — over the boards and the rails of the deck before it is as far
+    // out as they stand, so that nothing ever comes between the lens and the robot — then a little more)
+    const t1 = 0.07, t2 = 0.88, v = 2 / (1 + t2 - t1), turn = t < t1 ? (v * t * t) / (2 * t1) : t > t2 ? 1 - (v * (1 - t) ** 2) / (2 * (1 - t2)) : v * (t - t1 / 2);
+    const wide = 1 - (1 - t) ** 2.3, d = Z.r[0] * (Z.r[1] / Z.r[0]) ** wide, a = lerp(Z.from, Z.to, clamp(turn)), up = lerp(Z.up[0], Z.up[1], ease(t / 0.17)) + Z.up[2] * ease((t - 0.17) / 0.6), k = ease((t - 0.12) / 0.62);
+    // (what it looks at, and goes round: the robot, then the heart of the oasis — and at the very end, the fair)
+    const e = ease((t - 0.86) / 0.14), cx = lerp(lerp(H0[0], Z.heart[0], k), END[0], e * 0.6), cy = lerp(lerp(EYE - 0.04, Z.heart[1], k), END[1], e * 0.6), cz = lerp(lerp(H0[1], Z.heart[2], k), END[2], e * 0.6);
+    const x = cx + d * Math.cos(up) * Math.cos(a), z = cz + d * Math.cos(up) * Math.sin(a);
+    // (never into a mountain: thirty metres over whatever lies under the lens)
+    return [x, Math.max(cy + d * Math.sin(up), d > 40 ? world.data.heightAt(x, z) + 30 : -1e9), z, cx, cy, cz];
+  };
+  /** The far end of the spiral — the whole world in the picture: where the three short openings begin or end. */
+  const WIDE = spiralAt(1);
+  /** Who is about, seen from afar: the head of the pier (`keep`, `clear`: nobody within so far of that spot), its stem, the beach — and two ships out at sea, on opposite courses, that have words. */
+  const people = (keep = null, clear = 2.6) => {
+    deckCrowd(0, 46, 0, 11, keep, clear);
+    for (let k = 0; k < 10; k++) { const [x, z] = onPier(12 + rnd(k, 21) * 56, (rnd(k, 22) - 0.5) * 5); put(46 + k, x, z, rnd(k, 23) < 0.5 ? EAST : EAST + Math.PI, ANIM.walk, 1.3, deckY); }
+    for (let k = 0; k < 14; k++) put(56 + k, 43 + rnd(k, 31) * 6, -84 + rnd(k, 32) * 70, rnd(k, 33) * TAU, ANIM.idle);
+  };
+  const duel = () => { F.A = stageShip('filmA', 2, 256, -52, 0, 3.4); F.B = stageShip('filmB', 3, 292, 22, Math.PI, 3.4); };
+  /** …and what they do, picture after picture: the strollers of the deck and of the stem walk on, the two ships sail on — and fire when the plan says (`shot`). */
+  const peopleOn = (shot, i, keep = null, clear = 2.6) => {
+    deckCrowd(0, 46, Math.max(0, i) / 30, 11, keep, clear);
+    for (let q = 0; q < 10; q++) { const r = F.actors[46 + q].c.root, dir = Math.cos(r.rotation.y - EAST) > 0 ? 1 : -1; r.position.x += (U[0] * dir * 1.3) / 30; r.position.z += (U[1] * dir * 1.3) / 30; }
+    if (!F.A || !F.B) return;
+    sailOn(F.A, 3.4); sailOn(F.B, 3.4);
+    const g = gun(shot, i);
+    if (g) { const s = g[2] ? F.B : F.A; ships().fire(s.x, s.z, s.heading, 1, lay(34), 311 + i, { by: 1 + g[2] }); }
+  };
   S.world = {
     begin() {
       plain(); clear(); cast(CAST);
       hero(H0[0], H0[1], Math.atan2(Math.cos(SPIRAL.from), Math.sin(SPIRAL.from)), deckY);
-      deckCrowd(0, 46, 0, 11, H0, 5.2); // (nobody strolls between the lens and the robot)
-      // on the stem of the pier, on the beach
-      for (let k = 0; k < 10; k++) { const [x, z] = onPier(12 + rnd(k, 21) * 56, (rnd(k, 22) - 0.5) * 5); put(46 + k, x, z, rnd(k, 23) < 0.5 ? EAST : EAST + Math.PI, ANIM.walk, 1.3, deckY); }
-      for (let k = 0; k < 14; k++) put(56 + k, 43 + rnd(k, 31) * 6, -84 + rnd(k, 32) * 70, rnd(k, 33) * TAU, ANIM.idle);
-      // two ships out at sea, on opposite courses: they will have words
-      F.A = stageShip('filmA', 2, 256, -52, 0, 3.4); F.B = stageShip('filmB', 3, 292, 22, Math.PI, 3.4);
+      people(H0, 5.2); // (nobody strolls between the lens and the robot)
+      duel();
     },
     frame(i, n) {
-      const t = Math.max(0, i) / (n - 1), Z = SPIRAL;
-      // (how far round: slow for a breath on the robot's wave, then all but even to the end, which eases in; how far
-      // out: quickly at first; how high: up at once — over the boards and the rails of the deck before it is as far
-      // out as they stand, so that nothing ever comes between the lens and the robot — then a little more)
-      const t1 = 0.07, t2 = 0.88, v = 2 / (1 + t2 - t1), turn = t < t1 ? (v * t * t) / (2 * t1) : t > t2 ? 1 - (v * (1 - t) ** 2) / (2 * (1 - t2)) : v * (t - t1 / 2);
-      const wide = 1 - (1 - t) ** 2.3, d = Z.r[0] * (Z.r[1] / Z.r[0]) ** wide, a = lerp(Z.from, Z.to, clamp(turn)), up = lerp(Z.up[0], Z.up[1], ease(t / 0.17)) + Z.up[2] * ease((t - 0.17) / 0.6), k = ease((t - 0.12) / 0.62);
-      // (what it looks at, and goes round: the robot, then the heart of the oasis — and at the very end, the fair)
-      const e = ease((t - 0.86) / 0.14), cx = lerp(lerp(H0[0], Z.heart[0], k), END[0], e * 0.6), cy = lerp(lerp(EYE - 0.04, Z.heart[1], k), END[1], e * 0.6), cz = lerp(lerp(H0[1], Z.heart[2], k), END[2], e * 0.6);
-      const x = cx + d * Math.cos(up) * Math.cos(a), z = cz + d * Math.cos(up) * Math.sin(a);
-      // (never into a mountain: thirty metres over whatever lies under the lens)
-      const y = Math.max(cy + d * Math.sin(up), d > 40 ? world.data.heightAt(x, z) + 30 : -1e9);
-      cam(x, y, z, cx, cy, cz);
+      const t = Math.max(0, i) / (n - 1);
+      cam(...spiralAt(t));
       if (i === 3) m.me.emote(0);
       if (i === 30 || i === 90) for (let q = 0; q < 46; q += 2) emote(q, (q / 2) % 2 ? 0 : 1);
-      deckCrowd(0, 46, Math.max(0, i) / 30, 11, H0, 5.2);
-      for (let q = 0; q < 10; q++) { const r = F.actors[46 + q].c.root, dir = Math.cos(r.rotation.y - EAST) > 0 ? 1 : -1; r.position.x += (U[0] * dir * 1.3) / 30; r.position.z += (U[1] * dir * 1.3) / 30; }
-      sailOn(F.A, 3.4); sailOn(F.B, 3.4);
-      const g = gun('world', i);
-      if (g) { const s = g[2] ? F.B : F.A; ships().fire(s.x, s.z, s.heading, 1, lay(34), 311 + i, { by: 1 + g[2] }); }
+      peopleOn('world', i, H0, 5.2);
       caption('One world · Open to all', (t - 0.84) / 0.07);
     },
-    end() { dropShip('filmA'); dropShip('filmB'); plain(); },
+    end() { dropShip('filmA'); dropShip('filmB'); F.A = F.B = null; plain(); },
+  };
+
+  // ---- the plunge (an opening of seven seconds): the same spiral the other way, nearly twice as fast — the whole
+  // world in the picture, a word, and the lens falls round and down onto a robot on the pier, who waves as it comes
+  S.plunge = {
+    begin() {
+      plain(); clear(); cast(CAST);
+      hero(H0[0], H0[1], Math.atan2(Math.cos(SPIRAL.from), Math.sin(SPIRAL.from)), deckY);
+      people(H0, 5.2);
+      duel();
+    },
+    frame(i, n) {
+      // (down in nine tenths of the shot, a little quicker at first than at the end; the rest of it on the robot)
+      const t = clamp(Math.max(0, i) / (n - 1)), p = Math.min(1, (t / 0.9) ** 0.85);
+      cam(...spiralAt(1 - p));
+      if (i === n - 50) m.me.emote(0); // (its wave is on as the lens arrives)
+      if (i === 24 || i === 96) for (let q = 0; q < 46; q += 2) emote(q, (q / 2) % 2 ? 0 : 1);
+      peopleOn('plunge', i, H0, 5.2);
+      hit('DROP IN', i, { gold: true });
+    },
+    end() { dropShip('filmA'); dropShip('filmB'); F.A = F.B = null; plain(); },
+  };
+
+  // ---- the broadside (an opening of seven seconds): between two galleons that sail west abreast, under the guns of
+  // one — she fires at the lens, which is thrown back: out astern of the two as they hammer each other, then up
+  // and away over the sea until the bay, the valley and the mountains are all in the picture
+  S.broadside = {
+    begin() {
+      plain(); clear(); cast(CAST); away();
+      people();
+      F.A = stageShip('filmA', 0, 286, -50, -Math.PI / 2, 2.4); F.B = stageShip('filmB', 3, 286, -8, -Math.PI / 2, 2.4);
+    },
+    frame(i, n) {
+      const A = F.A, B = F.B, t = clamp(Math.max(0, i) / (n - 1));
+      sailOn(A, 2.4); sailOn(B, 2.4);
+      const g = gun('broadside', i);
+      if (g) { const s = g[2] ? B : A; ships().fire(s.x, s.z, s.heading, g[2] ? -1 : 1, lay(38), 500 + i, { by: 1 + g[2] }); }
+      peopleOn('', i);
+      // (the way of the lens: from under her guns — a kick back in the first second —, by a point astern of the two,
+      // to where the whole world is in the picture; it looks at her side, then down the water between them, then
+      // at the heart of the oasis)
+      const q = clamp((t - 0.02) / 0.98), u = 0.1 * (1 - (1 - clamp(q / 0.12)) ** 2) + 0.9 * ease(q);
+      // (her guns are a row a metre over the water, on her side: the lens is before the middle of it, low, and looks at it)
+      const P0 = [A.x + 0.8, 1.9, A.z + 13.8], P1 = [A.x + 36, 9, A.z + 21], P2 = WIDE, B2 = (k) => (1 - u) ** 2 * P0[k] + 2 * u * (1 - u) * P1[k] + u * u * P2[k];
+      const near = ease(u / 0.2), far = ease((u - 0.24) / 0.5), look = (a, b, c) => lerp(lerp(a, b, near), c, far);
+      cam(B2(0), Math.max(1.4, B2(1)), B2(2), look(A.x + 0.8, A.x - 14, WIDE[3]), look(3.4, 5, WIDE[4]), look(A.z + 4.3, A.z + 21, WIDE[5]));
+      hit('ONE WORLD', i - 168, { sub: 'open to all', gold: true });
+    },
+    end() { dropShip('filmA'); dropShip('filmB'); F.A = F.B = null; plain(); },
+  };
+
+  // ---- the lift-off (an opening of seven seconds): on the head of the pier, between two rows of robots, one runs at
+  // the lens — the big wheel behind it —, somersaults over it, and the lens goes up after it like a rocket: the
+  // pier, the bay, the valley fall away under it, rockets bursting on its way, until the whole world is in the picture
+  const RUN = { side: -1.5, from: 109.9, off: 118.6, land: 123.2, lens: 120.9, speed: 9.4, jump: 18, high: 2.5 };
+  S.liftoff = {
+    pre: 4,
+    begin() {
+      plain(); clear(); cast(CAST); away();
+      people(onPier(116, RUN.side), 7.6); // (the run is kept free)
+      duel();
+      // the two rows it runs between
+      for (let k = 0; k < 16; k++) { const row = k % 2 ? 1 : -1, [x, z] = onPier(110.6 + Math.floor(k / 2) * 1.5, RUN.side + row * (3.0 + rnd(k, 71) * 0.5)); put(60 + k, x, z, NORTH + (row > 0 ? 0 : Math.PI), ANIM.idle, 0, deckY); }
+      F.actors[83].c.setPaint(1); // (the one who runs: in gold)
+    },
+    frame(i, n) {
+      const R = RUN, T0 = 24, t = clamp(Math.max(0, i) / (n - 1));
+      // the runner: at the lens, off the deck at the second beat, once round in the air, down behind the lens — its arms up
+      const k = i - T0, f = clamp(k / R.jump), al = k < 0 ? R.off + (k * R.speed) / 30 : lerp(R.off, R.land, f), [rx, rz] = onPier(al, R.side), ry = deckY + (k > 0 && k < R.jump ? Math.sin(f * Math.PI) * R.high : 0);
+      put(83, rx, rz, EAST, k < 0 ? ANIM.run : k < R.jump ? ANIM.flip : ANIM.idle, k < 0 ? R.speed : 0, ry);
+      if (k === R.jump + 2) emote(83, 11);
+      for (let q = 0; q < 16; q++) if (i === Math.floor(q / 2) * 3 - 2) emote(60 + q, q % 3 ? 11 : 13); // (the rows cheer as it passes)
+      if (i === 40 || i === 110) for (let q = 0; q < 46; q += 2) emote(q, (q / 2) % 2 ? 0 : 1);
+      peopleOn('liftoff', i, onPier(116, R.side), 7.6);
+      // rockets, from about the head of the pier: they burst round the lens on its way up
+      if (i >= 16 && i <= 124 && i % 9 === 7) { const [x, z] = onPier(96 + rnd(i, 81) * 34, (rnd(i, 82) - 0.5) * 40); world.sparks.firework(x, deckY, z); }
+      // the lens: low on the boards a little to one side of its way, looking at it come — and up at it as it goes
+      // over —; from the moment it is over, up and away: straight up at first, then out over the sea
+      const [lx, lz] = onPier(R.lens, R.side - 0.9), L = [lx, deckY + 0.42, lz], q = clamp((i - (T0 + 8)) / (n - 1 - (T0 + 8) - 14)), v = Math.sin((Math.PI / 2) * q) ** 1.5, h = v ** 1.7;
+      const x = lerp(L[0], WIDE[0], h), y = lerp(L[1], WIDE[1], v), z = lerp(L[2], WIDE[2], h);
+      const [wx, wz] = onPier(110, 0), far = ease((q - 0.05) / 0.6), up = Math.min(ry + 1.1, L[1] + Math.hypot(rx - lx, rz - lz) * 1.35 + 0.4); // (it does not look straight up: the robot leaves by the top of the picture)
+      cam(x, y, z, lerp(lerp(rx, wx, ease(q / 0.06)), WIDE[3], far), lerp(lerp(up, deckY + 9, ease(q / 0.06)), WIDE[4], far), lerp(lerp(rz, wz, ease(q / 0.06)), WIDE[5], far));
+      hit('ONE WORLD', i - 168, { sub: 'open to all', gold: true });
+    },
+    end() { F.actors[83]?.c.setPaint(0); dropShip('filmA'); dropShip('filmB'); F.A = F.B = null; plain(); },
   };
 
   // ---- a crowd runs down the pier, between the stalls, at the lens
@@ -267,10 +370,29 @@ async function stage({ BEAT, GUNS }) {
     pre: 26,
     begin() {
       plain(); clear(); cast(CAST);
-      const b = m.arena.brawl, spots = [0, 1, 2, 3].map((k) => corner(k, 4));
+      // (what stands on the floor of the ring is the clock's doing — stones, trees, mounds: the four are put clear of
+      // it; and for its second half the lens, which is in the ring then, looks from where the least stands about it
+      // and nobody stands before it)
+      const b = m.arena.brawl, list = coverAt(sharedNow() / 1000, []), spots = [0, 1, 2, 3].map((k) => { const [x, z, yaw] = corner(k, 4), [px, pz] = clearSpot(list, x, z); return [px, pz, yaw]; });
+      // (how clear a place is to look from: how far from the lens, and from the first metres of what it looks
+      // along, the nearest thing stands — a stone, a trunk, a mound, now or in the two seconds to come —, or a fighter)
+      const soon = coverAt(sharedNow() / 1000 + 2.6, []);
+      const clearOf = (a, d) => {
+        const x = ARENA.x + Math.cos(a) * d, z = ARENA.z + Math.sin(a) * d, ux = -Math.cos(a), uz = -Math.sin(a);
+        let least = 99;
+        for (const c of [...list, ...soon]) { if (!(c.up > 0.15)) continue; const px = c.x - x, pz = c.z - z, along = Math.max(0, Math.min(9, px * ux + pz * uz)); least = Math.min(least, Math.hypot(px - ux * along, pz - uz * along) - c.r - (c.kind === 'tree' ? 0.7 : 0) + along * 0.25); }
+        for (const [sx, sz] of spots) { const px = sx - x, pz = sz - z, along = Math.max(0, Math.min(6, px * ux + pz * uz)); least = Math.min(least, Math.hypot(px - ux * along, pz - uz * along) - 0.9 + along * 0.3); }
+        return least;
+      };
+      const pick = (from, to, d) => { let best = from, most = -1e9; for (let a = from; a <= to; a += 0.1) { const v = Math.min(clearOf(a, d), clearOf(a + 0.35, d), clearOf(a + 0.7, d)); if (v > most + 1e-6) { most = v; best = a; } } return best; };
+      F.look = [Math.PI + 0.62, pick(0.3, 0.3 + TAU - 0.8, 11.6)]; // (the first half from over the gate, to one side: the whole ring, and the benches across it)
       hero(spots[0][0], spots[0][1], spots[0][2], ARENA.floor);
       F.rivals = [[1, 'storm'], [2, 'cryo'], [3, 'guard']].map(([k, cls]) => { put(k, spots[k][0], spots[k][1], spots[k][2], ANIM.idle, 0, ARENA.floor); const p = F.actors[k].c.root.position, at = { x: p.x, y: p.y, z: p.z, yaw: spots[k][2] }; b.link.rival(100 + k, { name: '', cls, at: () => at }); return { id: 100 + k, at }; });
-      for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU + 0.1; put(8 + k, ARENA.x + Math.cos(a) * 13.7, ARENA.z + Math.sin(a) * 13.7, Math.atan2(-Math.cos(a), -Math.sin(a)), ANIM.idle, 0, ARENA.floor); }
+      // the gallery: the benches full — two seats in three —, the others standing behind the wall, on the side of the gate
+      let k = 8;
+      world.seats.filter((s) => Math.hypot(s.x - ARENA.x, s.z - ARENA.z) < ARENA.deck + 1 && Math.abs(s.y - ARENA.floor) < 2.5).forEach((s, q) => { if (q % 3 !== 2 && k < 48) put(k++, s.x, s.z, s.yaw, ANIM.sit, 0, s.y); });
+      for (let q = 0; q < 16 && k < 64; q++) { const a = Math.PI - 1.15 + (q / 15) * 2.3; put(k++, ARENA.x + Math.cos(a) * 14.7, ARENA.z + Math.sin(a) * 14.7, Math.atan2(-Math.cos(a), -Math.sin(a)), ANIM.idle, 0, ARENA.floor); }
+      F.crowd = [8, k];
       b.here = true; b.live = false; b.begin();
       b.link.setClass('pyro');
     },
@@ -283,9 +405,10 @@ async function stage({ BEAT, GUNS }) {
       const plan = { '-24': () => mine(5, mid), '-14': () => theirs(0, 5, mid), '-6': () => theirs(1, 4, mid), 0: () => { mine(3, R[1].at); theirs(2, 1, me); }, 4: () => theirs(0, 1, R[2].at), 9: () => mine(1, R[0].at), 12: () => theirs(1, 1, me), 16: () => theirs(2, 4, mid), 20: () => { mine(2, R[2].at); theirs(0, 3, mid); }, 24: () => theirs(1, 3, mid), 28: () => mine(1, R[1].at), 32: () => theirs(0, 1, me), 36: () => { mine(3, R[0].at); theirs(1, 5, mid); }, 42: () => theirs(2, 5, mid) };
       plan[i]?.();
       if (i % 5 === 0 && i >= 0) mine(0, R[(i / 5) % 3].at);
-      for (let k = 0; k < 26; k++) if ((i + 26 + k * 3) % 40 === 0) emote(8 + k, k % 3 === 0 ? 5 : 0);
-      const t = clamp(i / (n - 1)), second = i >= n / 2, a = second ? 2.4 + t * 0.9 : -0.6 + t * 0.9, d = second ? 9.5 : 12.5;
-      cam(ARENA.x + Math.cos(a) * d, ARENA.floor + (second ? 1.3 : 2.6), ARENA.z + Math.sin(a) * d, ARENA.x - Math.cos(a) * 1.5, ARENA.floor + 1.5, ARENA.z - Math.sin(a) * 1.5);
+      for (let k = F.crowd[0]; k < F.crowd[1]; k++) if (F.actors[k].anim !== ANIM.sit && (i + 26 + k * 3) % 40 === 0) emote(k, k % 3 === 0 ? 5 : 0); // (those who stand; who sits, watches)
+      // (first the arena as it is dressed, from over the gallery: its floor of sand, its fires, its benches full; then from inside the ring, by its wall, low)
+      const t = clamp(i / (n - 1)), second = i >= n / 2, a = second ? F.look[1] + (t - 0.5) * 1.4 : F.look[0] - t * 0.7, d = second ? 11.6 : 21.5;
+      cam(ARENA.x + Math.cos(a) * d, ARENA.floor + (second ? 1.9 : 8.8), ARENA.z + Math.sin(a) * d, ARENA.x - Math.cos(a) * (second ? 1.5 : 2.5), ARENA.floor + (second ? 1.5 : 0.6), ARENA.z - Math.sin(a) * (second ? 1.5 : 2.5));
       hit('FIGHT', i, { gold: true });
     },
     end() { const b = m.arena.brawl; for (const r of F.rivals || []) b.link.drop(r.id); F.rivals = null; b.here = false; b.live = false; b.begin(); plain(); },
@@ -301,16 +424,16 @@ async function stage({ BEAT, GUNS }) {
   // ---- broadsides, out at sea: two ships abreast, the guns of each in turn — the one seen from the water between
   // them (the fair behind her), then the other (the open sea behind her), then both from above as the second goes down
   S.fire = {
-    begin() { plain(); clear(); away(); F.A = stageShip('filmA', 0, 272, -34, 0, 2.4); F.B = stageShip('filmB', 3, 314, -34, 0, 2.4); },
+    begin() { plain(); clear(); away(); F.A = stageShip('filmA', 2, 272, -34, 0, 2.4); F.B = stageShip('filmB', 1, 314, -34, 0, 2.4); },
     frame(i, n) {
-      const A = F.A, B = F.B;
-      sailOn(A, 2.4); sailOn(B, i >= 44 ? 0.8 : 2.4);
+      const A = F.A, B = F.B, one = Math.round(n / 3), two = Math.round((2 * n) / 3); // (a third of the shot each: the one, the other, both from above)
+      sailOn(A, 2.4); sailOn(B, i >= two ? 0.8 : 2.4);
       const g = gun('fire', i);
       if (g) { const s = g[2] ? B : A; ships().fire(s.x, s.z, s.heading, g[2] ? -1 : 1, lay(38), 900 + i, { by: 1 + g[2] }); }
-      if (i === 44) B.down = 0;
+      if (i === two) B.down = 0;
       const t = clamp(i / (n - 1));
-      if (i < 24) cam(A.x + 30, 2.0, A.z + 13 - i * 0.14, A.x, 7.5, A.z + 1);
-      else if (i < 44) cam(B.x - 28, 3.0, B.z - 13 + (i - 24) * 0.12, B.x, 7, B.z + 1);
+      if (i < one) cam(A.x + 30, 2.0, A.z + 13 - i * 0.14, A.x, 7.5, A.z + 1);
+      else if (i < two) cam(B.x - 28, 3.0, B.z - 13 + (i - one) * 0.12, B.x, 7, B.z + 1);
       else cam(B.x + 32 - t * 6, 23 - t * 4, B.z - 30, (A.x + B.x) / 2 + 6, 3, (A.z + B.z) / 2 + 4);
       hit('FIRE!', i, { gold: true });
     },

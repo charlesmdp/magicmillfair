@@ -1,22 +1,26 @@
 // The music of the third film (tools/TRAILER.md, *The blockbuster*), made here from arithmetic alone — no sample, no
 // library, nothing borrowed: oscillators, noise and filters, written sample by sample into a WAV file. It follows
 // the plan of the film (tools/lib/film3-plan.mjs), beat for beat:
-//   the world       twelve seconds of a slow, wide chord that opens up as the picture pulls back — bells far above
-//                   it, a pulse far under it, guns a long way off — and a rise that ends in a held breath;
+//   the opening     seven seconds (the three short openings): a blow at once — the word of the plunge, the guns of
+//                   the broadside, the feet of the one who runs —, then one rise to the fair: a chord that opens,
+//                   bells that climb, a pulse that quickens, a held breath. (The long opening, `world`: twelve
+//                   seconds of a slow, wide chord that opens up as the picture pulls back — bells far above it, a
+//                   pulse far under it, guns a long way off — and a rise that ends in a held breath);
 //   the fair        150 beats a minute: a kick on every beat, a bass on every half, and under every word that hits
 //                   the picture a shot — a crack, a thud and a brass chord. Where the ships fire, cannon;
 //   the name        two words alone, then everything at once, and a chord that is left to ring.
-// usage: node tools/film3-music.mjs <out.wav>
+// usage: node tools/film3-music.mjs <out.wav> [--opening=plunge|broadside|liftoff|world]
 import fs from 'node:fs';
 import path from 'node:path';
-import { FPS, BEAT, CUT, WORDS, GUNS, startOf, PICTURES } from './lib/film3-plan.mjs';
-const OUT = process.argv[2];
-if (!OUT) { console.log('usage: node tools/film3-music.mjs <out.wav>'); process.exit(1); }
+import { FPS, BEAT, planOf } from './lib/film3-plan.mjs';
+const args = process.argv.slice(2), OUT = args.find((a) => !a.startsWith('--')), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+if (!OUT) { console.log('usage: node tools/film3-music.mjs <out.wav> [--opening=plunge|broadside|liftoff|world]'); process.exit(1); }
+const { opening, CUT, WORDS, GUNS, startOf, PICTURES } = planOf(opt.opening);
 
 const RATE = 44100, SECONDS = PICTURES / FPS, N = Math.ceil(SECONDS * RATE), TAU = Math.PI * 2;
 const L = new Float32Array(N), R = new Float32Array(N), WL = new Float32Array(N), WR = new Float32Array(N); // (W: what is sent to the hall)
 const beat = BEAT / FPS, at = (b) => b * beat, beatOf = (shot, picture = 0) => (startOf(shot) + picture) / BEAT;
-const DROP = beatOf('crowd'), BREAK = beatOf('free'), NAME = beatOf('title'), END = PICTURES / BEAT;
+const DROP = beatOf('crowd'), BREAK = beatOf('free'), NAME = beatOf('title'), END = PICTURES / BEAT, LONG = opening === 'world';
 
 // ---- the parts every sound is made of
 let seed = 20261207;
@@ -76,16 +80,39 @@ const CHORDS = { Dm: [38, [50, 53, 57, 62]], Bb: [34, [46, 50, 53, 58]], C: [36,
 const TUNE = [[74, 0, 69, 74, 0, 77, 76, 74], [74, 0, 70, 74, 0, 77, 76, 74], [76, 0, 72, 76, 0, 79, 77, 76], [77, 76, 74, 69, 73, 0, 76, 81]];
 const chordAt = (b) => { const k = Math.floor((b - DROP) / 4) % 4, in4 = (b - DROP) % 4; return CHORDS[k === 0 ? 'Dm' : k === 1 ? 'Bb' : k === 2 ? 'C' : in4 < 2 ? 'Dm' : 'A']; };
 
-// ================================================================= the world: the first twelve seconds
+// ================================================================= the opening
 const dropAt = at(DROP);
-pad(0, 5.4, [38, 45, 50, 54, 57, 64].map(note), 0.62, { up: 2.2, down: 1.6, cut0: 240, cut1: 900 }); // D, with its ninth
-pad(4.4, 5, [31, 43, 50, 55, 59, 62].map(note), 0.68, { up: 1.5, down: 1.5, cut0: 500, cut1: 1500 }); // G
-pad(8.3, dropAt - 8.3 - 0.07, [33, 45, 52, 57, 61, 64, 69].map(note), 0.8, { up: 1.3, down: 0.02, cut0: 800, cut1: 3800 }); // A: it wants to go home
-sub(0, 5.2, note(38), 0.05, 2.5, 1.4); sub(4.5, 4.8, note(31), 0.07, 1.2, 1.2); sub(8.4, dropAt - 8.4 - 0.07, note(33), 0.09, 1, 0.02);
-[[0.9, 78], [1.7, 81], [2.5, 88], [3.3, 86], [4.1, 81], [4.9, 79], [5.7, 83], [6.5, 86], [7.3, 91], [8.1, 86], [8.7, 81], [9.1, 85], [9.5, 88], [9.9, 93], [10.3, 88], [10.6, 85], [10.9, 93], [11.2, 88]].forEach(([t, n], k) => bell(t, note(n), 0.75 + (k % 3) * 0.2, k % 2 ? 0.6 : -0.6));
-for (const b of [0, 6, 12, 18, 22, 24, 26, 27, 28, 28.5, 29, 29.5]) thump(at(b), 0.2 + (b / DROP) * 0.3); // (a pulse, far under it; quicker towards the end)
-riser(at(22), dropAt - at(22) - 0.06, 0.9);
-for (let b = 28; b < DROP - 0.1; b += b < 29 ? 0.25 : 0.125) snare(at(b), 0.25 + ((b - 28) / 2) ** 1.6 * 0.75, ((b * 8) % 2) - 0.5);
+if (LONG) {
+  // the world: twelve seconds
+  pad(0, 5.4, [38, 45, 50, 54, 57, 64].map(note), 0.62, { up: 2.2, down: 1.6, cut0: 240, cut1: 900 }); // D, with its ninth
+  pad(4.4, 5, [31, 43, 50, 55, 59, 62].map(note), 0.68, { up: 1.5, down: 1.5, cut0: 500, cut1: 1500 }); // G
+  pad(8.3, dropAt - 8.3 - 0.07, [33, 45, 52, 57, 61, 64, 69].map(note), 0.8, { up: 1.3, down: 0.02, cut0: 800, cut1: 3800 }); // A: it wants to go home
+  sub(0, 5.2, note(38), 0.05, 2.5, 1.4); sub(4.5, 4.8, note(31), 0.07, 1.2, 1.2); sub(8.4, dropAt - 8.4 - 0.07, note(33), 0.09, 1, 0.02);
+  [[0.9, 78], [1.7, 81], [2.5, 88], [3.3, 86], [4.1, 81], [4.9, 79], [5.7, 83], [6.5, 86], [7.3, 91], [8.1, 86], [8.7, 81], [9.1, 85], [9.5, 88], [9.9, 93], [10.3, 88], [10.6, 85], [10.9, 93], [11.2, 88]].forEach(([t, n], k) => bell(t, note(n), 0.75 + (k % 3) * 0.2, k % 2 ? 0.6 : -0.6));
+  for (const b of [0, 6, 12, 18, 22, 24, 26, 27, 28, 28.5, 29, 29.5]) thump(at(b), 0.2 + (b / DROP) * 0.3); // (a pulse, far under it; quicker towards the end)
+  riser(at(22), dropAt - at(22) - 0.06, 0.9);
+  for (let b = 28; b < DROP - 0.1; b += b < 29 ? 0.25 : 0.125) snare(at(b), 0.25 + ((b - 28) / 2) ** 1.6 * 0.75, ((b * 8) % 2) - 0.5);
+} else {
+  // seven seconds: a blow, and one rise
+  const half = dropAt * 0.52;
+  { const s = sine(); voice(0, 2.4, (t) => s(36 + 95 * Math.exp(-t / 0.26)) * Math.exp(-t / 0.8), { gain: 0.62, wet: 0.3 }); } // (the floor, gone at once)
+  pad(0, half + 0.9, [38, 45, 50, 54, 57, 64].map(note), 0.74, { up: 0.04, down: 1.3, cut0: 420, cut1: 1500 }); // D, with its ninth
+  pad(half, dropAt - half - 0.07, [33, 45, 52, 57, 61, 64, 69].map(note), 0.88, { up: 0.9, down: 0.02, cut0: 800, cut1: 4200 }); // A: it wants to go home
+  sub(0, half + 0.6, note(38), 0.07, 0.04, 1.2); sub(half, dropAt - half - 0.07, note(33), 0.09, 0.8, 0.02);
+  [[0.6, 81], [1.1, 86], [1.6, 88], [2.1, 93], [2.7, 88], [3.2, 85], [3.7, 88], [4.2, 93], [4.7, 97], [5.2, 93], [5.6, 97], [6.0, 100], [6.3, 105]].forEach(([t, n], k) => bell(t, note(n), 0.8 + (k % 3) * 0.2, k % 2 ? 0.6 : -0.6));
+  for (const b of [2, 4, 6, 8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16, 16.25, 16.5, 16.75]) if (b < DROP - 0.1) thump(at(b), 0.22 + (b / DROP) * 0.36); // (a pulse, far under it; quicker towards the end)
+  riser(at(4), dropAt - at(4) - 0.06, 1);
+  for (let b = DROP - 2; b < DROP - 0.1; b += b < DROP - 1 ? 0.25 : 0.125) snare(at(b), 0.25 + ((b - (DROP - 2)) / 2) ** 1.6 * 0.75, ((b * 8) % 2) - 0.5);
+  if (opening === 'liftoff') {
+    // (the one who runs: its feet, a breath drawn as it leaves the boards, and the blow as the lens goes up after it)
+    for (let b = 0; b < 2; b += 0.25) kick(at(b), 0.55 + b * 0.2);
+    swell(at(1), beat - 0.02, 0.9);
+    shot(at(2.67), 1.1); crash(at(2.67), 1); riser(at(2.67), at(4) - at(2.67), 0.5);
+  } else if (opening === 'plunge') {
+    // (the fall: a note that comes down all the way, under the rise)
+    const s = sine(), f = filter(); voice(0.2, dropAt - 0.5, (t) => { const k = t / (dropAt - 0.5); return f(s(880 * 0.12 ** k) + noise() * 0.25, 2600 * 0.2 ** k + 200, 0.9) * fade(t, dropAt - 0.5, 0.3, 0.5) * (0.4 + 0.6 * k); }, { gain: 0.1, wet: 0.5 });
+  }
+}
 
 // ================================================================= the fair
 for (let b = DROP; b < BREAK; b++) {
@@ -98,10 +125,10 @@ for (let b = DROP; b < BREAK; b++) {
   if (b >= DROP + 3) for (let k = 0; k < 4; k++) { const n = tones[[0, 2, 1, 3, 2, 3, 1, 2][((b - DROP) * 4 + k) % 8]] + 12; pluck(at(b + k / 4), note(n), 0.6 + (k === 0) * 0.3, k % 2 ? 0.7 : -0.7); }
 }
 // (under each word, a shot and the chord of the moment, in brass; a cymbal where a new chapter opens)
-const words = WORDS.map(([name, picture]) => beatOf(name, picture)), big = new Set([beatOf('crowd'), beatOf('fight'), beatOf('fire'), beatOf('games'), beatOf('together')]);
+const words = WORDS.map(([name, picture]) => beatOf(name, picture)), big = new Set([beatOf('crowd'), beatOf('fight'), beatOf('fire'), beatOf('games'), beatOf('together'), ...WORDS.filter(([name]) => name === opening).map(([name, picture]) => beatOf(name, picture))]);
 for (const b of words) {
   if (b >= NAME) continue;
-  const [root, tones] = b >= BREAK ? (b === BREAK ? CHORDS.Bb : CHORDS.A) : chordAt(b);
+  const [root, tones] = b < DROP ? (b < DROP / 2 ? CHORDS.D : CHORDS.A) : b >= BREAK ? (b === BREAK ? CHORDS.Bb : CHORDS.A) : chordAt(b); // (a word of the opening: on the chord of its rise)
   shot(at(b), b === DROP ? 1.25 : 1);
   stab(at(b), [root + 12, ...tones.map((n) => n + 12), tones[0] + 24].map(note), b >= BREAK ? 1.5 : 1.15, b >= BREAK ? 1.1 : 0.8, b >= BREAK ? 0.42 : 0.3);
   if (big.has(b)) crash(at(b), 1);
@@ -144,5 +171,5 @@ fs.writeFileSync(OUT, pcm);
 // (how loud each second is: the quiet opening and the loud fair can be read off it)
 const loud = [];
 for (let s = 0; s < SECONDS; s++) { let sum = 0, n = 0; for (let i = s * RATE; i < Math.min(N, (s + 1) * RATE); i++) { sum += (L[i] * k) ** 2 + (R[i] * k) ** 2; n += 2; } loud.push(Math.round(20 * Math.log10(Math.sqrt(sum / n) + 1e-9))); }
-console.log(`${OUT}: ${SECONDS.toFixed(2)} s, ${CUT.length} shots — the fair comes in at ${dropAt.toFixed(2)} s, the name at ${at(NAME).toFixed(2)} s`);
+console.log(`${OUT}: ${SECONDS.toFixed(2)} s, ${CUT.length} shots, opening with ${opening} — the fair comes in at ${dropAt.toFixed(2)} s, the name at ${at(NAME).toFixed(2)} s`);
 console.log(`loudness of each second (dB): ${loud.join(' ')}`);

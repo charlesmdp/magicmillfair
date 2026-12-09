@@ -79,21 +79,36 @@ one sees how huge the world is one is going to play in; then fast, like a blockb
 is played by many, that there are many games, that it is fun — with very "brutal" words that hit the screen like
 bullets. "Your last video was not great."
 
-## The cut (31.6 s, 948 pictures)
+And of the film that came of it (2026-12-08, in the evening): "the beginning does not catch the eye enough: give me
+three different beginnings; the intro should take five seconds less and hit harder"; "the ships should take one
+second less". So there are **three films now, one for each opening** — seven seconds instead of twelve —, and the
+two shots of the ships take five beats where they took eight.
+
+## The cut (25.2 s, 756 pictures — three films, by their opening)
 Everything falls on a beat of 12 pictures (0.4 s at 30 a second: 150 beats a minute); the music has the same beat.
-The plan is one file, read by the three tools: `tools/lib/film3-plan.mjs` (the shots and their beats, when a word
-hits, when a ship fires).
+The plan is one file, read by the three tools: `tools/lib/film3-plan.mjs` (the openings, the shots and their
+beats, when a word hits, when a ship fires; `planOf(opening)` is the plan of one film).
+
+**The opening** — one of these (`--opening=` says which to the music and to the cut):
 
 | Beats | Shot (`tools/film3.mjs`) | The word | What one sees |
 |---|---|---|---|
-| 30 | `world` | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot waves in the open of the pier's deck, in the sun; the lens goes round it once and a little more, out and up at once — over the rails and the boards of the deck before it is as far out as they stand, under the big wheel, out over the sea, round by the north over the beach and the valley, and back to the sea south of east, twelve seconds for the whole turn — until the bay, the valley and the mountains are all in the picture, the galleons firing out at sea |
+| 17 | `plunge` | DROP IN, on the first picture | the whole oasis from high over the sea, and the lens falls: round and down — over the valley, the beach, under the big wheel — onto a robot in the open of the pier's deck, who waves as it arrives. The spiral of `world`, the other way and nearly twice as fast |
+| 17 | `broadside` | ONE WORLD · open to all, three beats before the end | under the guns of a galleon, between two that sail abreast: she fires at the lens, which is thrown back — out astern of the two as they hammer each other, the volcano ahead of them —, then up and away until the whole world is in the picture |
+| 17 | `liftoff` | ONE WORLD · open to all, three beats before the end | low on the boards of the pier, between two rows of robots: one, in gold, runs at the lens — the big wheel behind it —, somersaults over it, and the lens goes up after it like a rocket: the wheel, the pier, the bay fall away, rockets bursting on the way, until the whole world is in the picture |
+| 30 | `world` (the long one, of the first cut: its film is 30.4 s) | (a quiet line at the end: ONE WORLD · OPEN TO ALL) | a robot waves in the open of the pier's deck, in the sun; the lens goes round it once and a little more, out and up at once — over the rails and the boards of the deck before it is as far out as they stand, under the big wheel, out over the sea, round by the north over the beach and the valley, and back to the sea south of east, twelve seconds for the whole turn — until the bay, the valley and the mountains are all in the picture, the galleons firing out at sea |
+
+**Then, whatever the opening:**
+
+| Beats | Shot (`tools/film3.mjs`) | The word | What one sees |
+|---|---|---|---|
 | 3 | `crowd` | UP TO 200 — live players | seventy robots run down the pier between the stalls, at the lens |
 | 2 | `wheel` | RIDE | the big wheel from under it |
 | 3 | `race` | RACE | sixteen sprint along the water's edge, the lens running beside them in the shallows |
 | 3 | `fish` | FISH — 75 things to catch | a golden shark three metres long held up at the rail, the others cheering, the sea and the island behind |
-| 4 | `fight` | FIGHT | the arena, on its piles before the wall of thanks: fire rain, lightning, ice and a dome between four robots, the gallery full |
-| 3 | `sail` | SAIL | The Golden Goose under all her sail, from the water off her bow |
-| 5 | `fire` | FIRE! | two galleons abreast out at sea: the one fires (the fair behind her), the other answers (the open sea behind her), then both from above as the second goes down |
+| 4 | `fight` | FIGHT | the arena as it is dressed — its floor of sand, its fires, its benches full — from over its gallery, fire raining on the ring; then from inside, by the wall, low: fire, lightning, ice and a dome between four robots |
+| 2 | `sail` | SAIL | one of the fleet under all her sail, from the water off her bow |
+| 3 | `fire` | FIRE! | two galleons abreast out at sea, a third of the shot each: the one fires (the fair behind her), the other answers (the open sea behind her), then both from above as the second begins to go down |
 | 2 | `climb` | JUMP | seven robots hop from stone to stone high on Mostly Up, the beach far below |
 | 3 | `dance` | DANCE | forty dance on the pier under the wheel, rockets bursting over them |
 | 6 | `games` | GAMES · AND GAMES · AND MORE | the gate of a game every half beat, five robots running in under each |
@@ -114,18 +129,22 @@ is the fishing view's (`app.fishing.view.hold`). Every extra is switched on for 
 **The music** (`tools/film3-music.mjs`) is made from arithmetic alone — oscillators, noise and filters written sample
 by sample, no sample file, nothing borrowed, a few seconds of work: a slow wide chord, bells and a far pulse for the
 world, a rise and a held breath; then a kick on every beat, a galloping bass, a tune, and under every word a shot (a
-crack, a thud, a brass chord); cannon where the ships fire; two words alone, and a last chord left to ring. It prints
+crack, a thud, a brass chord); cannon where the ships fire; two words alone, and a last chord left to ring. Under a
+short opening it is one rise of seven seconds — a blow on the first picture (the word of the plunge, the guns of the
+broadside, the feet of the one who runs), a chord that opens, bells that climb, a pulse that quickens. It prints
 how loud each second is. Nobody has heard it but through figures (levels by band) and a picture of its spectrum: **the
 owner's ears are its first**.
 
 ## Making it again
 ```
-node tools/film3.mjs <frames>                          # every shot, a folder each (about 35 minutes at 1280×720)
-node tools/film3.mjs <frames> --only=world             # one shot again (several commands side by side share the work)
-node tools/film3.mjs <frames> --size=640x360 --q=low --every=4   # a rehearsal: small, light, one picture in four
-node tools/film3-music.mjs <frames>/music.wav          # the music
-node tools/film3-cut.mjs <frames> <frames>/music.wav film.mp4
+node tools/film3.mjs <frames>                          # every shot but `world`, a folder each: the three openings and what follows
+node tools/film3.mjs <frames> --only=plunge            # one shot again (several commands side by side share the work)
+node tools/film3.mjs <frames> --size=640x360 --q=low --every=6   # a rehearsal: small, light, one picture in six
+node tools/film3-music.mjs <frames>/music-plunge.wav --opening=plunge      # the music of the film that opens so
+node tools/film3-cut.mjs <frames> <frames>/music-plunge.wav plunge.mp4 --opening=plunge
 ```
+(`broadside`, `liftoff` and `world` likewise. A rehearsal is looked at as a sheet:
+`ffmpeg -pattern_type glob -i '<frames>/plunge/f*.png' -vf "scale=320:180,tile=5x7" -frames:v 1 sheet.png`.)
 
 ## What was learned making it
 - **Look from above before putting anything anywhere.** The first rehearsal ran its race through a wood, held its
@@ -155,6 +174,16 @@ node tools/film3-cut.mjs <frames> <frames>/music.wav film.mp4
 - "Up to 200 live players", not "100 robots" (the owner): what the fair holds, said as what one will meet. And the
   jump is the one of Mostly Up (`climb`: `world.games.course`, the stones of the climb), not the stones of the
   volcano.
+- **Three openings, one end** (2026-12-09). All three meet the spiral at its far end (`WIDE` in the tool: the
+  whole world in the picture): the plunge begins there, the two others end there, under a word. The plunge is the
+  spiral of `world` asked backwards (`spiralAt`): a way that was already clear of every rail. The broadside is a
+  curve by three points — under the guns, astern of the two ships, the far end —, with a kick back in its first
+  second; the ships sail west abreast, so that the lens leaves between their wakes and nothing is in its way. The
+  lift-off looks at the runner from a little to one side of its way, and never straight up (a lens that looks
+  straight up turns round in one picture): the robot leaves by the top of the picture, and the lens goes.
+- **The arena is filmed from over its gallery first**: from inside the ring a rain of fire hides everything that
+  was built round it. And the lens that is in the ring, for the second half, is put where the cover of that minute
+  leaves room, and never before a fighter (their four places are on the same circle as it was).
 - The film was first made on 2026-12-07, with the galleons along the head of the pier and the arena in the bay.
   The next day both had moved (the galleons out to sea, the arena before the wall of thanks): `world`, `fish`,
   `fight`, `sail`, `free` and `title` were made again — the other shots are the first day's. **When something the
