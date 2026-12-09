@@ -71,7 +71,7 @@ const state = (v) => v.page.evaluate(() => {
     mine: m ? { x: +m.s.x.toFixed(1), z: +m.s.z.toFixed(1), heading: +m.s.heading.toFixed(2), v: +m.s.v.toFixed(1), sails: m.s.sails, hull: Math.round(m.s.hull), sunk: m.sunk, down: !!m.down, berth: m.b.k, by: m.by, mode: m.mode, at: m.at ? [m.at.x, m.at.y, m.at.z].map((n) => +n.toFixed(2)) : null, climb: m.climb ? +m.climb.s.toFixed(2) : null, bob: +m.ship.group.position.y.toFixed(2) } : null,
     others: g ? [...g.others].map(([id, o]) => ({ id, x: +o.ship.x.toFixed(1), z: +o.ship.z.toFixed(1), hull: +o.ship.hull.toFixed(2), down: o.ship.down >= 0, berth: o.state.berth })) : [],
     balls: g ? g.view.balls.length : 0, theirs: g ? g.view.balls.filter((b) => !b.mine).length : 0, panel: !!document.querySelector('.ships.on'), run: document.querySelector('.hud .run')?.textContent || '', driver: !!p.driver, dead: !!p.dead,
-    pos: [p.pos.x, p.pos.y, p.pos.z].map((n) => +n.toFixed(2)), notes: window.__notes ? window.__notes.slice() : [], sent: window.__sent ? window.__sent.length : 0, now: Date.now() };
+    pos: [p.pos.x, p.pos.y, p.pos.z].map((n) => +n.toFixed(2)), notes: window.__notes ? window.__notes.slice() : [], sent: window.__sent ? window.__sent.length : 0, now: Date.now(), fleetT: g ? g.fleetT : 0 };
 });
 /** The action keys, where one stands: what they offer (the first thing — or, with `like`, the first whose words match) — and, with `go`, done. */
 const action = (v, go = false, like = '') => v.page.evaluate(([go, like]) => { const a = window.__mmf, re = like ? new RegExp(like, 'i') : null; for (const src of a.world.actionSources) { const o = src(a.player); if (o && (!re || re.test(o.label))) { if (go) o.run(); return o.label; } } return ''; }, [go, like]);
@@ -113,7 +113,9 @@ try {
   const on = await until(async () => (await alice.page.evaluate(() => !!window.__mmf.galleons)) && (await bob.page.evaluate(() => !!window.__mmf.galleons)), 90000);
   await sleep(1500);
   let a = await state(alice), b = await state(bob);
-  const fleetApart = Math.max(...a.fleet.map((f, k) => Math.hypot(f[0] - b.fleet[k][0], f[1] - b.fleet[k][1]) - Math.abs(a.now - b.now) * FLEET.speed / 1000));
+  // (each page is asked where the fleet was at the last picture it drew, and for which moment of the clock they share:
+  // what the ships sailed between the two moments is taken off — however slowly the pages draw)
+  const fleetApart = Math.max(...a.fleet.map((f, k) => Math.hypot(f[0] - b.fleet[k][0], f[1] - b.fleet[k][1]) - Math.abs(a.fleetT - b.fleetT) * FLEET.speed));
   check('switched on by the owner, four galleons lie at anchor out at sea in every browser, and two more sail a round of it — where the clock says: in the same place on both pages', set.status === 200 && !!on && a.berths.join() === 'true,true,true,true' && b.berths.join() === 'true,true,true,true' && a.ships.join() === 'berth0,berth1,berth2,berth3,fleet0,fleet1' && fleetApart < 3, { ships: a.ships, fleet: a.fleet, apart: +fleetApart.toFixed(1) });
   // (in the world as it is: water under every hull, at the berths and all along the fleet's round)
   const way = fleetWay(), pts = [];

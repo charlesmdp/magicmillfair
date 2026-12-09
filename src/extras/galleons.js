@@ -274,6 +274,7 @@ export function attach(app) {
       // the ships at their berths: there unless somebody has taken them, or they went down a moment ago
       for (const b of berth) { if (b.taken && !others.has(b.taken)) b.taken = 0; if (!b.taken && !(mine && mine.b === b) && t >= b.backAt) lay(b); else lift(b); }
       // the fleet: where the clock says, unless it went down (back a while later, whole)
+      api.fleetT = t; // (the moment it is placed for, for the checks: two pages are compared at their own)
       for (const f of fleet) {
         if (f.downAt && t - f.downAt > FLEET.back) { f.downAt = 0; f.hull = FLEET.hull; if (f.ship) { view.remove(f.ship.key); f.ship = null; } }
         if (!f.ship && !f.downAt) f.ship = view.add(`fleet${f.k}`, 4 + f.k, 0, 0, 0);
