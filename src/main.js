@@ -50,6 +50,7 @@ import { SPAWN, ZONES, CLIMB, RACE, WING, TRACK, PIER } from './world/layout/lay
 import { VILLAGE_PERKS, SPONSORS, VILLAGE_LIFE_PRICES, money } from './world/layout/sponsors.js';
 import { FEATURES, SKY_STAGES, skyAsked, crowdAsked, CROWD_MAX } from './app/config.js';
 import { Updates } from './app/Updates.js';
+import { Arrival, ARRIVAL } from './app/Arrival.js';
 import { PASS_LINES, WEATHER_PASS, ACCOUNT_LINES, ACCOUNT_PERKS, passDue, accountDue, sponsorCard, JETPACK_OFFER } from './app/pitches.js';
 import { Soundscape } from './audio/Soundscape.js';
 import { oneTab } from './app/OneTab.js';
@@ -230,6 +231,13 @@ async function boot() {
 
   const state = { mode: 'intro', time: 0, blend: null };
   const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+  // The arrival (app/Arrival.js; the owner's switch `arrival`): the camera comes to who walks in as the film opens —
+  // from the whole world down onto the robot. A key, a click or a finger cuts it short.
+  const arrival = new Arrival(camera, floorAt), _focus = { x: 0, y: 0, z: 0 };
+  let arrivalOn = false, arrivalCut = false, adaptiveWas = true;
+  const cutArrival = () => { arrivalCut = true; };
+  const arrivalDone = () => { hud.setArriving(false); engine.adaptive = adaptiveWas; window.removeEventListener('keydown', cutArrival, true); canvas.removeEventListener('pointerdown', cutArrival, true); };
+  app.arrival = arrival;
   const startBlend = (duration) => { state.blend = { t: 0, duration, pos: camera.position.clone(), quat: camera.quaternion.clone() }; };
   const setMode = (mode, instant = false) => {
     if (mode === state.mode) return;
@@ -2052,6 +2060,7 @@ async function boot() {
     robotsOnBoards(regularsOn && release.regularScores === true); // (…and what they scored, on the boards of the games)
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
     building++; plaqueWall(release.plaqueWall === true).finally(() => { building--; }); // (the wall of the companions: built the first time, then shown or taken away at once)
+    arrivalOn = release.arrival === true; // (the arrival: how the camera comes to who walks in — for those who walk in from now on)
     weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
     rpg.released = release.rpg === true; rpg.everywhere = release.rpgEverywhere === true; rpgChoice(); // (the RPG: laid over the game for who gets it)
     // (the rooms that players make: their card in the shop and their corner of "Who is here" come and go with the switch)
@@ -3128,6 +3137,16 @@ async function boot() {
       rig.update(dt, player.pos, player);
       playClock(dt);
     }
+    // (the arrival: the camera of the walk has been put where it would be — it is put on its way down instead; who
+    // presses a key, clicks, touches or walks cuts it short, and it eases home)
+    if (arrival.on) {
+      _focus.x = player.pos.x; _focus.y = player.pos.y + 1.45; _focus.z = player.pos.z;
+      if (mode !== 'walk' || arrivalCut || input.move.x || input.move.y || input.jump || fair.session || player.dead) {
+        arrival.end(); arrivalDone();
+        // (it eases home from where the way had it: the camera of the walk has just been put behind the robot — it is put back there for this picture)
+        if (mode === 'walk' && arrival.shown) { camera.position.copy(arrival.lastAt); camera.quaternion.copy(arrival.lastQuat); startBlend(0.9); }
+      } else if (!arrival.update(dt, _focus)) arrivalDone();
+    }
     if (mode === 'walk' && state.blend) {
       const b = state.blend;
       b.t += dt / b.duration;
@@ -3402,16 +3421,26 @@ async function boot() {
     gatesKnown.then(() => (isPrivate(invited) ? enterVillage(invited, password) : goVillage(invited)));
   }
   input.enabled = true;
-  startBlend(2.4);
+  // (as the film opens, when the owner has it so — not for who comes back from a change of quality or of version,
+  // who was in the middle of something, nor for who is led straight to a village: app/Arrival.js)
+  const plunge = arrivalOn && !resumedAt && !(resume && Number.isFinite(resume.x)) && !invited ? (returning ? ARRIVAL.again : ARRIVAL.seconds) : 0;
+  if (plunge) {
+    arrivalCut = false;
+    arrival.begin(plunge);
+    hud.setArriving(true);
+    adaptiveWas = engine.adaptive; engine.adaptive = false; // (the whole world in one picture says nothing of how the device does on the ground: it is not judged by those frames)
+    window.addEventListener('keydown', cutArrival, true); canvas.addEventListener('pointerdown', cutArrival, true);
+  } else startBlend(2.4);
   rig._first = true;
   state.mode = 'walk';
   hud.setCameraMode(false);
   startPresence();
   canvas.focus();
-  setTimeout(() => hud.note(touch ? 'Drag on the left to walk, on the right to look around' : 'Drag the mouse to look around · double-click to capture it', 5200), returning ? 6200 : 2600);
+  const said = (returning ? 6200 : 2600) + plunge * 1000; // (the first words wait for the arrival to be over)
+  setTimeout(() => hud.note(touch ? 'Drag on the left to walk, on the right to look around' : 'Drag the mouse to look around · double-click to capture it', 5200), said);
   // (…then what there is to look for: the relics of the world before — said to whoever still has some to find; or,
   // to who asked for the preview of a fair gone viral and is not the administrator, that it is not for them)
-  setTimeout(() => { if (!crowdRefused()) app.relicsHello?.(); }, (returning ? 6200 : 2600) + 7000);
+  setTimeout(() => { if (!crowdRefused()) app.relicsHello?.(); }, said + 7000);
 }
 
 boot().catch((err) => {

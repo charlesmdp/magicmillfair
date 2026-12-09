@@ -1421,6 +1421,11 @@ export class Hud {
   }
   setName(n) { this.nameInput.value = n; }
   setCameraMode(free) { this.cameraBtn.setAttribute('aria-pressed', String(free)); this.root.classList.toggle('free', free); }
+  /** The arrival is on (app/Arrival.js: the camera comes down onto the robot): the interface steps aside — but for a line that says how to cut it short. */
+  setArriving(on) {
+    if (on && !this.arriveEl) { this.arriveEl = el('div', 'arrive-hint'); this.arriveEl.textContent = this.root.classList.contains('touch') ? 'Tap to skip' : 'Any key to skip'; this.root.append(this.arriveEl); }
+    this.root.classList.toggle('arriving', on);
+  }
   toggleEmotes() { this.emotes.classList.toggle('on'); if (this.emotes.classList.contains('on')) { this._lowGoes(); this._zooPictures(); } }
   toggleStats() { const b = this.hud.querySelector('[data-sw="stats"]'); b.click(); }
   setStatsVisible(on) { this.statsOn = on; this.statsEl.classList.toggle('on', on); this.hud.querySelector('[data-sw="stats"]').setAttribute('aria-pressed', String(on)); }

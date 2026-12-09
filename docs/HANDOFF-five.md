@@ -497,8 +497,8 @@ Written by the owner while f was being finished (in French; these are the words,
 
 | | What | Where it stands |
 |---|---|---|
-| i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | to do |
-| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **online since 2026-12-09, in two steps** — its dress and a little of a show (commit `d811994`; Cloudflare built it), then the champions of the fair, an opponent for who is alone: *j, where it stands*, below |
+| i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | **delivered on 2026-12-09**: three films, one for each opening, handed to the owner (files, not in the repository); their tools pushed; and the arrival in the game, behind the switch `arrival`, off as delivered — *i, where it stands*, below |
+| j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **online since 2026-12-09, in two steps** — its dress and a little of a show (commit `d811994`; Cloudflare built it), then the champions of the fair, an opponent for who is alone (commit `5a13cea`; Cloudflare built it): *j, where it stands*, below |
 | k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **online since 2026-12-09, in two steps** (commits `88cb699`, `4cd909e`; Cloudflare built both) — measured first: *k, where it stands*, below, says what cost the most, what was done, and what is left |
 | l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **online since 2026-12-08** (commit `d6bd79b`; Cloudflare built it): *l, where it stands*, below |
 
@@ -515,6 +515,51 @@ filmed once the arena is what it will be. Each is published when it is written a
 - **k**: to be measured before anything is changed (where the time of a frame goes, at each quality), and said
   plainly: a sandbox draws without a graphics card, so what is gained there is the page's own work, not the
   card's.
+
+### i, where it stands (2026-12-09)
+
+**Three films, one for each opening** (25.2 s each: 756 pictures, 1280 × 720, 30 a second — the one before was
+31.6 s). What follows the opening is the same in the three.
+
+| Opening (`--opening=`) | Its seven seconds |
+|---|---|
+| `plunge` | the whole oasis from high over the sea — the word DROP IN on the first picture —, and the lens falls round and down onto a robot on the pier, who waves as it arrives (the spiral of the opening before, the other way and nearly twice as fast) |
+| `broadside` | under the guns of a galleon: she fires at the lens, which is thrown back — out astern of two ships that hammer each other, the volcano ahead of them —, then up and away until the whole world is in the picture: ONE WORLD · open to all |
+| `liftoff` | low on the boards of the pier, between two rows of robots: one, in gold, runs at the lens, somersaults over it — the somersault of *l* —, and the lens goes up after it like a rocket, rockets bursting on its way, until the whole world is in the picture: ONE WORLD · open to all |
+
+- **Five seconds less**: an opening is seventeen beats (6.8 s) where it was thirty (12 s).
+- **The ships, one second less**: `sail` two beats and `fire` three (2.0 s) where they were three and five (3.2 s).
+- **Every shot was filmed again** (2026-12-09): the arena as it is dressed now (`fight`: from over its gallery
+  first — the floor of sand, the fires, the benches full —, then from inside the ring), the galleons as they are
+  drawn now.
+- **Where**: `tools/lib/film3-plan.mjs` (`OPENINGS`, `BODY`, `planOf(opening)`), `tools/film3.mjs` (the shots
+  `plunge`, `broadside`, `liftoff`; `spiralAt`, `WIDE`: where the three meet; `world`, the long opening of before,
+  is kept: `--only=world`, `--opening=world`), `tools/film3-music.mjs` and `tools/film3-cut.mjs` (`--opening=`).
+  `tools/TRAILER.md`, *The blockbuster*, has the cut, how each is made again, and what was learned.
+- **The files** were handed to the owner in the conversation (three MP4 of 38 MB: `atomic-oasis-plunge.mp4`, `-broadside`, `-liftoff`); they are not in the
+  repository, and the frames they were cut from were in the session's scratch folder: to have them again,
+  `node tools/film3.mjs <frames>` (about half an hour) and the two commands after it, once for each opening.
+
+**The arrival, as the film opens** — the switch **`arrival`**, off as delivered (`src/app/Arrival.js`). "Make an
+intro more in the same way for when one arrives as an ordinary player": with the switch on, whoever walks in sees
+the whole oasis first — from where the film's opening has its widest view —, and the camera comes down and round
+onto their robot, to where the camera of the walk is: 5.6 s the first time, 4.2 s for who has been here
+(`ARRIVAL`). A key, a click, a finger or a step cuts it short. The interface steps aside meanwhile, but for one
+line (*Any key to skip*), and the engine does not judge the device by those frames. Not for who comes back from a
+change of quality or of version, nor for who is led straight to a sky village. In `src/main.js`: `arrival`,
+`arrivalDone`, the three lines after the camera of the walk in the loop, and where the visitor is let in
+(`plunge`); `Hud.setArriving`; the note of the switch in `public/admin/admin.js`.
+`node tools/arrival-test.mjs` checks its way without a browser (it begins where the film opens, ends on the
+camera of the walk, never jumps, keeps over the ground, bends when the visitor turns the camera, is over at once
+when cut), then the game as built on its own server (as delivered: nothing of it; switched on: a newcomer sees the
+whole oasis first, the interface steps aside, the camera comes down behind the robot; who has been here gets the
+shorter one, and a key cuts it short).
+
+**Not verified.** Nobody has seen any of it move: the films were looked at as sheets of small pictures and a few
+at full size, the arrival was checked by figures (where the camera is, picture after picture). **The music was
+never heard** (made and balanced by figures, as before). Whether an opening "catches the eye" is the owner's to
+say — as is which of the three to keep, and whether the arrival is the right length (`ARRIVAL.seconds`, `again`).
+On a phone the arrival was not tried.
 
 ### j, where it stands (2026-12-09)
 
@@ -970,12 +1015,15 @@ after all: there, they take too much room in the bay."
 
 ## 5. The film
 
-**What it is.** Thirty-two seconds (948 pictures, 1280 × 720, 30 a second). Twelve seconds of one move: a robot
-waves in the open of the pier's deck, and the picture goes round it in a spiral, out and up at once — under the big
-wheel, over the sea, round over the beach and the valley — until the whole oasis is in it. Then a shot a second,
+**What it is.** Since 2026-12-09, **three films of twenty-five seconds**, one for each opening (*i, where it
+stands*, above, says which and why): seven seconds of an opening — a plunge from the sky onto a robot on the pier, a
+galleon that fires at the lens, a robot that somersaults over it —, then a shot a second,
 each with a word that hits the screen — UP TO 200 (live players), RIDE, RACE, FISH, FIGHT, SAIL, FIRE!, JUMP (on
 Mostly Up), DANCE, GAMES · AND GAMES · AND MORE, TOGETHER (a heart of eighty-four robots on the pier, from above),
-FREE · NOW — and the name. `tools/TRAILER.md`, *The blockbuster*, has the cut shot by shot, how
+FREE · NOW — and the name. (The film before them, of 2026-12-08: thirty-two seconds, 948 pictures, opening with
+twelve seconds of one move — a robot waves in the open of the pier's deck, and the picture goes round it in a
+spiral, out and up at once, until the whole oasis is in it: the opening `world`, kept in the tool.)
+`tools/TRAILER.md`, *The blockbuster*, has the cut shot by shot, how
 it is made again, and what was learned making it.
 
 **Where.** `tools/film3.mjs` (the pictures: the stage, the robots, the words and every shot — all in one function
@@ -990,15 +1038,14 @@ Done and delivered the same day (`world`, `crowd`, `climb` and `title` filmed ag
 robot stands in the open of the deck and the lens climbs over everything before it is as far out as anything
 stands (`tools/TRAILER.md` says how, and what the first try got wrong).
 
-**Still waited for**: what the owner says of the third film — and of its music, of which nothing was said yet.
-When the galleons change (their design, *what the owner asked next*, e), the shots `sail`, `fire`, `free` and the
-end of `world` show the ships as they were: to film again then.
+**Still waited for**: what the owner says of the three openings — which to keep — and of the music, of which
+nothing was said yet. (The galleons changed, and so did the arena: every shot was filmed again on 2026-12-09.)
 
 **Not verified.** **Whether it is "the best film in the world"** is the owner's to say — and **the music was never
 heard**: it was made and balanced by figures (how loud each second is, how much of it lies in each band) and by a
-picture of its spectrum. If it does not please, the pictures stand without it: any other music 31.6 s long, 150
-beats a minute from the twelfth second, falls on the same cuts (`node tools/film3-cut.mjs <frames> <other.wav>
-out.mp4`).
+picture of its spectrum. If it does not please, the pictures stand without it: any other music 25.2 s long, 150
+beats a minute from 6.8 s on, falls on the same cuts (`node tools/film3-cut.mjs <frames> <other.wav>
+out.mp4 --opening=<which>`).
 
 ## To know (for all five)
 

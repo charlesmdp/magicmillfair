@@ -76,6 +76,7 @@
     caves: ['The caves are safe places', 'In a cave, only those nearby hear what is said.'],
     stats: ['The game in figures', 'The counters, and the page /opendata.'],
     stars: ['Stars on the map', 'On: the big attractions wear a red star and their name on the map (M). Off: the map names its places only.'],
+    arrival: ['The arrival, as the film opens', 'On: whoever walks in sees the whole oasis first — from high over the sea —, and the camera comes down and round onto their robot, as the trailer opens: five seconds and a half the first time, four for who has been here. A key, a click or a finger cuts it short. For those who walk in from then on. Off: the camera goes straight to the robot\'s back, in two seconds and a half, as it always did.'],
     newsBoards: ['The boards of what is new', 'On: three wooden boards by the poppy field say what changed lately (src/app/news.js). Off: they are taken away, posts and roofs with them — at once, in every browser, without a refresh.'],
     plaqueWall: ['The wall of the companions', 'On: 324 more plaques (no. 73 to 396), $20 each, paid once, on four wooden galleries in the cliff round the golden dog, and a library stair up to them. Off: none of it — the 72 plates round the plinth stay; the plates already paid for are kept, and come back with it. Without a refresh, either way.'],
     sky: ['The sky villages', 'Hidden: nothing of them. Soon: their gate is there, closed. Open: everything.'],
