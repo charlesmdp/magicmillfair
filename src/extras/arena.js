@@ -297,7 +297,9 @@ export function attach(app) {
       const t = now(), mine = round.mine, p = player.pos, far = Math.hypot(p.x - ARENA.x, p.z - ARENA.z);
       // the cover of the ring, where the clock says: drawn for who is near enough to see it, solid for who walks
       // there, and — for the rules of the fight — part of the ground
-      if (far < 220) { cover = coverAt(t, cover); ring.show(cover); if (brawl) brawl.link.ground.cover = cover; }
+      // (`arena.bare`, for the checks: nothing stands on the floor — a fight between two browsers is then no matter
+      // of what the clock had raised between them)
+      if (far < 220) { cover = api.bare ? [] : coverAt(t, cover); ring.show(cover); if (brawl) brawl.link.ground.cover = cover; }
       round.me = me();
       // (one that was put out of the ring by something else — a new version of the game, a seat — is out of the round)
       if (mine.at !== AT.out && mine.at !== AT.down && !player.dead && !ring.inside(p.x, p.z) && ++wasIn > 20) leave(false);

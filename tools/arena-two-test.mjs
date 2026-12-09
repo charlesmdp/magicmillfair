@@ -146,6 +146,13 @@ try {
   a = await state(alice);
   b = await until(async () => { const s = await state(bob); return s.rivals.some((q) => q.id === A && q.cls === 'cryo') && s.who.some((w) => /Alice · Cryomancer/.test(w)) ? s : null; }, 20000);
   check('Alice takes another class with the mouse, one power off and another on (with three, she cannot say she is ready) — and Bob\'s page knows what she is', a.cls === 'cryo' && /Choose four/.test(three.readyText) && a.slots.join() === 'shard,spike,frostnova,blizzard,icearmor,zero' && a.readyText === 'Ready' && !!b, { slots: a.slots, bobSees: b ? b.who : 'nothing' });
+  // the cover of the ring: the same things at the same places in both browsers, as the clock they share says. Then
+  // the ring is kept bare for the fight that follows (`arena.bare`): what stands between two robots is the clock's
+  // doing, and whether a dart gets through must not be a matter of the minute the checks are run at
+  const coverOf = (v) => v.page.evaluate(() => window.__mmf.arena.cover().map((c) => [c.k, c.n, c.kind, +c.x.toFixed(2), +c.z.toFixed(2)]));
+  const [ca, cb] = [await coverOf(alice), await coverOf(bob)], same = ca.filter((c) => cb.some((d) => d.join() === c.join())).length;
+  check('what stands on the floor of the ring is the same in both browsers: the same stones, mounds and trees at the same places, by the clock they share', ca.length === 9 && cb.length === 9 && same >= 7, `${same} of ${ca.length} the same at that moment: ${ca.map((c) => c[2]).join(' ')}`);
+  for (const v of [alice, bob]) await v.page.evaluate(() => { window.__mmf.arena.bare = true; });
   await alice.page.click('.arena-ready');
   await sleep(1500);
   const one = await state(alice);
