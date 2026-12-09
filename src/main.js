@@ -233,7 +233,7 @@ async function boot() {
   const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
   // The arrival (app/Arrival.js; the owner's switch `arrival`): the camera comes to who walks in as the film opens —
   // from the whole world down onto the robot. A key, a click or a finger cuts it short.
-  const arrival = new Arrival(camera, floorAt), _focus = { x: 0, y: 0, z: 0 };
+  const arrival = new Arrival(camera, floorAt, (x, z) => world.forest?.canopyAt?.(x, z) ?? -1e9), _focus = { x: 0, y: 0, z: 0 };
   let arrivalOn = false, arrivalCut = false, adaptiveWas = true;
   const cutArrival = () => { arrivalCut = true; };
   const arrivalDone = () => { hud.setArriving(false); engine.adaptive = adaptiveWas; window.removeEventListener('keydown', cutArrival, true); canvas.removeEventListener('pointerdown', cutArrival, true); };

@@ -8,7 +8,8 @@ starts with what to do first**. Read those before touching the RPG.
 Work in hand on the main game — five things the owner asked on 2026-12-07: stepping stones to the volcano, fishing,
 an arena, galleons, a film —, what the owner asked next on 2026-12-08 (eight things, all done), and what the owner
 asked after that, on the evening of that day (four things — the film again, the arena, smoothness, the light
-jetpack: its table says where each stands, and where the last session stopped): **`docs/HANDOFF-five.md`**. Each is shipped when it is done, behind its switch (the
+jetpack: all four done on 2026-12-09; its table says where each stands, and *where the last session stopped* what
+waits for the owner's word): **`docs/HANDOFF-five.md`**. Each is shipped when it is done, behind its switch (the
 owner's word: "ship as you go" — for those five). Before it: the regulars made to ring true and a quad in the Game
 Pass (`docs/HANDOFF-regulars.md`), online since 2026-12-07; what is left of it is the owner's.
 

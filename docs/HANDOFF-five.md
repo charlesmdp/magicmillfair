@@ -491,20 +491,40 @@ of the list are `dive`, `weapons`, `bar`, `fish`, `arena`, `galleons`, `under`.
 - **Not verified**: the haze itself was not made to stay and then not to stay in a browser — its cause is read in
   the code and taken away; and whether fishing now feels right is for the owner's hands (points 1 and 5 above).
 
-## What the owner asked after that (2026-12-08, evening) — to do
+## What the owner asked after that (2026-12-08, evening) — all four done (2026-12-09)
 
 Written by the owner while f was being finished (in French; these are the words, translated):
 
 | | What | Where it stands |
 |---|---|---|
-| i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | **delivered on 2026-12-09**: three films, one for each opening, handed to the owner (files, not in the repository); their tools pushed; and the arrival in the game, behind the switch `arrival`, off as delivered — *i, where it stands*, below |
+| i | **The film**: "make me two more tries of the video (the trailer); the ships should take one second less, and the beginning does not catch the eye enough: so give me three different beginnings; in particular the intro should take five seconds less and hit harder. Make an intro more in the same way for when one arrives as an ordinary player." | **delivered on 2026-12-09**: three films, one for each opening, handed to the owner (files, not in the repository); their tools online (commit `df4b4cd`); and the arrival in the game, behind the switch `arrival`, off as delivered (commit `6426cf4`) — *i, where it stands*, below |
 | j | **The arena**: "make the arena at least twice as good: as it is, it is not good enough!" | **online since 2026-12-09, in two steps** — its dress and a little of a show (commit `d811994`; Cloudflare built it), then the champions of the fair, an opponent for who is alone (commit `5a13cea`; Cloudflare built it): *j, where it stands*, below |
 | k | **Smoothness**: "improve the smoothness for everybody!!!" — and, a little later: "I find the game lags more than before: is it the bots? the galleons? the new games? what mainly?" | **online since 2026-12-09, in two steps** (commits `88cb699`, `4cd909e`; Cloudflare built both) — measured first: *k, where it stands*, below, says what cost the most, what was done, and what is left |
 | l | **The light jetpack**: "make the message one gets with the light jetpack less horrible, and let people do a forward somersault when they double-press [jump] and have no jetpack." | **online since 2026-12-08** (commit `d6bd79b`; Cloudflare built it): *l, where it stands*, below |
 
-**The order they are taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
-film shows the arena (its shot *FIGHT*) and the ships (*SAIL*, *FIRE!*), which are the new galleons now, so it is
-filmed once the arena is what it will be. Each is published when it is written and tested, as everything before.
+**Where the last session stopped (2026-12-09).** The four are done and online; nothing is half-made. What waits
+is the owner's word, on things only the owner can judge — none of it was seen moving or tried by hand:
+- **the film**: which of the three openings to keep (the others stay in the tool), and the music, which nobody
+  has heard;
+- **the arrival** (`arrival`, off): whether to switch it on, and whether 5.6 s — 4.2 s for who has been here — is
+  the right length (`ARRIVAL` in `src/app/Arrival.js`);
+- **the champions of the arena**: whether the first is easy enough and the last hard enough for a person
+  (`LADDER` in `champion.js`: `hits`, `takes`, `skill`), and whether a board of who beat The Champion is wanted;
+- **the light jetpack**: whether the gauge and the somersault are what "less horrible" meant — if it was the bar
+  that offers the Jetpack, or the line "the free day is over", their words are in `src/app/pitches.js`
+  (`JETPACK_OFFER`) and `src/main.js` —, and whether the reminders of the shop to who has no jetpack may stay as
+  rare as they are now (a minute, then five, where they were eight seconds, then ninety);
+- **smoothness**: what is left to gain is listed in *k, where it stands* — the booths of the fair's own games
+  first —, and what it gives on a real graphics card, on a phone, was not measured;
+- older ones, still open: whether the golf is to be built again further south (it was not moved: it stands round
+  the world's pond of acid); whether both ships of the fleet should hold a grudge; when the Dash goes on, whether
+  Barnaby and the regulars' scores should have it; the bloom of the RPG; whether the no-jetpack zone over the
+  Diver's Rest should go (`lab/NEWGAMES.md` still says nobody stands on it: `lab/` is the owner's to change).
+Which switches are on in production is not known from a sandbox: `/admin` says it.
+
+**The order they were taken in** (the owner gave none): l first — the smallest —, then k, then j, then i: the
+film shows the arena (its shot *FIGHT*) and the ships (*SAIL*, *FIRE!*), which are the new galleons now, so it was
+filmed once the arena was what it would be. Each was published when it was written and tested, as everything before.
 
 - **i** answers a question that was open: the film is to be made again with the new ships. Three films, then:
   each with an opening of its own, seven seconds instead of twelve, and the ships' two shots one second shorter
@@ -544,19 +564,23 @@ filmed once the arena is what it will be. Each is published when it is written a
 intro more in the same way for when one arrives as an ordinary player": with the switch on, whoever walks in sees
 the whole oasis first — from where the film's opening has its widest view —, and the camera comes down and round
 onto their robot, to where the camera of the walk is: 5.6 s the first time, 4.2 s for who has been here
-(`ARRIVAL`). A key, a click, a finger or a step cuts it short. The interface steps aside meanwhile, but for one
+(`ARRIVAL`). A key, a click, a finger or a step cuts it short, and the camera eases home from where it was. It
+keeps over the ground, and over the leaves of the forest (`Forest.canopyAt`, new: the first pictures of it, by the
+lane where one arrives, went through the crown of a tree — it is lifted over what the leaves reach, smoothly,
+until it comes down behind the robot). The interface steps aside meanwhile, but for one
 line (*Any key to skip*), and the engine does not judge the device by those frames. Not for who comes back from a
 change of quality or of version, nor for who is led straight to a sky village. In `src/main.js`: `arrival`,
 `arrivalDone`, the three lines after the camera of the walk in the loop, and where the visitor is let in
 (`plunge`); `Hud.setArriving`; the note of the switch in `public/admin/admin.js`.
 `node tools/arrival-test.mjs` checks its way without a browser (it begins where the film opens, ends on the
-camera of the walk, never jumps, keeps over the ground, bends when the visitor turns the camera, is over at once
-when cut), then the game as built on its own server (as delivered: nothing of it; switched on: a newcomer sees the
+camera of the walk, never jumps, keeps over the ground and over the leaves, bends when the visitor turns the
+camera, is over at once when cut), then the game as built on its own server (as delivered: nothing of it; switched on: a newcomer sees the
 whole oasis first, the interface steps aside, the camera comes down behind the robot; who has been here gets the
 shorter one, and a key cuts it short).
 
 **Not verified.** Nobody has seen any of it move: the films were looked at as sheets of small pictures and a few
-at full size, the arrival was checked by figures (where the camera is, picture after picture). **The music was
+at full size; the arrival was checked by figures (where the camera is, picture after picture) and looked at as
+nine pictures of one visit — from one of the places where a visitor is put: the others were not looked at. **The music was
 never heard** (made and balanced by figures, as before). Whether an opening "catches the eye" is the owner's to
 say — as is which of the three to keep, and whether the arrival is the right length (`ARRIVAL.seconds`, `again`).
 On a phone the arrival was not tried.

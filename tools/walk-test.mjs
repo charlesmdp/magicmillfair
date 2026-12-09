@@ -1565,6 +1565,9 @@ try {
   await page.click('[data-act="settings"]');
   await Promise.all([page.waitForNavigation({ timeout: 240000 }), page.click('.quality [data-q="medium"]')]);
   await page.waitForFunction(() => window.__mmf && window.__mmf.ready && window.__mmf.player, null, { timeout: 240000 });
+  // (the door opens once what is released stands and the graphics card is warm — a matter of seconds, more or fewer
+  // by the machine: the page is asked when it has let its visitor in, not after so many pictures)
+  await page.waitForFunction(() => window.__mmf.input.enabled, null, { timeout: 240000 });
   await frames(4);
   const after = await state();
   const tier = await page.evaluate(() => window.__mmf.engine.tierId);

@@ -426,6 +426,33 @@ export class Forest {
     mesh.instanceColor.clearUpdateRanges(); mesh.instanceColor.addUpdateRange(0, n * 3); mesh.instanceColor.needsUpdate = true;
   }
 
+  /**
+   * How high the leaves reach over (x, z) — for a camera that is to pass over the trees, not through them
+   * (app/Arrival.js): over each tree a dome as high as the tree and as wide as its crown, generous on both counts;
+   * `none` where no tree is near.
+   */
+  canopyAt(x, z, none = -1e9) {
+    const C = 16; // m: the trees are kept by squares that wide (no dome is wider than nine metres: the squares round a spot are enough)
+    if (!this._canopy) {
+      this._canopy = new Map();
+      for (const t of this.all) {
+        const sp = t.inMap ? this.species[t.si]?.sp : null;
+        if (!sp || sp.shrub) continue;
+        const h = sp.trunk.len * t.scale * 1.5 + 1.5, key = `${Math.floor(t.x / C)},${Math.floor(t.z / C)}`;
+        if (!this._canopy.has(key)) this._canopy.set(key, []);
+        this._canopy.get(key).push([t.x, t.z, t.y, h, Math.min(9, Math.max(3.5, h * 0.42))]);
+      }
+    }
+    const cx = Math.floor(x / C), cz = Math.floor(z / C);
+    let top = none;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const list = this._canopy.get(`${cx + i},${cz + j}`);
+      if (!list) continue;
+      for (const [tx, tz, ty, h, r] of list) { const f = Math.hypot(x - tx, z - tz) / r; if (f < 1) top = Math.max(top, ty + h * (1 - f * f)); }
+    }
+    return top;
+  }
+
   /** Trunk positions for collisions: [x, z, radius] of every tree in the playable area. */
   colliders() {
     const out = [];

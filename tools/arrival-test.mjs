@@ -1,7 +1,7 @@
 // Checks of the arrival (src/app/Arrival.js; the owner's switch `arrival`): how the camera comes to who walks in.
 // First its way, without a browser: it begins where the film's opening has its widest view, ends on the camera of
-// the walk, never touches the ground, never jumps — even when the visitor turns the camera meanwhile —, and is cut
-// short at once. Then in a browser, with the game as built on its own server: as delivered the camera goes straight
+// the walk, never touches the ground, never jumps — even when the visitor turns the camera meanwhile —, passes over
+// the leaves of the trees that stand in its way, and is cut short at once. Then in a browser, with the game as built on its own server: as delivered the camera goes straight
 // to the robot's back; switched on as the owner does, a newcomer sees the whole oasis first, the interface steps
 // aside but for a line that says how to skip, and the camera comes down behind the robot; who has been here gets
 // the shorter one, and a key cuts it short.
@@ -30,8 +30,8 @@ const TAU = Math.PI * 2, deg = (r) => (r * 180) / Math.PI;
   /** The camera of the walk puts the camera behind the robot: `yaw` round it, a little over it. */
   const walk = (yaw) => { const cp = Math.cos(-0.22), sp = Math.sin(-0.22); camera.position.set(focus.x + Math.sin(yaw) * cp * 7, focus.y - sp * 7, focus.z + Math.cos(yaw) * cp * 7); camera.lookAt(focus.x, focus.y + 0.1, focus.z); };
   /** A whole arrival at thirty pictures a second: → every picture of it ({ p, q, far (from the robot), over (the ground) }), and how it ended. */
-  const fly = (seconds, yawAt = () => 3.21, cutAt = -1) => {
-    const a = new Arrival(camera, floorAt), shots = [], home = new THREE.Vector3(), homeQ = new THREE.Quaternion();
+  const fly = (seconds, yawAt = () => 3.21, cutAt = -1, leavesAt = null) => {
+    const a = new Arrival(camera, floorAt, leavesAt), shots = [], home = new THREE.Vector3(), homeQ = new THREE.Quaternion();
     a.begin(seconds);
     let n = 0, on = true;
     for (; n < 2000 && on; n++) {
@@ -60,6 +60,17 @@ const TAU = Math.PI * 2, deg = (r) => (r * 180) / Math.PI;
   // the visitor turns the camera on the way
   const turned = fly(ARRIVAL.seconds, (t) => 3.21 + (t > 2 ? Math.min(1.2, (t - 2) * 0.8) : 0)), ts = steps(turned.shots.slice(0, -1)), tl = turned.shots[turned.shots.length - 2];
   check('the visitor turns the camera meanwhile: the way bends to where it is now — no jump — and still ends on it', Math.max(...ts.map((s) => s.m)) < 20 && Math.max(...ts.map((s) => s.turn)) < 6 && tl.p.distanceTo(tl.home) < 0.3, { longestStep: `${Math.max(...ts.map((s) => s.m)).toFixed(1)} m`, end: `${tl.p.distanceTo(tl.home).toFixed(2)} m from it` });
+  // trees in its way: two, their crowns where the bare way passes — and five and six metres higher than it passes
+  {
+    const before = shots.slice(0, Math.floor(shots.length * ARRIVAL.join)), at = [before[Math.round(shots.length * 0.66)].p, before[Math.round(shots.length * 0.54)].p];
+    const trees = [[at[0].x, at[0].z, at[0].y - floorAt(at[0].x, at[0].z) + 6, 9], [at[1].x, at[1].z, at[1].y - floorAt(at[1].x, at[1].z) + 5, 8]];
+    const leavesAt = (x, z) => { let top = -1e9; for (const [tx, tz, h, r] of trees) { const f = Math.hypot(x - tx, z - tz) / r; if (f < 1) top = Math.max(top, floorAt(tx, tz) + h * (1 - f * f)); } return top; };
+    const into = (list) => Math.max(...list.slice(0, Math.floor(list.length * ARRIVAL.join)).map((q) => leavesAt(q.p.x, q.p.z) - q.p.y)); // (how deep in the leaves it goes, at the worst, before it eases into the camera of the walk)
+    const wood = fly(ARRIVAL.seconds, undefined, -1, leavesAt), ws = steps(wood.shots.slice(0, -1)), wl = wood.shots[wood.shots.length - 2];
+    check('…and over the leaves: where the bare way would go metres into the crowns of two trees, it is lifted over them — never into one —, without a jolt, and still ends on the camera of the walk',
+      into(shots) > 4 && into(wood.shots) < 0.5 && Math.max(...ws.map((q) => q.m)) < 20 && Math.max(...ws.map((q) => q.turn)) < 6 && wl.p.distanceTo(wl.home) < 0.3,
+      { bare: `${into(shots).toFixed(1)} m into the leaves`, lifted: `${into(wood.shots).toFixed(1)} m`, longestStep: `${Math.max(...ws.map((q) => q.m)).toFixed(1)} m`, sharpestTurn: `${Math.max(...ws.map((q) => q.turn)).toFixed(1)}°` });
+  }
   const again = fly(ARRIVAL.again), cut = fly(ARRIVAL.seconds, undefined, 45);
   check('who has been here gets a shorter one; cut short, it is over at once, the camera is left to the walk — and where the way last had it is kept, to ease home from', ARRIVAL.again < ARRIVAL.seconds - 1 && Math.abs(again.n / 30 - ARRIVAL.again) < 0.1 && cut.n === 46 && !cut.a.on && cut.shots[45].p.distanceTo(cut.shots[45].home) < 1e-9 && cut.shots[44].far > 100
     && cut.a.shown && cut.a.lastAt.distanceTo(cut.shots[44].p) < 1e-9 && cut.a.lastQuat.angleTo(cut.shots[44].q) < 1e-9, { again: +(again.n / 30).toFixed(2), cutAfter: `${cut.n} pictures` });
