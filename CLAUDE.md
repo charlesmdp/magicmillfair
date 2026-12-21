@@ -5,7 +5,13 @@ at atomicoasis.io. Everything about it is in `README.md` (long; its outline is i
 is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDOFF.md` says where it stands and
 starts with what to do first**. Read those before touching the RPG.
 
-Work in hand on the main game — five things the owner asked on 2026-12-07: stepping stones to the volcano, fishing,
+**Work in hand on the main game — what the owner asked on 2026-12-21**: a switch that disables everything of the
+sponsors (done) and six games — a lane-crossing game, a stampede in a canyon, an ascent from animal to animal, a
+life-size board game, paintball in teams, a large conquest game on a planet —, each shipped when it is done,
+behind its switch (the owner's word again: "ship things as you go"): **`docs/HANDOFF-six.md`** — its table says
+where each stands, and it keeps the rules the owner wrote out for the conquest game.
+
+Before it, all done and online — five things the owner asked on 2026-12-07: stepping stones to the volcano, fishing,
 an arena, galleons, a film —, what the owner asked next on 2026-12-08 (eight things, all done), and what the owner
 asked after that, on the evening of that day (four things — the film again, the arena, smoothness, the light
 jetpack: all four done on 2026-12-09; its table says where each stands, and *where the last session stopped* what

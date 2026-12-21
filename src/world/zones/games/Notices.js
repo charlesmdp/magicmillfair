@@ -9,7 +9,7 @@
 // ui/Arcade.js) with its board of scores. And, at the forks of the paths, the wooden signposts (Signposts.js).
 import * as THREE from 'three';
 import { Parts } from '../../props/MeshBuilder.js';
-import { canvasBoard } from './Boards.js';
+import { canvasBoard, sponsorBoards } from './Boards.js';
 import { buildSignposts, paintPlank } from './Signposts.js';
 import { paintWords, wordsWidth } from '../../props/handpaint.js';
 import { NEWS } from '../../../app/news.js';
@@ -256,22 +256,27 @@ function drawPuffs(ctx, s, frames) {
   }
 }
 
-/** The board of the sponsors: every game, and who sponsors it — or what it takes. rows: [{ game, sponsor, offer }]. */
+/**
+ * The board of the sponsors: every game, and who sponsors it — or what it takes. rows: [{ game, sponsor, offer }].
+ * While the sponsors are switched off (Boards.js: sponsorBoards): the games of the fair, and no word about sponsors.
+ */
 function drawAds(ctx, w, h, rows) {
+  const off = !sponsorBoards.on;
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#7a1420'); g.addColorStop(1, '#4d0c16');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 10; ctx.strokeRect(7, 7, w - 14, h - 14);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   ctx.fillStyle = '#ffe9a6';
-  ctx.fillText(shrink(ctx, 'SPONSOR A GAME', w - 80, 58, 900, SERIF), w / 2, 56);
+  ctx.fillText(shrink(ctx, off ? 'THE GAMES OF THE FAIR' : 'SPONSOR A GAME', w - 80, 58, 900, SERIF), w / 2, 56);
   ctx.fillStyle = '#f2c14e';
-  ctx.fillText(shrink(ctx, 'YOUR NAME OVER ITS BOARD OF SCORES — THE HIGHEST BID HOLDS IT', w - 80, 19, 700, SANS), w / 2, 100);
+  ctx.fillText(shrink(ctx, off ? 'WALK UP TO THE ARCH OF ONE, AND PLAY' : 'YOUR NAME OVER ITS BOARD OF SCORES — THE HIGHEST BID HOLDS IT', w - 80, 19, 700, SANS), w / 2, 100);
   const list = rows && rows.length ? rows : [{ game: '…', sponsor: '', offer: '' }], cols = list.length > 7 ? 2 : 1, per = Math.ceil(list.length / cols);
   const top = 126, lh = (h - top - 26) / per, cw = (w - 52) / cols;
   list.forEach((r, i) => {
     const x = 26 + Math.floor(i / per) * cw, y = top + (i % per) * lh;
     ctx.fillStyle = (i % per) % 2 ? 'rgba(0, 0, 0, 0.16)' : 'rgba(0, 0, 0, 0.3)'; rounded(ctx, x + 3, y + 2, cw - 6, lh - 4, 8); ctx.fill();
+    if (off) { ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText(shrink(ctx, r.game, cw - 40, 22, 800, SANS), x + cw / 2, y + lh / 2 + 1); return; }
     ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
     ctx.fillText(shrink(ctx, r.game, cw * 0.48, 22, 800, SANS), x + 14, y + lh / 2 + 1);
     ctx.textAlign = 'right'; ctx.fillStyle = r.sponsor ? '#ffe27a' : '#f0b9a8';
@@ -571,6 +576,8 @@ export function buildNotices(zone) {
     welcome: { x: wl.x, z: wl.z }, rules: front(ru, 2.2), story: front(st, 2.2), beach: front(NOTICES.beach, 2), advice: front(NOTICES.advice, 2),
     arcade: { ...front({ x: cx, z: cz, yaw: cyaw }, 1.2), yaw: cyaw + Math.PI, reach: 1.8, board: runBoard },
     ads: { ...front(a, 2.4), reach: 2.6, set(rows) { state.rows = rows; ads.redraw(); } },
+    /** The sponsors are shown (on) or switched off (Boards.js: sponsorBoards): the small word under the planks that point to the Trading Post, and its board. */
+    sponsors(on) { signs.under('trading', on ? WAYS.trading.more : ''); ads.redraw(); },
     /**
      * The boards of what is new are up (on: true) or taken away — posts, roofs and lamps with them, and what one
      * bumped into there (the switch `newsBoards`; main.js asks at every word from the server: nothing is done when

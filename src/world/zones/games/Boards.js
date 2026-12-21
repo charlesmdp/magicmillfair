@@ -4,6 +4,13 @@
 import * as THREE from 'three';
 
 const SERIF = "Georgia, 'Times New Roman', serif", SANS = 'system-ui, sans-serif';
+/**
+ * The owner's switch `sponsors` (app/config.js), for whatever paints a sponsor's place. Off, nothing in the world
+ * speaks of sponsors: a panel is fairground stripes and no word, whoever holds it; the board of five carries the
+ * fair's name alone; the board of the Trading Post lists the games; the wall of thanks is bare rock. main.js sets
+ * it, then has every place painted again.
+ */
+export const sponsorBoards = { on: true };
 export const PERIODS = [['day', 'TODAY'], ['week', 'THIS WEEK'], ['month', 'THIS MONTH'], ['all', 'ALL TIME']];
 
 /**
@@ -145,6 +152,21 @@ export function drawScores(ctx, w, h, { title, sub, lists, format, me, room = nu
 export function drawSponsorList(ctx, w, h, rows = []) {
   marquee(ctx, w, h);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  if (!sponsorBoards.on) {
+    // (the sponsors are switched off: the fair's own name under a big star, and nobody's)
+    const star = (x, y, r) => { ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, q = k % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); };
+    const sg = ctx.createLinearGradient(0, h * 0.2, 0, h * 0.52);
+    sg.addColorStop(0, '#fff3b8'); sg.addColorStop(0.5, '#f6c945'); sg.addColorStop(1, '#d08a12');
+    ctx.fillStyle = sg; star(w / 2, h * 0.36, 150);
+    for (const [word, y, size] of [['ATOMIC', h * 0.62, 96], ['OASIS', h * 0.74, 96]]) {
+      const text = shrink(ctx, word, w - 150, size, 900, SERIF);
+      ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = '#5a0d16'; ctx.strokeText(text, w / 2, y);
+      ctx.fillStyle = '#f6c945'; ctx.fillText(text, w / 2, y);
+    }
+    ctx.fillStyle = '#d9d2f0';
+    ctx.fillText(shrink(ctx, 'A FAIR AT THE END OF THE WORLD', w - 130, 24, 700, SANS), w / 2, h * 0.84);
+    return;
+  }
   const head = shrink(ctx, 'OUR SPONSORS', w - 170, 56, 900, SERIF), tw = ctx.measureText(head).width;
   ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = '#5a0d16'; ctx.strokeText(head, w / 2, 76);
   const tg = ctx.createLinearGradient(0, 48, 0, 104);
@@ -215,12 +237,14 @@ const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.2126 * ((
  */
 export function drawSponsor(ctx, w, h, sponsor, { what = 'this game', price = '', label = '' } = {}) {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  if (!sponsor) {
+  if (!sponsor || !sponsorBoards.on) {
     // for hire: fairground stripes, an invitation
     for (let x = -h, i = 0; x < w; x += 46, i++) {
       ctx.fillStyle = i % 2 ? '#f6e7b8' : '#f2c14e';
       ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.lineTo(x + h + 46, 0); ctx.lineTo(x + 46, h); ctx.closePath(); ctx.fill();
     }
+    // (the sponsors are switched off: the stripes and a rim, no word — whoever holds the place)
+    if (!sponsorBoards.on) { ctx.strokeStyle = '#7a1420'; ctx.lineWidth = Math.max(4, h * 0.05); ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth); return; }
     ctx.fillStyle = 'rgba(122, 20, 32, 0.93)'; ctx.fillRect(w * 0.06, h * 0.14, w * 0.88, h * 0.72);
     ctx.strokeStyle = '#f6e7b8'; ctx.lineWidth = Math.max(3, h * 0.022); ctx.strokeRect(w * 0.06, h * 0.14, w * 0.88, h * 0.72);
     ctx.fillStyle = '#f6e7b8';

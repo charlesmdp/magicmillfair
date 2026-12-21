@@ -72,7 +72,7 @@ export function buildSignposts(zone, wood, spots = {}, { posts = SIGNPOSTS, ways
       const under = [way.more, metres].filter(Boolean).join(' · ');
       const big = (under ? 0.185 : 0.2) * PX, words = way.text.toUpperCase();
       const length = Math.min(LMAX, Math.max(LMIN, wordsWidth(words, big) / PX + 2 * TIP + 0.1, under ? wordsWidth(under, 0.085 * PX) / PX + 2 * TIP + 0.1 : 0));
-      const arm = { post, to, words, under, big, length, y: y + top - i * STEP, yaw: Math.atan2(-(via[1] - post.z), via[0] - post.x), side: i % 2 ? -1 : 1, far };
+      const arm = { post, to, words, under, metres, big, length, y: y + top - i * STEP, yaw: Math.atan2(-(via[1] - post.z), via[0] - post.x), side: i % 2 ? -1 : 1, far };
       arms.push(arm); list.push(arm);
     });
     post.built = { y, arms: list, top };
@@ -81,7 +81,7 @@ export function buildSignposts(zone, wood, spots = {}, { posts = SIGNPOSTS, ways
   const rows = Math.ceil(arms.length / 2), canvas = document.createElement('canvas');
   canvas.width = 2 * (CW + 2 * PAD); canvas.height = rows * (CH + 2 * PAD);
   const ctx = canvas.getContext('2d');
-  arms.forEach((arm, k) => {
+  const paintArm = (arm, k) => {
     const x0 = (k % 2) * (CW + 2 * PAD), y0 = Math.floor(k / 2) * (CH + 2 * PAD), w = arm.length * PX, seed = `${arm.post.id}:${arm.to}`;
     paintPlank(ctx, x0, y0, CW + 2 * PAD, CH + 2 * PAD, seed); // (the wood runs into the margin: nothing bleeds in from the next plank)
     const mid = x0 + PAD + w / 2, room = w - 2 * TIP * PX - 0.06 * PX;
@@ -91,7 +91,8 @@ export function buildSignposts(zone, wood, spots = {}, { posts = SIGNPOSTS, ways
       paintWords(ctx, arm.under, mid, y0 + PAD + CH * 0.92, Math.min(0.085 * PX, (0.085 * PX * room) / Math.max(1, wordsWidth(arm.under, 0.085 * PX))), { align: 'center', color: '#ffd76a', weight: 0.15, seed });
     } else paintWords(ctx, arm.words, mid, y0 + PAD + CH / 2 + size / 2, size, { align: 'center', seed });
     arm.uv = { u0: (x0 + PAD) / canvas.width, u1: (x0 + PAD + w) / canvas.width, v0: 1 - (y0 + PAD + CH) / canvas.height, v1: 1 - (y0 + PAD) / canvas.height };
-  });
+  };
+  arms.forEach(paintArm);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -132,9 +133,16 @@ export function buildSignposts(zone, wood, spots = {}, { posts = SIGNPOSTS, ways
   geometry.setIndex(idx);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
   mesh.name = 'signposts';
+  const told = posts.map((p) => ({ id: p.id, x: p.x, z: p.z, y: p.built.y, arms: p.built.arms.map((a) => ({ to: a.to, text: a.words, under: a.under, far: a.far, yaw: a.yaw, y: a.y, length: a.length })) }));
   return {
     mesh,
-    posts: posts.map((p) => ({ id: p.id, x: p.x, z: p.z, y: p.built.y, arms: p.built.arms.map((a) => ({ to: a.to, text: a.words, under: a.under, far: a.far, yaw: a.yaw, y: a.y, length: a.length })) })),
+    posts: told,
+    /** Another small word (`more`, or none) under the planks that point to `to`, before how far it is: they are painted again, as long as they were. */
+    under(to, more) {
+      arms.forEach((arm, k) => { if (arm.to !== to) return; arm.under = [more, arm.metres].filter(Boolean).join(' · '); paintArm(arm, k); });
+      for (const p of told) for (const a of p.arms) if (a.to === to) a.under = arms.find((arm) => arm.post.id === p.id && arm.to === to)?.under ?? a.under;
+      texture.needsUpdate = true;
+    },
   };
 }
 

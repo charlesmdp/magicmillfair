@@ -30,6 +30,7 @@ import { liveSlots } from './shop.js';
 import { BOARDS as GAME_NAMES } from './catalog.js';
 import { rankSponsors } from '../src/app/thanks.js';
 import { RULES } from '../src/app/rules.js';
+import { readRelease } from './release.js';
 import { FAQ } from '../src/app/faq.js';
 import { LEGAL } from '../src/app/legal.js';
 import { crowd, crowdCount, markSvg } from '../src/app/crowd.js';
@@ -199,7 +200,7 @@ const slug = (title) => String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').
  * address for search engines), the awning, then `main` (HTML, already escaped) and a foot. No script, as on the page
  * of the sponsors; the same colours.
  */
-function wordsHtml({ path, title, line, site = '', main, foot = '' }) {
+function wordsHtml({ path, title, line, site = '', main, foot = '', sponsors = true }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -252,7 +253,7 @@ footer p { margin: 0 0 6px; }
 <main>
 ${main}
 <footer>
-${foot}<p><a href="/">Atomic Oasis</a> · <a href="/faq">Questions and answers</a> · <a href="/sponsors">Our sponsors</a> · <a href="/rules">The rules for sponsors</a> · <a href="/opendata/">The game in figures</a></p>
+${foot}<p><a href="/">Atomic Oasis</a> · <a href="/faq">Questions and answers</a>${sponsors ? ' · <a href="/sponsors">Our sponsors</a> · <a href="/rules">The rules for sponsors</a>' : ''} · <a href="/opendata/">The game in figures</a></p>
 </footer>
 </main>
 </body>
@@ -261,7 +262,7 @@ ${foot}<p><a href="/">Atomic Oasis</a> · <a href="/faq">Questions and answers</
 }
 
 /** The page of the rules for sponsors (src/app/rules.js): what a place may link to, what happens once it is paid, the small print. */
-export function rulesHtml(site = '') {
+export function rulesHtml(site = '', { sponsors = true } = {}) {
   const r = RULES(), mail = LEGAL.contact;
   const main = `<header>
 <h1>${esc(r.title)}</h1>
@@ -281,15 +282,15 @@ export function rulesHtml(site = '') {
 <nav class="toc" aria-label="The small print, by subject"><p>In this part</p><ul>${r.terms.map((t) => `<li><a href="#${slug(t.title)}">${esc(t.title)}</a></li>`).join('')}</ul></nav>
 ${r.terms.map((t) => `<h3 id="${slug(t.title)}">${esc(t.title)}</h3>\n${t.text.map(block).join('\n')}`).join('\n')}
 </section>
-<p style="text-align:center"><a class="play" href="/sponsors">See who sponsors the fair</a></p>`;
+${sponsors ? '<p style="text-align:center"><a class="play" href="/sponsors">See who sponsors the fair</a></p>' : ''}`;
   const foot = `<p>These rules are part of the terms of use of Atomic Oasis (in the game: Settings, then Terms). Last updated: ${esc(r.updated)}.${mail ? ` A question about them: <a href="mailto:${esc(mail)}">${esc(mail)}</a>.` : ''}</p>
 `;
-  return wordsHtml({ path: '/rules', title: r.title, line: 'What a sponsor\'s place at Atomic Oasis may show and link to — a site or an X handle; no chats, no adult content, no gambling, no shorteners —, what happens once it is paid, and the small print.', site, main, foot });
+  return wordsHtml({ path: '/rules', title: r.title, line: 'What a sponsor\'s place at Atomic Oasis may show and link to — a site or an X handle; no chats, no adult content, no gambling, no shorteners —, what happens once it is paid, and the small print.', site, main, foot, sponsors });
 }
 
 /** The page of the questions people ask (src/app/faq.js): what the game is, how one plays, the shop, the sponsors, privacy, help. */
-export function faqHtml(site = '') {
-  const parts = FAQ(), mail = LEGAL.contact, id = (part, q) => `${part.id}-${slug(q.q)}`.slice(0, 80);
+export function faqHtml(site = '', { sponsors = true } = {}) {
+  const parts = FAQ().filter((part) => sponsors || part.id !== 'sponsors'), mail = LEGAL.contact, id = (part, q) => `${part.id}-${slug(q.q)}`.slice(0, 80);
   const main = `<header>
 <h1>Questions and answers</h1>
 <p class="lead">Atomic Oasis is a 3D fair at the end of the world, free to play in a web browser. What people ask about it most, answered in plain words.</p>
@@ -302,7 +303,7 @@ ${part.questions.map((q) => `<h3 id="${id(part, q)}">${esc(q.q)}</h3>\n${q.a.map
 </section>`).join('\n')}`;
   const foot = `<p>Last updated: ${esc(LEGAL.updated)}.${mail ? ` A question that is not here: <a href="mailto:${esc(mail)}">${esc(mail)}</a>, or Help &#38; support in the settings of the game.` : ''}</p>
 `;
-  return wordsHtml({ path: '/faq', title: 'Questions and answers', line: 'Atomic Oasis, a 3D fair at the end of the world, free in a web browser: what it is, how to play, the shop and the Game Pass, how to sponsor it, what it knows about you, and where to get help.', site, main, foot });
+  return wordsHtml({ path: '/faq', title: 'Questions and answers', line: 'Atomic Oasis, a 3D fair at the end of the world, free in a web browser: what it is, how to play, the shop and the Game Pass, ' + (sponsors ? 'how to sponsor it, ' : '') + 'what it knows about you, and where to get help.', site, main, foot, sponsors });
 }
 
 /** What a search engine may read: everything but the API and the back office — and where the sitemap is. */
@@ -314,9 +315,9 @@ Allow: /
 ${site ? `\nSitemap: ${site}/sitemap.xml\n` : ''}`;
 
 /** The pages of the site worth listing: the game, the questions people ask, its sponsors, the rules they follow, its figures (a sitemap names them by their whole address). */
-export const sitemapXml = (site) => `<?xml version="1.0" encoding="UTF-8"?>
+export const sitemapXml = (site, { sponsors = true } = {}) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${['/', '/faq', '/sponsors', '/rules', '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc></url>`).join('\n')}
+${['/', '/faq', ...(sponsors ? ['/sponsors', '/rules'] : []), '/opendata/'].map((p) => `  <url><loc>${esc(site)}${p}</loc></url>`).join('\n')}
 </urlset>
 `;
 
@@ -353,6 +354,13 @@ export function crowdPage(asked, site = '') {
   };
 }
 
+/**
+ * The owner's switch `sponsors` (src/app/config.js): off, the page of the sponsors is not there, the sitemap does not
+ * name it nor the rules for sponsors, and the questions and answers leave their part out. (The rules stay where they
+ * are: those who hold a place agreed to them.) The pages of words are kept an hour: they follow within the hour.
+ */
+const sponsorsOn = async (ctx) => { try { return (await readRelease(ctx)).release.sponsors !== false; } catch { return true; } };
+
 /** Answers the pages above; returns nothing for any other path. */
 export async function pagesRoute(req, ctx) {
   if (!PUBLIC_PAGES.includes(req.path)) return null;
@@ -362,11 +370,13 @@ export async function pagesRoute(req, ctx) {
   if (req.path === '/sitemap.xml') {
     // (a sitemap names whole addresses: without the site's own, there is nothing to list)
     if (!site) return { status: 404, body: { error: 'Not found.' }, headers: {} };
-    return { status: 200, bytes: bytes(sitemapXml(site)), headers: { ...plain, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+    return { status: 200, bytes: bytes(sitemapXml(site, { sponsors: await sponsorsOn(ctx) })), headers: { ...plain, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
   }
   // (the pages of words change with a delivery only: kept an hour, as the two files above)
-  if (req.path === '/rules') return { status: 200, bytes: bytes(rulesHtml(site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
-  if (req.path === '/faq') return { status: 200, bytes: bytes(faqHtml(site)), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  if (req.path === '/rules') return { status: 200, bytes: bytes(rulesHtml(site, { sponsors: await sponsorsOn(ctx) })), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  if (req.path === '/faq') return { status: 200, bytes: bytes(faqHtml(site, { sponsors: await sponsorsOn(ctx) })), headers: { ...PAGE_HEADERS, 'Cache-Control': `public, max-age=${FILE_MAX_AGE}` } };
+  // (the page of the sponsors, while their switch is off: there is no such page — not kept, so that it is back the moment the switch is)
+  if (!(await sponsorsOn(ctx))) return { status: 404, body: { error: 'Not found.' }, headers: { 'Cache-Control': 'no-store' } };
   if (req.query?.has('preview')) return crowdPage(req.query.get('preview'), site); // (imaginary sponsors: see crowdPage)
   const rows = rankSponsors(await liveSlots(ctx), GAME_NAMES);
   return { status: 200, bytes: bytes(sponsorsHtml(rows, site)), headers: { ...(await sponsorsHeaders()), 'Cache-Control': `public, max-age=${PAGE_MAX_AGE}` } };

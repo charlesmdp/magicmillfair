@@ -41,6 +41,7 @@ export const RELEASE = {
   stars: true, // the stars of the big attractions on the map, with their names (off: the map names its places only)
   newsBoards: true, // the three wooden boards of what is new, by the poppy field (off: taken away at once, in every browser — no refresh)
   arrival: false, // the arrival as the film opens: for who walks in, the whole oasis in the picture, then the camera comes down and round onto their robot — five seconds and a half, four for who has been here; a key, a click or a finger cuts it short (off: straight to the robot's back, as ever)
+  sponsors: true, // the sponsors: their panels over the boards of the games, on the gondolas, the beach huts and the backdrop of the shooting gallery, the boards of five, the Trading Post, the wall of thanks, their cards in the shop, the page /sponsors (off: all of it gone at once, in every browser, no refresh — every panel painted plain, nothing of theirs said or sold; what they hold is kept, and is back with the switch. The plaques of the companions and the sky villages are not theirs: they have switches of their own)
   plaqueWall: false, // the wall of the companions: 324 more plaques (no. 73 to 396) on four galleries in the cliff round the golden dog, and the stair up to them — shown and sold only while on (off: gone at once, no refresh)
   sky: 'hidden', // the sky villages: 'hidden' (nothing of them), 'soon' (their gate, closed), 'open'
   userRooms: false, // rooms that players make for themselves

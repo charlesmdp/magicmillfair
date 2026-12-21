@@ -13,7 +13,7 @@ import { BOARDS as GAME_NAMES } from '../server/catalog.js';
 import { rankSponsors, dollars, siteWords, SPONSORS_PAGE, RULES_PAGE } from './app/thanks.js';
 import { oasisPicture, OASIS_ROBOT } from './ui/OasisPicture.js';
 import { sponsorPicture } from './ui/SponsorPicture.js';
-import { drawSponsor } from './world/zones/games/Boards.js';
+import { drawSponsor, sponsorBoards } from './world/zones/games/Boards.js';
 import { ShopView } from './ui/ShopView.js';
 import { Arcade } from './ui/Arcade.js';
 import { AccountView } from './ui/AccountView.js';
@@ -1292,6 +1292,12 @@ async function boot() {
   };
   // every place that can be sponsored: id → { what, cents, limits, set(sponsor | null) }
   const places = new Map();
+  // (the owner's switch `sponsors` — applyRelease, sponsorsRelease below —: off, nothing of the sponsors is shown,
+  // said or sold; what they hold is kept by the server and is back with the switch. A plaque for a companion and a
+  // sky village are not sponsors' panels: they follow switches of their own, never this one)
+  let sponsorsOn = true;
+  /** Is this place one of the sponsors' — a panel, a gondola, a beach hut, the backdrop —, shut while their switch is off? */
+  const sponsorsShut = (id) => !sponsorsOn && !/^(plaque|village):/.test(id);
   // The big attractions have up to five sponsors: the highest bid has the panel over the board of scores, and the
   // board beside it lists the five (GamesZone.scoreStand: `roll`). Their places: 'board:<id>' and
   // 'board:<id>-2' … '-5' (server/catalog.js).
@@ -1337,8 +1343,8 @@ async function boot() {
   // (who counts and in which order: app/thanks.js). Painted again only when the list changes.
   let thanked = '';
   const feedThanks = async () => {
-    const wall = world.games.thanks, rows = rankSponsors(shop.slots, GAME_NAMES);
-    const info = shop.open ? { open: true, from: `from ${dollars(shop.prices.auction?.start || 100)}`, gondola: dollars(shop.prices.gondolaLife), backdrop: dollars(shop.prices.tarpLife) } : { open: false };
+    const wall = world.games.thanks, rows = sponsorsOn ? rankSponsors(shop.slots, GAME_NAMES) : [];
+    const info = !sponsorsOn ? { off: true } : shop.open ? { open: true, from: `from ${dollars(shop.prices.auction?.start || 100)}`, gondola: dollars(shop.prices.gondolaLife), backdrop: dollars(shop.prices.tarpLife) } : { open: false };
     const key = JSON.stringify([rows, info]);
     if (!wall || key === thanked) return;
     thanked = key;
@@ -1348,27 +1354,30 @@ async function boot() {
   // (at the foot of the wall: every sponsor in a list, the most generous first — its site, how often it was
   // opened — and a click opens it; when they do not fit on one face of the rock, the wall turns its pages)
   const openThanks = () => {
+    if (!sponsorsOn) return;
     const rows = rankSponsors(shop.slots, GAME_NAMES);
     if (!rows.length) { hud.note('Nobody sponsors the fair yet. The Trading Post is at the foot of the pier: the first name cut here could be yours.', 7000); return; }
     // (a list one reads: each with its logo, its name and the line under it, where it is, what it put in — Hud.thanks)
     hud.thanks('Thanks to them, the game is free', `${rows.length === 1 ? 'One sponsor keeps' : `${rows.length} sponsors keep`} Atomic Oasis free for everybody — the most generous first. Pick one to open its site: it is counted for them. They are on the web too: ${location.host}${SPONSORS_PAGE}`, rows)
       .then((i) => { if (i === null) return; const r = rows[i]; if (r.url) { visitSponsor(r.first, r.url); setTimeout(() => refreshShop(), 1500); } else hud.note(`${r.name} gave no site.`, 4000); });
   };
-  world.actionSources.push((p) => { const w = world.games.thanks; return w && Math.abs(p.pos.y - data.heightAt(p.pos.x, p.pos.z)) < 1.5 && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < 13 * 13 ? { label: 'The sponsors and their sites', run: openThanks } : null; });
+  world.actionSources.push((p) => { const w = world.games.thanks; return sponsorsOn && w && Math.abs(p.pos.y - data.heightAt(p.pos.x, p.pos.z)) < 1.5 && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < 13 * 13 ? { label: 'The sponsors and their sites', run: openThanks } : null; });
   { let since = 0; world.zones.push({ update: (dt) => { since += dt; if (since > 12) { since = 0; world.games.thanks?.turn(); } } }); }
   const applySponsors = async () => {
     for (const [id, place] of places) {
-      const view = shop.slots[id], live = view && view.state === 'live';
+      const view = sponsorsShut(id) ? null : shop.slots[id], live = view && view.state === 'live'; // (while the sponsors are switched off: their places as if nobody held them)
       // (what awaits approval is painted where it would go for the administrator, who has to see it to say yes
       // or no — and for the holder of a plaque, who sees theirs as it will be)
-      const d = (who.admin && !place.village && pending[id]?.draft) || (place.plaque && view?.mine && view.draft) || null;
+      const d = (who.admin && !place.village && !sponsorsShut(id) && pending[id]?.draft) || (place.plaque && view?.mine && view.draft) || null;
       const key = d ? `?${d.title}|${d.subtitle}|${d.logo}|${d.keep ? 1 : 0}` : live ? `${view.title}|${view.subtitle}|${view.logo}|${view.bg || ''}|${view.url || ''}|${view.url ? view.clicks || 0 : ''}|${view.screen || ''}` : view && (place.plaque || place.village) ? `taken${view.mine ? '!' : ''}` : '';
       if ((shown.get(id) || '') === key) continue;
       shown.set(id, key);
-      if (d) place.set({ title: d.title, subtitle: d.subtitle, url: d.url, bg: view?.bg || '', pending: true, logo: d.logo ? await loadImage(who.admin ? d.logo : ownDraft(d.logo), who.admin ? who.key : '') : d.keep && live ? await loadImage(view.logo) : null });
+      // (a picture is fetched before a place is painted: the sponsors may have been switched off meanwhile)
+      const put = (sp) => { if (sponsorsShut(id)) { shown.set(id, ''); place.set(null); } else place.set(sp); };
+      if (d) put({ title: d.title, subtitle: d.subtitle, url: d.url, bg: view?.bg || '', pending: true, logo: d.logo ? await loadImage(who.admin ? d.logo : ownDraft(d.logo), who.admin ? who.key : '') : d.keep && live ? await loadImage(view.logo) : null });
       else if (place.plaque) place.set(live ? { title: view.title, subtitle: view.subtitle, logo: view.logo } : view ? { taken: true, mine: !!view.mine } : null); // (its picture is fetched when the plate is painted)
       // (`clicks`: how many times its site was opened from the game — written on the panel, for a place that has a site)
-      else place.set(live ? { title: view.title, subtitle: view.subtitle, url: view.url, bg: view.bg || '', logo: await loadImage(view.logo), ...(view.url && { clicks: view.clicks || 0 }), ...(view.screen && { screen: view.screen }) } : null);
+      else put(live ? { title: view.title, subtitle: view.subtitle, url: view.url, bg: view.bg || '', logo: await loadImage(view.logo), ...(view.url && { clicks: view.clicks || 0 }), ...(view.screen && { screen: view.screen }) } : null);
     }
     for (const r of rotors) r.show(); // (a bid may change without anything painted changing: who has the panel, the board of the five)
     hud.setVillages(sky.villages, data.meta.size, villageLabel);
@@ -1418,10 +1427,27 @@ async function boot() {
   const sponsorsShown = async () => {
     for (const text of shop.notes.splice(0)) hud.addChat('✦', 5, text, true); // (outbid, refunded: said once)
     // (the empty panel over a board says how to take it)
-    for (const sl of world.sponsorSlots || []) { const rot = places.get(sl.id)?.rotor; sl.offer?.(shop.open ? `from ${price(shop.least(rot ? targetOf(rot) : sl.id))} · step up and bid` : ''); }
+    for (const sl of world.sponsorSlots || []) { const rot = places.get(sl.id)?.rotor; sl.offer?.(sponsorsOn && shop.open ? `from ${price(shop.least(rot ? targetOf(rot) : sl.id))} · step up and bid` : ''); }
     shopView.stale('board:');
     shopView.refresh(shopItems());
     await applySponsors();
+  };
+  /**
+   * The owner's switch `sponsors` went on, or off (applyRelease): everything of theirs is painted again — the panels,
+   * the boards of five, the board of the Trading Post, the wall of thanks, the small word under the planks that point
+   * to the Trading Post, the sign of the stand of the wheel, the link of the welcome — and the cards of the shop follow.
+   */
+  const sponsorsRelease = (on) => {
+    if (on === sponsorsOn) return;
+    sponsorsOn = on;
+    sponsorBoards.on = on;
+    for (const id of places.keys()) if (!/^(plaque|village):/.test(id)) shown.set(id, 'again'); // (no place is ever painted with that: each is painted again)
+    for (const r of rotors) { r.shown = undefined; r.listed = null; }
+    thanked = '';
+    world.games.notices.sponsors(on);
+    world.pier.sponsorSign?.(on);
+    for (const q of document.querySelectorAll('[data-sponsors]')) q.hidden = !on;
+    sponsorsShown().catch((err) => console.error('[sponsors]', err));
   };
   /**
    * What the sponsors show has changed somewhere ({t:'shop'}, server/shop.js), or this page has just been out of touch
@@ -1580,6 +1606,7 @@ async function boot() {
    */
   const sponsorPitch = async (kind, facts = {}, shown = false) => {
     if (hud.pitching) return false;
+    if (!sponsorsOn && !shown && kind !== 'village') return false; // (the sponsors are switched off: nothing of theirs is offered — a sky village follows its own switch)
     const card = sponsorCard(kind, { ...facts, test: shop.mode === 'test' });
     let picture = null;
     try { picture = sponsorPicture(360, 430, card.picture); } catch { picture = null; }
@@ -1635,6 +1662,7 @@ async function boot() {
     if (wrong) { hud.note(wrong, 7000); refreshShop(); }
   };
   const placeActions = (id, row = '') => {
+    if (sponsorsShut(id)) return []; // (the sponsors are switched off: nothing is to be done about their places)
     const rot = places.get(id)?.rotor;
     if (!rot || id !== rot.ids[0]) return placeActionsOne(id, row);
     // (the panel of a big attraction: one's own place first; otherwise a bid — for the first free place, or
@@ -1682,7 +1710,7 @@ async function boot() {
     return out;
   };
   // (by the board of the five sponsors of a big attraction — nearer it than the board of scores —: who they are, and the way to join them)
-  const byRoll = (p, sl) => !!sl.rollAt && Math.abs(p.pos.y - sl.y) < 2.5 && near(p, [sl.rollAt.x, sl.rollAt.z], sl.rollAt.reach)
+  const byRoll = (p, sl) => sponsorsOn && !!sl.rollAt && Math.abs(p.pos.y - sl.y) < 2.5 && near(p, [sl.rollAt.x, sl.rollAt.z], sl.rollAt.reach)
     && (p.pos.x - sl.rollAt.x) ** 2 + (p.pos.z - sl.rollAt.z) ** 2 < (p.pos.x - sl.x) ** 2 + (p.pos.z - sl.z) ** 2;
   world.actionSources.push((p) => {
     for (const sl of world.sponsorSlots || []) if (Math.abs(p.pos.y - sl.y) < 2.5 && near(p, [sl.x, sl.z], sl.reach) && !byRoll(p, sl)) return placeActions(sl.id)[0] || null;
@@ -1835,7 +1863,7 @@ async function boot() {
           .then((k) => { if (k !== null && acts[k]) acts[k].run(); });
       });
   };
-  world.actionSources.push((p) => (world.pier.sponsorBooth && near(p, world.pier.sponsorBooth, 2.6) ? { label: 'The gondolas and their sponsors', run: chooseGondola } : null));
+  world.actionSources.push((p) => (sponsorsOn && world.pier.sponsorBooth && near(p, world.pier.sponsorBooth, 2.6) ? { label: 'The gondolas and their sponsors', run: chooseGondola } : null));
   // the beach huts: a panel on each roof, bought for good — chosen on the sand by the hut itself, or
   // from the list of the Trading Post (not among world.sponsorSlots: they stand close together, and the nearest
   // is the one meant)
@@ -1954,7 +1982,7 @@ async function boot() {
     return null;
   };
   const openTrading = () => {
-    if (sponsorsView.isOpen || fair.session) return;
+    if (!sponsorsOn || sponsorsView.isOpen || fair.session) return;
     hud.closeAll();
     input.exitLock();
     input.keys.clear(); // (nothing stays pressed behind the window)
@@ -2005,7 +2033,7 @@ async function boot() {
   sponsorsView.on('close', () => { document.getElementById('view')?.focus({ preventScroll: true }); });
   world.actionSources.unshift((p) => { // (the first thing to do at the booth, whatever grows at its foot)
     const ads = world.games.notices.ads;
-    return near(p, [ads.x, ads.z], ads.reach) ? { label: 'The games and their sponsors', run: openTrading } : null;
+    return sponsorsOn && near(p, [ads.x, ads.z], ads.reach) ? { label: 'The games and their sponsors', run: openTrading } : null;
   });
   Object.assign(app, { sponsorsView, openTrading, openThanks, visitSponsor });
   // ---------- the weather where one is (src/weather/): each visitor's own choice, in the settings — off until they
@@ -2059,6 +2087,7 @@ async function boot() {
     regulars?.set(regularsOn);
     robotsOnBoards(regularsOn && release.regularScores === true); // (…and what they scored, on the boards of the games)
     world.games.notices.setNews(release.newsBoards !== false); // (the boards of what is new by the poppy field: taken away, or put back, at once)
+    sponsorsRelease(release.sponsors !== false); // (the sponsors: their panels, their boards, the Trading Post, the wall of thanks, their cards — shown and sold, or gone at once)
     building++; plaqueWall(release.plaqueWall === true).finally(() => { building--; }); // (the wall of the companions: built the first time, then shown or taken away at once)
     arrivalOn = release.arrival === true; // (the arrival: how the camera comes to who walks in — for those who walk in from now on)
     weather.released = release.weather === true; weatherChoice(); // (the weather where one is: its setting offered, or taken back — and the fair's own afternoon with it)
@@ -2130,7 +2159,7 @@ async function boot() {
       const five = MAJOR_GAMES.includes(id) ? { roll: o.roll || away, rollBack: o.rollBack || 0, rollAt: game.rollSpot || null } : {};
       fair.stands[id] = world.games.lateStand(id, spot.x, spot.z, spot.yaw, { title: `${GAME_NAMES[id].toUpperCase()} — ${o.title}`, sub: o.sub, format: o.format || formatTime, what: 'this game', ...deck, ...five });
       const slot = (world.sponsorSlots || []).find((q) => q.id === `board:${id}`);
-      if (slot) { addPlace(slot); const rot = places.get(slot.id)?.rotor; slot.offer?.(shop.open ? `from ${price(shop.least(rot ? targetOf(rot) : slot.id))} · step up and bid` : ''); rot?.show(); }
+      if (slot) { addPlace(slot); const rot = places.get(slot.id)?.rotor; slot.offer?.(sponsorsOn && shop.open ? `from ${price(shop.least(rot ? targetOf(rot) : slot.id))} · step up and bid` : ''); rot?.show(); }
       added = true;
     }
     if (added) { refreshBoards(); applySponsors(); shopView.stale('board:'); if (shopView.isOpen) shopView.refresh(shopItems()); }
@@ -2431,7 +2460,7 @@ async function boot() {
       });
     }
     // the panel over the board of each game, to the highest bidder (only while things are sold)
-    if (shop.open) for (const [game, title] of Object.entries(GAME_NAMES)) {
+    if (shop.open && sponsorsOn) for (const [game, title] of Object.entries(GAME_NAMES)) {
       if (!places.has(`board:${game}`)) continue; // (a game whose board has no panel, or that is not there yet)
       const id = `board:${game}`, view = shop.slots[id], least = shop.least(id), mine = !!view?.mine;
       list.push({

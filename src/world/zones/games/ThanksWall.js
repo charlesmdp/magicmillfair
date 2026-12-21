@@ -176,6 +176,8 @@ function line(ctx, x, y, w, h, rank, r, ghost) {
 export function drawThanks(ctx, w, h, bare, rows = [], info = {}, page = 0) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(bare, 0, 0, w, h);
+  // (`info.off`: the sponsors are switched off — the owner's switch `sponsors` —: the rock as it was dressed, and no word cut in it)
+  if (info.off) return { title: '', cols: 0, rows: [], ghosts: 0, page: 0, pages: 1 };
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   // the two lines of the title: cut deep, the second with leaf in the cut
   const one = fit(ctx, THANKS_TITLE[0], w - 150 * K, Math.round(70 * K), 900, SERIF, 30);

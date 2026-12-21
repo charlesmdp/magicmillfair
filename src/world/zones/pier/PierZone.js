@@ -684,18 +684,21 @@ export class PierZone {
     };
     {
       // the stand where a gondola is sponsored (the kiosk by the steps): its sign, and where one asks
+      const says = { on: true };
       const sign = canvasBoard(512, 128, (ctx, w, hh) => {
         ctx.fillStyle = '#7a1420'; ctx.fillRect(0, 0, w, hh);
         ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, w - 10, hh - 10);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f6e7b8'; ctx.font = "700 46px Georgia, 'Times New Roman', serif"; ctx.fillText('SPONSOR A GONDOLA', w / 2, 48, w - 30);
-        ctx.fillStyle = '#f2c14e'; ctx.font = '600 24px system-ui, sans-serif'; ctx.fillText('your name goes round with the wheel', w / 2, 96, w - 30);
+        ctx.fillStyle = '#f6e7b8'; ctx.font = "700 46px Georgia, 'Times New Roman', serif"; ctx.fillText(says.on ? 'SPONSOR A GONDOLA' : 'THE BIG WHEEL', w / 2, 48, w - 30);
+        ctx.fillStyle = '#f2c14e'; ctx.font = '600 24px system-ui, sans-serif'; ctx.fillText(says.on ? 'your name goes round with the wheel' : 'round and round, in sight of the whole bay', w / 2, 96, w - 30);
       }, 3.6, 0.9);
       sign.mesh.position.set(W.along - 10 - 1.45, PIER.deckY + 2.0, -7.5);
       sign.mesh.rotation.y = -Math.PI / 2;
       sign.mesh.name = 'pier-sign-sponsors';
       this.frame.add(sign.mesh);
       this.sponsorBooth = pierToWorld(W.along - 10 - 2.6, -7.5);
+      /** The sign of the stand says how a gondola is sponsored (on) — or names the wheel, while the sponsors are switched off. */
+      this.sponsorSign = (on) => { says.on = on !== false; sign.redraw(); };
     }
 
     // --- riding: two seats per car, boarded from the platform while the car passes over it

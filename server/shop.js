@@ -757,6 +757,9 @@ export async function shopRoute(req, ctx) {
     if (named.item.startsWith('village:') && !named.forHire) return none;
     if (named.item.startsWith('village:') && (await readRelease(ctx)).release.sky !== 'open') return out(400, { error: 'The sky villages are not open yet: nothing is sold there until the switch "The sky villages" of the back office says Open.' });
     if (named.wall && !(await readRelease(ctx)).release.plaqueWall) return none; // (the wall of the companions, while its switch is off)
+    // (a sponsor's place — the panel of a game, the backdrop, a gondola, a beach hut — while the owner's switch `sponsors`
+    // is off: nothing of theirs is sold. A plaque for a companion and a sky village follow their own switches, above)
+    if (named.kind === 'slot' && !named.plaque && !named.item.startsWith('village:') && (await readRelease(ctx)).release.sponsors === false) return out(400, { error: 'Sponsoring is closed for now.' });
     // (…and the panel of a game that waits for its switch, once that game is on: its board does not exist before)
     if (named.item.startsWith('board:')) { const sw = SCORE_BOARDS[named.game || named.item.slice(6)]?.release; if (sw && !(await readRelease(ctx)).release[sw]) return none; }
     if (named.kind === 'room' && !(await userRoomsOn(ctx))) return none; // (a room of one's own: while they are switched on)
