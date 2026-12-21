@@ -45,9 +45,9 @@ existing game*):
 
 | # | Thing | Stands |
 |---|---|---|
-| 1 | The switch `sponsors` | **done** — see below |
-| 2 | The lane-crossing game | not begun |
-| 3 | The stampede in a canyon | not begun |
+| 1 | The switch `sponsors` | **done, online** (`07f690f`) — see below |
+| 2 | The lane-crossing game: **Look Both Ways** (`cross`) | written; its rules tested (30 checks); seen in a browser — see below |
+| 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | written; its rules tested (20 checks) — see below |
 | 4 | The ascent | not begun |
 | 5 | The life-size board game | not begun |
 | 6 | Paintball in teams | not begun |
@@ -97,8 +97,36 @@ Off — at once, in every browser, without a refresh:
   companions (`plaqueWall`), the sky villages (`sky`), the back office's lists. The booth of the Trading Post stays,
   with nothing to trade.
 
-**Tested**: `node tools/sponsors-switch-test.mjs` (17 checks, in the real game: on, off, on again; pictures in
-`tools/preview/sponsors-switch-*.png`); see *Where the last session stopped* for what was run on the commit.
+**Tested** in a fresh clone of `07f690f` (2026-12-21): the build, `node tools/sponsors-switch-test.mjs` (17 checks,
+in the real game: on, off, on again; pictures in `tools/preview/sponsors-switch-*.png`), `npm test` (358),
+`npm run test:cf` (271), `npm run test:update` (16), `node tools/smoke.mjs`, `node tools/sponsors-page-test.mjs`
+(12), `node tools/extras-test.mjs` (15), `npm run test:shop` (46), `npm run test:walk` (70). `07f690f` is what went
+to production; *Deploy to Cloudflare* and the check *Workers Builds* succeeded.
+
+`node tools/crowd-test.mjs` failed one check of eleven there, twice — "the same one first" on the page of the
+sponsors —, and not because of the switch: the test read the first name *on the face of the wall of thanks that
+was showing*, and on a machine this slow the wall had turned to its second face (it turns every twelve seconds:
+the name it read is the 29th of the hundred, the first of that face). The test now reads the first of the wall's
+whole list (`thanks.list`); it has not been run again since.
+
+## 2. Look Both Ways (`cross`) — written, not shipped yet
+
+The README has it in full (*Look Both Ways*, after *The Dash*). In short: an arch in the south-west corner of the
+west meadow (`CROSS.gate`), and an endless causeway six kilometres out at sea (`CROSS.at`); five kinds of lanes
+made from the seed of the start (`rules.js`: `makeCourse`, `rowAt`), everything on them a function of the clock
+everybody shares; a sweeper behind; a spare battery. Files: `src/world/zones/games/cross/rules.js` (the rules, a
+bot), `Cross.js` (the view: forty-six lanes drawn, pools of copies), `src/extras/cross.js`, `tools/cross-test.mjs`.
+Registered in `RELEASE`, `EXTRAS`, `EXTRA`, `LAB_GAMES`, `LAB_BOARD`, `MAJOR_GAMES`/`MAJOR_BOARDS` (five sponsors'
+places, as every game of the lab), `BOARDS` (scores and catalogue), `GAMES` of `mates.js`, `SWITCH` and
+`GAME_SWITCHES` of `/admin`, `PLAY` of the regulars' scores, `SPECS` of `tools/play-test.mjs`.
+
+## 3. The Rusty Herd (`herd`) — written, not shipped yet
+
+The README has it in full (*The Rusty Herd*). In short: an arch twelve metres from the other one (`HERD.gate`), a
+canyon of its own far out west (`HERD.at`) that winds and never ends, rocks, a herd of four kinds of beasts made
+from the seed of the start and the clock (`rules.js`: `makeCanyon`, `beastOf`, `beastAt`); one rides, steers,
+leaps from back to back. Files: `src/world/zones/games/herd/rules.js`, `Herd.js`, `src/extras/herd.js`,
+`tools/herd-test.mjs`; registered in the same places as `cross`.
 
 ## Where the last session stopped
 

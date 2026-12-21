@@ -84,7 +84,8 @@ try {
       preview: m.shop.preview ? m.shop.preview.n : 0, open: m.shop.open, mode: m.shop.mode, banner: b && !b.hidden ? b.querySelector('.what').textContent : '', leave: b?.querySelector('.leave')?.getAttribute('href') || '',
       g3: m.shop.slots['gondola:3']?.title || '', h4: m.shop.slots['hut:4']?.title || '', gondolas: Array.from({ length: pier.gondolas }, (_, i) => pier.gondolaShown(i + 1)).filter(Boolean).length,
       huts: Array.from({ length: pier.huts }, (_, i) => pier.hutShown(i + 1)).filter(Boolean).length, held: m.sky.villages.filter((v) => v.held).length, villages: m.sky.villages.length, demo: m.sky.find('orka')?.name || '',
-      wall: wall && { rows: wall.rows.length, pages: wall.pages, first: wall.rows[0]?.name || '' },
+      // (the wall turns its pages every twelve seconds: on a slow machine its first face may be gone when one looks — the first of its whole list is read)
+      wall: wall && { rows: wall.rows.length, pages: wall.pages, first: m.world.games.thanks.list?.[0]?.name || '' },
     };
   });
 

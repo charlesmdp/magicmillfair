@@ -69,6 +69,8 @@
     sneak: ["Robots Can See You", "Alleys patrolled by robots that see: one slips through unseen."],
     mine: ["Little Mine Train", "A mine cart through the mountains: lean, brake, jump the gaps."],
     coaster: ["Hold the Rails!", "A roller coaster one drives oneself through every mountain: stray from the rails and one falls."],
+    cross: ['Look Both Ways', 'A lane-crossing game of the fair\'s own: an old causeway that goes on for ever, far out over the sea. One hops from lane to lane — wrecks that still drive themselves, mine trains, pontoons where the deck is gone, belts that carry one along — with a sweeper coming up behind; a glowing battery saves one once. A start leaves every twelve seconds: who asks together crosses the same traffic and sees the others. Its arch stands in the south-west corner of the west meadow; its board counts the lanes crossed.'],
+    herd: ['The Rusty Herd', 'A stampede of the fair\'s own, in real 3D: a canyon of red rock that never ends, far out west, and a herd of machines that were beasts of burden thundering down it. One rides one of them — a plough ox, a strider, a drill boar, a crane mammoth, each with its pace, its patience and its ways —, steers it between the walls and round the rocks, and leaps from its back onto another before it has had enough and throws its rider. A start leaves every fifteen seconds: who asks together rides the same herd and sees the others. Its arch stands in the south-west corner of the west meadow; its board counts the metres ridden.'],
     dash: ['The Dash', 'A race on foot against the clock: 250 metres from mark to mark, on one of ten courses along the ways of the valley — the lane, the pond, the race track, the seafront, the pier. Every ten minutes it is another course, and the arch one starts under is somewhere else: the star of the map says where. Its board of scores stands on the plaza.'],
     sanctuary: ['The Sanctuary', 'A great hall of pale stone under a dome, at the north of the west meadow: a mosque, a church and a synagogue round its middle, and a chant for who walks in.'],
     guide: ['Barnaby the butler', 'A robot in a dinner suit and a top hat by the carport of the mill: he greets whoever arrives and says which games are open, and that they are free to try.'],
@@ -100,7 +102,7 @@
     rpgEverywhere: ['The RPG — part of the fair', 'On: the RPG is laid over the fair for everybody, at / as at /rpg. Off — as delivered —: only at /rpg (see the switch above).'],
   };
   // (the switches that are games: one button puts them all off — as the game is delivered)
-  const GAME_SWITCHES = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under', 'dash'];
+  const GAME_SWITCHES = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'under', 'dash', 'cross', 'herd'];
   async function showReleases() {
     const res = await api('/api/release');
     if (!res.ok) return;

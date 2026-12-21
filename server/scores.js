@@ -113,6 +113,12 @@ export const BOARDS = {
   // (tools/dash-test.mjs); a run is called off after 150 s. No `fast`: so little is left between that and what the
   // best runner makes of a course (its walker, straight from mark to mark: 29.7 s at best) that nothing is kept apart
   dash: { order: 'asc', min: 28_500, max: 150_000, release: 'dash' },
+  // Look Both Ways (src/extras/cross.js): the lanes crossed, the more the better — no lane is crossed in less than
+  // a hop takes (`each`; tools/cross-test.mjs holds its bot against it)
+  cross: { order: 'desc', min: 1, max: 9999, each: 130, release: 'cross' },
+  // The Rusty Herd (src/extras/herd.js): the metres ridden down the canyon, the more the better — no metre is
+  // covered faster than the fastest beast leaps (`each`; tools/herd-test.mjs holds its rider against it)
+  herd: { order: 'desc', min: 10, max: 99999, each: 35, release: 'herd' },
 };
 export const KEPT = { all: 200, month: 100, week: 100, day: 100 }, SHOWN = 10;
 export const PERIODS = ['day', 'week', 'month', 'all'];

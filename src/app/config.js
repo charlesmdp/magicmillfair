@@ -33,6 +33,8 @@ export const RELEASE = {
   mine: false, // Little Mine Train: a mine cart through the mountains: lean, brake, jump the gaps (an extra)
   coaster: false, // Hold the Rails!: a roller coaster one drives oneself through every mountain: stray from the rails and one falls (an extra)
   dash: false, // The Dash: a race on foot against the clock — ten courses along the ways of the world, another one every ten minutes: the arch one starts under is somewhere else each time (an extra)
+  cross: false, // Look Both Ways: an old causeway that goes on for ever, far out over the sea — one hops from lane to lane among wrecks that still drive themselves, mine trains, pontoons where the deck is gone and belts, a sweeper behind; its arch stands in the south-west corner of the west meadow (an extra)
+  herd: false, // The Rusty Herd: a herd of machines that were beasts of burden thunders down a canyon that never ends, far out west — one rides one of them, steers it between the walls and round the rocks, and leaps from back to back before each has had enough; its arch stands in the south-west corner of the west meadow, by that of the causeway (an extra)
   sanctuary: false, // The Sanctuary: a great hall of stone in the mountain — a church, a mosque and a synagogue under one roof, and its deep music (an extra; a place, not a game)
   guide: true, // Barnaby the butler: a robot in a dinner suit and a top hat by the carport of the mill, who sends whoever arrives to the games — "free to try" (an extra; the owner asked for him to be there)
   plane: true, // a plane in the sky: it crosses high over the oasis every five minutes, and whoever looks at it is told what their robot thinks of it (an extra; the owner asked for it to be there)

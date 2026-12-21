@@ -25,7 +25,7 @@ import { cleanLogo, cleanText, cleanUrl, paysOf } from '../server/shop.js';
 import { restMailer, sponsorMail } from '../server/mail.js';
 import { rankSponsors, placeWords } from '../src/app/thanks.js';
 import { crowd, crowdPlaces, crowdCount, COMPANIES } from '../src/app/crowd.js';
-import { describe as describeItem, forLife, publicPrices, PRICES, BOARDS as GAMES } from '../server/catalog.js';
+import { describe as describeItem, forLife, publicPrices, PRICES, BOARDS as GAMES, MAJOR_BOARDS, BOARD_PLACES } from '../server/catalog.js';
 import { visit, localDay } from '../server/routes.js';
 import { CLICK_SCRIPT } from '../server/pages.js';
 import { cleanTalk, oneSentence, PERSONAS, REPLY_MAX, REPLY_WORDS } from '../server/npc.js';
@@ -2788,7 +2788,7 @@ async function testShopLogic() {
     check('crowd: a hundred imaginary sponsors, the same each time — every place a sponsor can hold taken (every panel and the other places of the big attractions, the backdrop, every gondola, every beach hut, every village for sale — not the demonstration), and every plaque; the wall ranks the hundred; names and lines fit the smallest sign, none is a village\'s, their sites can never exist (.invalid), their logos are drawn',
       JSON.stringify(a) === JSON.stringify(b) && a.n === 100 && a.sponsors.length === 100 && new Set(names.map((n) => n.toLowerCase())).size === 100 && rows.length === 100 && rows.every((r, i) => !i || r.total <= rows[i - 1].total)
       && places.length === places.filter((id) => describeItem(id)).length && places.every((id) => a.slots[id]?.state === 'live') && villages.every((id) => places.includes(id)) && !places.includes('village:orka') && !a.slots['village:orka']
-      && places.filter((id) => id.startsWith('board:')).length === Object.keys(GAMES).length + 22 * 4 && plates.length === 396
+      && places.filter((id) => id.startsWith('board:')).length === Object.keys(GAMES).length + MAJOR_BOARDS.length * (BOARD_PLACES - 1) && plates.length === 396
       && COMPANIES.every(([n, l]) => n.length <= 22 && l.length <= 34 && !towns.has(n.toLowerCase())) && sites.length >= 80 && sites.every((u) => /^https:\/\/[a-z0-9-]+\.invalid\/$/.test(u))
       && Object.values(a.slots).every((x) => !x.logo || a.marks[x.logo] || a.pets[x.logo]) && Object.keys(a.marks).length >= 85
       && crowd(20).sponsors.length === 20 && rankSponsors(crowd(20).slots, GAMES).length === 20 && ['100', 100, '20'].map(crowdCount).join() === '100,100,20' && ['abc', '0', '-3', '500', undefined].map(crowdCount).join() === '100,100,100,100,100',

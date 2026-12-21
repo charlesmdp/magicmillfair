@@ -22,6 +22,8 @@ const PLAY = {
   golf: [46, 27, 0.5], // (strokes: the seconds of the round are drawn with them)
   ages: [520_000, 165_000, 0.3], raft: [172_000, 99_000, 0.5], walls: [150_000, 59_000, 0.4], sneak: [420_000, 152_000, 0.3], mine: [120_000, 67_000, 0.5], coaster: [232_000, 139_000, 0.4],
   dash: [62_000, 38_500, 0.6],
+  cross: [9, 64, 0.6], // (lanes crossed)
+  herd: [90, 620, 0.6], // (metres ridden)
 };
 const IDS = Object.keys(BOARDS);
 

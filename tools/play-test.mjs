@@ -4,7 +4,7 @@
 // on the map) — it is built without a word of complaint and offered at its gate; played by its own bot, it lets
 // the player go where it should, its score told, kept, and on its board of scores; left half-way, it leaves
 // nothing behind.
-// usage: node tools/play-test.mjs [id …]      (waves lava hive flip spiral cars golf; all of them when none is named)
+// usage: node tools/play-test.mjs [id …]      (waves lava hive flip spiral cars golf… cross; all of them when none is named)
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,8 @@ const SPECS = {
   walls: { offer: /Run the Walls/, score: (ms) => ms > 38000 && ms < 900000 },
   sneak: { offer: /Robots Can See You/, score: (ms) => ms > 60000 && ms < 900000 }, // (the whole yard by its bot: two to three minutes)
   mine: { offer: /Little Mine Train/, score: (ms) => ms > 44000 && ms < 900000 }, // (the whole line by its driver: a minute and a quarter on the clock, less its nuggets)
+  cross: { offer: /Look Both Ways/, score: (n) => n > 0 && n < 9999 }, // (lanes crossed by its bot: a minute or two, until a wreck or the sweeper has it)
+  herd: { offer: /The Rusty Herd/, score: (m) => m > 10 && m < 99999 }, // (metres ridden by its rider: a minute or two, until the herd or a rock has it)
   coaster: { offer: /Hold the Rails!/, score: (ms) => ms > 100000 && ms < 900000 }, // (the whole line by its bot: two and a half minutes)
 };
 const asked = process.argv.slice(2).filter((a) => SPECS[a]), ids = asked.length ? asked : Object.keys(SPECS);

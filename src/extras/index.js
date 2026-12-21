@@ -39,6 +39,8 @@ export const EXTRAS = {
   arena: { name: 'The arena — a ring on piles on the slope before the wall of thanks, where robots fight each other with the powers of the RPG: a class and four of its powers, thirty seconds to choose (less once everybody is ready), the last one standing wins the round', load: () => import('./arena.js') },
   dash: { name: 'The Dash — a race on foot against the clock: ten courses along the ways of the world, another one every ten minutes; an arch where the course of the moment starts, marks to run to', load: () => import('./dash.js') },
   galleons: { name: 'The galleons — four great ships lie at anchor out at sea: at its board on the quay of the far end of the pier (an arch, a mast and its pennant) one takes the helm of one, sails it on the open sea and fires its broadsides; two more sail a round of that sea by themselves, and fire back', load: () => import('./galleons.js') },
+  cross: { name: 'Look Both Ways — an old causeway far out over the sea: one hops from lane to lane among the wrecks, the mine trains, the pontoons and the belts, as far as one can, a sweeper behind', load: () => import('./cross.js') },
+  herd: { name: 'The Rusty Herd — a canyon that never ends, far out west, and a herd of machines thundering down it: one rides one, steers it round the rocks, and leaps from back to back as far as one can', load: () => import('./herd.js') },
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 
