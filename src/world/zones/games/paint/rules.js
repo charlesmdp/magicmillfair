@@ -17,6 +17,7 @@ export const PAINT = {
   gate: { x: 30, z: 105, yaw: 0 }, // where one asks to play: on the grass south-west of The Nuclear Cave, before the arches of the board game and of the planet
   radius: 30, // m: the yard, to its fence
   round: 180, play: 156, // s: a match every so often; how long it is played (the rest: who won, and a breath)
+  short: 30, // s: with less of a match left than that, whoever comes waits in the yard for the next
   size: 3, // a team: so many, bots making up the number
   run: 5.6, accel: 28, // m/s, m/s²: on foot
   body: 0.42, tall: 1.8, chest: 1.2, // a robot as a ball meets it: so wide, so tall; where one aims at it

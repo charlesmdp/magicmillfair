@@ -32,7 +32,7 @@ const fly = (ball, yard, bodies = []) => { for (let i = 0; i < 400; i++) { const
 {
   // ---- matches
   const a = matchAt(P.round * 10 + 5), b = matchAt(P.round * 11 + P.play + 1);
-  check('a match every three minutes on the clock everybody shares: played, then a breath', a.n === 10 && a.playing && Math.abs(a.left - (P.play - 5)) < 1e-9 && b.n === 11 && !b.playing && b.left === 0 && P.play < P.round - 10, `${P.play} s of play in ${P.round}`);
+  check('a match every three minutes on the clock everybody shares: played, then a breath', a.n === 10 && a.playing && Math.abs(a.left - (P.play - 5)) < 1e-9 && b.n === 11 && !b.playing && b.left === 0 && P.play < P.round - 10 && P.short >= 20 && P.short < P.play / 3, `${P.play} s of play in ${P.round}`);
   check('two teams in the even matches, three in the odd ones — a colour each', teamsOf(10) === 2 && teamsOf(11) === 3 && a.teams === 2 && b.teams === 3 && TEAMS.length === 3 && new Set(TEAMS.map((t) => t.name)).size === 3, TEAMS.map((t) => t.name).join(', '));
 }
 {

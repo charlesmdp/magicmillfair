@@ -2473,7 +2473,7 @@ breath; **two teams in the even matches, three in the odd ones** — Red, Blue, 
 anew for each match** from its number (`makeYard`): barrels, tyres, drums, tanks, a tower in the middle, and
 low pieces that stop only the low balls and hide nobody — the same for every team, turned round the middle, a
 robot's width and more between any two. **A team is three**: paint-bots make up the number (`botsOf`), and
-whoever comes walks into the match that is on, on the team that has the fewest — or, with less than twenty
+whoever comes walks into the match that is on, on the team that has the fewest — or, with less than thirty
 seconds of it left, waits in the yard for the next; before a match one stands on another colour's pad to play
 for it. **One runs on foot**, the camera over one's shoulder (it comes in front of cover that stands behind
 one), and **fires where the sight is**: a ball of paint leaves at 42 m/s, falls a little, and leaves its splash

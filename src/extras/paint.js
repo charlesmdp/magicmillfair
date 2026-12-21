@@ -18,7 +18,7 @@ export function attach(app) {
     // (a match every three minutes, two teams then three: whoever comes walks into the one that is on)
     label: (game) => {
       const m = matchAt(game.clock() / 1000), there = game.crowd?.of().length || 0, with_ = there ? ` — ${there} there now` : '';
-      return m.playing && m.left > 20 ? `Play ${PAINT.name} — paintball, ${m.teams === 2 ? 'two teams' : 'three teams'}: a match is on, ${Math.ceil(m.left)} s left${with_}`
+      return m.playing && m.left > PAINT.short ? `Play ${PAINT.name} — paintball, ${m.teams === 2 ? 'two teams' : 'three teams'}: a match is on, ${Math.ceil(m.left)} s left${with_}`
         : `Play ${PAINT.name} — paintball, ${((m.n + 1) % 2) ? 'three teams' : 'two teams'}: the next match begins in ${Math.max(1, Math.ceil(PAINT.round - m.t))} s${with_}`;
     },
     leave: 'Leave the yard', left: 'Yard left.',

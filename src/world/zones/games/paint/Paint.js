@@ -15,7 +15,6 @@ const P = PAINT, F = PAINT.floor;
 // what a piece of cover is painted like, by its look: a rusty barrel, tyres, a cable drum, a tank, a bale, the tower
 const LOOKS = [[0.8, 0.3, 0.18], [0.2, 0.21, 0.24], [0.72, 0.56, 0.32], [0.46, 0.6, 0.66], [0.92, 0.76, 0.34], [0.58, 0.6, 0.66]];
 const MUZZLE = 1.35; // m above the ground: where a ball leaves from
-const SHORT = 20; // s: with less of a match left than that, whoever comes waits for the next
 
 export class Paint {
   constructor(world) {
@@ -148,7 +147,7 @@ export class Paint {
     const held = !!input && !input.isTouch && !input.locked;
     if (held) input.requestLock?.();
     // (the match one plays: the one that is on, unless little of it is left — then the next)
-    const mine = first.playing && first.left > SHORT ? first.n : first.n + 1;
+    const mine = first.playing && first.left > P.short ? first.n : first.n + 1;
     const S = {
       n: mine, yard: makeYard(mine), team: -1, x: 0, z: 0, vx: 0, vz: 0, yaw: 0, out: 0, shield: 0, hits: 0, botHits: 0, outs: [0, 0, 0], lastHit: 0, ready: 0, next: 1 + Math.floor(Math.random() * 9e5),
       balls: [], puddles: [], blobs: [], fresh: true, bots: [], rings: [], botOut: new Map(), botAim: new Map(), memo: new Map(), mineIds: new Map(), counted: new Set(), phase: 'wait', after: 0, cam: null, picked: -1, scores: [0, 0, 0], arrived: now(), heard: 0,

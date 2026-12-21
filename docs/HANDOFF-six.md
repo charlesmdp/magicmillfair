@@ -292,6 +292,12 @@ land beside one's own are on its plate, and a word says how to play the first ti
 one comes in looking level, across it, not down at one's feet as the camera of the walk does. Before the commit,
 on the working folder: the three tests without a browser (34, 24, 23), `node tools/play-test.mjs lands paint`
 (23), `node tools/lands-two-test.mjs` (21), `node tools/games-two-test.mjs paint` (6), `node tools/smoke.mjs`.
+In a fresh clone of that commit (`d27c3fc`) everything passed but the paintball of the two browsers (two checks
+of nine): Alice and Bob had walked into a match that was nearly over, and it ended before they met — matches go
+by the clock, and the test did not mind the time. The commit after it puts that right: the test has them come as
+a match ends, so that they play the whole of the next; and whoever comes with less than thirty seconds of a match
+left waits for the next (`PAINT.short`; it was twenty: half a minute is hardly a match, and the game's own player
+could have come out of one with nothing painted — no score, and a check of `play-test` that depends on the time).
 
 **Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing) —
 above all the aim of the paintball with a real mouse or a finger, and the lists of the planet under a real

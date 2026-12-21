@@ -4,7 +4,8 @@
 // played by its own player on both pages. In the three races they leave with the same start, each page counts the
 // other in its run, and sees the other's robot where the other's page has it. At the board game they sit at one
 // table, a seat each; the turns one page makes are played by the other, to the end: the same board, the same
-// winner, and no robot had to stand in. In the yard of the paintball they are in the same match, in two teams; the
+// winner, and no robot had to stand in. In the yard of the paintball — they come as a match ends, and play the
+// whole of the next — they are in the same match, in two teams; the
 // balls of one fly on the other's page, a bot one of them paints is out on both, and who is painted is counted by
 // who fired.
 // usage: node tools/games-two-test.mjs [id …] [--q=low] [--shots=<folder>]   (cross herd tree high paint; all when none is named)
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { stubOutside } from './lib/outside.mjs';
 import { freePort } from './lib/net.mjs';
+import { PAINT } from '../src/world/zones/games/paint/rules.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,6 +120,8 @@ try {
   // ---- the paintball: one match, two teams; balls, bots and hits from page to page
   if (GAMES.includes('paint')) {
     const yard = (v) => v.page.evaluate(() => { const run = window.__mmf.labGames.paint.run(), S = run && run.state; return run ? { n: S.n, team: S.team, phase: S.phase, hits: S.hits, botHits: S.botHits, outs: S.outs.slice(), heard: S.heard || 0, botOut: [...S.botOut.keys()], scores: S.scores.slice(), teams: S.yard.teams, line: run.line } : null; });
+    // (a whole match is wanted, whatever the time is: they come as one ends — the yard keeps whoever comes then for the next)
+    await until(() => alice.page.evaluate(([round, play]) => { const t = (window.__mmf.labGames.paint.game.clock() / 1000) % round; return t > play - 16 && t < round - 14; }, [PAINT.round, PAINT.play]), PAINT.round * 1000 + 20000, 500);
     // (they come by their own hands, so that each hears the other before a team is taken; then their players play)
     await start(alice, 'paint', true);
     await until(async () => (await yard(alice))?.team >= 0, 20000);
@@ -131,7 +135,7 @@ try {
       // (a bot of one's own team that is out was painted by the other: their page said so)
       const told = a.botOut.some((k) => Math.floor(k / 8) === a.team) || b.botOut.some((k) => Math.floor(k / 8) === b.team);
       return a.heard > 0 && b.heard > 0 && told ? [a, b] : null;
-    }, 260000, 400);
+    }, (PAINT.round + 60) * 1000, 400);
     check('…the balls of one fly on the other\'s page, and a bot one of them paints is out on both', !!played, played ? `Alice heard ${played[0].heard} balls, Bob ${played[1].heard}; ${played[0].line}` : JSON.stringify([await yard(alice), await yard(bob)]));
     if (SHOTS) await bob.page.screenshot({ path: path.join(SHOTS, 'two-paint.png') });
     // (who is painted says so, and who fired counts it: one's hits on players are never more than the other was painted by one's team)
