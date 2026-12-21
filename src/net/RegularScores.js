@@ -24,6 +24,9 @@ const PLAY = {
   dash: [62_000, 38_500, 0.6],
   cross: [9, 64, 0.6], // (lanes crossed)
   herd: [90, 620, 0.6], // (metres ridden)
+  tree: [310_000, 104_000, 0.5],
+  high: [24, 11, 0.4], // (turns to win)
+  lands: [150, 92, 0.15], // (seasons a conquest took)
 };
 const IDS = Object.keys(BOARDS);
 

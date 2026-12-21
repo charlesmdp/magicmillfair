@@ -46,14 +46,15 @@ existing game*):
 | # | Thing | Stands |
 |---|---|---|
 | 1 | The switch `sponsors` | **done, online** (`07f690f`) — see below |
-| 2 | The lane-crossing game: **Look Both Ways** (`cross`) | written; its rules tested (30 checks); seen in a browser — see below |
-| 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | written; its rules tested (20 checks) — see below |
-| 4 | The ascent | not begun |
-| 5 | The life-size board game | not begun |
-| 6 | Paintball in teams | not begun |
-| 7 | The conquest game | not begun (the largest: last, in steps) |
+| 2 | The lane-crossing game: **Look Both Ways** (`cross`) | **done, online** (`75376e0`), off as delivered — see below |
+| 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below |
+| 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online**, off as delivered — see below |
+| 5 | The life-size board game: **Higher Ground** (`high`) | **done, online**, off as delivered — see below |
+| 6 | The conquest game: **World in Pieces** (`lands`) | step 1 **online**, off as delivered — the planet, the rules, the six empires the game plays, the view; **alone for now**: several at one planet is the next step — see below |
+| 7 | Paintball in teams | not begun — designed: see below |
 
-The order above is the order of work: the shortest first, so that something ships early.
+The order above is the order of work: the shortest first, so that something ships early — and the conquest game
+before the paintball: it is the one the owner wrote the most about.
 
 ## Decisions taken (and why)
 
@@ -109,7 +110,7 @@ was showing*, and on a machine this slow the wall had turned to its second face 
 the name it read is the 29th of the hundred, the first of that face). The test now reads the first of the wall's
 whole list (`thanks.list`); it has not been run again since.
 
-## 2. Look Both Ways (`cross`) — written, not shipped yet
+## 2. Look Both Ways (`cross`) — done, online
 
 The README has it in full (*Look Both Ways*, after *The Dash*). In short: an arch in the south-west corner of the
 west meadow (`CROSS.gate`), and an endless causeway six kilometres out at sea (`CROSS.at`); five kinds of lanes
@@ -120,7 +121,7 @@ Registered in `RELEASE`, `EXTRAS`, `EXTRA`, `LAB_GAMES`, `LAB_BOARD`, `MAJOR_GAM
 places, as every game of the lab), `BOARDS` (scores and catalogue), `GAMES` of `mates.js`, `SWITCH` and
 `GAME_SWITCHES` of `/admin`, `PLAY` of the regulars' scores, `SPECS` of `tools/play-test.mjs`.
 
-## 3. The Rusty Herd (`herd`) — written, not shipped yet
+## 3. The Rusty Herd (`herd`) — done, online
 
 The README has it in full (*The Rusty Herd*). In short: an arch twelve metres from the other one (`HERD.gate`), a
 canyon of its own far out west (`HERD.at`) that winds and never ends, rocks, a herd of four kinds of beasts made
@@ -128,6 +129,90 @@ from the seed of the start and the clock (`rules.js`: `makeCanyon`, `beastOf`, `
 leaps from back to back. Files: `src/world/zones/games/herd/rules.js`, `Herd.js`, `src/extras/herd.js`,
 `tools/herd-test.mjs`; registered in the same places as `cross`.
 
+**Both tested** in a fresh clone of `75376e0` (2026-12-21): the build, `node tools/cross-test.mjs` (30),
+`node tools/herd-test.mjs` (20), `npm test` (358), `npm run test:cf` (271), `npm run test:update` (16),
+`node tools/smoke.mjs`, `node tools/extras-test.mjs` (15), `node tools/play-test.mjs cross herd` (23: built with
+their boards, played by their own players in the running game, their scores on their boards),
+`node tools/crowd-test.mjs` (11: its one fragile check now reads the wall's whole list), `node tools/regulars-test.mjs`
+(61), `npm run test:shop` (46). `75376e0` is what went to production; *Deploy to Cloudflare* and *Workers Builds*
+succeeded. **Not tried**: two browsers in one run of either game (the others are drawn where their own pages
+put their robots; the herd draws a beast under each from what they tell).
+
+## 4. Up the Tall Tree (`tree`) — done, online
+
+The README has it in full (*Up the Tall Tree*). In short: the third arch of the row (`TREE.gate`), a tree fifty-four
+metres tall on an islet far out at sea (`TREE.at`); one climbs on a ring round its trunk (`u` along the ring, `y`
+up), helped by a giraffe, toucans, sloths, monkeys and snakes, to the nest; a race to the top. Files:
+`src/world/zones/games/tree/rules.js` (`makeTree`, `perchAt`, the climb, and a bot that tries each jump out before
+it makes it: `lands`), `Tree.js`, `src/extras/tree.js`, `tools/tree-test.mjs`; registered in the same places as
+`cross`.
+
+## 5. Higher Ground (`high`) — done, online
+
+The README has it in full (*Higher Ground*). In short: an arch on the grass south-west of the mouth of The Nuclear
+Cave (`HIGH.gate` — the slope the owner pointed at is outside `BOUNDS`: the arch stands at its foot, where one may
+walk), a board of twenty-one squares on a platform far out at sea (`HIGH.at`); two builders each, a step then a
+storey, a lid on a third storey, the spring once a game; one, two or three. Files:
+`src/world/zones/games/high/rules.js` (the rules, `robotTurn`), `High.js` (the view, the cursor, who sits where, the
+turns told between pages), `src/extras/high.js`, `tools/high-test.mjs`; registered in the same places as `cross`.
+**Not yet tried between two browsers**: the turns told from page to page are checked by the rules (`findTurn`) but
+have only been read, not played, by two pages together.
+
+## 6. World in Pieces (`lands`) — step 1 online
+
+The README has it in full (*World in Pieces*), and the owner's own rules are at the top of this file. In short:
+`tools/lands-make.mjs` writes `planet.js` (a tracked file: 130 lands, seven regions, borders, shut borders, fords,
+coasts, cities — from one seed; `--check` in the test); `globe.js` is the ball and which land each triangle is of;
+`rules.js` is the game — `newGame`, `refuses` / `costOf` / `give` (the orders: raise, ship, fort, spy, march, sail,
+end), `forecast`, `knows`, and `empireTurn`, the empire that plays by itself —; `Lands.js` is the planet seen from
+above, its plates, the lists of what may be done (the interface's `hud.choose`), the conquest kept in the browser
+(`mmf.lands.save`). Registered in the same places as `cross`; its arch at `WORLD.gate`, beside Higher Ground's.
+Its lists are the interface's list to choose from, given two options for it (`hud.choose(title, lead, items,
+{ rows, close })`: one row under the other, each saying all it has to say; what the closing button says) — the
+lists that were there before are as they were. Nobody's lands wear a little of the colour of their region.
+
+**What is left of it**, in the order it should be done:
+
+1. **Several players at one planet.** The rules are ready for it: a game is its seed and the orders given, in
+   order — the same on every page (a battle draws its chance from the seed and the number of the order). What is
+   to be written: who sits at a planet (as Higher Ground's table: those who asked together, each an empire, the
+   rest played by the game), and a turn told from page to page. A turn is many orders: they do not fit the six
+   numbers `mates` tells — send them as small messages of a kind of their own (`presence.sendThing`: kinds 0 to 15,
+   taken: 1 boats, 2 fishing, 3 arena, 4 galleons, 9 toys, 15 mates; eight messages a second from one visitor at
+   the most, all kinds together), each numbered (turn, index, how many), told again until every page says it has
+   them all, and played only when the whole turn is there and `refuses` nothing.
+2. Ideas of ours the owner said were welcome, none begun: winter (no march into ice or mountains, or a march
+   that costs an army); a truce offered between two players; a capital that falls takes the empire's gold.
+3. The planet's look: coasts are round (the ragged edge of `globe.js` is slight); terrain is only a shade.
+
+## 7. Paintball in two or three teams — designed, not begun
+
+A name: *Wet Paint*. A yard of its own far from the island, crates and walls for cover, three bases. Each player
+runs on foot and aims with the camera of the walk (`app.rig.yaw` / `pitch`: the session reads them, as World in
+Pieces does to turn its planet; a click is `input.consumeClicks()`). A shot is a small message of a kind of its
+own (where from, which way, a number of its own); **the page of who is hit decides** — it flies the ball along
+the same arc against its own robot and the cover everybody knows — and says so, with the number of the shot: the
+one who fired counts it (the toys of `src/extras/weapons.js` work that way). Teams by how many came: two players
+one each, three players three teams, four two against two, six three pairs. Alone: against paint-bots of this
+page only. Splashes of paint stay where the balls land. The score: one's own hits in a match.
+
 ## Where the last session stopped
 
 (Written at each shipment: what is online, what was tested where, what waits.)
+
+**2026-12-21, third shipment** — Up the Tall Tree, Higher Ground and the first step of World in Pieces, each
+behind its switch, off. Before the commit: their rules' tests (21, 22 and 33 checks), and each seen in the running
+game, played by its own player (`session.auto`), with no error on the page: the tree climbed to its nest in under
+a minute; the board game's turns going round between the player and the robot; the planet turning under the
+camera, its lands changing hands, its plates saying what is known. Two things that only a browser showed were put
+right there: the board game stayed at "the table is made up" (its phase was never set to the first turn), and the
+plates of the planet were sized from the camera as the walk had left it, not as the game places it (they are now
+placed by the session's own `camera`). The commit is tested in a fresh clone before it is pushed; the next
+shipment's note says what passed.
+
+**Not tried, of all six**: two browsers in one run (the others' robots, the turns told from page to page), a
+person's hands on the keys (the games' own players and their rules' tests did the playing), the live site (only
+whether the deploy succeeded can be read from here).
+
+**What waits**: several at one planet (section 6, 1), then the paintball (section 7). The owner switches each game
+on in `/admin` when it is time.

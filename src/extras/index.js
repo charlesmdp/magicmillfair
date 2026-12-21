@@ -41,6 +41,9 @@ export const EXTRAS = {
   galleons: { name: 'The galleons — four great ships lie at anchor out at sea: at its board on the quay of the far end of the pier (an arch, a mast and its pennant) one takes the helm of one, sails it on the open sea and fires its broadsides; two more sail a round of that sea by themselves, and fire back', load: () => import('./galleons.js') },
   cross: { name: 'Look Both Ways — an old causeway far out over the sea: one hops from lane to lane among the wrecks, the mine trains, the pontoons and the belts, as far as one can, a sweeper behind', load: () => import('./cross.js') },
   herd: { name: 'The Rusty Herd — a canyon that never ends, far out west, and a herd of machines thundering down it: one rides one, steers it round the rocks, and leaps from back to back as far as one can', load: () => import('./herd.js') },
+  tree: { name: 'Up the Tall Tree — a tree as tall as a tower on an islet far out at sea: one climbs round its trunk from back to back and from branch to branch — a giraffe, toucans, sloths, monkeys, snakes — to the nest at the top', load: () => import('./tree.js') },
+  high: { name: 'Higher Ground — a board game played life-size on an old platform out at sea, alone against a robot, two or three: a step, then a storey, and whoever steps up onto a third storey wins', load: () => import('./high.js') },
+  lands: { name: 'World in Pieces — a planet of 130 lands seen from above, and seven empires that differ: one conquers it season after season, with armies, ships, forts and spies, against the six others', load: () => import('./lands.js') },
   under: { name: 'Still Humming — a cave under the oasis in two dimensions: what one finds opens new ways, and the others watch it live on a big screen', load: () => import('./under.js') },
 };
 

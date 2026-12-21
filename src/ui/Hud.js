@@ -712,19 +712,23 @@ export class Hud {
   // ---------- a list to choose from (the sky villages)
   /**
    * Shows `items` ([{ label, note, color: [r, g, b] }]) under a title; resolves to the index chosen, or to
-   * null when the visitor closes the list (button, Escape, click outside).
+   * null when the visitor closes the list (button, Escape, click outside). `o.rows`: one under the other, each
+   * saying all it has to say (the orders of a game: their notes are sentences); `o.close`: what the button that
+   * closes the list says.
    */
-  choose(title, lead, items) {
-    const box = this.hud.querySelector('.chooser'), list = box.querySelector('.list');
+  choose(title, lead, items, o = {}) {
+    const box = this.hud.querySelector('.chooser'), list = box.querySelector('.list'), close = box.querySelector('.close');
     this._choice?.(null);
     this._lowGoes();
     box.querySelector('h2').textContent = title;
     box.querySelector('.lead').textContent = lead || '';
     list.textContent = '';
+    list.classList.toggle('rows', !!o.rows);
+    if (o.close) close.textContent = o.close;
     this.panel.classList.remove('on'); this.emotes.classList.remove('on'); this.toggleBigMap(false);
     this.input.exitLock(); // the list is clicked: the pointer must be free
     return new Promise((resolve) => {
-      const done = (i) => { this._choice = null; box.classList.remove('on'); box.onclick = null; resolve(i); };
+      const done = (i) => { this._choice = null; box.classList.remove('on'); list.classList.remove('rows'); close.textContent = 'Stay here'; box.onclick = null; resolve(i); };
       this._choice = done;
       items.forEach((it, i) => {
         const b = el('button');

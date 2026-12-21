@@ -119,6 +119,16 @@ export const BOARDS = {
   // The Rusty Herd (src/extras/herd.js): the metres ridden down the canyon, the more the better — no metre is
   // covered faster than the fastest beast leaps (`each`; tools/herd-test.mjs holds its rider against it)
   herd: { order: 'desc', min: 10, max: 99999, each: 35, release: 'herd' },
+  // Up the Tall Tree (src/extras/tree.js): the time to the nest, the less the better — nobody is up sooner than a
+  // tree of nothing but monkeys would throw one (tools/tree-test.mjs holds its climber against it); a climb is
+  // called off after ten minutes
+  tree: { order: 'asc', min: 20_000, max: 600_000, release: 'tree' },
+  // Higher Ground (src/extras/high.js): the turns one took to win a game, the fewer the better — nobody wins in
+  // fewer than three (three storeys are to be built first), and no game is over in a few seconds (`length`)
+  high: { order: 'asc', min: 3, max: 999, length: 12_000, release: 'high' },
+  // World in Pieces (src/extras/lands.js): the seasons a conquest took — sixty-six lands of the planet's 130 —, the
+  // fewer the better; no planet is taken in a few minutes (`length`), nor in fewer than two years
+  lands: { order: 'asc', min: 8, max: 200, length: 60_000, release: 'lands' },
 };
 export const KEPT = { all: 200, month: 100, week: 100, day: 100 }, SHOWN = 10;
 export const PERIODS = ['day', 'week', 'month', 'all'];

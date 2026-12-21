@@ -2367,6 +2367,90 @@ copy for each (`Herd.js`); nothing at all while nobody here plays. `node tools/h
 (twenty checks, and a rider that knows the herd: some 1,250 m on average); `node tools/play-test.mjs herd`
 rides it in the running game.
 
+**Up the Tall Tree** (`tree`: an ascent, for several — `src/extras/tree.js`, `src/world/zones/games/tree/`).
+The owner asked for a game in which one jumps "from animal to animal or from tree to tree to get to the top",
+playable by several. Its arch is the third of the row in the south-west corner of the west meadow; the tree
+stands **alone on an islet far out at sea**, as tall as a tower: fifty-four metres from the sand to the nest.
+One climbs **on a ring round its trunk** — left and right go round it, the camera stands off from the tree and
+goes round and up with the climber — from perch to perch: **branches**, and **those who live on the tree**. A
+**giraffe** at the foot of each of the two ways up lowers its head to within a jump of the sand and lifts whoever
+stands on it to the first branches; **toucans** fly to and fro and carry one across; a **sloth** goes up and down
+its vine; a **monkey** catches one and throws one twice as high as one jumps; a **snake** stretched between two
+twigs is a step only while it is stretched out. A helper is always between two branches (one thing to time at a
+time). **Bees** go to and fro across the way: a sting leaves one helpless for half a second — and, in the air,
+pushed back. Two shelves of fungus run all the way round the trunk, at eighteen and thirty-six metres: **a fall
+stops on the shelf below**, never further. A jump held goes 2.4 m high, a jump tapped a third of that; one may
+still jump a tenth of a second after a perch is gone. **A race**: a start leaves every twenty seconds; the tree
+is made from the number of the start (`makeTree`: two ways up, every perch within a jump of the one before —
+the checks measure it) and everything on it moves by the clock everybody shares, so that all who leave together
+climb the same tree, see each other, and the line of the run says who is higher. The score is the time to the
+nest; a climb is called off after ten minutes. `node tools/tree-test.mjs` checks the rules (twenty-one checks,
+and a climber that tries each jump out in its head before making it: the nest of thirty trees out of thirty, in
+44 s on average); `node tools/play-test.mjs tree` climbs it in the running game.
+
+**Higher Ground** (`high`: a board game played life-size, for one, two or three — `src/extras/high.js`,
+`src/world/zones/games/high/`). The owner asked for a board game of moving and building "towards life-size, with
+our own version and our own design", for one, two or three. Its arch stands on the grass at the foot of the
+wooded slope south-west of the mouth of The Nuclear Cave (the slope itself is outside where one may walk); the
+board is on **an old platform far out at sea**: twenty-one squares three metres wide — five by five, the corners
+cut off —, storeys of 1.1 m, builders as tall as a robot. **The rules** (`rules.js`): every player has two
+builders, set out either side of the middle. A turn is **a step, then a storey**: one builder steps to a square
+beside it — one storey up at the most, any way down, never onto a builder or a lid —, then builds a storey on a
+square beside where it now stands (the square it has just left will do); on a tower of three storeys it builds
+**a lid**, which closes the square for good. **Whoever steps up onto a third storey wins.** Ours alone: **the
+spring** — once in a game each player may step two storeys up instead of one (from the first storey straight
+onto the third wins) —, the cut corners, and three at a table: whoever has no turn left is out, and the last
+one in wins. **Playing it**: one stands at one's own side of the board, the camera over one's shoulder; a cursor
+goes from square to square, a key chooses — a builder, its step, its storey (the builder chosen again takes the
+step back); the squares one may choose are lit: green a step, violet a step with the spring, orange a storey.
+**Who plays**: a table is made up every twenty seconds with those who asked together, in the order they sat down
+(three at the most; a fourth is told another table follows). **Alone, one plays a robot** (`robotTurn`: it takes a
+step that wins, never leaves another one if it can help it, looks two turns ahead — and is careless now and
+then, so that it can be beaten); a robot also plays on for whoever leaves a table. Nothing is kept by a server:
+each page plays the same game from the turns the players tell each other — a number that only grows, the three
+squares of the turn —, and plays a turn it is told only if the rules allow it. The score is **the turns one took
+to win**. `node tools/high-test.mjs` checks the rules and the robot (twenty-two checks: it beats a player who
+plays at random forty games out of forty); `node tools/play-test.mjs high` plays a game in the running game.
+
+**World in Pieces** (`lands`: a large conquest game, seen from above — `src/extras/lands.js`,
+`src/world/zones/games/lands/`). The owner asked for a great game of conquering a world, "a real big game, not a
+small one", perhaps "played from a height, to have a wide view of the planet", alone or with others — and then
+wrote its rules out: 130 countries in seven regions, a bonus for a whole region, borders that the relief shuts,
+empires that differ, armies and ships — ships that only carry —, a budget every spring of a year of four
+seasons, spies and forts. **The planet is invented** (`planet.js`, written by `node tools/lands-make.mjs` from one
+seed: never by hand): 130 lands — a part of a machine and the ending of its region: *Gasketshire*,
+*Sprocketland* —, seven regions named after a metal (one round each pole, five in a ring), 250 borders of which
+46 are **shut by mountains or a lake** (never cutting a region in two), six **fords** between regions — the far
+south is reached by sea alone —, 104 lands on a coast, three **cities** a region, one of them the home of its
+empire. Its shape is drawn from the hearts of its lands (`globe.js`: a ball of 20,480 triangles, each of the
+nearest heart, or sea), so that the borders drawn are the borders played. **The rules** (`rules.js`): a year is
+four seasons, a season a turn for each empire in its order. **Gold** comes in every spring — what each land
+yields, cities more, a bonus for a whole region — and buys **armies** (raised in the cities one holds; they
+march the turn after), **ships** (built in a city on a coast: each carries four armies from a coast to *any*
+coast, and fights nobody — after a landing that fails they come home empty; a harbour taken gives its ships),
+**forts** (three levels a land: each makes it half as hard again to take; a land taken loses one) and **spies**
+(the exact forces of a land, until spring). Armies march once a turn to a neighbour — never across a shut
+border, across a ford for a little less — and take a land if they beat who holds it: round after round one
+army falls, a defender with the chance *attack / (attack + defence)*, where the ground (mountains ×1.6, hills
+×1.3…), the forts and the empires count. **The chances are said before a battle** (`forecast`: how likely, how
+many left) — for a land whose forces one knows: one knows one's own numbers, a word (*a few*, *some*, *many*)
+for what stands beside one's lands, and nothing of the rest. **Seven empires that differ** (`EMPIRES`): The
+Frost Guard (hard to dislodge on its ice), The Tide Wardens (ships at half price that carry six, landings as
+good as a march), The Brass Host (armies at two gold, each worth less), The Ohm Riders (the best attack, a poor
+defence), The Foundry League (cheap forts, richer cities), The Quiet Hand (free spies, a harder blow at what it
+has spied on), The Deep Miners (they cross the shut borders). Nobody's lands are held by a militia. **Whoever
+holds 66 lands has won**; after forty years, whoever holds the most. **Playing it**: the planet, thirty metres
+through, hangs high over the sea far from the island; one turns it under one's eyes (keys, stick or mouse), the
+land in the middle of the picture is the one one means, and a key opens a list of what may be done there. A
+plate over each land says what stands in it, as far as one knows. One chooses an empire; **the six others are
+played by the game** (`empireTurn`: it buys where its front is, attacks where it is likely to win — what
+completes a region and what holds a city first —, brings up what is behind its lines, and sails when it has no
+neighbour left to take). **A conquest is kept in the browser** from one visit to the next. The score is the
+seasons a conquest took. **Not yet**: several players at one planet (the rules are made for it: the same orders
+give the same world on every page). `node tools/lands-test.mjs` checks the planet and the rules (thirty-three
+checks: a battle goes as its forecast says, seven empires that play by themselves finish a game, and over a
+dozen games every empire but one or two has won one).
+
 With a switch off nothing of its game is loaded, built or drawn: the fair is the fair as it was. Switched on,
 a game is built at once on every screen, its board of scores exists from that moment (`BOARDS` in
 `server/scores.js`: each has `release: '<its switch>'`), the server notes when a run begins and the game says
@@ -2802,6 +2886,10 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/galleons-two-test.mjs` | the galleons with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: pictures): no ship as delivered; switched on, four lie at anchor out at sea and two sail a round of it in the same place on both pages, with water under every hull all along that round in the world as it is — and everywhere in the hundred metres of their sea that lie beyond the edge of the map, but on the reefs; Alice takes the helm at her board on the pier and is aboard at once, two hundred metres out — Bob, who stayed on the pier, sees the ship taken and sail (the relay hands a great ship's word on that far), and is told at her board that she is at sea —, she sets sail with `W`, steers with `D`; Bob takes another; she lays her guns on him — six marks where he lies — and fires: the balls fly on both pages, his hull gives way on his own, she is told; broadside after broadside he goes down and is back on the pier, and the sinking is hers; she lies beside the way of the fleet — wherever the clock has put it — and fires on a ship of it, whose hull gives way on both pages and which fires back; she leaves her ship, which lies at anchor again on both pages, and stands on the pier before her board; the relay hands on every word; and she is not only at the helm: she leaves the wheel — the ship sails on —, walks down to the waist and up on the forecastle with `W`, climbs the shrouds of the main mast to the top and to the nest, comes down with `S` and takes the wheel again — Bob's page has her robot where she is on board each time (16 checks) |
 | `node tools/cross-test.mjs` | Look Both Ways. Without a browser: the causeway stands far from the island and its arch on the west meadow; a course is the same for everybody who leaves with one start; lanes come in bands of one kind, never the same kind twice running, each followed by a strip that is never a wall; every lane can be crossed (a gap between the wrecks, a quiet time between the trains, pontoons close enough); a hop is a row or a column and takes its time; nobody passes the line before the start; a wreck, a train, the water and the open sea end a run, scrap only stops one; a pontoon and a belt carry one along; a spare battery sets one back on the last strip, once, and the sweeper takes none; whoever stands still is swept; a player that looks both ways goes far, the same on every device; the line of its board |
 | `node tools/herd-test.mjs` | The Rusty Herd. Without a browser: the canyon stands far from the island and its arch on the west meadow; a canyon is the same for everybody who leaves with one start; it winds gently, narrows and opens, and every rock leaves room to pass; the herd starts with an ox under its rider, has four kinds of beasts and goes faster for two minutes and a half; a beast nobody rides keeps inside the walls and round the rocks; a beast steers as its kind does, a wall slows it, a rock ends the run — but for a mammoth —; a beast that has had enough bucks, then throws its rider; a leap lands on a back within reach, or under the herd; a rider that knows the herd goes far, the same on every device; the line of its board |
+| `node tools/tree-test.mjs` | Up the Tall Tree. Without a browser: the tree stands on an islet far from the island and its arch on the west meadow; a tree is the same for everybody who leaves with one start; two ways go up it, each begun by a giraffe whose head comes down within a jump of the sand; every perch is within a jump of the one before, the last of a stretch within a jump of the shelf over it; the five kinds of helpers are there, and bees; a jump held is higher than a jump tapped, a perch is landed on from above and passed through from below; a toucan carries, a sloth lifts, a snake is a step only while it is stretched out, a monkey throws one up, a bee stings; a fall stops on the shelf below; nobody leaves the ground before the start; a climber that knows the tree reaches the nest of every tree, the same on every device; the line of its board |
+| `node tools/high-test.mjs` | Higher Ground. Without a browser: its platform stands far from the island and its arch on the grass south-west of The Nuclear Cave; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board |
+| `node tools/lands-test.mjs` | World in Pieces. Without a browser: the planet's file is what its tool writes; 130 lands in seven regions, every name its own; neighbours both ways, shut borders both ways that cut no region in two; fords between regions, the far south by sea alone; three cities a region; a game begins the same for everybody; gold in spring — lands, cities, whole regions —; the seven empires pay and fight differently; orders that may not be given are refused in words; armies march once a turn, never across a shut border but for the tunnellers; a battle goes as its forecast says; ground and forts help who defends; ships carry and do not fight, a landing is worth less but for the sailors, a harbour taken gives its ships; what one knows of a land; the sixty-sixth land wins; empires that play by themselves give only orders that may be given, finish a game, the same on every page, quickly; the line of its board |
+| `node tools/lands-make.mjs` | **writes a tracked file**: the planet of World in Pieces (`src/world/zones/games/lands/planet.js`), from one seed — the same file each time; `--check` writes nothing and fails if the file is not what it would write; `--picture=some.png` paints the planet laid flat |
 | `node tools/dash-test.mjs` | The Dash. Without a browser: ten courses, each with ten marks twenty-five metres apart — two hundred and fifty metres from mark to mark —; no two that follow each other start near each other; which course is on by the clock everybody shares (ten minutes each, round again after a hundred); a run — the marks in their turn, the last one stops the clock —, and what does not count (a mark before its turn, from too high, from too far; a run that lasts too long); the shortest way through each course, which no point can be moved to shorten; what the server's board believes (nothing under what the shortest course takes at a run), the switch off as delivered, its note in the back office. Then in the running game (a headless browser): off, nothing of it is in the world or asked for; on, the arch where the course of the moment starts, the star of the map with it, the butler's words, the board on the plaza; each course in turn — its arch, every start and every mark on dry ground with nothing standing on it —; the game's own walker, in a time of its own, is offered each run, runs the ten courses from mark to mark (29.7 to 33.4 s: never under the shortest way) and is given its time, which goes to the board; a quad, a leap, a run too long, giving up end a run with nothing on the board; the course that changes during a run; a run among the games that are on, its note asked once (27 checks) |
 | `node tools/extras-once-test.mjs` | how the extras are switched on (`loadExtras`, src/extras/index.js), without a browser. The game hears its switches more than once as a page opens — when it starts, and again when the relay is reached — and whenever the owner changes one, and each time asks for the extras that are on: asked twice at once, three times, six times in a row, at any moment of the fetching and the building, each extra is built once, in the order of the list; one more switched on meanwhile is built too, once; their files are all asked for before the first of them is built, each once; one that cannot be fetched or built leaves the others alone and is tried again the next time; one that gives nothing back is known to be built; and the game asks for every extra there is, each with its switch |
 | `node tools/all-extras-test.mjs` | every extra at once, in the running game (a headless browser): all of them are asked for the way a page asks — three times, the second and the third while the first is still fetching and building —, each is built, and none twice (one fleet, one ring, one fishing, one causeway in the world; one button to dive for a swimmer in the deep water); what two of them cut into the one terrain is all there (the mouth of the hidden bar, the court of The Sanctuary); the player is carried to the places where the extras crowd, and the game runs there; nothing complains |
