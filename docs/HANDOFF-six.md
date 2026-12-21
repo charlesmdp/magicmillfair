@@ -50,8 +50,8 @@ existing game*):
 | 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below |
 | 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 5 | The life-size board game: **Higher Ground** (`high`) | **done, online** (`bc41a82`), off as delivered — see below |
-| 6 | The conquest game: **World in Pieces** (`lands`) | **done**, off as delivered — alone (online, `bc41a82`) and at a table with others (the commit after it) — see below |
-| 7 | Paintball in teams: **Wet Paint** (`paint`) | **done**, off as delivered — see below |
+| 6 | The conquest game: **World in Pieces** (`lands`) | **done, online**, off as delivered — alone (`bc41a82`) and at a table with others (`51258ed`, online with `394c652`) — see below |
+| 7 | Paintball in teams: **Wet Paint** (`paint`) | **done, online** (`394c652`), off as delivered — see below |
 
 The order above is the order of work: the shortest first, so that something ships early — and the conquest game
 before the paintball: it is the one the owner wrote the most about.
@@ -209,7 +209,7 @@ line that loses, delays and repeats) and `node tools/lands-two-test.mjs` (two br
    chronicle of what happened in the last years.
 3. The planet's look: coasts are round (the ragged edge of `globe.js` is slight); terrain is only a shade.
 
-## 7. Wet Paint (`paint`) — done
+## 7. Wet Paint (`paint`) — done, online
 
 The README has it in full (*Wet Paint*). In short: an arch on the grass south-west of the mouth of The Nuclear
 Cave, before the two others there (`PAINT.gate`: the spot first kept for it, further west, is on too steep a
@@ -271,7 +271,27 @@ over and the player back at the arch — no error on the page), `node tools/play
 played by its own player on both pages — the three races (the same start, each in the other's run, each seen
 where the other's page has them), the board game (one table, the turns of one page played by the other to the
 end: the same board, the same winner, no robot standing in), the paintball (one match, two teams, balls, bots and
-hits from page to page).
+hits from page to page). It is that test which showed that the stages stood too far out for the relay (*Decisions
+taken*): they were moved, and it passed.
+
+**Tested** in a fresh clone of `394c652`, which carries the fourth and the fifth shipments: the seven tests without
+a browser (`cross` 31, `herd` 21, `tree` 21, `high` 22, `lands` 34, `lands-table` 24, `paint` 23), `npm test` (358),
+`npm run test:cf` (271), `npm run test:update` (16), the build, `node tools/smoke.mjs`,
+`node tools/extras-test.mjs` (15), `node tools/play-test.mjs cross herd tree high lands paint` (63),
+`node tools/lands-two-test.mjs` (21), `node tools/games-two-test.mjs` (12), `npm run test:shop` (46),
+`node tools/crowd-test.mjs` (11), `node tools/village-test.mjs` (10). `node tools/regulars-test.mjs` failed one
+check of sixty-one in that chain — "one of them follows her there — one, never a band": two had been led by the
+second try — and passed (61) when run again alone in the same clone: after an hour of browsers on this machine,
+the one asked at the first try had not yet set off when the test tried again. Nothing of the regulars was touched.
+`394c652` is what went to production; *Deploy to Cloudflare* and *Workers Builds* succeeded.
+
+**2026-12-21, sixth shipment** — small things for whoever plays with their own hands; nothing of the rules
+changes. On the planet: the chances of a battle are said as a range when what stands in a land is only known
+roughly (`chances`, in the lists of `Lands.js`: between the least and the most the word allows), the forts of a
+land beside one's own are on its plate, and a word says how to play the first time one's turn comes. In the yard:
+one comes in looking level, across it, not down at one's feet as the camera of the walk does. Before the commit,
+on the working folder: the three tests without a browser (34, 24, 23), `node tools/play-test.mjs lands paint`
+(23), `node tools/lands-two-test.mjs` (21), `node tools/games-two-test.mjs paint` (6), `node tools/smoke.mjs`.
 
 **Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing) —
 above all the aim of the paintball with a real mouse or a finger, and the lists of the planet under a real

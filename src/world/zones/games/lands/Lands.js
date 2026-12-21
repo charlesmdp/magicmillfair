@@ -155,7 +155,8 @@ export class Lands {
       }
       // (its plate: one's own numbers, a word for what stands beside one's lands, a question mark for the rest)
       const know = S.me >= 0 ? knows(g, S.me, i) : 2, tone = o >= 0 ? `rgb(${EMPIRES[o].tone.map((c) => Math.min(255, Math.round(c * 255))).join()})` : '#b8b2a4';
-      this._plate(i, know === 2 ? String(g.arm[i]) : know === 1 ? roughly(g.arm[i]) : '', tone, know === 2 ? g.fort[i] : 0, know === 2 ? g.ships[i] : 0);
+      // (…the forts of a land beside one's own are seen across the border; its ships are not counted)
+      this._plate(i, know === 2 ? String(g.arm[i]) : know === 1 ? roughly(g.arm[i]) : '', tone, know >= 1 ? g.fort[i] : 0, know === 2 ? g.ships[i] : 0);
     }
     if (dirty) col.needsUpdate = true;
   }
@@ -213,6 +214,7 @@ export class Lands {
       for (const d of S.early.splice(0)) S.t.heard(d, now());
       look(HOMES[me]); this.shown.fill('');
       say(`You are ${EMPIRES[me].name}. ${EMPIRES[me].way}`, 7000);
+      S.hintAt = Math.max(now(), startAt) + 7.5; S.hinted = !!game || session.auto; // (a word on how to play, once the first has been read — not for a conquest one takes up again)
     };
     const alone = (me, game) => { S.kind = 'alone'; session.instance = own(); begin(me, 1 << me, now(), game); };
     /** Back to the first list: no table, no empire. */
@@ -319,6 +321,20 @@ export class Lands {
       try {
         /** A region, as it concerns one: how much of it one holds, and what it yields whole. */
         const region = (r) => { const mine = REGION_LANDS[r].filter((i) => g.own[i] === e).length, all = REGION_LANDS[r].length; return `${REGIONS[r].name}: ${mine === all ? `all ${all} lands yours — ${REGIONS[r].bonus} gold more every spring` : `${mine} of its ${all} lands yours — ${REGIONS[r].bonus} gold more every spring when whole`}`; };
+        /**
+         * What is known of a battle before it: `n` armies of one's own on land `at`, coming by `way`. The chances as
+         * they are when one knows what stands there; between the least and the most the word one has for it allows
+         * when one only knows it roughly; nothing when one knows nothing. Returns { note, color }.
+         */
+        const chances = (way, at, n) => {
+          const know = knows(g, e, at), wa = attackOf(g, e, at, way), wd = defenceOf(g, at), tone = (win) => (win > 0.7 ? [0.3, 0.8, 0.4] : win > 0.45 ? [0.9, 0.7, 0.2] : [0.9, 0.3, 0.25]);
+          if (know === 2) { const f = forecast(wa, wd, n, g.arm[at]); return { note: `${pct(f.win)} to take it · about ${Math.round(f.left)} left`, color: tone(f.win) }; }
+          if (know === 1) {
+            const [few, most] = g.arm[at] <= 3 ? [1, 3] : g.arm[at] <= 8 ? [4, 8] : [9, 14], best = forecast(wa, wd, n, few).win, worst = forecast(wa, wd, n, most).win;
+            return { note: g.arm[at] > 8 ? `${pct(best)} at the very best: many stand there — a spy would say how many` : `${pct(worst)} to ${pct(best)} to take it: ${roughly(g.arm[at])} stand there — a spy would say how many`, color: tone((best + worst) / 2) };
+          }
+          return { note: 'the chances are not known: have it spied on', color: [0.6, 0.6, 0.6] };
+        };
         const standing = () => g.playing.filter((p) => g.alive[p]).sort((a, b) => landsOf(g, b) - landsOf(g, a)).map((p) => `${Who(p)}: ${landsOf(g, p)} lands`).join(' · ');
         const end = { label: 'End the turn', note: S.t.humans() > 1 ? 'The others play, then it is yours again' : 'The other empires play, then it is yours again', run: () => { order({ t: 'end' }); S.from = -1; S.mode = ''; S.reach = null; keep(); } };
         // ---- a march or a sail one has begun: here is where it goes
@@ -326,10 +342,10 @@ export class Lands {
           const from = S.from, way = S.mode === 'sail' ? 'sail' : wayBetween(e, from, at), most = S.mode === 'sail' ? Math.min(g.idle[from], g.docked[from] * E.carry) : g.idle[from];
           const why = refuses(g, { t: S.mode, from, to: at, n: 1 });
           if (why) { say(`Not there: ${why}.`); return; }
-          const foe = g.own[at] !== e, know = knows(g, e, at), fc = (n) => (foe && know === 2 ? forecast(attackOf(g, e, at, way), defenceOf(g, at), n, g.arm[at]) : null);
+          const foe = g.own[at] !== e, know = knows(g, e, at);
           const counts = [...new Set([most, Math.ceil(most / 2), 1])].filter((n) => n >= 1);
-          const got = await pick(`${S.mode === 'sail' ? 'Sail' : 'March'} from ${LANDS[from].name} to ${LANDS[at].name}`, foe ? `${LANDS[at].name} is ${g.own[at] < 0 ? 'nobody' : who(g.own[at])}'s: ${know === 2 ? `${armies(g.arm[at])}, fort ${g.fort[at]}` : know === 1 ? `${roughly(g.arm[at])} armies — a spy would say how many` : 'nothing is known of what stands there — a spy would say'}, ${TERRAIN[LANDS[at].terrain].name}.${way === 'sail' && e !== 1 ? ' A landing is worth three quarters of a march.' : way === 'ford' ? ' Across a ford: a little less.' : ''}${g.season === 3 && [3, 6].includes(LANDS[at].terrain) && e !== 0 ? ' Winter: an attack on ice or mountains is worth a fifth less.' : ''}` : 'It is yours: they move in, and march again next turn.',
-            [...counts.map((n) => { const f = fc(n); return { label: `${n === most ? 'All ' : ''}${armies(n)}`, note: f ? `${pct(f.win)} to take it · about ${Math.round(f.left)} left` : foe ? 'the chances are not known' : '', color: f ? (f.win > 0.7 ? [0.3, 0.8, 0.4] : f.win > 0.45 ? [0.9, 0.7, 0.2] : [0.9, 0.3, 0.25]) : undefined, run: () => { order({ t: S.mode, from, to: at, n }); if (!(g.idle[from] > 0)) { S.from = -1; S.mode = ''; S.reach = null; } } }; }), { label: 'Not now', note: 'Choose another land', run: () => { S.from = -1; S.mode = ''; S.reach = null; } }]);
+          const got = await pick(`${S.mode === 'sail' ? 'Sail' : 'March'} from ${LANDS[from].name} to ${LANDS[at].name}`, foe ? `${LANDS[at].name} is ${g.own[at] < 0 ? 'nobody' : who(g.own[at])}'s: ${know === 2 ? `${armies(g.arm[at])}, fort ${g.fort[at]}` : know === 1 ? `${roughly(g.arm[at])} armies, fort ${g.fort[at]} — a spy would say how many` : 'nothing is known of what stands there — a spy would say'}, ${TERRAIN[LANDS[at].terrain].name}.${way === 'sail' && e !== 1 ? ' A landing is worth three quarters of a march.' : way === 'ford' ? ' Across a ford: a little less.' : ''}${g.season === 3 && [3, 6].includes(LANDS[at].terrain) && e !== 0 ? ' Winter: an attack on ice or mountains is worth a fifth less.' : ''}` : 'It is yours: they move in, and march again next turn.',
+            [...counts.map((n) => { const f = foe ? chances(way, at, n) : null; return { label: `${n === most ? 'All ' : ''}${armies(n)}`, note: f ? f.note : '', color: f ? f.color : undefined, run: () => { order({ t: S.mode, from, to: at, n }); if (!(g.idle[from] > 0)) { S.from = -1; S.mode = ''; S.reach = null; } } }; }), { label: 'Not now', note: 'Choose another land', run: () => { S.from = -1; S.mode = ''; S.reach = null; } }]);
           got?.run();
           return;
         }
@@ -353,11 +369,11 @@ export class Lands {
           if (g.own[a] !== e || !(g.idle[a] > 0)) continue;
           const way = wayBetween(e, a, at);
           if (!way) continue;
-          const n = g.idle[a], f = know === 2 ? forecast(attackOf(g, e, at, way), defenceOf(g, at), n, g.arm[at]) : null;
-          items.push({ label: `Attack from ${LANDS[a].name} · ${armies(n)}`, note: f ? `${pct(f.win)} to take it · about ${Math.round(f.left)} left` : 'the chances are not known: have it spied on', color: f ? (f.win > 0.7 ? [0.3, 0.8, 0.4] : f.win > 0.45 ? [0.9, 0.7, 0.2] : [0.9, 0.3, 0.25]) : [0.6, 0.6, 0.6], run: () => order({ t: 'march', from: a, to: at, n }) });
+          const n = g.idle[a], f = chances(way, at, n);
+          items.push({ label: `Attack from ${LANDS[a].name} · ${armies(n)}`, note: f.note, color: f.color, run: () => order({ t: 'march', from: a, to: at, n }) });
         }
         if (know < 2 && !refuses(g, { t: 'spy', at })) items.push({ label: 'Have it spied on', note: `${costOf(g, { t: 'spy', at })} gold · its armies, its forts and its ships, known until spring`, color: [0.5, 0.35, 0.8], run: () => { if (order({ t: 'spy', at })) say(`${l.name}: ${armies(g.arm[at])}, fort ${g.fort[at]}, ${g.ships[at]} ship${g.ships[at] === 1 ? '' : 's'}.`, 4200); } });
-        const got = await pick(`${l.name} — ${g.own[at] < 0 ? 'nobody\'s' : Who(g.own[at])}`, `${T.name}${l.city ? (l.city === 2 ? ', the home of an empire' : ', a city') : ''} · ${know === 2 ? `${armies(g.arm[at])}, fort ${g.fort[at]}, ${g.ships[at]} ship${g.ships[at] === 1 ? '' : 's'}` : know === 1 ? `${roughly(g.arm[at])} armies` : 'nothing is known of what stands there'} · yields ${l.gold}${g.own[at] >= 0 ? ` · ${EMPIRES[g.own[at]].name}: ${landsOf(g, g.own[at])} lands` : ''} · ${region(l.region)}`, [...items, end]);
+        const got = await pick(`${l.name} — ${g.own[at] < 0 ? 'nobody\'s' : Who(g.own[at])}`, `${T.name}${l.city ? (l.city === 2 ? ', the home of an empire' : ', a city') : ''} · ${know === 2 ? `${armies(g.arm[at])}, fort ${g.fort[at]}, ${g.ships[at]} ship${g.ships[at] === 1 ? '' : 's'}` : know === 1 ? `${roughly(g.arm[at])} armies, fort ${g.fort[at]}` : 'nothing is known of what stands there'} · yields ${l.gold}${g.own[at] >= 0 ? ` · ${EMPIRES[g.own[at]].name}: ${landsOf(g, g.own[at])} lands` : ''} · ${region(l.region)}`, [...items, end]);
         got?.run?.();
       } finally { S.menu = false; }
     };
@@ -404,6 +420,7 @@ export class Lands {
             if (g.turn === S.me && g.winner < 0 && !session.auto && !t.out) { io.play('tick'); if (g.season === 0 && g.year > 1) say(`Spring of the year ${g.year}: gold has come in. You have ${g.gold[S.me]}.`, 4200); }
             else if (S.menu) { hud?.closeChoice?.(); S.from = -1; S.mode = ''; S.reach = null; } // (the turn is over: its list goes with it)
           }
+          if (!S.hinted && g.turn === S.me && t0 >= S.hintAt && !S.menu && g.winner < 0) { S.hinted = true; say(`Your turn. Turn the planet — ${inp.isTouch ? 'drag a finger' : 'W A S D, or drag the mouse'} —, put a land in the middle of the picture, and press ${inp.isTouch ? 'the arrow' : 'Space'}: a list says what may be done there. Begin with your home.`, 10000); }
           if (g.winner >= 0) { S.phase = 'over'; const won = g.winner === S.me; io.play(won ? 'bell' : 'fail'); say(won ? `The planet is yours, in ${seasonsOf(g)} seasons — ${landsOf(g, S.me)} lands.` : `${Who(g.winner)} holds the planet. Your conquest ends in the year ${g.year}.`, 8000); if (S.kind === 'alone') store.set(null); }
           else if (!g.alive[S.me]) { S.phase = 'over'; io.play('fail'); say('Your last land is taken: your empire is no more.', 7000); if (S.kind === 'alone') store.set(null); }
           else if (t.out) { S.phase = 'over'; io.play('fail'); }

@@ -159,7 +159,8 @@ export class Paint {
     /** The team with the fewest players (the lowest of them), among those of this match. */
     const fewest = (mates) => { const count = Array.from({ length: S.yard.teams }, (_, k) => mates.filter((m) => m.team === k).length); return count.indexOf(Math.min(...count)); };
     const home = (slot = Math.floor(Math.random() * P.size)) => { const [x, z] = S.yard.spots[S.team][slot]; S.x = x; S.z = z; S.vx = 0; S.vz = 0; S.yaw = Math.atan2(-x, -z); if (rig) rig.yaw = S.yaw + Math.PI; };
-    const join = (team) => { S.team = team; home(); say(`You play for the ${TEAMS[team].name}s.`, 3600); };
+    // (one comes in looking level, across the yard — not down at one's feet, as the camera of the walk does)
+    const join = (team) => { S.team = team; home(); if (rig) rig.pitch = -0.07; say(`You play for the ${TEAMS[team].name}s.`, 3600); };
     const splash = (end, team) => {
       const size = 0.22 + Math.random() * 0.2, turn = Math.random() * 6.28;
       if (end.what === 'ground') { if (S.puddles.length >= 200) S.puddles.shift(); S.puddles.push({ x: end.x, z: end.z, size: size * 1.6, turn, team }); }

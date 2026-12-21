@@ -2435,7 +2435,7 @@ army falls, a defender with the chance *attack / (attack + defence)*, where the 
 ×1.3…), the forts and the empires count — and the season: **in winter an attack on ice or on mountains is worth
 a fifth less** (an idea of ours: the four seasons are more than a calendar), but the Frost Guard's. **The chances are said before a battle** (`forecast`: how likely, how
 many left) — for a land whose forces one knows: one knows one's own numbers, a word (*a few*, *some*, *many*)
-for what stands beside one's lands, and nothing of the rest. **Seven empires that differ** (`EMPIRES`): The
+for what stands beside one's lands — the chances are then said as a range —, and nothing of the rest. **Seven empires that differ** (`EMPIRES`): The
 Frost Guard (hard to dislodge on its ice), The Tide Wardens (ships at half price that carry six, landings as
 good as a march), The Brass Host (armies at two gold, each worth less), The Ohm Riders (the best attack, a poor
 defence), The Foundry League (cheap forts, richer cities), The Quiet Hand (free spies, a harder blow at what it
