@@ -298,6 +298,13 @@ by the clock, and the test did not mind the time. The commit after it puts that 
 a match ends, so that they play the whole of the next; and whoever comes with less than thirty seconds of a match
 left waits for the next (`PAINT.short`; it was twenty: half a minute is hardly a match, and the game's own player
 could have come out of one with nothing painted — no score, and a check of `play-test` that depends on the time).
+**Tested** in a fresh clone — of `d27c3fc`: `node tools/lands-test.mjs` (34), `node tools/lands-table-test.mjs`
+(24), `node tools/paint-test.mjs` (23), `npm test` (358), `npm run test:update` (16), the build,
+`node tools/smoke.mjs`, `node tools/extras-test.mjs` (15), `node tools/play-test.mjs lands paint` (23),
+`node tools/lands-two-test.mjs` (21); of `7ff2c49`, which touches the paintball alone: `node tools/paint-test.mjs`
+(23), the build, `node tools/smoke.mjs`, `node tools/play-test.mjs paint lands` (23),
+`node tools/games-two-test.mjs paint high` (9: a whole match this time). `7ff2c49` is what went to production;
+*Deploy to Cloudflare* and *Workers Builds* succeeded.
 
 **Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing) —
 above all the aim of the paintball with a real mouse or a finger, and the lists of the planet under a real
