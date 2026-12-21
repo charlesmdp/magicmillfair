@@ -8,7 +8,7 @@
 // leaves the ground; a climber that knows the tree reaches the nest of every tree, the same on every device; the
 // line of its board of scores.
 // usage: node tools/tree-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import { check, done, ground, carried } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
@@ -30,7 +30,7 @@ const JUMP = (L.jump * L.jump) / (2 * L.gravity);
   const g = L.gate, hs = [];
   for (let dx = -3; dx <= 3; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) hs.push(height(g.x + dx, g.z + dz));
   const apart = Math.min(Math.hypot(g.x - CROSS.gate.x, g.z - CROSS.gate.z), Math.hypot(g.x - HERD.gate.x, g.z - HERD.gate.z)), far = Math.min(Math.hypot(L.at.x - CROSS.at.x, L.at.z - CROSS.at.z), Math.hypot(L.at.x - HERD.at.x, L.at.z - HERD.at.z));
-  check('the tree stands on an islet far from the island, from the causeway and from the canyon', Math.hypot(L.at.x, L.at.z) > 3000 && far > 2000 && L.ground > 1, `${Math.round(Math.hypot(L.at.x, L.at.z))} m from the valley, ${Math.round(far)} m from the nearest of the other two`);
+  check('the tree stands on an islet far from the island, from the causeway and from the canyon — and where the relay still says where a visitor is', Math.hypot(L.at.x, L.at.z) > 1500 && far > 2000 && Math.abs(L.at.x - HERD.at.x) > 300 && L.ground > 1 && carried(L.at.x - L.ring - 2, L.ground, L.at.z) && carried(L.at.x, L.ground + L.top, L.at.z + L.ring + 2), `${Math.round(Math.hypot(L.at.x, L.at.z))} m from the valley, ${Math.round(far)} m from the nearest of the other two`);
   check('its arch is the third of the row on the west meadow, on ground one can walk — nearly flat, a dozen metres from the next', inside(g.x, g.z) && Math.max(...hs) - Math.min(...hs) < 1.6 && apart > 9 && apart < 30, `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${apart.toFixed(1)} m from the next arch`);
 }
 {

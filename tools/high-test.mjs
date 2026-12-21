@@ -7,7 +7,7 @@
 // when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish
 // a game; the line of its board of scores.
 // usage: node tools/high-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import { check, done, ground, carried } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
@@ -26,7 +26,7 @@ const has = (g, s, from, to, build) => turnsOf(g, s, []).some((t) => t.from === 
   const g = H.gate, hs = [];
   for (let dx = -3; dx <= 3; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) hs.push(height(g.x + dx, g.z + dz));
   const apart = Math.min(...[CROSS, HERD, TREE].map((o) => Math.hypot(g.x - o.gate.x, g.z - o.gate.z))), far = Math.min(...[CROSS, HERD, TREE].map((o) => Math.hypot(H.at.x - o.at.x, H.at.z - o.at.z)));
-  check('its platform is far from the island and from the other stages, out over the sea', Math.hypot(H.at.x, H.at.z) > 3000 && far > 2000 && H.deck > 3, `${Math.round(Math.hypot(H.at.x, H.at.z))} m from the valley, ${Math.round(far)} m from the nearest other stage`);
+  check('its platform is far from the island and from the other stages, out over the sea — and where the relay still says where a visitor is', Math.hypot(H.at.x, H.at.z) > 1500 && far > 2000 && Math.abs(H.at.x - CROSS.at.x) > 300 && H.deck > 3 && carried(H.at.x + 13, H.deck, H.at.z - 13) && carried(H.at.x - 13, H.deck, H.at.z + 13), `${Math.round(Math.hypot(H.at.x, H.at.z))} m from the valley, ${Math.round(far)} m from the nearest other stage`);
   // (the grass slopes gently there: what matters is that the two posts of the arch stand at nearly one height, and that one can walk)
   const posts = [-1, 1].map((s) => height(g.x - Math.cos(g.yaw) * s * 1.7, g.z + Math.sin(g.yaw) * s * 1.7));
   check('one asks on the grass south-west of the mouth of The Nuclear Cave, on ground one can walk — a gentle slope, the two posts of the arch at nearly one height', inside(g.x, g.z) && Math.max(...hs) - Math.min(...hs) < 3.2 && Math.abs(posts[0] - posts[1]) < 0.8 && apart > 8, `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${apart.toFixed(1)} m from the nearest arch`);

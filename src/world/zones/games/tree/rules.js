@@ -10,7 +10,7 @@
 
 export const TREE = {
   name: 'Up the Tall Tree',
-  at: { x: -6000, z: -2600 }, // the foot of the tree: an islet far out at sea, where nothing of the fair is
+  at: { x: -1850, z: -700 }, // the foot of the tree: an islet out at sea, north-west of the island, where nothing of the fair is (and within the 2 km the relay carries of where a visitor is)
   ground: 2.2, // m over the sea: the sand of the islet
   ring: 11, // m from the middle of the trunk: where one climbs
   top: 54, // m over the ground: the nest

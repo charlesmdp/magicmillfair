@@ -6,7 +6,7 @@
 // beast that has had enough bucks, then throws its rider; a leap lands on a back within reach, or under the herd;
 // a rider that knows the herd goes far, the same on every device; the line of its board of scores.
 // usage: node tools/herd-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import { check, done, ground, carried } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
@@ -25,12 +25,13 @@ const riding = (kind, seed = 4) => { const st = startRun(seed, 0); let i = 0; wh
   const g = H.gate, hs = [];
   for (let dx = -3; dx <= 3; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) hs.push(height(g.x + dx, g.z + dz));
   const apart = Math.hypot(g.x - CROSS.gate.x, g.z - CROSS.gate.z), fromCauseway = Math.hypot(H.at.x - CROSS.at.x, H.at.z - CROSS.at.z);
-  check('the canyon is far from the island and from the causeway: nothing of the fair is there', Math.hypot(H.at.x, H.at.z) > 3000 && fromCauseway > 2000 && H.floor > 2, `${Math.round(Math.hypot(H.at.x, H.at.z))} m from the valley, ${Math.round(fromCauseway)} m from the causeway`);
+  check('the canyon is far from the island and from the causeway: nothing of the fair is there', Math.hypot(H.at.x, H.at.z) > 1500 && Math.abs(H.at.x) > 1000 && fromCauseway > 2000 && H.floor > 2, `${Math.round(Math.hypot(H.at.x, H.at.z))} m from the valley, ${Math.round(fromCauseway)} m from the causeway`);
   check('its arch stands on the west meadow, on ground one can walk — nearly flat, a dozen metres from the arch of the causeway', inside(g.x, g.z) && Math.max(...hs) - Math.min(...hs) < 1.6 && apart > 9 && apart < 30, `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${apart.toFixed(1)} m from the other arch`);
 }
 {
   // ---- the canyon, its rocks
   const a = makeCanyon(9), b = makeCanyon(9), c = makeCanyon(10);
+  check('…and where the relay still says where a visitor is: those who share a run are seen in it — at its mouth as three and a half kilometres down', carried(H.at.x, H.floor, H.at.z) && carried(H.at.x - 60, H.floor, H.at.z - 3500) && carried(H.at.x + 60, H.floor, H.at.z - 3500), `to z = ${H.at.z - 3500}`);
   const sig = (q) => [0, 100, 555, 3000].map((s) => `${middleAt(q, s).toFixed(3)}/${halfAt(q, s).toFixed(3)}`).join() + rocksBetween(q, 0, 2000).map((r) => `${r.s.toFixed(2)}:${r.l.toFixed(2)}`).join();
   check('a canyon is the same for everybody who leaves with one start, and not the next one\'s', sig(a) === sig(b) && sig(a) !== sig(c));
   let narrow = Infinity, wide = 0, bend = 0, tight = Infinity, close = Infinity, first = Infinity, n = 0;

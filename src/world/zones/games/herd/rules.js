@@ -10,7 +10,10 @@
 
 export const HERD = {
   name: 'The Rusty Herd',
-  at: { x: -6000, z: 2600 }, // the mouth of the canyon (s = 0, l = 0): far out west, where nothing of the fair is
+  // the mouth of the canyon (s = 0, l = 0): out west of the island, where nothing of the fair is — it runs north
+  // from there, within what the relay carries of where a visitor is (2 km each way: further out, those who
+  // share a run would not be seen where they are)
+  at: { x: -1400, z: 1900 },
   floor: 6, // m over the sea: the bed of the canyon
   gate: { x: -244, z: 10, yaw: -1.75 }, // where one asks to play: the south-west corner of the west meadow, by the arch of the causeway
   every: 15, // s: a start leaves every so often, on the clock everybody shares

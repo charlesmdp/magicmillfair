@@ -12,7 +12,7 @@
 // usage: node tools/lands-test.mjs
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { check, done, ground, ROOT } from './lib/check.mjs';
+import { check, done, ground, carried, ROOT } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
@@ -48,7 +48,7 @@ const say = (g, o) => refuses(g, o);
   check('every land has its piece of the ball, round its heart', has.every((n) => n > 8) && LANDS.every((l, a) => l.next.every((b) => angle(fromLatLon(...l.at), fromLatLon(...LANDS[b].at)) < REACH * 2.4)), `${Math.min(...has)} to ${Math.max(...has)} triangles a land on the coarser ball`);
   const inside = (x, z) => { let c = false; for (let i = 0, j = BOUNDS.length - 1; i < BOUNDS.length; j = i++) if ((BOUNDS[j][1] > z) !== (BOUNDS[i][1] > z) && x < ((BOUNDS[i][0] - BOUNDS[j][0]) * (z - BOUNDS[j][1])) / (BOUNDS[i][1] - BOUNDS[j][1]) + BOUNDS[i][0]) c = !c; return c; };
   const g = W.gate, posts = [-1, 1].map((s) => height(g.x - Math.cos(g.yaw) * s * 1.7, g.z + Math.sin(g.yaw) * s * 1.7));
-  check('the planet hangs far from the island; one asks at an arch beside the board game\'s, where one may walk', Math.hypot(W.at.x, W.at.z) > 3000 && W.at.y > W.radius * 2 && inside(g.x, g.z) && Math.abs(posts[0] - posts[1]) < 0.8 && Math.hypot(g.x - HIGH.gate.x, g.z - HIGH.gate.z) > 9, `the arch at ${g.x}, ${g.z}, ${Math.hypot(g.x - HIGH.gate.x, g.z - HIGH.gate.z).toFixed(0)} m from the other`);
+  check('the planet hangs far from the island, where the relay still says where a visitor is; one asks at an arch beside the board game\'s, where one may walk', Math.hypot(W.at.x, W.at.z) > 1500 && W.at.y > W.radius * 2 && carried(W.at.x, W.at.y - W.radius - 14, W.at.z) && inside(g.x, g.z) && Math.abs(posts[0] - posts[1]) < 0.8 && Math.hypot(g.x - HIGH.gate.x, g.z - HIGH.gate.z) > 9, `the arch at ${g.x}, ${g.z}, ${Math.hypot(g.x - HIGH.gate.x, g.z - HIGH.gate.z).toFixed(0)} m from the other`);
 }
 {
   // ---- a game begins

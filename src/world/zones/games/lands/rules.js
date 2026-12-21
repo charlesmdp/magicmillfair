@@ -11,7 +11,7 @@ import { LANDS, REGIONS } from './planet.js';
 
 export const WORLD = {
   name: 'World in Pieces',
-  at: { x: -8600, y: 140, z: 2600 }, // the middle of the planet: high over the sea, far from the island and from everything of the fair
+  at: { x: 0, y: 140, z: -1700 }, // the middle of the planet: high over the sea north of the island, far from everything of the fair (and within the 2 km the relay carries of where a visitor is)
   radius: 30, // m: the planet, as it is shown
   gate: { x: 22, z: 116, yaw: 0 }, // where one asks to play: on the grass at the foot of the wooded slope south-west of The Nuclear Cave, beside the arch of the board game
   every: 30, // s: a table is made up every so often, on the clock everybody shares

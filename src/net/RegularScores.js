@@ -27,6 +27,7 @@ const PLAY = {
   tree: [310_000, 104_000, 0.5],
   high: [24, 11, 0.4], // (turns to win)
   lands: [150, 92, 0.15], // (seasons a conquest took)
+  paint: [3, 22, 0.5], // (those painted in a match)
 };
 const IDS = Object.keys(BOARDS);
 

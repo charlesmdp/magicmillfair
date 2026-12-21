@@ -51,7 +51,7 @@ existing game*):
 | 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 5 | The life-size board game: **Higher Ground** (`high`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 6 | The conquest game: **World in Pieces** (`lands`) | **done**, off as delivered — alone (online, `bc41a82`) and at a table with others (the commit after it) — see below |
-| 7 | Paintball in teams | not begun — designed: see below |
+| 7 | Paintball in teams: **Wet Paint** (`paint`) | **done**, off as delivered — see below |
 
 The order above is the order of work: the shortest first, so that something ships early — and the conquest game
 before the paintball: it is the one the owner wrote the most about.
@@ -73,6 +73,16 @@ before the paintball: it is the one the owner wrote the most about.
 - **Several players**: through `mates` — each browser tells its run and up to six numbers about three times a
   second to those within 160 m; those who share a run see each other's robots where they really are. A game with
   turns tells its last move with a number that only grows; nothing is kept by the server (no new Durable Object).
+- **A stage stands within two kilometres of the middle of the island, each way.** The relay bounds where it says
+  a visitor is (`cleanState` in `server/protocol.js`: x and z between -2000 and 2000). The first stages were six
+  to nine kilometres out — as the lands of the RPG are —, and there every page put the others' robots at the edge
+  of that bound, four kilometres from where they were: nobody saw anybody. Only two browsers show it
+  (`node tools/games-two-test.mjs` did); the six stages now stand within the bound — the causeway and the canyon
+  run north either side of the island, the tree and the platform to its north-west and north-east, the planet to
+  its north, the yard to its south, 350 m and more between any two (the relay tells of those within 220 m) — and
+  each game's own test checks it (`carried`, in `tools/lib/check.mjs`). From out there the island is a line on the
+  horizon. **The lands of the RPG are further out than the bound** (`src/rpg/tables/territories.js`): two
+  visitors in one of them are not seen where they are. Not touched here — it is the RPG's to decide.
 - **The page the owner linked for the conquest game could not be read** (its host is outside what this sandbox may
   reach); the owner then wrote the rules out (above). Design from those.
 
@@ -113,7 +123,7 @@ whole list (`thanks.list`); it has not been run again since.
 ## 2. Look Both Ways (`cross`) — done, online
 
 The README has it in full (*Look Both Ways*, after *The Dash*). In short: an arch in the south-west corner of the
-west meadow (`CROSS.gate`), and an endless causeway six kilometres out at sea (`CROSS.at`); five kinds of lanes
+west meadow (`CROSS.gate`), and an endless causeway out at sea, east of the island (`CROSS.at`); five kinds of lanes
 made from the seed of the start (`rules.js`: `makeCourse`, `rowAt`), everything on them a function of the clock
 everybody shares; a sweeper behind; a spare battery. Files: `src/world/zones/games/cross/rules.js` (the rules, a
 bot), `Cross.js` (the view: forty-six lanes drawn, pools of copies), `src/extras/cross.js`, `tools/cross-test.mjs`.
@@ -135,8 +145,8 @@ leaps from back to back. Files: `src/world/zones/games/herd/rules.js`, `Herd.js`
 their boards, played by their own players in the running game, their scores on their boards),
 `node tools/crowd-test.mjs` (11: its one fragile check now reads the wall's whole list), `node tools/regulars-test.mjs`
 (61), `npm run test:shop` (46). `75376e0` is what went to production; *Deploy to Cloudflare* and *Workers Builds*
-succeeded. **Not tried**: two browsers in one run of either game (the others are drawn where their own pages
-put their robots; the herd draws a beast under each from what they tell).
+succeeded. Two browsers in one run were tried later (`node tools/games-two-test.mjs`, fifth shipment) — and
+showed that the stages stood too far out for the relay: see *Decisions taken*.
 
 ## 4. Up the Tall Tree (`tree`) — done, online
 
@@ -155,8 +165,8 @@ walk), a board of twenty-one squares on a platform far out at sea (`HIGH.at`); t
 storey, a lid on a third storey, the spring once a game; one, two or three. Files:
 `src/world/zones/games/high/rules.js` (the rules, `robotTurn`), `High.js` (the view, the cursor, who sits where, the
 turns told between pages), `src/extras/high.js`, `tools/high-test.mjs`; registered in the same places as `cross`.
-**Not yet tried between two browsers**: the turns told from page to page are checked by the rules (`findTurn`) but
-have only been read, not played, by two pages together.
+Played by two browsers since (`node tools/games-two-test.mjs`): one table, a whole game of turns told from page to
+page, the same board and the same winner on both.
 
 ## 6. World in Pieces (`lands`) — alone and at a table
 
@@ -199,16 +209,29 @@ line that loses, delays and repeats) and `node tools/lands-two-test.mjs` (two br
    chronicle of what happened in the last years.
 3. The planet's look: coasts are round (the ragged edge of `globe.js` is slight); terrain is only a shade.
 
-## 7. Paintball in two or three teams — designed, not begun
+## 7. Wet Paint (`paint`) — done
 
-A name: *Wet Paint*. A yard of its own far from the island, crates and walls for cover, three bases. Each player
-runs on foot and aims with the camera of the walk (`app.rig.yaw` / `pitch`: the session reads them, as World in
-Pieces does to turn its planet; a click is `input.consumeClicks()`). A shot is a small message of a kind of its
-own (where from, which way, a number of its own); **the page of who is hit decides** — it flies the ball along
-the same arc against its own robot and the cover everybody knows — and says so, with the number of the shot: the
-one who fired counts it (the toys of `src/extras/weapons.js` work that way). Teams by how many came: two players
-one each, three players three teams, four two against two, six three pairs. Alone: against paint-bots of this
-page only. Splashes of paint stay where the balls land. The score: one's own hits in a match.
+The README has it in full (*Wet Paint*). In short: an arch on the grass south-west of the mouth of The Nuclear
+Cave, before the two others there (`PAINT.gate`: the spot first kept for it, further west, is on too steep a
+bank); a round yard on a deck far out at sea (`PAINT.at`). `rules.js`: a match every three minutes on the shared
+clock (`matchAt`), two teams in the even ones and three in the odd ones; the yard of a match from its number
+(`makeYard`: round pieces of cover, the same for every team, turned round the middle; where each team comes back;
+where its bots walk); `stepWalk`, `keepOut`; a ball (`launch`, `stepBall`, `aimAt`); `sees`; the bots (`botAt`: a
+function of the match and of the clock, the same on every page; `botsOf`: they make up a team of three); and
+`botInput`, the player that plays by itself. `Paint.js`: the yard, its pools of copies (cover, pads, rings, balls,
+puddles, blobs, bots), the session — on foot, the camera over the shoulder from the camera of the walk
+(`app.rig.yaw` / `pitch`), a click or the jump key fires. **Who decides what**: a ball is one small message
+(`presence.sendThing`, kind 7: its number, where it left from, which way — a hundred times its direction, so that
+the hundredth the relay keeps is enough —, its team); every page flies it; the page of who is hit says so in what
+it tells of itself (`tell`: one's team and match, one's hits, how many times each team has painted one, the ball
+that last did), and whoever fired that ball counts it. A bot one paints oneself is said in a message of the same
+kind (`[-2, which, until when]`), and is out on every page. A team's count is read from what every page tells.
+One session is one match: the score is told when it ends, and one is taken back to the arch. Registered in the
+same places as `cross`.
+
+**What could come next**: the bots fire only at the player of the page that draws them (the others see them turn,
+not fire, at somebody else); bots never paint bots; a marker in the robots' hands (the toys of
+`src/extras/weapons.js` bend an arm onto a grip: the same could be done here).
 
 ## Where the last session stopped
 
@@ -240,7 +263,20 @@ hands a game's messages on to those within 160 m of who sends them —, so the t
 only once one is up there: the first list comes a moment after one arrives, and is shown anew if a table is
 opened or is gone while it is up.
 
-**Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing), the
-live site (only whether the deploy succeeded can be read from here).
+**2026-12-21, fifth shipment** — Wet Paint (section 7), and the five games other than the planet played by two
+browsers. Before the commit: `node tools/paint-test.mjs` (23 checks), the yard seen in the running game played by
+its own player (a match joined while it was on, bots painted, painted by a bot and back at the base, the match
+over and the player back at the arch — no error on the page), `node tools/play-test.mjs paint`, and
+`node tools/games-two-test.mjs`: Alice and Bob, two browsers in one room on the game's own server, each game
+played by its own player on both pages — the three races (the same start, each in the other's run, each seen
+where the other's page has them), the board game (one table, the turns of one page played by the other to the
+end: the same board, the same winner, no robot standing in), the paintball (one match, two teams, balls, bots and
+hits from page to page).
 
-**What waits**: the paintball (section 7). The owner switches each game on in `/admin` when it is time.
+**Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing) —
+above all the aim of the paintball with a real mouse or a finger, and the lists of the planet under a real
+thumb —, and the live site (only whether the deploy succeeded can be read from here).
+
+**What waits**: nothing of what was asked on 2026-12-21. The owner switches each game on in `/admin` when it is
+time (`cross`, `herd`, `tree`, `high`, `lands`, `paint`; `sponsors` is on as delivered). What could come next is
+said at the end of sections 6 and 7.

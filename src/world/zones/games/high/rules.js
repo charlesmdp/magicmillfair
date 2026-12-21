@@ -10,7 +10,7 @@
 
 export const HIGH = {
   name: 'Higher Ground',
-  at: { x: -8600, z: 0 }, // the middle of the board: on an old platform far out at sea, where nothing of the fair is
+  at: { x: 1800, z: -600 }, // the middle of the board: on an old platform out at sea, north-east of the island, where nothing of the fair is (and within the 2 km the relay carries of where a visitor is)
   deck: 9, // m over the sea: the deck of the platform
   gate: { x: 36, z: 116, yaw: 0 }, // where one asks to play: on the grass at the foot of the wooded slope, fifty metres south-west of the mouth of The Nuclear Cave, looking at the slope (a heading of the valley: 0 looks south)
   every: 20, // s: a table is made up every so often, on the clock everybody shares

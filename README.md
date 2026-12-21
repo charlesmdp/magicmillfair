@@ -2325,7 +2325,7 @@ courses in the running game.
 **Look Both Ways** (`cross`: a lane-crossing game of the fair's own — `src/extras/cross.js`,
 `src/world/zones/games/cross/`). The owner asked for a game of crossing lanes, playable by several. Its arch
 stands in the south-west corner of the west meadow; the game itself is **an old causeway that goes north for
-ever, far out over the sea** (six kilometres west of the island: nothing of the fair is there, and the valley
+ever, far out over the sea** (off the island's east shore, a kilometre and a half out: nothing of the fair is there, and the valley
 pays nothing for it — the mountains cannot be dug here, the ground being baked elsewhere). One hops, a lane or
 a column at a time, thirteen columns across. **Five kinds of lanes**, in bands of one kind, never the same
 kind twice running, each band followed by a strip of moss to breathe on (scrap here and there, never a wall of
@@ -2343,7 +2343,7 @@ clock says: who leaves together crosses the same traffic, sees the others' robot
 says who leads. The score is the lanes crossed (`BOARDS.cross` in `server/scores.js`: no lane in less than a
 hop takes). Only the lanes in sight are drawn — forty-six of them, each kind of thing one mesh with a copy for
 each (`Cross.js`) —, and nothing at all while nobody here plays. `node tools/cross-test.mjs` checks the rules
-(thirty checks, and a player that looks both ways: some 190 lanes on average); `node tools/play-test.mjs cross`
+(thirty-one checks, and a player that looks both ways: some 190 lanes on average); `node tools/play-test.mjs cross`
 plays it in the running game.
 
 **The Rusty Herd** (`herd`: a stampede in a canyon, in real 3D — `src/extras/herd.js`,
@@ -2364,7 +2364,7 @@ made from the number of the start and the clock everybody shares, so that all wh
 herd — each page draws a beast under the others' robots, and leaves the herd's own copy of it out —, and the
 line of the run says who leads. Forty slices of canyon are drawn at a time, each kind of thing one mesh with a
 copy for each (`Herd.js`); nothing at all while nobody here plays. `node tools/herd-test.mjs` checks the rules
-(twenty checks, and a rider that knows the herd: some 1,250 m on average); `node tools/play-test.mjs herd`
+(twenty-one checks, and a rider that knows the herd: some 1,250 m on average); `node tools/play-test.mjs herd`
 rides it in the running game.
 
 **Up the Tall Tree** (`tree`: an ascent, for several — `src/extras/tree.js`, `src/world/zones/games/tree/`).
@@ -2463,6 +2463,32 @@ checks: a battle goes as its forecast says, seven empires that play by themselve
 dozen games every empire but one or two has won one); `node tools/lands-table-test.mjs` the table (twenty-four
 checks: several pages on a line that loses, delays and repeats keep one planet); `node tools/lands-two-test.mjs`
 plays it with two browsers in one room.
+
+**Wet Paint** (`paint`: paintball in two or three teams — `src/extras/paint.js`, `src/world/zones/games/paint/`).
+The owner asked for "a paintball game in which one can play in two or three different teams". Its arch stands on
+the grass south-west of the mouth of The Nuclear Cave, before the arches of the board game and of the planet;
+the yard is **a round deck far out at sea**, sixty metres across inside its fence. **A match every three
+minutes**, on the clock everybody shares (`matchAt`): two and a half minutes of play, then who won and a
+breath; **two teams in the even matches, three in the odd ones** — Red, Blue, Yellow. The cover is **laid out
+anew for each match** from its number (`makeYard`): barrels, tyres, drums, tanks, a tower in the middle, and
+low pieces that stop only the low balls and hide nobody — the same for every team, turned round the middle, a
+robot's width and more between any two. **A team is three**: paint-bots make up the number (`botsOf`), and
+whoever comes walks into the match that is on, on the team that has the fewest — or, with less than twenty
+seconds of it left, waits in the yard for the next; before a match one stands on another colour's pad to play
+for it. **One runs on foot**, the camera over one's shoulder (it comes in front of cover that stands behind
+one), and **fires where the sight is**: a ball of paint leaves at 42 m/s, falls a little, and leaves its splash
+where it lands — a puddle on the ground, a blob on cover or on the fence, in its team's colour, for the rest of
+the match. Who is hit is **out for four seconds** and comes back at their base, out of reach for two more.
+**The bots walk where the rules say** (`botAt`: from their spot to the back of a piece of cover, on to another,
+and back — a function of the match and of the clock, the same on every page, never through cover), turn to
+whoever of another team they see, and fire, not too well, at where one is — not at where one will be. **Who
+decides**: a ball tells the others where it left from and which way (the relay's small message, a kind of its
+own); each page flies it, and **the page of who is hit says so** — with the number of the ball, so that whoever
+fired it counts it; a bot one has painted is said by one's own page, and is out on every page. A team's count
+is every time somebody of another team was painted by it, and every bot its players painted; the score, for
+the board, is those one painted oneself in a match. `node tools/paint-test.mjs` checks the rules (twenty-three
+checks: the yard is fair, a ball aimed at a chest comes to the chest at six metres as at twenty-six, the bots
+never walk through cover); `node tools/play-test.mjs paint` plays a match in the running game.
 
 With a switch off nothing of its game is loaded, built or drawn: the fair is the fair as it was. Switched on,
 a game is built at once on every screen, its board of scores exists from that moment (`BOARDS` in
@@ -2902,8 +2928,10 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/tree-test.mjs` | Up the Tall Tree. Without a browser: the tree stands on an islet far from the island and its arch on the west meadow; a tree is the same for everybody who leaves with one start; two ways go up it, each begun by a giraffe whose head comes down within a jump of the sand; every perch is within a jump of the one before, the last of a stretch within a jump of the shelf over it; the five kinds of helpers are there, and bees; a jump held is higher than a jump tapped, a perch is landed on from above and passed through from below; a toucan carries, a sloth lifts, a snake is a step only while it is stretched out, a monkey throws one up, a bee stings; a fall stops on the shelf below; nobody leaves the ground before the start; a climber that knows the tree reaches the nest of every tree, the same on every device; the line of its board |
 | `node tools/high-test.mjs` | Higher Ground. Without a browser: its platform stands far from the island and its arch on the grass south-west of The Nuclear Cave; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board |
 | `node tools/lands-test.mjs` | World in Pieces. Without a browser: the planet's file is what its tool writes; 130 lands in seven regions, every name its own; neighbours both ways, shut borders both ways that cut no region in two; fords between regions, the far south by sea alone; three cities a region; a game begins the same for everybody; gold in spring — lands, cities, whole regions —; the seven empires pay and fight differently; orders that may not be given are refused in words; armies march once a turn, never across a shut border but for the tunnellers; a battle goes as its forecast says; ground and forts help who defends; ships carry and do not fight, a landing is worth less but for the sailors, a harbour taken gives its ships; what one knows of a land; the sixty-sixth land wins; empires that play by themselves give only orders that may be given, finish a game, the same on every page, quickly; the line of its board |
+| `node tools/paint-test.mjs` | Wet Paint. Without a browser: a match every three minutes on the shared clock, two teams then three; its arch where one may walk, its yard far from everything; every team has the same cover, turned round the middle, a robot's width between any two pieces; one walks, stops at cover and at the fence; a ball flies in a slight arc and ends on the ground, on cover, on the fence, on a robot; the low pieces stop the low balls only and hide nobody; the way to fire allows for the fall; the bots walk the same on every page, never through cover, and come round; bots make up a team; the player that plays by itself paints some; the line of its board |
 | `node tools/lands-table-test.mjs` | World in Pieces played by several (`table.js`). Without a browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a player of its own: an order goes into two numbers and comes back; three players and four empires of the game end years of one conquest with the same planet — on a line that loses one message in six too, with clocks that differ, where what is missing is told again —; nobody who plays in time has a turn taken; somebody who does not come has the turn played by the game on every page alike, and after two the empire with it; a page that sleeps and wakes catches up; somebody who leaves is replaced at once; no order is given late; alone, nothing is timed; two worlds that have come apart know it |
 | `node tools/lands-two-test.mjs` | World in Pieces with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: what the second one sees), everything done as a visitor does it — the lists clicked, the key pressed: Alice opens a table and takes an empire; Bob is offered her table and the empires that are left; she begins: the same planet, the same moment; her turn on both pages, timed alike; the army she raises and the battle she fights are on his page as on hers; she ends her turn and it is his; the empires of the game play and the two planets still add up alike; he leaves: she is told, the game plays his empire, nothing is timed any more |
+| `node tools/games-two-test.mjs [id …]` | five games played by two — Look Both Ways, The Rusty Herd, Up the Tall Tree, Higher Ground, Wet Paint (`cross herd tree high paint`; all when none is named) — with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`), each played by its own player on both pages: in the three races they leave with the same start, each page counts the other in its run and sees the other's robot where the other's page has it; at the board game they sit at one table and the turns one page makes are played by the other, to the end — the same board, the same winner, no robot standing in; in the yard they are in one match, in two teams: the balls of one fly on the other's page, a bot one paints is out on both, and who is painted is counted by who fired |
 | `node tools/lands-make.mjs` | **writes a tracked file**: the planet of World in Pieces (`src/world/zones/games/lands/planet.js`), from one seed — the same file each time; `--check` writes nothing and fails if the file is not what it would write; `--picture=some.png` paints the planet laid flat |
 | `node tools/dash-test.mjs` | The Dash. Without a browser: ten courses, each with ten marks twenty-five metres apart — two hundred and fifty metres from mark to mark —; no two that follow each other start near each other; which course is on by the clock everybody shares (ten minutes each, round again after a hundred); a run — the marks in their turn, the last one stops the clock —, and what does not count (a mark before its turn, from too high, from too far; a run that lasts too long); the shortest way through each course, which no point can be moved to shorten; what the server's board believes (nothing under what the shortest course takes at a run), the switch off as delivered, its note in the back office. Then in the running game (a headless browser): off, nothing of it is in the world or asked for; on, the arch where the course of the moment starts, the star of the map with it, the butler's words, the board on the plaza; each course in turn — its arch, every start and every mark on dry ground with nothing standing on it —; the game's own walker, in a time of its own, is offered each run, runs the ten courses from mark to mark (29.7 to 33.4 s: never under the shortest way) and is given its time, which goes to the board; a quad, a leap, a run too long, giving up end a run with nothing on the board; the course that changes during a run; a run among the games that are on, its note asked once (27 checks) |
 | `node tools/extras-once-test.mjs` | how the extras are switched on (`loadExtras`, src/extras/index.js), without a browser. The game hears its switches more than once as a page opens — when it starts, and again when the relay is reached — and whenever the owner changes one, and each time asks for the extras that are on: asked twice at once, three times, six times in a row, at any moment of the fetching and the building, each extra is built once, in the order of the list; one more switched on meanwhile is built too, once; their files are all asked for before the first of them is built, each once; one that cannot be fetched or built leaves the others alone and is tried again the next time; one that gives nothing back is known to be built; and the game asks for every extra there is, each with its switch |

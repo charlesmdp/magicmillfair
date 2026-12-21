@@ -7,7 +7,7 @@
 // last strip, once, and the sweeper takes none; whoever stands still is swept; a player that looks both ways goes
 // far, the same on every device; the line of its board of scores.
 // usage: node tools/cross-test.mjs
-import { check, done, ground } from './lib/check.mjs';
+import { check, done, ground, carried } from './lib/check.mjs';
 import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
@@ -34,7 +34,8 @@ const clearAhead = (s) => { const row = rowAt(s.course, s.r + 1); for (let t = C
   const g = C.gate, hs = [];
   for (let dx = -3; dx <= 3; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) hs.push(height(g.x + dx, g.z + dz));
   const fromAges = Math.hypot(g.x - AGES.at.x, g.z - AGES.at.z);
-  check('the causeway is far from the island, out over the sea: nothing of the fair is there', Math.hypot(C.at.x, C.at.z) > 3000 && C.deck > 0.5 && C.deck < 3, `${Math.hypot(C.at.x, C.at.z)} m from the middle of the valley`);
+  check('the causeway is far from the island, out over the sea: nothing of the fair is there', Math.hypot(C.at.x, C.at.z) > 1500 && Math.abs(C.at.x) > 1000 && C.deck > 0.5 && C.deck < 3, `${Math.round(Math.hypot(C.at.x, C.at.z))} m from the middle of the valley, ${Math.abs(C.at.x) - 512} m off its shore`);
+  check('…and where the relay still says where a visitor is: those who share a run are seen on it — at the start as fifteen hundred lanes on', carried(C.at.x, C.deck, C.at.z) && carried(C.at.x - C.cols * C.cell, C.deck, C.at.z - 1500 * C.cell) && !carried(-6000, C.deck, 0), `lanes to z = ${C.at.z - 1500 * C.cell}`);
   check('its arch stands on the west meadow, on ground one can walk — nearly flat, clear of the stage of the two armies', inside(g.x, g.z) && Math.max(...hs) - Math.min(...hs) < 1.6 && Math.min(...hs) > 20 && fromAges > AGES.half.a + 4,
     `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${fromAges.toFixed(1)} m from the middle of that stage`);
 }

@@ -11,7 +11,10 @@
 
 export const CROSS = {
   name: 'Look Both Ways',
-  at: { x: -6000, z: 0 }, // row 0, column 0: far out over the sea, west of the island — nothing of the fair is there
+  // row 0, column 0: out over the sea, south-east of the island — the causeway runs north from there, a kilometre
+  // and a half off its shore: nothing of the fair is there, and it is within what the relay carries of where a
+  // visitor is (2 km each way: further out, those who share a run would not be seen where they are)
+  at: { x: 1400, z: 1900 },
   deck: 1.1, // m over the sea: the top of the causeway
   gate: { x: -256, z: 9, yaw: -1.75 }, // where one asks to play: the south-west corner of the west meadow, looking at the mountain (a heading of the valley: 0 looks south)
   cell: 1.6, // m: a hop
