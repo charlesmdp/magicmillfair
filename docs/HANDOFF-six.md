@@ -48,9 +48,9 @@ existing game*):
 | 1 | The switch `sponsors` | **done, online** (`07f690f`) — see below |
 | 2 | The lane-crossing game: **Look Both Ways** (`cross`) | **done, online** (`75376e0`), off as delivered — see below |
 | 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below |
-| 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online**, off as delivered — see below |
-| 5 | The life-size board game: **Higher Ground** (`high`) | **done, online**, off as delivered — see below |
-| 6 | The conquest game: **World in Pieces** (`lands`) | step 1 **online**, off as delivered — the planet, the rules, the six empires the game plays, the view; **alone for now**: several at one planet is the next step — see below |
+| 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online** (`bc41a82`), off as delivered — see below |
+| 5 | The life-size board game: **Higher Ground** (`high`) | **done, online** (`bc41a82`), off as delivered — see below |
+| 6 | The conquest game: **World in Pieces** (`lands`) | **done**, off as delivered — alone (online, `bc41a82`) and at a table with others (the commit after it) — see below |
 | 7 | Paintball in teams | not begun — designed: see below |
 
 The order above is the order of work: the shortest first, so that something ships early — and the conquest game
@@ -158,7 +158,7 @@ turns told between pages), `src/extras/high.js`, `tools/high-test.mjs`; register
 **Not yet tried between two browsers**: the turns told from page to page are checked by the rules (`findTurn`) but
 have only been read, not played, by two pages together.
 
-## 6. World in Pieces (`lands`) — step 1 online
+## 6. World in Pieces (`lands`) — alone and at a table
 
 The README has it in full (*World in Pieces*), and the owner's own rules are at the top of this file. In short:
 `tools/lands-make.mjs` writes `planet.js` (a tracked file: 130 lands, seven regions, borders, shut borders, fords,
@@ -171,18 +171,32 @@ Its lists are the interface's list to choose from, given two options for it (`hu
 { rows, close })`: one row under the other, each saying all it has to say; what the closing button says) — the
 lists that were there before are as they were. Nobody's lands wear a little of the colour of their region.
 
-**What is left of it**, in the order it should be done:
+**Several at one planet** (step 2): `table.js` is the whole of it, without a renderer and without a network —
+read its head first. In short: no server keeps a game; every page has the whole of it and plays the same orders
+in the same order. An order of somebody who plays is two numbers and its place in the game (the count of orders
+played before it), sent as a small message of a kind of its own (`presence.sendThing`, kind 6 — taken: 1 boats,
+2 fishing, 3 arena, 4 galleons, 6 this, 9 toys, 15 mates; eight messages a second from one visitor at the most,
+all kinds together: the game sends four at the most); the empires nobody plays are played by every page
+(`empireTurn` is the same everywhere). What `mates` tells of a page (six numbers) says where it is: `[0, empire,
+ticket, 1 if the table is one's own]` while a table is made up, `[1, empire, ticket, how far, what the world adds
+up to, whose the empires are and when it began]` while it is played. From those: a table is offered to who asks
+at the arch, the empires taken are not offered, whoever stays behind is told again what is missing, two worlds
+that differ at the same place know it. **Time**: a turn lasts `TABLE.limit` seconds from the moment the last one
+ended — the moment its player says, on the clock everybody shares, never the moment a page heard of it —; one's
+own page gives no order after it; the others wait `TABLE.grace` more, then the game plays the turn; two in a row
+and the empire is the game's. A page that is not looked at does not step, but its listener keeps what comes
+(`onThing`): it catches up when it is looked at again. Checked by `node tools/lands-table-test.mjs` (pages on a
+line that loses, delays and repeats) and `node tools/lands-two-test.mjs` (two browsers, the game's own server).
 
-1. **Several players at one planet.** The rules are ready for it: a game is its seed and the orders given, in
-   order — the same on every page (a battle draws its chance from the seed and the number of the order). What is
-   to be written: who sits at a planet (as Higher Ground's table: those who asked together, each an empire, the
-   rest played by the game), and a turn told from page to page. A turn is many orders: they do not fit the six
-   numbers `mates` tells — send them as small messages of a kind of their own (`presence.sendThing`: kinds 0 to 15,
-   taken: 1 boats, 2 fishing, 3 arena, 4 galleons, 9 toys, 15 mates; eight messages a second from one visitor at
-   the most, all kinds together), each numbered (turn, index, how many), told again until every page says it has
-   them all, and played only when the whole turn is there and `refuses` nothing.
-2. Ideas of ours the owner said were welcome, none begun: winter (no march into ice or mountains, or a march
-   that costs an army); a truce offered between two players; a capital that falls takes the empire's gold.
+**What is left of it**:
+
+1. Nobody joins a table that has begun. One could: take over an empire the game plays — it needs the whole world
+   sent to the newcomer (some 650 numbers) and a moment every page agrees on (a spring).
+2. Ideas of ours the owner said were welcome. Done: **winter** (an attack on ice or on mountains is worth a fifth
+   less, but the Frost Guard's: `WORLD.winter` — the list of a march says so), one's own lands whose armies are
+   rested glow a little on one's turn, and the list of a land says how much of its region one holds and what it
+   yields whole. Not begun: a truce offered between two players; a capital that falls takes the empire's gold; a
+   chronicle of what happened in the last years.
 3. The planet's look: coasts are round (the ragged edge of `globe.js` is slight); terrain is only a shade.
 
 ## 7. Paintball in two or three teams — designed, not begun
@@ -207,12 +221,26 @@ a minute; the board game's turns going round between the player and the robot; t
 camera, its lands changing hands, its plates saying what is known. Two things that only a browser showed were put
 right there: the board game stayed at "the table is made up" (its phase was never set to the first turn), and the
 plates of the planet were sized from the camera as the walk had left it, not as the game places it (they are now
-placed by the session's own `camera`). The commit is tested in a fresh clone before it is pushed; the next
-shipment's note says what passed.
+placed by the session's own `camera`). **Tested** in a fresh clone of `bc41a82`: `node tools/tree-test.mjs` (21),
+`node tools/high-test.mjs` (22), `node tools/lands-test.mjs` (33), `npm test` (358), `npm run test:cf` (271),
+`npm run test:update` (16), the build, `node tools/smoke.mjs`, `node tools/extras-test.mjs` (15),
+`node tools/play-test.mjs tree high lands` (33: each built with its board, played by its own player in the running
+game, its score on its board), `node tools/regulars-test.mjs` (61), `npm run test:shop` (46),
+`node tools/village-test.mjs` (10: the list to choose from, which the planet's lists share, is as it was).
+`bc41a82` is what went to production; *Deploy to Cloudflare* and *Workers Builds* succeeded.
 
-**Not tried, of all six**: two browsers in one run (the others' robots, the turns told from page to page), a
-person's hands on the keys (the games' own players and their rules' tests did the playing), the live site (only
-whether the deploy succeeded can be read from here).
+**2026-12-21, fourth shipment** — World in Pieces at a table (section 6). Before the commit:
+`node tools/lands-table-test.mjs` (24 checks, without a browser) and `node tools/lands-two-test.mjs` — two browsers
+in one room of the game as built, on the game's own server, the lists clicked and the key pressed as a visitor
+does: a table opened and joined, the same planet begun at the same moment, a turn timed alike on both pages, an
+army raised and a battle fought on one page and found on the other, the turn passed, the empires of the game
+played by each page with the two planets adding up alike, and one who leaves told to the other (21 checks). One
+thing only two browsers showed, and it is put right: **from the arch one hears nothing of the planet** — the relay
+hands a game's messages on to those within 160 m of who sends them —, so the tables others have open are known
+only once one is up there: the first list comes a moment after one arrives, and is shown anew if a table is
+opened or is gone while it is up.
 
-**What waits**: several at one planet (section 6, 1), then the paintball (section 7). The owner switches each game
-on in `/admin` when it is time.
+**Not tried**: a person's hands on the keys (the games' own players and their rules' tests did the playing), the
+live site (only whether the deploy succeeded can be read from here).
+
+**What waits**: the paintball (section 7). The owner switches each game on in `/admin` when it is time.

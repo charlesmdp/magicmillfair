@@ -9,7 +9,8 @@
 //                             game is one place for everybody (the sea of the waves) —, then up to six numbers of
 //                             its own (which way up one is, how far one has come)
 //   m.quiet()                 the run is over
-//   m.of(id)                  → [{ id (of the visitor), peer, run, d (its numbers), mine (true: the same run as one's own) }]
+//   m.of(id)                  → [{ id (of the visitor), peer, run, d (its numbers), mine (true: the same run as one's own),
+//                             at (when it was heard: performance.now()) }]
 //   m.names(id)               → the names of those who share one's run
 //   m.watch(id, run)          one only watches game `id`, and is shown its run `run`: said every frame it is so
 //   m.frame()                 every frame: who is hidden (see above), who is not any more
@@ -57,7 +58,7 @@ export function mates(app) {
       for (const [id, h] of heard) {
         if (h.game !== game || !fresh(h)) continue;
         const peer = peers.get(id);
-        if (peer) list.push({ id, peer, run: h.run, d: h.d, mine: !!mine && mine.game === game && mine.run === h.run });
+        if (peer) list.push({ id, peer, run: h.run, d: h.d, mine: !!mine && mine.game === game && mine.run === h.run, at: h.at });
       }
       return list;
     },

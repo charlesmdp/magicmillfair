@@ -5,7 +5,7 @@
 // its arch where one may walk; a game begins the same for everybody; gold comes in spring — lands, cities, whole
 // regions —; the seven empires pay and fight differently; orders that may not be given are refused in words; armies
 // march once a turn, never across a shut border — but for the tunnellers —, across a ford; a battle goes as its
-// forecast says; ground and forts help who defends; ships carry and do not fight, a landing is worth less — but
+// forecast says; winter makes ice and mountains harder to take; ground and forts help who defends; ships carry and do not fight, a landing is worth less — but
 // for the sailors —, a harbour taken gives its ships; spies and neighbours tell what stands in a land; a land taken
 // may be an empire's last, and the sixty-sixth wins; empires that play by themselves give only orders that may be
 // given, finish a game, the same on every page, quickly; the line of its board of scores.
@@ -97,6 +97,8 @@ const say = (g, o) => refuses(g, o);
   const base = defenceOf(d0, flat); d0.fort[flat] = 2;
   check('ground and forts help who defends: mountains more than half as much again, each fort half as much again', defenceOf(d0, land) === TERRAIN[3].def && base === 1 && defenceOf(d0, flat) === 2 && forecast(1, 2, 6, 3).win < forecast(1, 1, 6, 3).win - 0.3);
   const ice = REGION_LANDS[FROST].find((i) => LANDS[i].terrain === 6); d0.own[ice] = FROST; d0.fort[ice] = 0;
+  const w = turnOf(OHM, 3);
+  check('in winter an attack on ice or on mountains is worth a fifth less — the Frost Guard\'s is not; the plains are as they were', Math.abs(attackOf(w, OHM, land, 'march') - EMPIRES[OHM].atk * W.winter) < 1e-9 && Math.abs(attackOf(w, OHM, ice, 'march') - EMPIRES[OHM].atk * W.winter) < 1e-9 && Math.abs(attackOf(w, FROST, land, 'march') - EMPIRES[FROST].atk) < 1e-9 && Math.abs(attackOf(d0, OHM, land, 'march') - EMPIRES[OHM].atk) < 1e-9 && Math.abs(attackOf(w, OHM, flat, 'march') - EMPIRES[OHM].atk * 1.15) < 1e-9, `×${W.winter}`);
   check('the north defends its ice half as well again; the raiders attack plains and desert harder; the spies strike harder at a land they have spied on', Math.abs(defenceOf(d0, ice) - EMPIRES[FROST].def * 1.5 * TERRAIN[6].def) < 1e-9 && Math.abs(attackOf(d0, OHM, flat, 'march') - 1.25 * 1.15) < 1e-9 && (() => { const q = turnOf(QUIET); const a0 = attackOf(q, QUIET, flat, 'march'); q.spied[QUIET].push(flat); return Math.abs(attackOf(q, QUIET, flat, 'march') - a0 * 1.15) < 1e-9; })());
 }
 {

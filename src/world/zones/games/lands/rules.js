@@ -3,7 +3,7 @@
 // holds, the cities more, and a bonus for a whole region —, and buys armies (raised in the cities one holds), ships
 // (they carry armies from a coast to any coast, and fight nobody), forts and spies. Armies march from a land to a
 // neighbour — never across a border that mountains or a lake shut, but across a ford — and take it if they beat
-// who holds it. The seven empires differ: what an army and a ship cost them, how they attack and defend, and a
+// who holds it; in winter, ice and mountains are harder to take. The seven empires differ: what an army and a ship cost them, how they attack and defend, and a
 // way of their own. Whoever holds more than half the planet has won. Its rules, without a renderer: the game, its
 // checks and the empires that play by themselves read them. Nothing is left to chance but the seed of the game:
 // the same orders, on any page, give the same world.
@@ -22,6 +22,7 @@ export const WORLD = {
   spy: 2, fort: 3, forts: 3, // what a spy costs, a level of fort; how many levels a land may have
   fortified: 0.5, // each level of fort makes a land worth so much more to defend
   landing: 0.75, ford: 0.9, // what an attack from ships is worth, and one across a ford
+  winter: 0.8, // …and, in winter, one on ice or on mountains — but the Frost Guard's
   home: { armies: 5, gold: 6 }, // what an empire begins with, in its home
   step: 1 / 30,
 };
@@ -33,7 +34,7 @@ export const TERRAIN = [{ name: 'plains', def: 1 }, { name: 'forest', def: 1.15 
  * alone does (see the rules below); `tone`: its colour.
  */
 export const EMPIRES = [
-  { id: 'frost', name: 'The Frost Guard', army: 3, ship: 6, carry: 4, atk: 1.0, def: 1.2, tone: [0.82, 0.9, 1.0], way: 'Hard to dislodge: its armies defend ice and mountains half as well again. Slow to come out of the far north.' },
+  { id: 'frost', name: 'The Frost Guard', army: 3, ship: 6, carry: 4, atk: 1.0, def: 1.2, tone: [0.82, 0.9, 1.0], way: 'Hard to dislodge: its armies defend ice and mountains half as well again, and winter does not hinder them. Slow to come out of the far north.' },
   { id: 'tide', name: 'The Tide Wardens', army: 3, ship: 3, carry: 6, atk: 1.0, def: 1.0, tone: [0.2, 0.75, 0.8], way: 'Sailors: their ships cost half and carry six armies, and they land from the sea as if they had marched. Their home is reached by sea alone.' },
   { id: 'brass', name: 'The Brass Host', army: 2, ship: 5, carry: 4, atk: 0.82, def: 0.88, tone: [0.95, 0.72, 0.2], way: 'Numerous: an army costs them two gold, not three — each is worth a little less.' },
   { id: 'ohm', name: 'The Ohm Riders', army: 3, ship: 5, carry: 4, atk: 1.25, def: 0.85, tone: [0.9, 0.3, 0.2], way: 'Raiders: the best attack there is, better still on plains and desert — and a poor defence.' },
@@ -98,7 +99,8 @@ export function wayBetween(e, a, b) {
 /** What an army of empire `e` is worth attacking land `to`, coming by `way` ('march' | 'ford' | 'sail'). */
 export function attackOf(g, e, to, way) {
   const E = EMPIRES[e], t = LANDS[to].terrain;
-  return E.atk * (e === OHM && (t === 0 || t === 4) ? 1.15 : 1) * (way === 'sail' && e !== TIDE ? WORLD.landing : 1) * (way === 'ford' ? WORLD.ford : 1) * (e === QUIET && g.spied[e].includes(to) ? 1.15 : 1);
+  return E.atk * (e === OHM && (t === 0 || t === 4) ? 1.15 : 1) * (way === 'sail' && e !== TIDE ? WORLD.landing : 1) * (way === 'ford' ? WORLD.ford : 1) * (e === QUIET && g.spied[e].includes(to) ? 1.15 : 1)
+    * (g.season === 3 && (t === 3 || t === 6) && e !== FROST ? WORLD.winter : 1);
 }
 /** What an army in land `at` is worth defending it. */
 export function defenceOf(g, at) {
@@ -302,8 +304,11 @@ function marches(g, e, goals) {
   return far;
 }
 const rad = (d) => (d * Math.PI) / 180;
-/** The angle between the hearts of two lands (radians). */
+/**
+ * The angle between the hearts of two lands (radians) — to the millionth: an empire that plays by itself weighs
+ * it, and must weigh it alike on every page, whatever the browser's own sines are worth in their last figure.
+ */
 export function angleBetween(a, b) {
   const [la, lo] = LANDS[a].at, [lb, lob] = LANDS[b].at;
-  return Math.acos(Math.max(-1, Math.min(1, Math.sin(rad(la)) * Math.sin(rad(lb)) + Math.cos(rad(la)) * Math.cos(rad(lb)) * Math.cos(rad(lo - lob)))));
+  return Math.round(Math.acos(Math.max(-1, Math.min(1, Math.sin(rad(la)) * Math.sin(rad(lb)) + Math.cos(rad(la)) * Math.cos(rad(lb)) * Math.cos(rad(lo - lob))))) * 1e6) / 1e6;
 }
