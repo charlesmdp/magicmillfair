@@ -313,6 +313,16 @@ all passed. **Not tested**: a phone-sized page (the display moves up over the pa
 smooth so many beasts are on a slow phone (some 60 in sight, each kind one mesh); the tune by ear; a person's
 hands.
 
+**2026-12-22, seventh shipment — Higher Ground improved again** (the end of section 2). `30f71c3`. **Tested**
+before the commit, on the working folder: the scratch script that plays it with the pointer and takes pictures (a
+computer): the islet and the mosaic, the towers and their rings, the robots on their discs, the button of the
+robot's level, a game to its end and the paper that falls. Its first pictures came out blank with white — the
+paints were brought down — and cut the near row of the board off — the camera went back to where it was. **In a
+fresh clone of the commit**: `node tools/high-test.mjs` (24), `tunes-test` (193), `npm test` (358), the build,
+`node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs high` (13),
+`node tools/games-two-test.mjs high` (6: two browsers at one table) — all passed. **Not tested**: a phone-sized
+page with the new button; the tune by ear; a person's hands.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again
 (the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
