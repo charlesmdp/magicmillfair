@@ -238,9 +238,35 @@ passed. **Not tested**: what was not before (a person's hands, the live site, a 
 two) — and how smooth the new map is on a real, slow phone: only its cost in a browser without a graphics card
 was measured.
 
-**What waits for the owner's word**: how the other four games are to be done again (the lane-crossing, the
-stampede, the ascent, the paintball) — "all the games are catastrophic" is all that was said of them; whether
-World in Pieces (`lands`), which Robot Empire replaces, is to be taken out; whether Robot Empire's new map is
-what was meant by "five times more beautiful"; and their own hands on the two games that were done again:
-nothing here was played by a person.
+**2026-12-22, fourth shipment — World in Pieces taken out** (the owner's word 7). `fac503a`, online (*Deploy to
+Cloudflare* and *Workers Builds* succeeded). **In a fresh clone of the commit**: `node tools/empire-test.mjs` (51),
+`empire-table-test` (24: the table's checks, played with Robot Empire's rules), `paint-test` (23), `npm test`
+(358), `npm run test:cf` (271), the build, `node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10),
+`node tools/play-test.mjs empire` (13), `empire-two-test` (20), `npm run test:shop` (46), `crowd-test` (11),
+`sponsors-switch-test` (17), `node tools/games-two-test.mjs paint` (6: the numbers of the games on the wire have
+not moved) — all passed. **Not checked**: whether a score or a sponsor's place of the old game sits in the
+Worker's storage (it would stay there, unread; the game was off as delivered).
+
+**2026-12-22, fifth shipment — Robot Empire, a first step towards "ten times better"** (the owner's word 7; what
+the web says of the model, and what was taken from it: section 1). `a177c27`. Money is spent in spring only; the
+militia of a free land beside one's own is bought over; three levels; the treasury's sheet in spring and the
+rings of gold; "Next army"; the dispatches; the regions and a line a year for each empire in the sheet of who
+holds what; the number that rides an arrow, bursts and figures on the map; sounds, a tune. **A conquest kept in
+a browser before this goes on** (it is of the second level; what it spends, it now spends in spring). **Tested**
+before the commit, on the working folder: the scratch script that plays with the pointer and takes pictures (a
+computer) — the levels and the empires' "easy / fair / hard start", a militia bought over, "Next army" in
+summer, the treasury's sheet, the dispatches, the sheet of who holds what after fourteen turns. It showed the
+level one had not chosen yet taken for the first (a number read from nothing), a sheet of the treasury that
+outlived its turn, and a graph flat at the foot of its frame: all three mended. Forty games of the seven empires
+by themselves, before and after the rules of spring: the same winners (the two American ones), twenty-one years
+a game. **In a fresh clone of the commit**: `node tools/empire-test.mjs` (55), `empire-table-test` (24),
+`tunes-test` (191), `npm test` (358), the build, `node tools/smoke.mjs`, `extras-test` (15), `extras-once-test`
+(10), `node tools/play-test.mjs empire` (13), `empire-two-test` (20: a level is chosen at the table, and both
+pages play at it) — all passed. **Not tested**: the new screens on a phone-sized page; the tune by ear (only
+that it is read and played by the checks' pretend sound engine); a person's hands.
+
+**What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
+(section 1: the one large thing of the model that is not there); how the three other games are to be done again
+(the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
+person.
 
