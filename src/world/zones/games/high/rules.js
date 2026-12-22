@@ -2,9 +2,10 @@
 // builders on a board of twenty-one squares — five by five, its corners cut off. A turn is a move, then a storey:
 // one builder steps to a square beside it (never more than one storey up), then builds a storey on a square beside
 // where it now stands — and on a tower of three storeys, a lid that closes it for good. Whoever steps up onto a
-// third storey wins. Once in a game, each player may use a spring: a step two storeys up instead of one. Whoever
-// cannot make a turn is out. Its rules, without a renderer: the game, its checks and the players that play by
-// themselves read them.
+// third storey wins. Whoever cannot make a turn is out. (A game may also give each player a spring — once, a step
+// two storeys up instead of one: the game as it is played leaves it out, it made the rules harder to read than
+// the board.) Its rules, without a renderer: the game, its checks and the players that play by themselves read
+// them.
 //
 // A square is a number, 0 to 24: x + 5 y (x to the east, y to the south); the four corners are not squares.
 
@@ -13,7 +14,7 @@ export const HIGH = {
   at: { x: 1800, z: -600 }, // the middle of the board: on an old platform out at sea, north-east of the island, where nothing of the fair is (and within the 2 km the relay carries of where a visitor is)
   deck: 9, // m over the sea: the deck of the platform
   gate: { x: 36, z: 116, yaw: 0 }, // where one asks to play: on the grass at the foot of the wooded slope, fifty metres south-west of the mouth of The Nuclear Cave, looking at the slope (a heading of the valley: 0 looks south)
-  every: 20, // s: a table is made up every so often, on the clock everybody shares
+  every: 10, // s: a table is made up every so often, on the clock everybody shares
   side: 3, // m: a square
   storey: 1.1, // m: a storey
   seats: 3, // players at a table, at the most
@@ -38,10 +39,11 @@ export const SEAT_NAMES = ['Red', 'Blue', 'Yellow'];
 /**
  * A game for `n` players (2 or 3): { n, h (the storeys of each square, 0 to 3), lid (closed for good), at (seat →
  * the squares of its two builders), turn (whose it is), spring (seat → still in hand), out (seat → out of the
- * game), winner (-1 while it goes on), count (turns made), made (seat → turns it made) }.
+ * game), winner (-1 while it goes on), count (turns made), made (seat → turns it made) }. `spring`: false for a
+ * game without springs.
  */
-export function newGame(n = 2) {
-  return { n, h: new Array(25).fill(0), lid: new Array(25).fill(false), at: STARTS[n].map((p) => p.slice()), turn: 0, spring: new Array(n).fill(true), out: new Array(n).fill(false), winner: -1, count: 0, made: new Array(n).fill(0) };
+export function newGame(n = 2, spring = true) {
+  return { n, h: new Array(25).fill(0), lid: new Array(25).fill(false), at: STARTS[n].map((p) => p.slice()), turn: 0, spring: new Array(n).fill(!!spring), out: new Array(n).fill(false), winner: -1, count: 0, made: new Array(n).fill(0) };
 }
 export const copyGame = (g) => ({ n: g.n, h: g.h.slice(), lid: g.lid.slice(), at: g.at.map((p) => p.slice()), turn: g.turn, spring: g.spring.slice(), out: g.out.slice(), winner: g.winner, count: g.count, made: g.made.slice() });
 /** Who stands on square `i`: its seat, or -1. */

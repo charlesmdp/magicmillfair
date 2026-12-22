@@ -262,7 +262,7 @@ export class EmpireScreen {
     // ---- everything else is a button: what it does is its `data-do`
     el.addEventListener('click', (e) => {
       const b = e.target.closest?.('[data-do]');
-      if (b && el.contains(b)) { e.preventDefault(); if (!b.disabled) this.do(b.dataset.do, b); return; }
+      if (b && el.contains(b)) { e.preventDefault(); b.blur(); if (!b.disabled) this.do(b.dataset.do, b); return; } // (blur: a key pressed later must not press it again)
       if (e.target === this.q('.re-veil') && this.soft) this.closeSoft();
       if (e.target.closest?.('.re-report')) this.report(null);
     });
@@ -315,7 +315,8 @@ export class EmpireScreen {
 
   /** The picture takes the size of the screen (asked every frame: a phone turned, a window pulled). */
   layout() {
-    const w = this.el.clientWidth, h = this.el.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1), size = `${w}x${h}@${dpr}`;
+    // (as fine as the screen is, up to twice — less on a very large one: the picture kept of the map is wider than the screen)
+    const w = this.el.clientWidth, h = this.el.clientHeight, dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, w * h * 2.08)))), size = `${w}x${h}@${dpr}`;
     if (size === this.size || !w || !h) return;
     this.size = size;
     this.board.resize(w, h, dpr);

@@ -61,8 +61,8 @@ done again: "we start again with…" — ask before touching them.
 
 | # | Thing | State |
 |---|---|---|
-| 1 | **Robot Empire** (`empire`) | **done** — see *Where the last session stopped* for what is online |
-| 2 | The board game done again (toga, buildings of our universe, far more intuitive) | **not begun** — next |
+| 1 | **Robot Empire** (`empire`) | **done, online** (`8bf6e81`), off as delivered — see below |
+| 2 | The board game done again: **Higher Ground** (`high`) — robots in togas, reactor drums, played with the pointer | **done** — see below, and *Where the last session stopped* for what is online |
 | 3 | The lane-crossing, the stampede, the ascent, the paintball | **waiting for the owner's word** on how |
 
 ## 1. Robot Empire (`empire`)
@@ -91,21 +91,30 @@ beyond it:
   about to win, and use the sea timidly; no sound of its own (it uses the game's); the chat of the game is under
   the screen while one plays; nobody may watch a table without sitting at it; no music.
 
-## 2. The board game — not begun
+## 2. Higher Ground (`high`), done again
 
-What the owner wants is in *What was asked*, 4. Where it is: `src/world/zones/games/high/` (`rules.js`, `High.js`),
-`src/extras/high.js`, `tools/high-test.mjs`; `docs/HANDOFF-six.md`, 5, says how it works. Thoughts, for whoever
-takes it (none of it is decided):
+The README has its section (*Higher Ground*). What changed, and what a session needs beyond it:
 
-- **The pieces**: the game's own robot (`src/player/Character.js`, the avatar the visitors are) in a toga — a
-  white drape, a gold clasp, a laurel —, in the colour of its player, instead of the small builders.
-- **The buildings**: something of the oasis — a reactor growing storey by storey with a glowing core for a roof,
-  or the mill, or the stacks of the cave — instead of houses.
-- **Intuitive**: the same lesson as Robot Empire — the pointer, not a cursor moved with keys: click a robot, the
-  squares it may go to light up, click one; then the squares it may build on light up, click one. The goal said
-  on the screen all the time ("climb onto a third storey"), the three storeys counted on the squares, the turn
-  said in words, a coach for the first moves, a rule sheet. Perhaps a camera from straight above as a choice.
-- "Better": ask the owner what was wrong beyond not understanding it, once it can be understood.
+- **The rules are the same** (`high/rules.js`) but for the spring, which the game now leaves out
+  (`newGame(n, false)`): the first version was not understood, and it was one thing more to explain. The rules
+  and the robot that plays still know it; `tools/high-test.mjs` checks both.
+- **`High.js` was written again.** The pieces are the game's own character (`app.me.factory.create`, as the
+  butler and the arena do), a third taller (`TALL`), dressed by `dress()`: a robe and a drape hung from the chest
+  bone, a wreath on the head mount — plain meshes of the cosmetics' material. Each robot of the board walks from
+  where it is shown to where the game, or a step one is trying, has it (`_draw`), so a step, a step taken back and
+  somebody else's turn all look alike. The drums, their bands of light and the cores are pools of instances.
+- **The pointer** is the session's own (listeners on the game's canvas while one plays): a tap is a press that did
+  not move; a drag turns the camera round the board; the wheel and two fingers bring it nearer. `under()` says
+  what a point of the screen is on — when it is on one of one's robots and on a square that may be chosen at
+  once, whichever has its middle nearer: a robot stands in front of the squares behind it, and its head is large.
+- **What is written on the screen** (`Hud`, in the same file, its styles with it): the line that says what to do
+  now, the seats, the goal, the button that takes a step back, the sheet of rules. The game's own line of the run
+  and its small button of the keys are still there, above it.
+- **What the others are told did not change** (a number that only grows, the three squares of the turn): a page
+  of the first version and a page of this one would play together — but for the spring, which one of them could
+  use and the other would refuse; every page is of one version once the site is built.
+- **What could be better** (nothing of it was asked): the robots do not carry what they build; no sound of its
+  own; on a phone the top of the screen is crowded (the game's line, its button, the line that says what to do).
 
 ## How it was tested
 
@@ -121,3 +130,17 @@ than two.
 ## Where the last session stopped
 
 (Written at each shipment — the newest last.)
+
+**2026-12-22, first shipment — Robot Empire.** `8bf6e81` on the work branch and on production; *Deploy to
+Cloudflare* and *Workers Builds* succeeded (the second *Workers Builds* check of the commit, which fails within
+seconds, is the work branch's: `CLAUDE.md`). Its switch is off as delivered: the owner switches it on in
+`/admin` (*Robot Empire*). **Tested** before the commit, on the working folder: the game opened in a browser and
+its first turns played with the pointer by a scratch script that takes pictures — a computer (1280 × 720), a
+phone held upright (390 × 780, touch) —: the first page, the rules, the seven empires, one's home chosen, robots
+raised, a neighbour attacked (the sheet, its slider, the report), a land one cannot reach, a turn ended, the
+others playing, galleons choosing a shore, a landing, the whole world, a dozen turns on, leaving and the conquest
+kept. **In a fresh clone of the commit**: `node tools/empire-test.mjs` (49), `lands-test` (34), `lands-table-test`
+(24), `paint-test` (23), `npm test` (358), `npm run test:cf` (271), `npm run test:update` (16), the build,
+`node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs empire lands` (23:
+the game's own player takes the world in fifty seasons, and its score is on its board), `empire-two-test` (20),
+`lands-two-test` (21), `npm run test:shop` (46), `crowd-test` (11), `sponsors-switch-test` (17) — all passed.

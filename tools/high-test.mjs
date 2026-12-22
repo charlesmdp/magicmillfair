@@ -100,4 +100,10 @@ const has = (g, s, from, to, build) => turnsOf(g, s, []).some((t) => t.from === 
   check('its board counts the turns one took to win, the fewer the better; nobody wins in fewer than three', !!B && B.order === 'asc' && B.release === 'high' && B.min === 3 && B.max >= 200 && B.length >= 10_000 && NAMES.high === H.name && mirror.winner >= 0,
     B ? `a game between two robots: ${mirror.count} turns, ${mirror.made[mirror.winner]} of them the winner's` : 'no board');
 }
+{
+  // ---- the game as it is played
+  const plain = newGame(2, false); plain.h[7] = 2;
+  const withIt = newGame(2); withIt.h[7] = 2;
+  check('the game as it is played leaves the spring out: nobody steps two storeys up — one fewer thing to explain', plain.spring.every((v) => !v) && turnsOf(plain, 0, []).length > 0 && turnsOf(plain, 0, []).every((t) => !t.spring && t.to !== 7) && turnsOf(withIt, 0, []).some((t) => t.spring && t.to === 7) && HIGH.every <= 12);
+}
 done();

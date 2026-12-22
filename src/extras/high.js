@@ -9,7 +9,9 @@ const { HIGH } = rules;
 
 /** Plants the arch on the grass of `app` (the game, once it runs), sets the board on its platform out at sea and seats the player at it. Returns it. */
 export function attach(app) {
-  const high = new High(app.world).build();
+  const high = new High(app.world);
+  high.app = app; // (its pieces are robots made as the game's own are; what is to be done is written over the picture)
+  high.build();
   app.world.bakeShadows(); // (the arch was not there when the shadows of what never moves were drawn)
   return plug(app, high, {
     id: 'high', rules,
@@ -21,9 +23,7 @@ export function attach(app) {
         : `Play ${HIGH.name} — alone against a robot, or with whoever asks in the next ${Math.max(1, Math.ceil(next.wait))} s`;
     },
     leave: 'Leave the table', left: 'Table left.',
-    quietKeys: false,
-    keys: (touch) => (touch
-      ? 'Two builders each · a turn: one builder steps to a square beside it — one storey up at the most, any way down —, then builds a storey on a square beside where it now stands; on a third storey it builds a lid · step UP onto a third storey and you win · once a game, your spring: a step two storeys up (the violet squares) · no turn left, and you are out · stick: move the cursor · the arrow: choose'
-      : 'Two builders each · a turn: one builder steps to a square beside it — one storey up at the most, any way down —, then builds a storey on a square beside where it now stands; on a third storey it builds a lid · step UP onto a third storey and you win · once a game, your spring: a step two storeys up (the violet squares) · no turn left, and you are out · W A S D or the arrows: move the cursor · Space: choose · E: leave · H: these rules again'),
+    quietKeys: true, // (what is to be done is said on the screen at every step, and its button "How to play" says the rest)
+    keys: () => 'You have two robots, in a toga and your colour · a turn: tap one of your robots, tap a green square — it steps there: a square beside it, one storey up at the most, any way down —, then tap an orange square: it builds a storey there, beside where it now stands; on a third storey it sets a glowing core that nobody climbs · step UP onto a third storey and you win · whoever cannot make a turn is out · drag to look round the board · E: leave the table · H: these rules again',
   });
 }

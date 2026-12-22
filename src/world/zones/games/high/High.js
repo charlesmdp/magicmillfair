@@ -1,23 +1,137 @@
 // Higher Ground, as it is seen and played: an arch on the grass south-west of The Nuclear Cave where one asks, and —
-// on an old platform far out at sea, where nothing of the fair is — a board played life-size: squares three metres
-// wide, storeys a robot could stand on, builders as tall as oneself. One plays from one's own side of the board, the
-// camera above one's shoulder: a cursor goes from square to square, a key chooses. Who sits at a table is settled
-// as its start leaves (those who asked together, three at the most; alone, a robot plays the other side); each
-// page plays the same game from the turns the players tell each other (./rules.js), and nothing is kept anywhere.
+// on an old platform far out at sea, where nothing of the fair is — a board of marble played life-size. The pieces
+// are robots like oneself, in a toga and a laurel wreath, a drape in the colour of their player; what they build
+// is of the oasis: reactor drums, one on the other, and on the third a glowing core that seals the tower. One
+// plays with the pointer alone: one of one's robots, a square that lights up green for its step, a square that
+// lights up orange for what it builds — and a line on top of the screen says, at every moment, what is to be done
+// now. One may drag the picture round the board. Who sits at a table is settled as its start leaves (those who
+// asked together, three at the most; alone, a robot plays the other side); each page plays the same game from the
+// turns the players tell each other (./rules.js), and nothing is kept anywhere.
 import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
 import { staticCaster } from '../../../../render/Shadows.js';
 import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
-import { ANIM } from '../../../../player/Character.js';
+import { ANIM, EMOTE_LIST } from '../../../../player/Character.js';
+import { cosmeticMaterial } from '../../../../player/Cosmetics.js';
 import { V, clamp, worldClock, nextStart, STARTS as ROUNDS, gateArch, stakeSign } from '../gates.js';
-import { HIGH, TOP, SQUARES, BESIDE, SEAT_NAMES, onBoard, newGame, turnsOf, play, findTurn, robotTurn } from './rules.js';
+import { HIGH, TOP, SQUARES, SEAT_NAMES, newGame, turnsOf, play, findTurn, robotTurn } from './rules.js';
 
 const S3 = HIGH.side, ST = HIGH.storey;
-const TONES = [[1.25, 0.3, 0.24], [0.28, 0.55, 1.25], [1.3, 1.0, 0.2]]; // the paint of the builders, by seat
+const TONES = [[1.25, 0.3, 0.24], [0.28, 0.55, 1.25], [1.3, 1.0, 0.2]]; // the colour of each seat: the drape of its robots, its place by the board
+const SKINS = [1, 2, 5]; // …and the paint of its robots (AVATAR_COLORS: red, blue, yellow)
+const CSS_TONES = ['#e8554e', '#3fa7d6', '#f2d24b'];
 // where each seat stands, as a direction from the middle of the board (x, z): south, north, east
 const SIDES = [[0, 1], [0, -1], [1, 0]];
-const HOP = 0.42, DROP = 0.36; // s: a builder's step, a storey coming down
+const HOP = 0.62, DROP = 0.4; // s: a robot's step, a drum coming down
+const TALL = 1.3; // how much taller than a visitor the robots of the board are: pieces one sees from its edge
+const LEVEL = [[0.6, 0.66, 0.74], [0.92, 0.5, 0.24], [0.2, 0.62, 0.6]]; // the tone of a drum, by its storey: steel, copper, verdigris
 const sqX = (i) => HIGH.at.x + ((i % 5) - 2) * S3, sqZ = (i) => HIGH.at.z + (Math.floor(i / 5) - 2) * S3;
+
+const CSS = `
+.hg-hud { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 12; font: 14px/1.35 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif; color: #f6f1e4; }
+.hg-hud.on { display: block; }
+.hg-hud button { font: inherit; cursor: pointer; pointer-events: auto; border: 0; }
+.hg-step { position: absolute; left: 50%; top: calc(98px + var(--safe-t, 0px)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100% - 24px)); padding: 10px 18px; border-radius: 14px; background: rgba(16, 22, 32, 0.9); border: 2px solid var(--tone, #f2c14e); text-align: center; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
+.hg-step b { display: block; font-size: 18px; line-height: 1.25; }
+.hg-step small { display: block; font-size: 13px; color: rgba(246, 241, 228, 0.82); margin-top: 2px; }
+.hg-step.mine { background: rgba(247, 210, 102, 0.97); color: #2a1d05; border-color: #fff; }
+.hg-step.mine small { color: rgba(42, 29, 5, 0.82); }
+.hg-step i { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #2a1d05; color: #f7d266; font-weight: 800; font-size: 14px; margin-right: 6px; vertical-align: 1px; }
+.hg-seats { position: absolute; left: calc(12px + var(--safe-l, 0px)); top: calc(156px + var(--safe-t, 0px)); display: grid; gap: 6px; }
+.hg-seats span { display: flex; align-items: center; gap: 8px; padding: 6px 11px 6px 8px; border-radius: 999px; background: rgba(16, 22, 32, 0.82); font-weight: 600; border: 2px solid transparent; }
+.hg-seats span.turn { border-color: #fff; }
+.hg-seats span.out { opacity: 0.45; text-decoration: line-through; }
+.hg-seats i { width: 14px; height: 14px; border-radius: 50%; background: var(--tone, #888); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
+.hg-goal { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 999px; background: rgba(16, 22, 32, 0.82); font-size: 13px; text-align: center; }
+.hg-goal b { color: #f7d266; }
+.hg-btns { position: absolute; right: calc(12px + var(--safe-r, 0px)); top: calc(156px + var(--safe-t, 0px)); display: grid; gap: 8px; justify-items: end; }
+.hg-btns button { padding: 9px 14px; border-radius: 11px; background: rgba(16, 22, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.25); font-weight: 700; color: #f6f1e4 !important; }
+.hg-btns button:hover { background: rgba(48, 60, 80, 0.95); }
+.hg-btns button.back { background: #f2c14e; color: #2a1d05 !important; border-color: #fff; }
+.hg-rules { position: absolute; inset: 0; display: none; place-items: center; background: rgba(6, 10, 18, 0.6); padding: 12px; pointer-events: auto; }
+.hg-rules.on { display: grid; }
+.hg-rules div { width: min(520px, 100%); max-height: 100%; overflow-y: auto; border-radius: 18px; background: #121a27; border: 1px solid rgba(242, 193, 78, 0.5); padding: 18px 20px; }
+.hg-rules h2 { margin: 0 0 8px; font: 700 22px/1.2 Georgia, 'Times New Roman', serif; color: #f2c14e; }
+.hg-rules ol { margin: 0 0 10px; padding-left: 20px; } .hg-rules li { margin: 5px 0; }
+.hg-rules p { margin: 0 0 10px; color: rgba(246, 241, 228, 0.86); }
+.hg-rules button { display: block; margin: 12px 0 0 auto; padding: 10px 18px; border-radius: 11px; background: #f2c14e; color: #2a1d05 !important; font-weight: 800; }
+@media (max-width: 760px) {
+  .hg-step { top: calc(96px + var(--safe-t, 0px)); padding: 8px 12px; } .hg-step b { font-size: 15.5px; } .hg-step small { font-size: 12px; }
+  .hg-seats { top: auto; bottom: calc(64px + var(--safe-b, 0px)); } .hg-seats span { padding: 4px 9px 4px 6px; font-size: 12.5px; }
+  .hg-btns { top: auto; bottom: calc(64px + var(--safe-b, 0px)); }
+  .hg-goal { font-size: 12px; padding: 6px 10px; }
+}
+body.high-open #ui .stick-zone, body.high-open #ui .pads { display: none !important; }
+`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** What is written over the picture while one plays: what to do now, who plays, the goal, two buttons. One for the page. */
+class Hud {
+  constructor() {
+    if (!document.getElementById('high-style')) { const st = document.createElement('style'); st.id = 'high-style'; st.textContent = CSS; document.head.append(st); }
+    const el = (this.el = document.createElement('div'));
+    el.className = 'hg-hud';
+    el.innerHTML = `<div class="hg-step"></div><div class="hg-seats"></div><div class="hg-btns"><button type="button" class="back" data-do="back">↩ Take the step back</button><button type="button" data-do="rules">? How to play</button></div>
+<div class="hg-goal">Goal: be the first to step <b>UP onto a third storey</b> · drag to look round the board</div>
+<div class="hg-rules"><div><h2>How to play ${esc(HIGH.name)}</h2>
+<p>You have <b>two robots</b>, in your colour. The first robot to step <b>up onto a third storey</b> wins.</p>
+<ol><li><b>Tap one of your robots.</b></li><li><b>Tap a green square</b>: it steps there — a square beside it, one storey up at the most, any way down, never onto a glowing core nor onto another robot.</li><li><b>Tap an orange square</b>: it builds a storey there — a square beside where it now stands. On a tower of three storeys it sets a <b>glowing core</b>: nobody climbs there any more.</li></ol>
+<p>A <b>gold</b> square is a step that wins. Whoever cannot make a turn is out. Drag to look round the board; the wheel, or two fingers, bring it nearer. Alone, a robot plays the other side; up to three play together: those who ask at the arch within the same few seconds.</p>
+<button type="button" data-do="close">Back to the board</button></div></div>`;
+    (document.getElementById('ui') || document.body).append(el);
+    this.q = (s) => el.querySelector(s);
+    this.on = {}; this.key = '';
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[data-do]');
+      if (!b) { if (e.target === this.q('.hg-rules')) this.q('.hg-rules').classList.remove('on'); return; }
+      e.preventDefault(); b.blur();
+      if (b.dataset.do === 'rules') this.q('.hg-rules').classList.add('on');
+      else if (b.dataset.do === 'close') this.q('.hg-rules').classList.remove('on');
+      else this.on[b.dataset.do]?.();
+    });
+  }
+  get reading() { return this.q('.hg-rules').classList.contains('on'); }
+  open() { this.el.classList.add('on'); document.body.classList.add('high-open'); this.key = ''; this.q('.hg-rules').classList.remove('on'); }
+  close() { this.el.classList.remove('on'); document.body.classList.remove('high-open'); this.on = {}; }
+  /** Says it: { n (the step: 1 to 3, 0 none), text, sub, mine, tone, seats: [{ name, tone, turn, out }], back }. */
+  show(m) {
+    const key = JSON.stringify(m);
+    if (key === this.key) return;
+    this.key = key;
+    const step = this.q('.hg-step');
+    step.className = `hg-step${m.mine ? ' mine' : ''}`; step.style.setProperty('--tone', m.tone || '#f2c14e');
+    step.innerHTML = `<b>${m.n ? `<i>${m.n}</i>` : ''}${esc(m.text)}</b>${m.sub ? `<small>${esc(m.sub)}</small>` : ''}`;
+    this.q('.hg-seats').innerHTML = (m.seats || []).map((s) => `<span class="${s.turn ? 'turn' : ''}${s.out ? ' out' : ''}"><i style="--tone: ${s.tone}"></i>${esc(s.name)}</span>`).join('');
+    this.q('.back').style.display = m.back ? '' : 'none';
+  }
+}
+
+/** Dresses a robot as the ancients did: a tunic to the knees, a belt and a hem of gold, a drape over one shoulder in the colour of its player, a wreath of laurel. */
+function dress(c, tone) {
+  const CLOTH = [1.55, 1.5, 1.36], GOLD = [1.7, 1.3, 0.3], b = new Parts().get('paint');
+  // (a robe to the ground, wide at the hem: one sees it from above, round the body, under so large a head)
+  b.tint(...CLOTH, 1).place(0, 0, 0).lathe([[0.56, 0.07], [0.5, 0.24], [0.38, 0.5], [0.28, 0.72], [0.29, 0.9], [0.25, 1.0], [0.13, 1.05]], 14).pop();
+  b.tint(...GOLD, 1).place(0, 0, 0).lathe([[0.565, 0.07], [0.575, 0.12], [0.55, 0.15]], 14).pop();
+  b.tint(...GOLD, 1).place(0, 0, 0).lathe([[0.275, 0.69], [0.292, 0.72], [0.275, 0.75]], 12).pop();
+  b.tint(...tone, 1).place(0, 0.8, 0, 0, 0, 0.72).lathe([[0.29, -0.08], [0.36, -0.07], [0.37, 0.07], [0.3, 0.08]], 14).pop();
+  const robe = new THREE.Mesh(b.build(), cosmeticMaterial());
+  robe.frustumCulled = false;
+  c.root.add(robe);
+  c.root.updateMatrixWorld(true);
+  // (it hangs from the chest, and follows it as the robot walks)
+  const chest = c.bones.Torso || c.bones.Body || c.bones.Abdomen;
+  if (chest) chest.attach(robe);
+  const w = new Parts().get('paint'), n = 15;
+  for (let k = 0; k < n; k++) {
+    if (k === 0) continue; // (the wreath is open over the brow)
+    const a = (k / n) * Math.PI * 2;
+    w.tint(...(k % 3 === 1 ? [0.5, 1.1, 0.35] : GOLD), 1).place(Math.sin(a) * 0.95, -0.46 + (k % 2) * 0.05, Math.cos(a) * 0.95, a + Math.PI / 2, 0, 1.2).lathe([[0.001, -0.27], [0.11, 0], [0.001, 0.27]], 4).pop();
+  }
+  const wreath = new THREE.Mesh(w.build(), cosmeticMaterial());
+  wreath.frustumCulled = false;
+  wreath.scale.setScalar(Math.min(c.factory.head.w, c.factory.head.d) * 0.5);
+  c.headMount.add(wreath);
+}
 
 export class High {
   constructor(world) {
@@ -27,6 +141,9 @@ export class High {
     this.group.name = 'high';
     this.session = null;
     this.best = 0;
+    this.app = null; // (given by the extra: the robots of the board are made as the game's own are)
+    this.robots = null; // the six robots of the board: made the first time somebody here plays
+    this.hud = null;
     /** The clock everybody shares (ms): the tables are made up on it. */
     this.clock = worldClock;
   }
@@ -34,16 +151,23 @@ export class High {
   build() {
     const world = this.world, mats = world.materials, L = HIGH, g = L.gate, gy = this.data.heightAt(g.x, g.z);
     this.gate = { x: g.x, y: gy, z: g.z, yaw: g.yaw };
+    const drum = (p, k = 1) => {
+      p.tint(1, 1, 1, 1).place(0, 0, 0).lathe([[1.2 * k, 0], [1.2 * k, 0.1 * k], [1.1 * k, 0.14 * k], [1.1 * k, (ST - 0.22) * k], [1.22 * k, (ST - 0.18) * k], [1.22 * k, (ST - 0.03) * k], [0.001, ST * k]], 14).pop();
+      p.tint(1.5, 1.2, 0.25, 1).place(0, ST * 0.5 * k, 0).lathe([[1.105 * k, 0], [1.125 * k, 0.02 * k], [1.125 * k, 0.16 * k], [1.105 * k, 0.18 * k]], 14).pop();
+      for (const a of [0.6, 2.2, 3.7, 5.3]) p.tint(0.5, 0.52, 0.56, 1).cylinder(Math.cos(a) * 1.15 * k, 0.1 * k, Math.sin(a) * 1.15 * k, 0.07 * k, 0.07 * k, (ST - 0.3) * k, 6);
+    };
+    const core = (p, k = 1) => p.tint(0.1, 0.75, 0.3, 1).place(0, 0, 0).lathe([[0.82 * k, 0.12 * k], [0.76 * k, 0.42 * k], [0.52 * k, 0.68 * k], [0.2 * k, 0.8 * k], [0.001, 0.83 * k]], 12).pop();
+    const light = (name, tone) => surfaceMaterial({ name: `high-${name}`, rough: 0.5, spec: 0.1, emissive: tone });
     // ---- on the grass: the arch, and a word about where it leads
     {
       const parts = new Parts(), paint = parts.get('paint'), wood = parts.get('woodDark');
       gateArch(this.group, paint, g.x, gy, g.z, g.yaw, L.name.toUpperCase(), 'a board game, life-size · alone, two or three', { tone: [0.2, 0.5, 0.95] });
       const rx = -Math.cos(g.yaw), rz = Math.sin(g.yaw), sx = g.x + rx * 2.6, sz = g.z + rz * 2.6;
       stakeSign(this.group, wood, sx, this.data.heightAt(sx, sz), sz, g.yaw, 'OUT AT SEA');
-      // (three storeys and a lid by the arch, as on the board)
-      const tx = g.x - rx * 2.7, tz = g.z - rz * 2.7, ty = this.data.heightAt(tx, tz);
-      [[0.95, 0.86, 0.66], [0.86, 0.5, 0.3], [0.3, 0.6, 0.62]].forEach((tone, k) => paint.tint(...tone, 1).box(tx - 0.45 + k * 0.07, ty + k * 0.4, tz - 0.45 + k * 0.07, tx + 0.45 - k * 0.07, ty + (k + 1) * 0.4, tz + 0.45 - k * 0.07));
-      paint.tint(0.25, 0.4, 0.95, 1).place(tx, ty + 1.2, tz).lathe([[0.3, 0], [0.26, 0.14], [0.12, 0.24], [0.001, 0.27]], 10).pop();
+      // (a tower as on the board by the arch, a third of its size: three drums and their core)
+      const tx = g.x - rx * 2.7, tz = g.z - rz * 2.7, ty = this.data.heightAt(tx, tz), k = 0.36;
+      LEVEL.forEach((tone, lv) => { const q = k * (1 - lv * 0.07); paint.tint(...tone, 1).place(tx, ty + lv * ST * k, tz).lathe([[1.2 * q, 0], [1.1 * q, 0.14 * q], [1.1 * q, (ST - 0.22) * k], [1.22 * q, (ST - 0.18) * k], [1.22 * q, (ST - 0.03) * k], [0.001, ST * k]], 12).pop(); });
+      parts.get('glow').tint(0.5, 1.6, 0.7, 1).place(tx, ty + 3 * ST * k, tz).lathe([[0.82 * k, 0], [0.76 * k, 0.3 * k], [0.52 * k, 0.56 * k], [0.001, 0.72 * k]], 10).pop();
       this.group.add(parts.toMeshes(mats, { name: 'high-gate', layers: staticCaster(world.engine.tier) }));
       for (const s of [-1, 1]) world.collision.addCircle(g.x + rx * s * 1.7, g.z + rz * s * 1.7, 0.22);
       world.collision.addCircle(tx, tz, 0.6);
@@ -56,14 +180,23 @@ export class High {
     {
       const parts = new Parts(), p = parts.get('paint'), x = L.at.x, z = L.at.z, D = L.deck, half = 12.5;
       // the deck: steel, a yellow rim, four legs that go down into the sea, braces between them
-      p.tint(0.34, 0.37, 0.42, 1).box(x - half, D - 0.7, z - half, x + half, D - 0.06, z + half);
-      for (const [x0, z0, x1, z1] of [[-half, -half, half, -half + 0.4], [-half, half - 0.4, half, half], [-half, -half, -half + 0.4, half], [half - 0.4, -half, half, half]]) p.tint(1.25, 0.95, 0.1, 1).box(x + x0, D - 0.06, z + z0, x + x1, D + 0.02, z + z1);
+      p.tint(0.34, 0.37, 0.42, 1).box(x - half, D - 0.7, z - half, x + half, D - 0.16, z + half);
+      for (const [x0, z0, x1, z1] of [[-half, -half, half, -half + 0.4], [-half, half - 0.4, half, half], [-half, -half, -half + 0.4, half], [half - 0.4, -half, half, half]]) p.tint(1.25, 0.95, 0.1, 1).box(x + x0, D - 0.16, z + z0, x + x1, D - 0.06, z + z1);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { p.tint(0.5, 0.2, 0.14, 1).cylinder(x + sx * 10, -6, z + sz * 10, 0.7, 0.7, D + 5.3, 10); p.tint(0.42, 0.17, 0.12, 1).beam(V(x + sx * 10, D - 1, z + sz * 10), V(x + sx * 10, 1, z - sz * 10), 0.3, 0.3); }
-      // the squares: slabs of two stones, a hand apart; the four corners are no squares — a lamp stands on each
-      for (const i of SQUARES) { const dark = ((i % 5) + Math.floor(i / 5)) % 2; p.tint(...(dark ? [0.62, 0.6, 0.56] : [0.84, 0.8, 0.72]), 1).box(sqX(i) - S3 / 2 + 0.06, D - 0.06, sqZ(i) - S3 / 2 + 0.06, sqX(i) + S3 / 2 - 0.06, D, sqZ(i) + S3 / 2 - 0.06); }
-      for (const i of [0, 4, 20, 24]) { p.tint(0.2, 0.2, 0.22, 1).cylinder(sqX(i), D, sqZ(i), 0.12, 0.09, 3.2, 8); parts.get('glow').tint(1, 1, 1, 1).place(sqX(i), D + 3.2, sqZ(i)).lathe([[0.001, -0.25], [0.22, -0.16], [0.28, 0], [0.22, 0.16], [0.001, 0.25]], 8).pop(); }
-      // where the players stand: a step at each side of the board, in the paint of its seat
-      SIDES.forEach(([dx, dz], s) => p.tint(...TONES[s].map((c) => c * 0.8), 1).box(x + dx * 9.6 - 1.1, D, z + dz * 9.6 - 1.1, x + dx * 9.6 + 1.1, D + 0.35, z + dz * 9.6 + 1.1));
+      // on it, a floor of marble with a border of gold, and the squares: two marbles, a hand apart
+      p.tint(0.7, 0.67, 0.6, 1).box(x - 8.6, D - 0.16, z - 8.6, x + 8.6, D - 0.08, z + 8.6);
+      for (const [x0, z0, x1, z1] of [[-8.2, -8.2, 8.2, -8.0], [-8.2, 8.0, 8.2, 8.2], [-8.2, -8.2, -8.0, 8.2], [8.0, -8.2, 8.2, 8.2]]) p.tint(1.5, 1.15, 0.3, 1).box(x + x0, D - 0.08, z + z0, x + x1, D - 0.06, z + z1);
+      for (const i of SQUARES) { const dark = ((i % 5) + Math.floor(i / 5)) % 2; p.tint(...(dark ? [0.42, 0.52, 0.6] : [0.86, 0.82, 0.72]), 1).box(sqX(i) - S3 / 2 + 0.06, D - 0.08, sqZ(i) - S3 / 2 + 0.06, sqX(i) + S3 / 2 - 0.06, D, sqZ(i) + S3 / 2 - 0.06); }
+      // the four corners are no squares: a column stands on each, an atom alight on it
+      const glow = parts.get('glow');
+      for (const i of [0, 4, 20, 24]) {
+        const cx = sqX(i), cz = sqZ(i);
+        p.tint(0.98, 0.95, 0.88, 1).box(cx - 0.62, D - 0.08, cz - 0.62, cx + 0.62, D + 0.16, cz + 0.62).cylinder(cx, D + 0.16, cz, 0.42, 0.36, 3.1, 12).box(cx - 0.56, D + 3.26, cz - 0.56, cx + 0.56, D + 3.5, cz + 0.56);
+        glow.tint(0.6, 1.7, 0.8, 1).place(cx, D + 4.1, cz).lathe([[0.001, -0.26], [0.2, -0.18], [0.27, 0], [0.2, 0.18], [0.001, 0.26]], 8).pop();
+        for (const roll of [0.9, -0.9, 0]) glow.tint(1.6, 1.3, 0.5, 1).place(cx, D + 4.1, cz, 0, roll ? 0 : Math.PI / 2, roll).lathe([[0.5, -0.02], [0.54, -0.02], [0.54, 0.02], [0.5, 0.02]], 14).pop();
+      }
+      // where the players stand: a step at each side of the board, in the colour of its seat
+      SIDES.forEach(([dx, dz], s) => p.tint(...TONES[s].map((c) => c * 0.8), 1).box(x + dx * 10.4 - 1.1, D - 0.16, z + dz * 10.4 - 1.1, x + dx * 10.4 + 1.1, D + 0.2, z + dz * 10.4 + 1.1));
       stage.add(parts.toMeshes(mats, { name: 'high-deck' }));
     }
     const pool = (build, n, material = 'paint', tones = false) => {
@@ -75,26 +208,20 @@ export class High {
       stage.add(mesh);
       return mesh;
     };
-    // a storey (a copy is given the tone of its level, and is a little narrower the higher it is): walls, a window each side
-    this.storeys = pool((p) => {
-      p.tint(1, 1, 1, 1).box(-1.2, 0, -1.2, 1.2, ST - 0.1, 1.2);
-      p.tint(0.7, 0.7, 0.7, 1).box(-1.28, ST - 0.1, -1.28, 1.28, ST, 1.28);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.tint(0.16, 0.22, 0.3, 1).box(dx * 1.2 - (dx ? 0.01 : 0.3), 0.3, dz * 1.2 - (dz ? 0.01 : 0.3), dx * 1.2 + (dx ? 0.01 : 0.3), ST - 0.3, dz * 1.2 + (dz ? 0.01 : 0.3));
-    }, 64, 'paint', true);
-    // a lid: a dome of blue enamel, a knob on it
-    this.lids = pool((p) => { p.tint(0.22, 0.38, 0.95, 1).place(0, 0, 0).lathe([[1.0, 0], [0.92, 0.3], [0.62, 0.62], [0.2, 0.8], [0.001, 0.84]], 12).pop(); p.tint(1.3, 1.1, 0.4, 1).place(0, 0.84, 0).lathe([[0.1, 0], [0.13, 0.1], [0.001, 0.22]], 8).pop(); }, 22);
-    // a builder: a small robot, white under the paint of its seat
-    this.builders = pool((p) => {
-      p.tint(1, 1, 1, 1).box(-0.34, 0.42, -0.26, 0.34, 1.12, 0.26).box(-0.27, 1.18, -0.24, 0.27, 1.62, 0.24);
-      p.tint(0.12, 0.16, 0.22, 1).box(-0.2, 1.3, 0.24, 0.2, 1.5, 0.25);
-      p.tint(1.8, 1.7, 1.2, 1).box(-0.14, 1.36, 0.25, -0.05, 1.45, 0.26).box(0.05, 1.36, 0.25, 0.14, 1.45, 0.26);
-      p.tint(0.3, 0.3, 0.33, 1).box(-0.28, 0, -0.16, -0.06, 0.42, 0.16).box(0.06, 0, -0.16, 0.28, 0.42, 0.16).box(-0.5, 0.5, -0.1, -0.34, 1.05, 0.1).box(0.34, 0.5, -0.1, 0.5, 1.05, 0.1);
-      p.tint(0.3, 0.3, 0.33, 1).cylinder(0, 1.62, 0, 0.025, 0.025, 0.3, 5); p.tint(1.6, 1.3, 0.3, 1).place(0, 1.95, 0).lathe([[0.001, -0.07], [0.07, 0], [0.001, 0.07]], 6).pop();
-    }, 6, 'paint', true);
-    // what lights up a square: a frame of light on it (one mesh a colour: where a builder may be chosen, step, spring, build) and the cursor
-    const frame = (w, t) => (p) => { for (const [x0, z0, x1, z1] of [[-w, -w, w, -w + t], [-w, w - t, w, w], [-w, -w, -w + t, w], [w - t, -w, w, w]]) p.tint(1, 1, 1, 1).box(x0, 0, z0, x1, 0.05, z1); };
-    const light = (name, tone) => surfaceMaterial({ name: `high-${name}`, rough: 0.5, spec: 0.1, emissive: tone });
-    this.marks = { pick: pool(frame(1.32, 0.16), 6, light('pick', [2.2, 2.2, 2.2])), step: pool(frame(1.32, 0.16), 10, light('step', [0.4, 2.4, 0.7])), spring: pool(frame(1.32, 0.16), 10, light('spring', [1.8, 0.5, 2.6])), build: pool(frame(1.32, 0.16), 10, light('build', [2.6, 1.3, 0.2])), cursor: pool(frame(1.46, 0.1), 1, light('cursor', [2.8, 2.6, 1.2])) };
+    // a storey: a reactor drum (a copy is given the tone of its level, and is a little narrower the higher it is), a band of light round it
+    this.storeys = pool((p) => drum(p), 64, 'paint', true);
+    this.bands = pool((p) => p.tint(0.05, 0.6, 0.2, 1).place(0, 0.26, 0).lathe([[1.105, 0], [1.13, 0.01], [1.13, 0.09], [1.105, 0.1]], 14).pop(), 64, light('band', [0.1, 1.0, 0.35]));
+    // what seals a tower: a collar of steel, and in it a core that glows
+    this.lids = pool((p) => p.tint(0.3, 0.32, 0.36, 1).place(0, 0, 0).lathe([[1.04, 0], [1.04, 0.1], [0.84, 0.16], [0.8, 0.14]], 12).pop(), 22);
+    this.cores = pool((p) => core(p), 22, light('core', [0.15, 1.1, 0.4]));
+    // what lights up a square: a frame of light on it — one mesh a colour: a step, a step that wins, a storey to build, what the pointer is on
+    // (each wears its colour as well as glowing with it: in the sun a white thing that glows is only white)
+    const frame = (w, t, c) => (p) => { for (const [x0, z0, x1, z1] of [[-w, -w, w, -w + t], [-w, w - t, w, w], [-w, -w, -w + t, w], [w - t, -w, w, w]]) p.tint(...c, 1).box(x0, 0, z0, x1, 0.07, z1); };
+    const ring = (r0, r1, c) => (p) => p.tint(...c, 1).place(0, 0, 0).lathe([[r0, 0], [r1, 0], [r1, 0.07], [r0, 0.07]], 20).pop();
+    this.marks = {
+      step: pool(frame(1.36, 0.3, [0.02, 0.5, 0.1]), 10, light('step', [0.05, 0.9, 0.2])), win: pool(frame(1.36, 0.4, [0.9, 0.6, 0.02]), 4, light('win', [1.2, 0.8, 0.05])), build: pool(frame(1.36, 0.3, [1.0, 0.2, 0.0]), 10, light('build', [0.95, 0.16, 0.0])),
+      pick: pool(ring(0.74, 0.98, [1, 1, 1]), 2, light('pick', [1.2, 1.2, 1.2])), sel: pool(ring(0.82, 1.14, [0.95, 0.7, 0.05]), 1, light('sel', [1.2, 0.9, 0.1])), cursor: pool(frame(1.48, 0.1, [0.9, 0.9, 0.9]), 1, light('cursor', [0.8, 0.8, 0.8])),
+    };
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3();
     this.group.add(stage);
     this.group.updateMatrixWorld(true);
@@ -102,23 +229,42 @@ export class High {
     return this;
   }
 
+  /** The six robots of the board — two a seat, in a toga and the colour of their player: made the first time somebody here plays. */
+  _robots() {
+    const factory = this.app?.me?.factory;
+    if (this.robots || !factory) return this.robots;
+    this.robots = [];
+    for (let s = 0; s < HIGH.seats; s++) for (let r = 0; r < 2; r++) {
+      const c = factory.create(SKINS[s]);
+      dress(c, TONES[s]);
+      c.root.scale.setScalar(TALL);
+      c.setAnim(ANIM.idle);
+      c.root.visible = false; c.root.name = `high-robot-${s}-${r}`;
+      this.stage.add(c.root);
+      this.robots.push({ c, seat: s, r, sq: -1, mv: null, x: 0, y: 0, z: 0, yaw: 0, danced: false });
+    }
+    return this.robots;
+  }
+
   setBest(turns) { this.best = turns || 0; }
   near(x, z) { return (x - this.gate.x) ** 2 + (z - this.gate.z) ** 2 < 3.2 * 3.2; }
   /** The table one who asks now would sit at: { n, name, at (ms), wait (s) }. */
   nextStart() { return nextStart(this.clock(), HIGH.every, ROUNDS); }
+  /** How high one stands on square `i` of game `g`. */
+  top(g, i) { return HIGH.deck + (g ? g.h[i] * ST : 0); }
 
   /**
-   * Puts the board of the session where its game has it. `S`: what the page shows on top of the game — the cursor,
-   * the squares that may be chosen (S.marks: { pick, step, spring, build }: lists of squares), the step that is
-   * being made (S.anim), a builder shown where it would stand (S.ghost: { seat, r, sq }).
+   * Puts the board of the session where its game has it. `S`: what the page shows on top of the game — the squares
+   * that may be chosen (S.marks: { step, win, build, pick }: lists of squares), the robot that is chosen (S.sel), a
+   * robot shown where it would stand (S.ghost: { seat, r, sq }), the storey that is coming down (S.anim), what the
+   * pointer is on (S.hover).
    */
-  _draw(S, time) {
+  _draw(S, time, dt) {
     const L = HIGH, g = S.game, m = this._m, e = this._e, q = this._q, sc = this._s, v = this._p, D = L.deck;
     const put = (mesh, i, x, y, z, yaw = 0, sx = 1, sy = 1) => { if (i >= mesh.instanceMatrix.count) return false; m.compose(v.set(x, y, z), q.setFromEuler(e.set(0, yaw, 0, 'YXZ')), sc.set(sx, sy, sx)); mesh.setMatrixAt(i, m); return true; };
     const flush = (mesh, count) => { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
-    const LEVEL = [[0.95, 0.86, 0.66], [0.86, 0.5, 0.3], [0.3, 0.6, 0.62]];
-    let ns = 0, nl = 0, nb = 0;
-    const a = S.anim, k = a ? clamp((time - a.t0) / HOP, 0, 1) : 1, kd = a && a.build >= 0 ? clamp((time - a.t0 - HOP) / DROP, 0, 1) : 1;
+    let ns = 0, nl = 0;
+    const a = S.anim, kd = a && a.build >= 0 ? clamp((time - a.t0 - HOP) / DROP, 0, 1) : 1;
     if (g) {
       for (const i of SQUARES) {
         const x = sqX(i), z = sqZ(i);
@@ -126,39 +272,59 @@ export class High {
           // (the storey that is being built comes down from above)
           const fresh = a && a.build === i && !a.lid && lv === g.h[i] - 1, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0;
           if (fresh && kd <= 0) continue;
-          if (put(this.storeys, ns, x, D + lv * ST + up, z, 0, 1 - lv * 0.07)) { this.storeys.instanceColor.setXYZ(ns, ...LEVEL[lv]); ns++; }
+          const w = 1 - lv * 0.07;
+          if (put(this.storeys, ns, x, D + lv * ST + up, z, lv * 0.9, w)) { this.storeys.instanceColor.setXYZ(ns, ...LEVEL[lv]); put(this.bands, ns, x, D + lv * ST + up, z, 0, w); ns++; }
         }
-        if (g.lid[i]) { const fresh = a && a.build === i && a.lid, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0; if (!(fresh && kd <= 0) && put(this.lids, nl, x, D + TOP * ST + up, z)) nl++; }
-      }
-      for (let s = 0; s < g.n; s++) {
-        if (g.out[s]) continue;
-        for (let r = 0; r < 2; r++) {
-          let sq = g.at[s][r], x = sqX(sq), z = sqZ(sq), y = D + g.h[sq] * ST, yaw = Math.atan2(L.at.x - x, L.at.z - z);
-          if (S.ghost && S.ghost.seat === s && S.ghost.r === r) { sq = S.ghost.sq; x = sqX(sq); z = sqZ(sq); y = D + g.h[sq] * ST; }
-          if (a && a.seat === s && a.r === r && k < 1) {
-            // (the step: from where it stood to where it stands, in an arc — higher for a spring)
-            const fx = sqX(a.from), fz = sqZ(a.from), fy = D + a.h0 * ST;
-            x = fx + (x - fx) * k; z = fz + (z - fz) * k; y = fy + (y - fy) * k + Math.sin(Math.PI * k) * (a.spring ? 2.6 : 1.1);
-            yaw = Math.atan2(sqX(a.to) - fx, sqZ(a.to) - fz);
-          }
-          const win = g.winner === s ? 0.25 * Math.abs(Math.sin(time * 6 + r)) : 0;
-          if (put(this.builders, nb, x, y + win, z, yaw)) { this.builders.instanceColor.setXYZ(nb, ...TONES[s]); nb++; }
-        }
+        if (g.lid[i]) { const fresh = a && a.build === i && a.lid, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0; if (!(fresh && kd <= 0) && put(this.lids, nl, x, D + TOP * ST + up, z)) { put(this.cores, nl, x, D + TOP * ST + up, z, 0, 1, 1 + 0.04 * Math.sin(time * 3 + i)); nl++; } }
       }
     }
-    flush(this.storeys, ns); flush(this.lids, nl); flush(this.builders, nb);
-    for (const kind of ['pick', 'step', 'spring', 'build']) {
+    flush(this.storeys, ns); flush(this.bands, ns); flush(this.lids, nl); flush(this.cores, nl);
+    // ---- the robots: each walks from where it is shown to where the game — or a step one is trying — has it
+    for (const rb of this.robots || []) {
+      const c = rb.c, on = !!g && rb.seat < g.n && !g.out[rb.seat];
+      c.root.visible = on;
+      if (!on) { rb.sq = -1; rb.mv = null; rb.danced = false; continue; }
+      const want = S.ghost && S.ghost.seat === rb.seat && S.ghost.r === rb.r ? S.ghost.sq : g.at[rb.seat][rb.r];
+      if (rb.sq < 0) { rb.sq = want; rb.yaw = Math.atan2(L.at.x - sqX(want), L.at.z - sqZ(want)); }
+      if (!rb.mv && rb.sq !== want) rb.mv = { from: rb.sq, to: want, t0: time, y0: rb.y || this.top(g, rb.sq) };
+      let anim = ANIM.idle;
+      if (rb.mv) {
+        const k = clamp((time - rb.mv.t0) / HOP, 0, 1), fx = sqX(rb.mv.from), fz = sqZ(rb.mv.from), tx = sqX(rb.mv.to), tz = sqZ(rb.mv.to), y1 = this.top(g, rb.mv.to), climb = Math.abs(y1 - rb.mv.y0) > 0.1;
+        const ease = k * k * (3 - 2 * k);
+        rb.x = fx + (tx - fx) * ease; rb.z = fz + (tz - fz) * ease; rb.y = rb.mv.y0 + (y1 - rb.mv.y0) * ease + (climb ? Math.sin(Math.PI * k) * 0.9 : 0);
+        rb.yaw = Math.atan2(tx - fx, tz - fz);
+        anim = climb ? ANIM.jump : ANIM.walk;
+        if (k >= 1) { rb.sq = rb.mv.to; rb.mv = null; }
+      } else { rb.x = sqX(rb.sq); rb.z = sqZ(rb.sq); rb.y = this.top(g, rb.sq); }
+      const won = g.winner === rb.seat;
+      if (won && !rb.mv && !rb.danced) { rb.danced = true; c.emote(Math.max(0, EMOTE_LIST.findIndex((q2) => q2.clip === 'Dance'))); }
+      if (!won) rb.danced = false;
+      c.root.position.set(rb.x, rb.y, rb.z); c.root.rotation.y = rb.yaw;
+      if (!(won && rb.danced)) c.setAnim(anim, 1);
+      c.update(dt);
+    }
+    // ---- what lights up
+    const lift = (sq) => D + (g ? g.h[sq] * ST + (g.lid[sq] ? 0.9 : 0) : 0) + 0.03 + 0.03 * Math.sin(time * 5);
+    for (const kind of ['step', 'win', 'build']) {
       const mesh = this.marks[kind], list = S.marks?.[kind] || [];
-      list.forEach((sq, i) => put(mesh, i, sqX(sq), D + (g ? g.h[sq] * ST + (g.lid[sq] ? 0.9 : 0) : 0) + 0.02 + 0.03 * Math.sin(time * 5), sqZ(sq)));
+      list.forEach((sq, i) => put(mesh, i, sqX(sq), lift(sq), sqZ(sq)));
       flush(mesh, Math.min(list.length, mesh.instanceMatrix.count));
     }
-    if (S.cursor >= 0 && S.mine) { put(this.marks.cursor, 0, sqX(S.cursor), D + (g ? g.h[S.cursor] * ST + (g.lid[S.cursor] ? 0.9 : 0) : 0) + 0.09, sqZ(S.cursor), time * 0.6); flush(this.marks.cursor, 1); } else flush(this.marks.cursor, 0);
+    const mine = (r) => (this.robots || []).find((rb) => rb.seat === S.me && rb.r === r);
+    let np = 0;
+    for (const r of S.marks?.pick || []) { const rb = mine(r); if (rb && put(this.marks.pick, np, rb.x, rb.y + 0.03, rb.z, 0, 1 + 0.08 * Math.sin(time * 6))) np++; }
+    flush(this.marks.pick, np);
+    const sel = S.sel >= 0 && S.mine ? mine(S.sel) : null;
+    if (sel) put(this.marks.sel, 0, sel.x, sel.y + 0.04, sel.z, time * 1.2);
+    flush(this.marks.sel, sel ? 1 : 0);
+    if (S.hover >= 0 && S.mine) put(this.marks.cursor, 0, sqX(S.hover), lift(S.hover) + 0.05, sqZ(S.hover));
+    flush(this.marks.cursor, S.hover >= 0 && S.mine ? 1 : 0);
   }
 
-  update() {
+  update(dt) {
     const s = this.session;
     this.stage.visible = !!s;
-    if (s) this._draw(s.table, this.clock() / 1000);
+    if (s) this._draw(s.table, this.clock() / 1000, dt || 0.016);
   }
 
   /**
@@ -167,26 +333,89 @@ export class High {
    * camera, line, over (`score`: the turns one took to win — nothing for who did not), ended, drop, close, auto.
    */
   open(player, io) {
-    const L = HIGH, start = this.nextStart(), back = this.gate;
+    const L = HIGH, start = this.nextStart(), back = this.gate, input = this.app?.input;
+    this._robots();
+    const hud = (this.hud ||= typeof document !== 'undefined' ? new Hud() : null);
     // (when one sat down, in whole ms from the start of the table — before it, as a rule: who sits where is settled by it)
     const joined = Math.round(this.clock() - start.at);
-    const S = { game: null, me: -1, seats: [], cursor: 12, marks: {}, anim: null, ghost: null, mine: false, phase: 'wait', sel: -1, to: -1, k: 0, last: { from: 0, to: 0, b: 0 }, known: [0, 0, 0], seen: [0, 0, 0], thinkAt: 0, held: 0, again: 0, after: 0, said: -1, side: SIDES[0], spot: 0 };
+    const S = { game: null, me: -1, seats: [], marks: {}, anim: null, ghost: null, mine: false, phase: 'wait', sel: -1, to: -1, hover: -1, k: 0, last: { from: 0, to: 0, b: 0 }, known: [0, 0, 0], seen: [0, 0, 0], thinkAt: 0, after: 0, said: -1, side: SIDES[0], orbit: 0, zoom: 1, look: [0, 0], cam: null, taps: [] };
+    // ---- the pointer: a tap chooses, a drag turns the picture round the board
+    const view = typeof document !== 'undefined' ? document.getElementById('view') : null, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), box = new THREE.Box3(), hit = new THREE.Vector3(), ptr = { x: 0, y: 0, mouse: false, down: null };
+    const fingers = new Map(); // (two of them: the board comes nearer as they part)
+    const onDown = (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); ptr.down = { x: e.clientX, y: e.clientY, lx: e.clientX, id: e.pointerId, moved: fingers.size > 1, t: performance.now() }; ptr.x = e.clientX; ptr.y = e.clientY; };
+    const onMove = (e) => {
+      ptr.x = e.clientX; ptr.y = e.clientY; ptr.mouse = e.pointerType === 'mouse';
+      const f = fingers.get(e.pointerId);
+      if (f && fingers.size === 2) {
+        const [a, b] = [...fingers.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        f[0] = e.clientX; f[1] = e.clientY;
+        const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (d0 > 10 && d1 > 10) S.zoom = clamp((S.zoom * d0) / d1, 0.6, 1.15);
+        if (ptr.down) ptr.down.moved = true;
+        return;
+      }
+      if (f) { f[0] = e.clientX; f[1] = e.clientY; }
+      const d = ptr.down;
+      if (!d || d.id !== e.pointerId) return;
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 10) d.moved = true;
+      if (d.moved) S.orbit = clamp(S.orbit - (e.clientX - d.lx) * 0.006, -1.3, 1.3);
+      d.lx = e.clientX;
+    };
+    const onUp = (e) => { fingers.delete(e.pointerId); const d = ptr.down; if (!d || d.id !== e.pointerId) return; ptr.down = null; if (!d.moved && e.type === 'pointerup' && performance.now() - d.t < 700) S.taps.push([e.clientX, e.clientY]); };
+    const onWheel = (e) => { S.zoom = clamp(S.zoom * Math.exp(Math.sign(e.deltaY) * 0.08), 0.6, 1.15); };
+    view?.addEventListener('wheel', onWheel, { passive: true });
+    view?.addEventListener('pointerdown', onDown); window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+    /**
+     * What is under a point of the screen: { r (one of one's own robots: 0 or 1, else -1), sq (a square, else -1) }.
+     * A robot stands in front of the squares behind it: when the point is on one of one's robots and on a square
+     * of `marked` (those that may be chosen now) at once, it means whichever has its middle nearer the point.
+     */
+    const under = (x, y, marked = []) => {
+      const out = { r: -1, sq: -1 }, g = S.game;
+      if (!S.cam || !view || !g) return out;
+      const rect = view.getBoundingClientRect(), o = ray.ray.origin, d = ray.ray.direction;
+      ray.setFromCamera(ndc.set(((x - rect.left) / rect.width) * 2 - 1, -(((y - rect.top) / rect.height) * 2 - 1)), S.cam);
+      const off = (X, Y, Z) => { hit.set(X, Y, Z).project(S.cam); return Math.hypot(rect.left + (hit.x * 0.5 + 0.5) * rect.width - x, rect.top + (-hit.y * 0.5 + 0.5) * rect.height - y); };
+      let near = Infinity;
+      for (const rb of this.robots || []) {
+        if (rb.seat !== S.me || !rb.c.root.visible) continue;
+        box.min.set(rb.x - 0.7, rb.y, rb.z - 0.7); box.max.set(rb.x + 0.7, rb.y + 1.75 * TALL, rb.z + 0.7);
+        if (ray.ray.intersectBox(box, hit)) { const q = off(rb.x, rb.y + 1.1, rb.z); if (q < near) { near = q; out.r = rb.r; out.sq = rb.sq; } }
+      }
+      for (const i of marked) {
+        // (the top of the square — of what is built on it —, where the light that marks it lies)
+        const top = this.top(g, i) + (g.lid[i] ? 0.85 : 0), t = d.y < -1e-6 ? (top - o.y) / d.y : -1;
+        if (t <= 0 || Math.abs(o.x + d.x * t - sqX(i)) > S3 / 2 || Math.abs(o.z + d.z * t - sqZ(i)) > S3 / 2) continue;
+        const q = off(sqX(i), top, sqZ(i)); if (q < near) { near = q; out.r = -1; out.sq = i; }
+      }
+      if (near < Infinity) return out;
+      let best = Infinity;
+      for (const i of SQUARES) {
+        box.min.set(sqX(i) - S3 / 2, L.deck - 0.3, sqZ(i) - S3 / 2); box.max.set(sqX(i) + S3 / 2, this.top(g, i) + (g.lid[i] ? 0.85 : 0), sqZ(i) + S3 / 2);
+        if (ray.ray.intersectBox(box, hit)) { const d = hit.distanceTo(ray.ray.origin); if (d < best) { best = d; out.r = -1; out.sq = i; } }
+      }
+      return out;
+    };
     /** Makes a turn on this page's game, and shows it. */
     const make = (t, now) => {
-      const g = S.game, seat = g.turn, h0 = g.h[t.from], lid = t.build >= 0 && g.h[t.build] >= TOP;
+      const g = S.game, seat = g.turn, lid = t.build >= 0 && g.h[t.build] >= TOP;
       play(g, t);
-      S.anim = { seat, r: t.r, from: t.from, to: t.to, build: t.build, lid, spring: t.spring, h0, t0: now };
+      S.anim = { seat, build: t.build, lid, t0: now };
       S.known[seat]++;
       S.phase = 'show'; S.marks = {}; S.ghost = null; S.sel = -1; S.to = -1;
-      io.play(t.spring ? 'jump' : 'land', { volume: t.spring ? 0.8 : 0.4 });
-      if (t.spring) io.note(`${S.seats[seat].name} uses the spring: two storeys up.`, 2600);
+      io.play('land', { volume: 0.4 });
     };
+    /** One's own turn, made: the others are told. */
+    const mine = (t, now) => { S.k++; S.last = { from: t.from, to: t.to, b: t.build + 1 }; make(t, now); };
+    const takeBack = () => { if (S.phase === 'build') { S.phase = 'step'; S.ghost = null; S.to = -1; io.play('tick'); } };
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', start, riding: false, anim: ANIM.idle, state: S, table: S, auto: false,
       // (what the others are told: that one is at this table and when one sat down; how many turns one has made, and the last of them)
       tell: () => [1, joined, S.k, S.last.from, S.last.to, S.last.b],
-      step: (dt, pl, control) => {
-        const inp = pl.input, now = this.clock() / 1000, real = (this.clock() - start.at) / 1000, mates = io.mates?.() || [];
+      step: (dt, pl) => {
+        const now = this.clock() / 1000, real = (this.clock() - start.at) / 1000, mates = io.mates?.() || [];
+        if (input?.locked) input.exitLock?.(); // (a pointer one cannot see chooses nothing)
+        const taps = S.taps.splice(0);
         // ---- the table is made up as its start leaves (and a moment after: everybody must have been heard)
         if (!S.game && real >= L.grace) {
           const all = [{ id: '', name: 'You', joined, me: true }, ...mates.filter((o) => o.d?.[0]).map((o) => ({ id: o.id, name: o.peer.name, joined: o.d[1] | 0 }))].sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
@@ -195,62 +424,57 @@ export class High {
           if (sat.length === 1) sat.push({ id: '', name: 'The robot', robot: true });
           S.seats = sat.map((p, s) => ({ ...p, name: p.me ? 'You' : p.name, colour: SEAT_NAMES[s] }));
           S.me = sat.findIndex((p) => p.me); S.side = SIDES[S.me];
-          S.game = newGame(sat.length); S.phase = 'turn'; S.thinkAt = now + L.think;
+          S.game = newGame(sat.length, false); S.phase = 'turn'; S.thinkAt = now + L.think;
           S.seen = S.seats.map(() => now);
-          S.cursor = S.game.at[S.me][0];
           io.play('start');
-          io.note(sat.length === 2 && sat[1].robot ? 'You play Red against the robot: step, then build — step up onto a third storey to win.' : `${sat.length} at the table: you are ${SEAT_NAMES[S.me]}. Step, then build — step up onto a third storey to win.`, 5200);
         }
         const g = S.game;
         if (g) {
-          // ---- a step shown to its end before anything else happens
-          if (S.phase === 'show' && now - S.anim.t0 > HOP + (S.anim.build >= 0 ? DROP : 0) + 0.12) {
+          // ---- a turn shown to its end before anything else happens
+          if (S.phase === 'show' && now - S.anim.t0 > HOP + (S.anim.build >= 0 ? DROP : 0) + 0.15) {
             if (S.anim.build >= 0) io.play('whack', { volume: 0.35 });
             S.phase = g.winner >= 0 ? 'done' : 'turn'; S.thinkAt = now + L.think;
-            if (g.winner >= 0) { const w = g.winner === S.me; io.play(w ? 'bell' : 'fail'); io.note(w ? `You win, in ${g.made[S.me]} turn${g.made[S.me] === 1 ? '' : 's'}!` : `${S.seats[g.winner].name} (${SEAT_NAMES[g.winner]}) wins.`, 5200); }
+            if (g.winner >= 0) io.play(g.winner === S.me ? 'bell' : 'fail');
             for (let s = 0; s < g.n; s++) if (g.out[s] && !S.seats[s].gone) { S.seats[s].gone = true; io.note(`${S.seats[s].name} (${SEAT_NAMES[s]}) has no turn left, and is out.`, 3600); }
           }
           if (S.phase === 'turn' || S.phase === 'pick' || S.phase === 'step' || S.phase === 'build') {
             const seat = g.turn, who = S.seats[seat];
             S.mine = seat === S.me && !session.auto;
-            if (seat === S.me && !session.auto) {
-              // ---- one's own turn: the cursor goes from square to square; a key chooses — a builder, its step, its storey
-              if (S.phase === 'turn') { S.phase = 'pick'; if (!g.at[S.me].includes(S.cursor)) S.cursor = g.at[S.me][0]; if (S.said !== g.count) { S.said = g.count; io.play('tick'); } }
-              const turns = turnsOf(g, seat, []);
-              const mx = control ? inp.move.x : 0, my = control ? inp.move.y : 0, ax = Math.abs(mx), ay = Math.abs(my), dir = Math.max(ax, ay) < 0.45 ? 0 : ay >= ax ? (my > 0 ? 1 : 2) : mx > 0 ? 4 : 3;
-              S.again = Math.max(0, S.again - dt);
-              if (!dir) S.held = 0;
-              if (dir && (dir !== S.held || S.again <= 0)) {
-                S.held = dir; S.again = 0.2;
-                // (forward is towards the middle of the board from one's own side; right is to one's right)
-                const [sx, sz] = S.side, fx = -sx, fz = -sz, rx = -fz, rz = fx, ux = dir === 1 ? fx : dir === 2 ? -fx : dir === 4 ? rx : -rx, uz = dir === 1 ? fz : dir === 2 ? -fz : dir === 4 ? rz : -rz;
-                const nx = (S.cursor % 5) + ux, nz = Math.floor(S.cursor / 5) + uz;
-                if (nx >= 0 && nx < 5 && nz >= 0 && nz < 5 && onBoard(nx + 5 * nz)) { S.cursor = nx + 5 * nz; io.play('tick', { volume: 0.25 }); }
-              }
-              const r = g.at[S.me].indexOf(S.cursor), chosen = control && !!inp.jump;
+            if (S.mine) {
+              // ---- one's own turn: a robot, its step, its storey — each a tap
+              const turns = turnsOf(g, seat, []), can = [0, 1].filter((r) => turns.some((t) => t.r === r));
+              if (S.phase === 'turn') { S.phase = 'pick'; S.sel = -1; if (S.said !== g.count) { S.said = g.count; io.play('tick'); } }
+              // (with one robot that can move, it is the one: a tap less)
+              if (S.phase === 'pick' && can.length === 1) { S.sel = can[0]; S.phase = 'step'; }
+              const marked = [...(S.marks.step || []), ...(S.marks.win || []), ...(S.marks.build || [])]; // (what was lit as the tap was made)
+              S.hover = ptr.mouse && !hud?.reading ? under(ptr.x, ptr.y, marked).sq : -1;
+              const tap = taps.length && !hud?.reading ? under(...taps[taps.length - 1], marked) : null;
+              if (tap) S.tapped = tap; // (what the last tap was on: the checks read it)
               if (S.phase === 'pick') {
-                S.marks = { pick: g.at[S.me].filter((sq, i) => turns.some((t) => t.r === i)) };
-                if (chosen && r >= 0 && turns.some((t) => t.r === r)) { S.sel = r; S.phase = 'step'; io.play('pick'); }
+                S.marks = { pick: can };
+                if (tap && tap.r >= 0 && can.includes(tap.r)) { S.sel = tap.r; S.phase = 'step'; io.play('pick'); }
+                else if (tap && tap.sq >= 0) { const r = g.at[S.me].indexOf(tap.sq); if (r >= 0 && can.includes(r)) { S.sel = r; S.phase = 'step'; io.play('pick'); } }
               } else if (S.phase === 'step') {
-                const mine = turns.filter((t) => t.r === S.sel);
-                S.marks = { step: [...new Set(mine.filter((t) => !t.spring).map((t) => t.to))], spring: [...new Set(mine.filter((t) => t.spring).map((t) => t.to))], pick: g.at[S.me].filter((sq, i) => i !== S.sel && turns.some((t) => t.r === i)) };
-                if (chosen) {
-                  const win = mine.find((t) => t.to === S.cursor && t.build < 0);
-                  if (win) { S.k++; S.last = { from: win.from, to: win.to, b: 0 }; make(win, now); }
-                  else if (mine.some((t) => t.to === S.cursor)) { S.to = S.cursor; S.phase = 'build'; S.ghost = { seat: S.me, r: S.sel, sq: S.to }; io.play('pick'); }
-                  else if (r >= 0 && r !== S.sel && turns.some((t) => t.r === r)) { S.sel = r; io.play('pick'); }
+                const steps = turns.filter((t) => t.r === S.sel);
+                S.marks = { step: [...new Set(steps.filter((t) => t.build >= 0).map((t) => t.to))], win: [...new Set(steps.filter((t) => t.build < 0).map((t) => t.to))], pick: can.filter((r) => r !== S.sel) };
+                if (tap) {
+                  const other = tap.r >= 0 ? tap.r : g.at[S.me].indexOf(tap.sq);
+                  const win = steps.find((t) => t.to === tap.sq && t.build < 0);
+                  if (win) mine(win, now);
+                  else if (tap.r < 0 && steps.some((t) => t.to === tap.sq)) { S.to = tap.sq; S.phase = 'build'; S.ghost = { seat: S.me, r: S.sel, sq: S.to }; io.play('pick'); }
+                  else if (other >= 0 && other !== S.sel && can.includes(other)) { S.sel = other; io.play('pick'); }
                 }
               } else {
-                const mine = turns.filter((t) => t.r === S.sel && t.to === S.to);
-                S.marks = { build: mine.map((t) => t.build), [mine[0]?.spring ? 'spring' : 'step']: [S.to] };
-                if (chosen) {
-                  const t = mine.find((q) => q.build === S.cursor);
-                  if (t) { S.k++; S.last = { from: t.from, to: t.to, b: t.build + 1 + (t.spring ? 32 : 0) }; make(t, now); }
-                  else if (S.cursor === S.to || S.cursor === g.at[S.me][S.sel]) { S.phase = 'step'; S.ghost = null; S.to = -1; io.play('tick'); } // (the step is taken back)
+                const builds = turns.filter((t) => t.r === S.sel && t.to === S.to);
+                S.marks = { build: builds.map((t) => t.build) };
+                if (tap) {
+                  const t = tap.r < 0 ? builds.find((q) => q.build === tap.sq) : null;
+                  if (t) mine(t, now);
+                  else if (tap.r === S.sel || tap.sq === S.to) takeBack(); // (a tap on the robot: the step is taken back)
                 }
               }
             } else {
-              S.marks = {}; S.ghost = null;
+              S.marks = {}; S.ghost = null; S.hover = -1; S.sel = -1;
               const mate = who.robot || who.me ? null : mates.find((o) => o.id === who.id);
               if (mate) S.seen[seat] = now;
               // (a player who has not been heard for a while has left the table: a robot plays on for them)
@@ -258,7 +482,7 @@ export class High {
               if (who.robot || (who.me && session.auto)) {
                 // (the robot that plays against one alone is careless now and then; one that stands in for a player is not)
                 // (…and hardly looks ahead at all against the player that plays by itself, in the checks)
-                if (now >= S.thinkAt) { const t = robotTurn(g, who.me || who.id ? 1 : session.auto ? 0 : 0.85); if (t) { if (who.me) { S.k++; S.last = { from: t.from, to: t.to, b: t.build + 1 + (t.spring ? 32 : 0) }; } make(t, now); } }
+                if (now >= S.thinkAt) { const t = robotTurn(g, who.me || who.id ? 1 : session.auto ? 0 : 0.85); if (t) { if (who.me) mine(t, now); else make(t, now); } }
               } else if (mate && (mate.d[2] | 0) === S.known[seat] + 1) {
                 // the turn that player tells: played only if it is one
                 const b = mate.d[5] | 0, t = findTurn(g, mate.d[3] | 0, mate.d[4] | 0, (b % 32) - 1);
@@ -267,38 +491,54 @@ export class High {
             }
           }
           if (S.phase === 'done') {
-            S.after += dt; S.mine = false; S.marks = {};
+            S.after += dt; S.mine = false; S.marks = {}; S.hover = -1;
             if (!session.over) { session.over = true; session.score = g.winner === S.me ? g.made[S.me] : 0; }
-            if (S.after > 5) session.ended = true;
+            if (S.after > 7) session.ended = true;
           }
         }
         // ---- where one stands: on the step at one's side of the board, looking at it
         const [sx, sz] = S.side;
-        pl.pos.set(L.at.x + sx * 9.6, L.deck + 0.35, L.at.z + sz * 9.6);
+        pl.pos.set(L.at.x + sx * 10.4, L.deck + 0.2, L.at.z + sz * 10.4);
         pl.yaw = Math.atan2(-sx, -sz); pl.pitch = 0; pl.roll = 0; pl.speed = 0; pl.grounded = true;
         session.anim = ANIM.idle;
-        const names = (s) => `${S.seats[s].name}${S.seats[s].me ? '' : ` (${SEAT_NAMES[s]})`}`;
+        // ---- what is said: on the screen, and in the line of the run
+        const names = (s) => `${S.seats[s].name}${S.seats[s].me ? '' : ` (${SEAT_NAMES[s]})`}`, turns1 = (n) => `${n} turn${n === 1 ? '' : 's'}`;
+        const say = { n: 0, text: '', sub: '', mine: false, tone: '#f2c14e', seats: S.seats.map((p, s) => ({ name: p.me ? `You — ${SEAT_NAMES[s]}` : `${p.name} — ${SEAT_NAMES[s]}`, tone: CSS_TONES[s], turn: !!g && g.winner < 0 && g.turn === s, out: !!g && g.out[s] })), back: false };
+        if (!g) { say.text = `The table is made up in ${Math.max(1, Math.ceil(L.grace - real))}…`; say.sub = mates.length ? `${mates.length + 1} of you here — up to three play together` : 'Alone, you play against a robot — whoever asks at the arch now plays with you'; }
+        else if (g.winner >= 0) { const w = g.winner === S.me; say.text = w ? `You win, in ${turns1(g.made[S.me])}!` : `${names(g.winner)} wins.`; say.sub = w ? 'Your robot stands on a third storey' : 'Their robot stepped up onto a third storey'; say.tone = CSS_TONES[g.winner]; say.mine = w; }
+        else if (S.mine && S.phase === 'pick') { say.n = 1; say.mine = true; say.text = 'Your turn: tap one of your two robots'; say.sub = `Yours wear the ${SEAT_NAMES[S.me].toLowerCase()} drape — a white ring turns under each`; }
+        else if (S.mine && S.phase === 'step') { say.n = 2; say.mine = true; say.text = 'Tap a green square: your robot steps there'; say.sub = S.marks.win?.length ? 'A GOLD square is a third storey: step there and you win!' : 'One storey up at the most, any way down'; }
+        else if (S.mine && S.phase === 'build') { say.n = 3; say.mine = true; say.back = true; say.text = 'Tap an orange square: your robot builds a storey there'; say.sub = 'On a third storey it sets a glowing core: nobody climbs there any more'; }
+        else if (S.phase === 'show') { say.text = S.anim.seat === S.me ? 'Done.' : `${names(S.anim.seat)} has played`; say.tone = CSS_TONES[S.anim.seat]; }
+        else { say.text = g.turn === S.me ? 'You are thinking…' : `${names(g.turn)} is thinking…`; say.sub = 'Your turn comes next: watch where their robots climb'; say.tone = CSS_TONES[g.turn]; }
+        if (hud) { hud.on.back = takeBack; hud.show(say); }
         session.line = !g ? `${L.name} · the table is made up in ${Math.max(1, Math.ceil(L.grace - real))}…${mates.length ? ` · ${mates.length + 1} here` : ''}`
-          : g.winner >= 0 ? `${L.name} · ${g.winner === S.me ? `you win in ${g.made[S.me]} turn${g.made[S.me] === 1 ? '' : 's'}` : `${names(g.winner)} wins`}`
-            : g.turn === S.me && !session.auto ? (S.phase === 'pick' ? 'Your turn · choose a builder' : S.phase === 'step' ? `Your turn · step to a square beside it${g.spring[S.me] ? ' — violet: two storeys up, with your spring' : ''}` : S.phase === 'build' ? 'Your turn · now build on a square beside it (choose the builder again to take the step back)' : 'Your turn')
-              : `${g.turn === S.me ? 'You are' : `${names(g.turn)} is`} thinking…${g.spring[S.me] ? '' : ' · your spring is spent'}`;
+          : g.winner >= 0 ? `${L.name} · ${g.winner === S.me ? `you win in ${turns1(g.made[S.me])}` : `${names(g.winner)} wins`}`
+            : S.mine ? (S.phase === 'pick' ? 'Your turn · choose a robot' : S.phase === 'step' ? 'Your turn · step to a square beside it' : S.phase === 'build' ? 'Your turn · now build on a square beside it' : 'Your turn')
+              : `${g.turn === S.me ? 'You are' : `${names(g.turn)} is`} thinking…`;
       },
-      /** The camera: behind one's own side of the board and above it, the whole board in the picture. */
+      /** The camera: behind one's own side of the board and above it, the whole board in the picture — turned round the board by a drag. */
       camera: (cam) => {
-        const tall = cam.aspect < 1, [sx, sz] = S.side, far = tall ? 21 : 17.5, up = tall ? 25 : 16.5;
-        cam.position.set(L.at.x + sx * far, L.deck + up, L.at.z + sz * far);
-        cam.up.set(0, 1, 0); cam.lookAt(L.at.x - sx * 1.2, L.deck + 1.2, L.at.z - sz * 1.2);
+        const tall = cam.aspect < 1, [sx, sz] = S.side, far = (tall ? 21 : 17.5) * S.zoom, up = (tall ? 25 : 16.5) * S.zoom, c = Math.cos(S.orbit), s = Math.sin(S.orbit), dx = sx * c - sz * s, dz = sx * s + sz * c;
+        cam.position.set(L.at.x + S.look[0] + dx * far, L.deck + up, L.at.z + S.look[1] + dz * far);
+        cam.up.set(0, 1, 0); cam.lookAt(L.at.x + S.look[0] - dx * 2.2 * S.zoom, L.deck + 1.2, L.at.z + S.look[1] - dz * 2.2 * S.zoom);
+        cam.updateMatrixWorld();
+        S.cam = cam;
         return tall ? 64 : 46;
       },
       unseen: false,
       /** The game is over (or left): the player is put back before the arch, on the grass. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(back.x, back.z, back.yaw + Math.PI, back.y); session.close(); },
-      close: () => { if (this.session === session) { this.session = null; this.stage.visible = false; } },
+      close: () => {
+        view?.removeEventListener('wheel', onWheel); view?.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+        if (this.session === session) { this.session = null; this.stage.visible = false; hud?.close(); for (const rb of this.robots || []) { rb.c.root.visible = false; rb.sq = -1; rb.mv = null; } }
+      },
     };
     this.session = session;
-    session.step(0, player, false);
+    hud?.open();
+    session.step(0, player);
     this.stage.visible = true;
-    this._draw(S, this.clock() / 1000);
+    this._draw(S, this.clock() / 1000, 0.016);
     return session;
   }
 }
