@@ -77,7 +77,7 @@ done again: "we start again with…" — ask before touching them.
 |---|---|---|
 | 1 | **Robot Empire** (`empire`) | **done, online** (`8bf6e81`), off as delivered — see below |
 | 2 | The board game done again: **Higher Ground** (`high`) — robots in togas, reactor drums, played with the pointer | **done** — see below, and *Where the last session stopped* for what is online |
-| 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** — see *Where the last session stopped* for what is online |
+| 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** (`94fdbef`) — see *Where the last session stopped* for what is online |
 | 4 | The lane-crossing, the stampede, the ascent, the paintball | **waiting for the owner's word** on how |
 
 ## 1. Robot Empire (`empire`)
@@ -185,8 +185,27 @@ wreath). It is that script which showed that a robot's head took the tap meant f
 (10), `node tools/play-test.mjs high empire` (23), `node tools/games-two-test.mjs high` (6: two browsers at one
 table, the turns of one page played by the other to the end), `empire-two-test` (20) — all passed.
 
+**2026-12-22, third shipment — Robot Empire's map again** (the owner's word 6: the mountains on the borders,
+"five times more beautiful", flags). `94fdbef`. Nothing of the rules changed, nor the numbers of the lands: a
+conquest kept in a browser goes on. **Tested** before the commit, on the working folder: the scratch script that
+plays the first turns with the pointer and takes pictures — a computer (1280 × 720), a phone held upright
+(390 × 780, touch) —, its pictures looked at one by one: the first page and its seven flags, the seven empires
+to choose from, one's home (the peaks along the borders that are shut and nowhere else, the names of the ranges,
+the flags over the capitals, the plates, the badges), a neighbour attacked (the sheet, the report), galleons
+choosing a shore, the whole world, the sheet that says who holds what, a dozen turns on; and the arch and the
+table in the meadow. It is those pictures that showed a badge over the number of a plate (badges now go where
+nothing is written) and one's own small lands without a plate (it is set beside them, on a line). The same script
+measured what painting the map costs (see *How the map is painted*). **In a fresh clone of the commit**:
+`node tools/empire-test.mjs` (51: two more — the mountains on the borders they shut, each under its name; a flag
+for each empire and a wash no neighbour shares), `npm test` (358), the build, `node tools/smoke.mjs`,
+`extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs empire` (13), `empire-two-test` (20) — all
+passed. **Not tested**: what was not before (a person's hands, the live site, a real phone, a table of more than
+two) — and how smooth the new map is on a real, slow phone: only its cost in a browser without a graphics card
+was measured.
+
 **What waits for the owner's word**: how the other four games are to be done again (the lane-crossing, the
 stampede, the ascent, the paintball) — "all the games are catastrophic" is all that was said of them; whether
-World in Pieces (`lands`), which Robot Empire replaces, is to be taken out; and their own hands on the two games
-that were done again: nothing here was played by a person.
+World in Pieces (`lands`), which Robot Empire replaces, is to be taken out; whether Robot Empire's new map is
+what was meant by "five times more beautiful"; and their own hands on the two games that were done again:
+nothing here was played by a person.
 
