@@ -92,7 +92,7 @@ ask before touching them.
 | 4 | World in Pieces (`lands`) taken out | **done** — see *Decisions* and *Where the last session stopped* |
 | 5 | Robot Empire "ten times better" | **a first step done** (spring, militias, levels, dispatches, next army, figures on the map, a tune) — see section 1 and *Where the last session stopped*; what is left of the model is the owner's to ask (allies) |
 | 6 | The stampede (`herd`) done again | **done** — section 3, and *Where the last session stopped* for what is online |
-| 7 | Higher Ground improved again | see *Where the last session stopped* |
+| 7 | Higher Ground improved again | **done** — the end of section 2, and *Where the last session stopped* for what is online |
 | 8 | The lane-crossing, the ascent, the paintball | **waiting for the owner's word** on how |
 
 ## 1. Robot Empire (`empire`)
@@ -178,6 +178,20 @@ The README has its section (*Higher Ground*). What changed, and what a session n
   use and the other would refuse; every page is of one version once the site is built.
 - **What could be better** (nothing of it was asked): the robots do not carry what they build; no sound of its
   own; on a phone the top of the screen is crowded (the game's line, its button, the line that says what to do).
+
+### Higher Ground, improved again (the owner's word 7: "the same for [the board game]: improve it!!")
+
+Nothing of how it is played changed: what it looks like did, and what one is given to play against. The platform
+of steel is an islet (rock, grass, a terrace of marble, olive trees, stumps of columns — all of it low: nothing
+stands between one and the board); the board is a mosaic of sand and of sea in a frieze of blue; a storey is a
+reactor tower of white stone, narrower than the one under it (`WIDE`) and ringed in the colour of its height
+(`BAND`: blue, gold, red — the old ones were drums of three metals, which said less); the robots are half as tall
+again as a visitor and stand on a disc of their player's colour; a storey gives a little as it lands; paper falls
+on whoever has won. The robot one plays alone against has **three levels** (`LEVELS` in `rules.js`: how often it
+looks ahead at all; a button says and changes it, the browser remembers it; a win against the first is not for
+the board). A tune (`tunes.js`). **Out at sea the sun is hard**: what was painted white came out blank in the
+first pictures — nothing there is painted above 0.9 now. **Not done**: powers that change the rules for a player
+(what gives its model its variety), a larger board, anything to watch a game one does not play.
 
 ## 3. The Rusty Herd (`herd`), done again
 
@@ -287,6 +301,17 @@ a game. **In a fresh clone of the commit**: `node tools/empire-test.mjs` (55), `
 (10), `node tools/play-test.mjs empire` (13), `empire-two-test` (20: a level is chosen at the table, and both
 pages play at it) — all passed. **Not tested**: the new screens on a phone-sized page; the tune by ear (only
 that it is read and played by the checks' pretend sound engine); a person's hands.
+
+**2026-12-22, sixth shipment — The Rusty Herd done again** (section 3). `2b4105f`, online (*Deploy to Cloudflare*
+and *Workers Builds* succeeded). **Tested** before the commit, on the working folder: the scratch script that
+rides it in a browser (its own rider at the reins, then nobody: a beast that bucks and throws) and takes pictures
+(a computer). It showed dust that hid one's beast from behind (it is seen through now, low, and thrown to the
+sides) and a camera too far back. **In a fresh clone of the commit**: `node tools/herd-test.mjs` (24),
+`tunes-test` (192), `npm test` (358), the build, `node tools/smoke.mjs`, `extras-test` (15), `extras-once-test`
+(10), `node tools/play-test.mjs herd` (13), `node tools/games-two-test.mjs herd` (4: two browsers in one herd) —
+all passed. **Not tested**: a phone-sized page (the display moves up over the pads there: by its styles only); how
+smooth so many beasts are on a slow phone (some 60 in sight, each kind one mesh); the tune by ear; a person's
+hands.
 
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again

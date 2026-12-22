@@ -2401,38 +2401,44 @@ and a climber that tries each jump out in its head before making it: the nest of
 
 **Higher Ground** (`high`: a board game played life-size, for one, two or three — `src/extras/high.js`,
 `src/world/zones/games/high/`). The owner asked for a board game of moving and building "towards life-size, with
-our own version and our own design", for one, two or three — and, having played the first one (2026-12-22):
-"make the game better, put a Greek toga on our robots and make them play instead of the thing you created, make
-it MUCH more intuitive — as it is, one understands nothing — and have the buildings be something of our universe
-instead of houses". Its arch stands on the grass at the foot of the wooded slope south-west of the mouth of The
-Nuclear Cave (the slope itself is outside where one may walk); the board is on **an old platform far out at
-sea**: a floor of marble, a column with an atom alight at each cut corner, twenty-one squares three metres wide
-— five by five, the corners cut off. **The pieces are robots like the visitors** (the game's own character, a
-third taller), **in a toga**: a white robe to the ground with a hem and a belt of gold, a drape over one shoulder
-in the colour of their player, a wreath of laurel; they walk from square to square, jump up a storey, and dance
-when they have won. **What they build is of the oasis**: a reactor drum for a storey (1.1 m: steel, then copper,
-then verdigris, a band of light round each), and on a tower of three **a glowing core** that seals it. **The
-rules** (`rules.js`): every player has two robots, set out either side of the middle. A turn is **a step, then
-a storey**: one robot steps to a square beside it — one storey up at the most, any way down, never onto a robot
-or a core —, then builds a storey on a square beside where it now stands (the square it has just left will do).
-**Whoever steps up onto a third storey wins**; whoever has no turn left is out, and the last one in wins. (The
-first version had a spring — once a game, a step two storeys up: the rules still know it, the game leaves it
-out: one thing fewer to explain.) **Playing it**: with the pointer alone. One stands at one's own side of the
-board, the camera above; **a line on the screen says, at every moment, what is to be done now** — "1 · tap one
-of your two robots" (a white ring turns under each), "2 · tap a green square: your robot steps there" (gold: a
-step that wins), "3 · tap an orange square: your robot builds a storey there" —, with a button to take the step
-back, the goal written under the board, who plays in which colour on the side, and a sheet of rules. A tap means
-the nearest thing that may be chosen: a robot stands in front of the squares behind it. A drag turns the picture
-round the board, the wheel or two fingers bring it nearer. **Who plays**: a table is made up every ten seconds
-with those who asked together, in the order they sat down (three at the most; a fourth is told another table
-follows). **Alone, one plays a robot** (`robotTurn`: it takes a step that wins, never leaves another one if it
-can help it, looks two turns ahead — and is careless now and then, so that it can be beaten); a robot also plays
-on for whoever leaves a table. Nothing is kept by a server: each page plays the same game from the turns the
-players tell each other — a number that only grows, the three squares of the turn —, and plays a turn it is
-told only if the rules allow it. The score is **the turns one took to win**. `node tools/high-test.mjs` checks
-the rules and the robot (twenty-three checks: it beats a player who plays at random forty games out of forty);
-`node tools/play-test.mjs high` plays a game in the running game, `node tools/games-two-test.mjs high` one
-between two browsers.
+our own version and our own design", for one, two or three — and, having played the first one (2026-12-22): "make
+the game better, put a Greek toga on our robots and make them play instead of the thing you created, make it MUCH
+more intuitive — as it is, one understands nothing — and have the buildings be something of our universe instead
+of houses" — and, of that second one, the same day: "improve it!!". Its arch stands on the grass at the foot of
+the wooded slope south-west of the mouth of The Nuclear Cave (the slope itself is outside where one may walk); the
+board is on **an islet far out at sea**: rock, grass, a terrace of marble with olive trees in their tubs and the
+stumps of columns round it, a column with an atom alight at each cut corner, and the board itself — a mosaic of
+sand and of sea in a frieze of blue, twenty-one squares three metres wide: five by five, the corners cut off.
+**The pieces are robots like the visitors** (the game's own character, half as tall again), **in a toga**: a white
+robe to the ground with a hem and a belt of gold, a drape over one shoulder in the colour of their player, a
+wreath of laurel — each on a disc of its player's colour; they walk from square to square, jump up a storey, and
+dance under a rain of paper when they have won. **What they build is of the oasis**: a reactor tower — white
+stone, waisted as a cooling tower is, a storey narrower than the one under it and **ringed in the colour of its
+height** (blue, gold, red: one reads a tower at a glance) —, and on a tower of three **a glowing core** that seals
+it; a storey comes down from above and gives a little as it lands. **The rules** (`rules.js`): every player has
+two robots, set out either side of the middle. A turn is **a step, then a storey**: one robot steps to a square
+beside it — one storey up at the most, any way down, never onto a robot or a core —, then builds a storey on a
+square beside where it now stands (the square it has just left will do). **Whoever steps up onto a third storey
+wins**; whoever has no turn left is out, and the last one in wins. (The first version had a spring — once a game,
+a step two storeys up: the rules still know it, the game leaves it out: one thing fewer to explain.) **Playing
+it**: with the pointer alone. One stands at one's own side of the board, the camera above; **a line on the screen
+says, at every moment, what is to be done now** — "1 · tap one of your two robots" (a white ring turns under
+each), "2 · tap a green square: your robot steps there" (gold: a step that wins), "3 · tap an orange square: your
+robot builds a storey there" —, with a button to take the step back, the goal written under the board, who plays
+in which colour on the side, and a sheet of rules. A tap means the nearest thing that may be chosen: a robot
+stands in front of the squares behind it. A drag turns the picture round the board, the wheel or two fingers bring
+it nearer. **Who plays**: a table is made up every ten seconds with those who asked together, in the order they
+sat down (three at the most; a fourth is told another table follows). **Alone, one plays a robot** (`robotTurn`:
+it takes a step that wins, never leaves another one if it can help it, looks two turns ahead — and is careless now
+and then, so that it can be beaten: **three levels**, `LEVELS` — Apprentice, Builder, Architect —, which a button
+of the screen says and changes, and one's browser remembers; a win against the first is not for the board); a
+robot also plays on for whoever leaves a table. Nothing is kept by a server: each page plays the same game from
+the turns the players tell each other — a number that only grows, the three squares of the turn —, and plays a
+turn it is told only if the rules allow it. The score is **the turns one took to win**. It has a tune of its own
+(`tunes.js`: a slow dance on a lyre, which fills out as the towers go up). `node tools/high-test.mjs` checks the
+rules and the robot (twenty-four checks: it beats a player who plays at random forty games out of forty, and its
+best level beats its first); `node tools/play-test.mjs high` plays a game in the running game, `node
+tools/games-two-test.mjs high` one between two browsers.
 
 **Robot Empire** (`empire`: a large conquest game on the map of the world — `src/extras/empire.js`,
 `src/world/zones/games/empire/`). The owner had asked, on 2026-12-21, for a great game of conquering a world, "a

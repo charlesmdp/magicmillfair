@@ -10,11 +10,13 @@ again ("all the games are catastrophic"), one after the other — first the conq
 on the real map of the world, with the real names of its seven empires; then the board game (the game's robots in
 a toga as its pieces, buildings of our universe, far more intuitive); then Robot Empire's map again (its
 mountains ON the borders, "five times more beautiful", flags) — all of that done and online. **Then, the same
-day: take the old conquest game on the globe out (done: World in Pieces is gone, see below); make Robot Empire
-"ten times better" still, after reading what the web says of its model; the stampede, "catastrophic" beside its
-model, and the board game are to be improved.** Each game is behind its switch, off as delivered.
-**`docs/HANDOFF-redo.md` says what was asked, what was decided, where each stands, what is online and what was
-tested** — start there; nothing was said yet of the three other games (lane-crossing, ascent, paintball): ask.
+day: take the old conquest game on the globe out; make Robot Empire "ten times better" still, after reading what
+the web says of its model; improve the stampede, "catastrophic" beside its model, and the board game.** All four
+are done and online — World in Pieces is gone, Robot Empire took a first step towards its model (what is left of
+it, allies above all, waits for the owner's word), The Rusty Herd and Higher Ground were done again. Each game is
+behind its switch, off as delivered. **`docs/HANDOFF-redo.md` says what was asked, what was decided, where each
+stands, what is online and what was tested** — start there; nothing was said yet of the three other games
+(lane-crossing, ascent, paintball): ask.
 
 Before it, on 2026-12-21: a switch that disables everything of the sponsors and six games — a lane-crossing game,
 a stampede in a canyon, an ascent from animal to animal, a life-size board game, paintball in teams, a large

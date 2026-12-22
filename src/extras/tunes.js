@@ -539,6 +539,28 @@ export const TUNES = {
     ],
     heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 130),
   },
+
+  /**
+   * Higher Ground (src/extras/high.js): a slow dance for a terrace by the sea, in D minor and in three — a lyre
+   * plucks the tune over one low string; as the towers go up (rules.js: heatOf — the storeys built) the lyre turns
+   * the chord under itself, a flute takes the tune with it, a hand drum marks the bar, and strings fill the air.
+   */
+  high: {
+    bpm: 96, beats: 3, room: 0.28,
+    chords: 'Dm C Dm Am F C Dm Dm Dm C F Am Bb C Dm Dm',
+    theme: 'd5 f5 a5 | g5:2 e5 | f5 e5 d5 | e5:3 | f5 a5 c6 | g5:2 e5 | f5 e5 c#5 | d5:3 | '
+      + 'a5:2 f5 | g5:2 e5 | f5 g5 a5 | e5:3 | d5 f5 bb5 | a5 g5 e5 | f5 e5 c#5 | d5:3',
+    parts: [
+      { pattern: '1:3', root: 38, wave: 'bourdon', vel: 0.07, gate: 0.95, attack: 0.05, release: 0.2 },
+      { line: 'theme', wave: 'chime', vel: 0.075, every: 8, gate: 0.8, attack: 0.003, sustain: 0.35, decay: 0.5, release: 0.25 },
+      { pattern: '1:.5 5:.5 8:.5 10:.5 8:.5 5:.5', root: 50, wave: 'pianoHigh', vel: 0.035, from: 0.2, gate: 0.6, attack: 0.002, release: 0.12 },
+      { kit: 'kick', pattern: 'x r o', vel: 0.4, from: 0.35 },
+      { line: 'theme', wave: 'flute', standing: true, glide: 0.015, vel: 0.045, from: 0.5, every: 8, gate: 0.9, attack: 0.03, release: 0.06 },
+      { pattern: 'c:3', root: 12, wave: 'chord', vel: 0.03, from: 0.65, gate: 0.96, attack: 0.3, release: 0.2 },
+      { kit: 'hat', pattern: 'r o o', from: 0.8 },
+    ],
+    heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 300),
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- the score

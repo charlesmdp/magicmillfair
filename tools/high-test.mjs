@@ -14,7 +14,7 @@ import { BOUNDS } from '../src/world/layout/layout.js';
 import { CROSS } from '../src/world/zones/games/cross/rules.js';
 import { HERD } from '../src/world/zones/games/herd/rules.js';
 import { TREE } from '../src/world/zones/games/tree/rules.js';
-import { HIGH, TOP, SQUARES, BESIDE, STARTS, onBoard, newGame, copyGame, whoOn, turnsOf, play, legal, findTurn, robotTurn } from '../src/world/zones/games/high/rules.js';
+import { HIGH, TOP, SQUARES, BESIDE, STARTS, LEVELS, heatOf, onBoard, newGame, copyGame, whoOn, turnsOf, play, legal, findTurn, robotTurn } from '../src/world/zones/games/high/rules.js';
 
 const H = HIGH, height = await ground();
 const rng32 = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -91,6 +91,19 @@ const has = (g, s, from, to, build) => turnsOf(g, s, []).some((t) => t.from === 
   }
   check('it beats a player who plays at random, first to play or second', wins >= 38 && longest < 400, `${wins} games of ${games}; ${(turns / games).toFixed(0)} turns of its own a game`);
   check('it takes its turn quickly', slowest < 1500, `${slowest.toFixed(0)} ms at the slowest on this machine`);
+  {
+    // (how well the robot plays: three levels — the one that never slips against the one that is careless more often than not, each first to play in turn)
+    let top = 0, n = 0, guard = 0;
+    for (let k = 0; k < 16; k++) {
+      const g = newGame(2, false), strong = k % 2;
+      // (the games differ by their first turns, which a dice chooses)
+      const R = rng32(900 + k); for (let i = 0; i < 2 && g.winner < 0; i++) { const ts = turnsOf(g, g.turn, []); play(g, ts[Math.floor(R() * ts.length)]); }
+      while (g.winner < 0 && guard++ < 20000) { const t = robotTurn(g, g.turn === strong ? LEVELS[2].skill : LEVELS[0].skill); if (!t) break; play(g, t); }
+      n++; if (g.winner === strong) top++;
+    }
+    const empty = { game: newGame(2, false) }, built = { game: newGame(2, false) }; built.game.h[12] = 3; built.game.h[7] = 2;
+    check('three levels for the robot one plays alone against, each better than the one before: the one that never slips beats the careless one — and the music hears the towers go up', LEVELS.length === 3 && LEVELS[0].skill < LEVELS[1].skill && LEVELS[1].skill < LEVELS[2].skill && LEVELS[2].skill === 1 && LEVELS.every((l) => l.name && l.note) && top >= n * 0.7 && heatOf(null) < heatOf(empty) + 1e-9 && heatOf(built) > heatOf(empty) && heatOf(built) <= 1, `${top} games of ${n} to the best of the three`);
+  }
   let ended = 0, most = 0;
   for (let k = 0; k < 6; k++) { const g = newGame(3); g.h[SQUARES[k * 3]] = 1; while (g.winner < 0 && g.count < 600) play(g, robotTurn(g)); if (g.winner >= 0) ended++; most = Math.max(most, g.count); }
   check('three robots finish a game', ended === 6, `${most} turns at the most`);

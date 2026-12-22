@@ -23,6 +23,17 @@ export const HIGH = {
   step: 1 / 60,
 };
 export const SIZE = 5, TOP = 3;
+/**
+ * How well the robot one plays alone against plays: `skill` is how often it looks ahead at all (see robotTurn). A
+ * win against the first is not for the board of scores.
+ */
+export const LEVELS = [
+  { name: 'Apprentice', skill: 0.4, note: 'The robot is careless more often than not. A win against it is not for the board.' },
+  { name: 'Builder', skill: 0.85, note: 'The robot looks ahead, and slips now and then.' },
+  { name: 'Architect', skill: 1, note: 'The robot never slips.' },
+];
+/** How far a game has come, 0 to 1 (its music reads it): the storeys built — `S`, what the session shows (its game). */
+export const heatOf = (S) => { const g = S?.game; if (!g) return 0.05; let n = 0; for (const h of g.h) n += h; return Math.min(1, 0.1 + n / 26); };
 /** Is `i` a square of the board? (the corners are cut off) */
 export const onBoard = (i) => i >= 0 && i < 25 && i !== 0 && i !== 4 && i !== 20 && i !== 24;
 export const SQUARES = Array.from({ length: 25 }, (_, i) => i).filter(onBoard);

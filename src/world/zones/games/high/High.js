@@ -1,7 +1,9 @@
 // Higher Ground, as it is seen and played: an arch on the grass south-west of The Nuclear Cave where one asks, and —
 // on an old platform far out at sea, where nothing of the fair is — a board of marble played life-size. The pieces
-// are robots like oneself, in a toga and a laurel wreath, a drape in the colour of their player; what they build
-// is of the oasis: reactor drums, one on the other, and on the third a glowing core that seals the tower. One
+// are robots like oneself, in a toga and a laurel wreath, a drape in the colour of their player, on a disc of that
+// colour; what they build is of the oasis: reactor towers of white stone, a storey narrower than the one under it
+// and ringed in its own colour (blue, gold, red: one reads a height at a glance), and on the third a glowing core
+// that seals the tower. The board is a mosaic on a terrace of marble, on an islet with olive trees. One
 // plays with the pointer alone: one of one's robots, a square that lights up green for its step, a square that
 // lights up orange for what it builds — and a line on top of the screen says, at every moment, what is to be done
 // now. One may drag the picture round the board. Who sits at a table is settled as its start leaves (those who
@@ -14,7 +16,7 @@ import { surfaceMaterial } from '../../../../render/SurfaceMaterial.js';
 import { ANIM, EMOTE_LIST } from '../../../../player/Character.js';
 import { cosmeticMaterial } from '../../../../player/Cosmetics.js';
 import { V, clamp, worldClock, nextStart, STARTS as ROUNDS, gateArch, stakeSign } from '../gates.js';
-import { HIGH, TOP, SQUARES, SEAT_NAMES, newGame, turnsOf, play, findTurn, robotTurn } from './rules.js';
+import { HIGH, TOP, SQUARES, SEAT_NAMES, LEVELS, newGame, turnsOf, play, findTurn, robotTurn } from './rules.js';
 
 const S3 = HIGH.side, ST = HIGH.storey;
 const TONES = [[1.25, 0.3, 0.24], [0.28, 0.55, 1.25], [1.3, 1.0, 0.2]]; // the colour of each seat: the drape of its robots, its place by the board
@@ -23,8 +25,13 @@ const CSS_TONES = ['#e8554e', '#3fa7d6', '#f2d24b'];
 // where each seat stands, as a direction from the middle of the board (x, z): south, north, east
 const SIDES = [[0, 1], [0, -1], [1, 0]];
 const HOP = 0.62, DROP = 0.4; // s: a robot's step, a drum coming down
-const TALL = 1.3; // how much taller than a visitor the robots of the board are: pieces one sees from its edge
-const LEVEL = [[0.6, 0.66, 0.74], [0.92, 0.5, 0.24], [0.2, 0.62, 0.6]]; // the tone of a drum, by its storey: steel, copper, verdigris
+const TALL = 1.5; // how much taller than a visitor the robots of the board are: pieces one sees from its edge
+const LEVEL = [[0.9, 0.88, 0.83], [0.86, 0.81, 0.72], [0.8, 0.73, 0.62]]; // the tone of a storey, by its height: white stone, ivory, cream
+const BAND = [[0.08, 0.3, 0.95], [1.15, 0.72, 0.05], [1.0, 0.12, 0.1]]; // …and of the ring round its top: blue, gold, red — a height read at a glance
+const WIDE = [1, 0.86, 0.73]; // …and how wide it is: each narrower than the one under it
+const KEPT = 'mmf.high.level'; // (how well one last had the robot play: remembered)
+const ICO = new THREE.IcosahedronGeometry(1, 1);
+const ball = (p, x, y, z, rx, ry = rx, rz = rx) => p.add(ICO, new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion(), V(rx, ry, rz)));
 const sqX = (i) => HIGH.at.x + ((i % 5) - 2) * S3, sqZ = (i) => HIGH.at.z + (Math.floor(i / 5) - 2) * S3;
 
 const CSS = `
@@ -48,6 +55,8 @@ const CSS = `
 .hg-btns button { padding: 9px 14px; border-radius: 11px; background: rgba(16, 22, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.25); font-weight: 700; color: #f6f1e4 !important; }
 .hg-btns button:hover { background: rgba(48, 60, 80, 0.95); }
 .hg-btns button.back { background: #f2c14e; color: #2a1d05 !important; border-color: #fff; }
+.hg-btns button.level { font-weight: 600; }
+.hg-btns button.level b { color: #f7d266; }
 .hg-rules { position: absolute; inset: 0; display: none; place-items: center; background: rgba(6, 10, 18, 0.6); padding: 12px; pointer-events: auto; }
 .hg-rules.on { display: grid; }
 .hg-rules div { width: min(520px, 100%); max-height: 100%; overflow-y: auto; border-radius: 18px; background: #121a27; border: 1px solid rgba(242, 193, 78, 0.5); padding: 18px 20px; }
@@ -71,12 +80,12 @@ class Hud {
     if (!document.getElementById('high-style')) { const st = document.createElement('style'); st.id = 'high-style'; st.textContent = CSS; document.head.append(st); }
     const el = (this.el = document.createElement('div'));
     el.className = 'hg-hud';
-    el.innerHTML = `<div class="hg-step"></div><div class="hg-seats"></div><div class="hg-btns"><button type="button" class="back" data-do="back">↩ Take the step back</button><button type="button" data-do="rules">? How to play</button></div>
+    el.innerHTML = `<div class="hg-step"></div><div class="hg-seats"></div><div class="hg-btns"><button type="button" class="back" data-do="back">↩ Take the step back</button><button type="button" data-do="rules">? How to play</button><button type="button" class="level" data-do="level" title="How well the robot plays: tap to change"></button></div>
 <div class="hg-goal">Goal: be the first to step <b>UP onto a third storey</b> · drag to look round the board</div>
 <div class="hg-rules"><div><h2>How to play ${esc(HIGH.name)}</h2>
 <p>You have <b>two robots</b>, in your colour. The first robot to step <b>up onto a third storey</b> wins.</p>
 <ol><li><b>Tap one of your robots.</b></li><li><b>Tap a green square</b>: it steps there — a square beside it, one storey up at the most, any way down, never onto a glowing core nor onto another robot.</li><li><b>Tap an orange square</b>: it builds a storey there — a square beside where it now stands. On a tower of three storeys it sets a <b>glowing core</b>: nobody climbs there any more.</li></ol>
-<p>A <b>gold</b> square is a step that wins. Whoever cannot make a turn is out. Drag to look round the board; the wheel, or two fingers, bring it nearer. Alone, a robot plays the other side; up to three play together: those who ask at the arch within the same few seconds.</p>
+<p>A <b>gold</b> square is a step that wins. Whoever cannot make a turn is out. Drag to look round the board; the wheel, or two fingers, bring it nearer. Alone, a robot plays the other side — the button <b>Robot</b> says how well, and changes it; up to three play together: those who ask at the arch within the same few seconds.</p>
 <button type="button" data-do="close">Back to the board</button></div></div>`;
     (document.getElementById('ui') || document.body).append(el);
     this.q = (s) => el.querySelector(s);
@@ -103,6 +112,7 @@ class Hud {
     step.innerHTML = `<b>${m.n ? `<i>${m.n}</i>` : ''}${esc(m.text)}</b>${m.sub ? `<small>${esc(m.sub)}</small>` : ''}`;
     this.q('.hg-seats').innerHTML = (m.seats || []).map((s) => `<span class="${s.turn ? 'turn' : ''}${s.out ? ' out' : ''}"><i style="--tone: ${s.tone}"></i>${esc(s.name)}</span>`).join('');
     this.q('.back').style.display = m.back ? '' : 'none';
+    const lv = this.q('.level'); lv.style.display = m.level ? '' : 'none'; lv.innerHTML = m.level ? `Robot: <b>${esc(m.level)}</b> ⟳` : '';
   }
 }
 
@@ -152,9 +162,9 @@ export class High {
     const world = this.world, mats = world.materials, L = HIGH, g = L.gate, gy = this.data.heightAt(g.x, g.z);
     this.gate = { x: g.x, y: gy, z: g.z, yaw: g.yaw };
     const drum = (p, k = 1) => {
-      p.tint(1, 1, 1, 1).place(0, 0, 0).lathe([[1.2 * k, 0], [1.2 * k, 0.1 * k], [1.1 * k, 0.14 * k], [1.1 * k, (ST - 0.22) * k], [1.22 * k, (ST - 0.18) * k], [1.22 * k, (ST - 0.03) * k], [0.001, ST * k]], 14).pop();
-      p.tint(1.5, 1.2, 0.25, 1).place(0, ST * 0.5 * k, 0).lathe([[1.105 * k, 0], [1.125 * k, 0.02 * k], [1.125 * k, 0.16 * k], [1.105 * k, 0.18 * k]], 14).pop();
-      for (const a of [0.6, 2.2, 3.7, 5.3]) p.tint(0.5, 0.52, 0.56, 1).cylinder(Math.cos(a) * 1.15 * k, 0.1 * k, Math.sin(a) * 1.15 * k, 0.07 * k, 0.07 * k, (ST - 0.3) * k, 6);
+      // (a cooling tower, as one reads it from far: wide at its foot, waisted, a lip at its top)
+      p.tint(1, 1, 1, 1).place(0, 0, 0).lathe([[1.24 * k, 0], [1.24 * k, 0.1 * k], [1.07 * k, 0.24 * k], [0.98 * k, ST * 0.56 * k], [1.03 * k, (ST - 0.28) * k], [1.17 * k, (ST - 0.2) * k], [1.17 * k, (ST - 0.03) * k], [0.001, ST * k]], 16).pop();
+      for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2 + 0.4; p.tint(0.14, 0.18, 0.28, 1).place(Math.cos(a) * 1.02 * k, 0.12 * k, Math.sin(a) * 1.02 * k, Math.PI / 2 - a).box(-0.17 * k, 0, -0.07 * k, 0.17 * k, 0.46 * k, 0.07 * k).pop(); }
     };
     const core = (p, k = 1) => p.tint(0.1, 0.75, 0.3, 1).place(0, 0, 0).lathe([[0.82 * k, 0.12 * k], [0.76 * k, 0.42 * k], [0.52 * k, 0.68 * k], [0.2 * k, 0.8 * k], [0.001, 0.83 * k]], 12).pop();
     const light = (name, tone) => surfaceMaterial({ name: `high-${name}`, rough: 0.5, spec: 0.1, emissive: tone });
@@ -178,20 +188,33 @@ export class High {
     stage.name = 'high-stage';
     stage.visible = false;
     {
-      const parts = new Parts(), p = parts.get('paint'), x = L.at.x, z = L.at.z, D = L.deck, half = 12.5;
-      // the deck: steel, a yellow rim, four legs that go down into the sea, braces between them
-      p.tint(0.34, 0.37, 0.42, 1).box(x - half, D - 0.7, z - half, x + half, D - 0.16, z + half);
-      for (const [x0, z0, x1, z1] of [[-half, -half, half, -half + 0.4], [-half, half - 0.4, half, half], [-half, -half, -half + 0.4, half], [half - 0.4, -half, half, half]]) p.tint(1.25, 0.95, 0.1, 1).box(x + x0, D - 0.16, z + z0, x + x1, D - 0.06, z + z1);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { p.tint(0.5, 0.2, 0.14, 1).cylinder(x + sx * 10, -6, z + sz * 10, 0.7, 0.7, D + 5.3, 10); p.tint(0.42, 0.17, 0.12, 1).beam(V(x + sx * 10, D - 1, z + sz * 10), V(x + sx * 10, 1, z - sz * 10), 0.3, 0.3); }
-      // on it, a floor of marble with a border of gold, and the squares: two marbles, a hand apart
-      p.tint(0.7, 0.67, 0.6, 1).box(x - 8.6, D - 0.16, z - 8.6, x + 8.6, D - 0.08, z + 8.6);
-      for (const [x0, z0, x1, z1] of [[-8.2, -8.2, 8.2, -8.0], [-8.2, 8.0, 8.2, 8.2], [-8.2, -8.2, -8.0, 8.2], [8.0, -8.2, 8.2, 8.2]]) p.tint(1.5, 1.15, 0.3, 1).box(x + x0, D - 0.08, z + z0, x + x1, D - 0.06, z + z1);
-      for (const i of SQUARES) { const dark = ((i % 5) + Math.floor(i / 5)) % 2; p.tint(...(dark ? [0.42, 0.52, 0.6] : [0.86, 0.82, 0.72]), 1).box(sqX(i) - S3 / 2 + 0.06, D - 0.08, sqZ(i) - S3 / 2 + 0.06, sqX(i) + S3 / 2 - 0.06, D, sqZ(i) + S3 / 2 - 0.06); }
+      const parts = new Parts(), p = parts.get('paint'), x = L.at.x, z = L.at.z, D = L.deck, half = 11.9;
+      // the islet: pale rock that rises out of the sea, darker where the water comes, grass on its top — and on it a
+      // terrace of marble, a step lower all round
+      p.tint(0.48, 0.43, 0.38, 1).place(x, -6, z).lathe([[19.4, 0], [20.6, 3.2], [19.3, 5.6], [18.6, 6.4]], 13).pop();
+      p.tint(0.7, 0.63, 0.52, 1).place(x, -0.2, z).lathe([[18.7, 0], [19.4, 2.4], [18.6, 5.4], [19.0, D - 1.7], [18.5, D - 0.82]], 13).pop();
+      p.tint(0.26, 0.46, 0.2, 1).cylinder(x, D - 1.06, z, 18.5, 18.5, 0.3, 13);
+      p.tint(0.62, 0.58, 0.5, 1).box(x - half - 0.8, D - 0.76, z - half - 0.8, x + half + 0.8, D - 0.44, z + half + 0.8);
+      p.tint(0.74, 0.7, 0.62, 1).box(x - half, D - 0.5, z - half, x + half, D - 0.16, z + half);
+      // the floor of the board: whiter marble, a border of gold, a frieze of blue squares round it — and the squares,
+      // a mosaic of sand and of sea, a hand apart
+      p.tint(0.84, 0.81, 0.74, 1).box(x - 8.95, D - 0.16, z - 8.95, x + 8.95, D - 0.08, z + 8.95);
+      for (const [x0, z0, x1, z1] of [[-8.2, -8.2, 8.2, -8.0], [-8.2, 8.0, 8.2, 8.2], [-8.2, -8.2, -8.0, 8.2], [8.0, -8.2, 8.2, 8.2]]) p.tint(1.1, 0.78, 0.12, 1).box(x + x0, D - 0.08, z + z0, x + x1, D - 0.06, z + z1);
+      for (let k = -10; k <= 10; k += 2) for (const side of [-1, 1]) p.tint(0.06, 0.26, 0.7, 1).box(x + k * 0.82 - 0.26, D - 0.08, z + side * 8.56 - 0.2, x + k * 0.82 + 0.26, D - 0.055, z + side * 8.56 + 0.2).box(x + side * 8.56 - 0.2, D - 0.08, z + k * 0.82 - 0.26, x + side * 8.56 + 0.2, D - 0.055, z + k * 0.82 + 0.26);
+      for (const i of SQUARES) { const dark = ((i % 5) + Math.floor(i / 5)) % 2; p.tint(...(dark ? [0.1, 0.36, 0.52] : [0.82, 0.68, 0.42]), 1).box(sqX(i) - S3 / 2 + 0.07, D - 0.08, sqZ(i) - S3 / 2 + 0.07, sqX(i) + S3 / 2 - 0.07, D, sqZ(i) + S3 / 2 - 0.07); }
+      // round the terrace, low things — nothing stands between one and the board: the stumps of columns, and olive
+      // trees in their tubs
+      for (const [cx, cz, h] of [[-10.6, -10.6, 2.4], [10.6, -10.6, 1.2], [-10.6, 10.6, 1.5], [10.6, 10.6, 2.8], [-5.6, -10.8, 0.9], [5.6, 10.8, 1.1], [-10.8, 5.6, 1.3], [10.8, -5.6, 0.8]]) p.tint(0.82, 0.79, 0.72, 1).box(x + cx - 0.55, D - 0.16, z + cz - 0.55, x + cx + 0.55, D + 0.06, z + cz + 0.55).cylinder(x + cx, D + 0.06, z + cz, 0.4, 0.36, h, 12);
+      for (const [tx, tz] of [[-10.7, -4.2], [10.7, 4.2], [-4.2, 10.7], [4.2, -10.7]]) {
+        p.tint(0.86, 0.5, 0.3, 1).cylinder(x + tx, D - 0.16, z + tz, 0.5, 0.64, 0.7, 10);
+        p.tint(0.42, 0.3, 0.2, 1).cylinder(x + tx, D + 0.5, z + tz, 0.11, 0.08, 1.3, 6);
+        p.tint(0.22, 0.44, 0.2, 1); ball(p, x + tx, D + 2.1, z + tz, 0.85, 0.7, 0.85); ball(p, x + tx + 0.45, D + 1.8, z + tz + 0.2, 0.5); ball(p, x + tx - 0.4, D + 1.85, z + tz - 0.3, 0.55);
+      }
       // the four corners are no squares: a column stands on each, an atom alight on it
       const glow = parts.get('glow');
       for (const i of [0, 4, 20, 24]) {
         const cx = sqX(i), cz = sqZ(i);
-        p.tint(0.98, 0.95, 0.88, 1).box(cx - 0.62, D - 0.08, cz - 0.62, cx + 0.62, D + 0.16, cz + 0.62).cylinder(cx, D + 0.16, cz, 0.42, 0.36, 3.1, 12).box(cx - 0.56, D + 3.26, cz - 0.56, cx + 0.56, D + 3.5, cz + 0.56);
+        p.tint(0.84, 0.81, 0.74, 1).box(cx - 0.62, D - 0.08, cz - 0.62, cx + 0.62, D + 0.16, cz + 0.62).cylinder(cx, D + 0.16, cz, 0.42, 0.36, 3.1, 12).box(cx - 0.56, D + 3.26, cz - 0.56, cx + 0.56, D + 3.5, cz + 0.56);
         glow.tint(0.6, 1.7, 0.8, 1).place(cx, D + 4.1, cz).lathe([[0.001, -0.26], [0.2, -0.18], [0.27, 0], [0.2, 0.18], [0.001, 0.26]], 8).pop();
         for (const roll of [0.9, -0.9, 0]) glow.tint(1.6, 1.3, 0.5, 1).place(cx, D + 4.1, cz, 0, roll ? 0 : Math.PI / 2, roll).lathe([[0.5, -0.02], [0.54, -0.02], [0.54, 0.02], [0.5, 0.02]], 14).pop();
       }
@@ -210,7 +233,10 @@ export class High {
     };
     // a storey: a reactor drum (a copy is given the tone of its level, and is a little narrower the higher it is), a band of light round it
     this.storeys = pool((p) => drum(p), 64, 'paint', true);
-    this.bands = pool((p) => p.tint(0.05, 0.6, 0.2, 1).place(0, 0.26, 0).lathe([[1.105, 0], [1.13, 0.01], [1.13, 0.09], [1.105, 0.1]], 14).pop(), 64, light('band', [0.1, 1.0, 0.35]));
+    this.bands = pool((p) => p.tint(1, 1, 1, 1).place(0, ST - 0.31, 0).lathe([[1.175, 0], [1.21, 0.02], [1.21, 0.2], [1.175, 0.22]], 16).pop(), 64, 'paint', true);
+    // a disc under each robot, in the colour of its player; and paper in the air over whoever has won
+    this.discs = pool((p) => p.tint(1, 1, 1, 1).cylinder(0, 0, 0, 1.0, 1.08, 0.07, 22), 6, 'paint', true);
+    this.confetti = pool((p) => p.tint(1, 1, 1, 1).box(-0.1, -0.012, -0.065, 0.1, 0.012, 0.065), 96, 'paint', true);
     // what seals a tower: a collar of steel, and in it a core that glows
     this.lids = pool((p) => p.tint(0.3, 0.32, 0.36, 1).place(0, 0, 0).lathe([[1.04, 0], [1.04, 0.1], [0.84, 0.16], [0.8, 0.14]], 12).pop(), 22);
     this.cores = pool((p) => core(p), 22, light('core', [0.15, 1.1, 0.4]));
@@ -272,10 +298,11 @@ export class High {
           // (the storey that is being built comes down from above)
           const fresh = a && a.build === i && !a.lid && lv === g.h[i] - 1, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0;
           if (fresh && kd <= 0) continue;
-          const w = 1 - lv * 0.07;
-          if (put(this.storeys, ns, x, D + lv * ST + up, z, lv * 0.9, w)) { this.storeys.instanceColor.setXYZ(ns, ...LEVEL[lv]); put(this.bands, ns, x, D + lv * ST + up, z, 0, w); ns++; }
+          // (it lands, and gives a little under its own weight)
+          const w = WIDE[lv], since = fresh ? time - a.t0 - HOP - DROP : 1, sy = since > 0 && since < 0.3 ? 1 - 0.16 * Math.sin((Math.PI * since) / 0.3) : 1;
+          if (put(this.storeys, ns, x, D + lv * ST + up, z, lv * 0.9, w, sy)) { this.storeys.instanceColor.setXYZ(ns, ...LEVEL[lv]); put(this.bands, ns, x, D + lv * ST + up, z, 0, w, sy); this.bands.instanceColor.setXYZ(ns, ...BAND[lv]); ns++; }
         }
-        if (g.lid[i]) { const fresh = a && a.build === i && a.lid, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0; if (!(fresh && kd <= 0) && put(this.lids, nl, x, D + TOP * ST + up, z)) { put(this.cores, nl, x, D + TOP * ST + up, z, 0, 1, 1 + 0.04 * Math.sin(time * 3 + i)); nl++; } }
+        if (g.lid[i]) { const fresh = a && a.build === i && a.lid, up = fresh ? (1 - kd) * (1 - kd) * 7 : 0; if (!(fresh && kd <= 0) && put(this.lids, nl, x, D + TOP * ST + up, z, 0, WIDE[2] + 0.04)) { put(this.cores, nl, x, D + TOP * ST + up, z, 0, WIDE[2] + 0.04, 1 + 0.04 * Math.sin(time * 3 + i)); nl++; } }
       }
     }
     flush(this.storeys, ns); flush(this.bands, ns); flush(this.lids, nl); flush(this.cores, nl);
@@ -303,6 +330,19 @@ export class High {
       if (!(won && rb.danced)) c.setAnim(anim, 1);
       c.update(dt);
     }
+    // ---- under each robot a disc in the colour of its player; over whoever has won, paper in the air
+    let nd = 0, nc = 0;
+    for (const rb of this.robots || []) {
+      if (!rb.c.root.visible) continue;
+      if (put(this.discs, nd, rb.x, rb.y + 0.01, rb.z)) { this.discs.instanceColor.setXYZ(nd, ...TONES[rb.seat]); nd++; }
+      if (!g || g.winner !== rb.seat || S.phase !== 'done') continue;
+      for (let k = 0; k < 48 && nc < this.confetti.instanceMatrix.count; k++) {
+        const age = (time * 0.42 + k / 48) % 1, turn = k * 2.399, far = 0.4 + age * (1.6 + (k % 5) * 0.35), col = k % 3 === 0 ? [1.6, 1.25, 0.3] : k % 3 === 1 ? TONES[rb.seat] : [1.5, 1.5, 1.5];
+        m.compose(v.set(rb.x + Math.cos(turn) * far, rb.y + 4.2 + 3.4 * age - 5.2 * age * age, rb.z + Math.sin(turn) * far), q.setFromEuler(e.set(time * 5 + k, k, time * 3 + k * 2)), sc.set(1, 1, 1));
+        this.confetti.setMatrixAt(nc, m); this.confetti.instanceColor.setXYZ(nc, ...col); nc++;
+      }
+    }
+    flush(this.discs, nd); flush(this.confetti, nc);
     // ---- what lights up
     const lift = (sq) => D + (g ? g.h[sq] * ST + (g.lid[sq] ? 0.9 : 0) : 0) + 0.03 + 0.03 * Math.sin(time * 5);
     for (const kind of ['step', 'win', 'build']) {
@@ -338,7 +378,8 @@ export class High {
     const hud = (this.hud ||= typeof document !== 'undefined' ? new Hud() : null);
     // (when one sat down, in whole ms from the start of the table — before it, as a rule: who sits where is settled by it)
     const joined = Math.round(this.clock() - start.at);
-    const S = { game: null, me: -1, seats: [], marks: {}, anim: null, ghost: null, mine: false, phase: 'wait', sel: -1, to: -1, hover: -1, k: 0, last: { from: 0, to: 0, b: 0 }, known: [0, 0, 0], seen: [0, 0, 0], thinkAt: 0, after: 0, said: -1, side: SIDES[0], orbit: 0, zoom: 1, look: [0, 0], cam: null, taps: [] };
+    let level0 = 1; try { const k = localStorage.getItem(KEPT); if (k !== null && LEVELS[Number(k)]) level0 = Number(k); } catch { /* no storage */ }
+    const S = { level: level0, game: null, me: -1, seats: [], marks: {}, anim: null, ghost: null, mine: false, phase: 'wait', sel: -1, to: -1, hover: -1, k: 0, last: { from: 0, to: 0, b: 0 }, known: [0, 0, 0], seen: [0, 0, 0], thinkAt: 0, after: 0, said: -1, side: SIDES[0], orbit: 0, zoom: 1, look: [0, 0], cam: null, taps: [] };
     // ---- the pointer: a tap chooses, a drag turns the picture round the board
     const view = typeof document !== 'undefined' ? document.getElementById('view') : null, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), box = new THREE.Box3(), hit = new THREE.Vector3(), ptr = { x: 0, y: 0, mouse: false, down: null };
     const fingers = new Map(); // (two of them: the board comes nearer as they part)
@@ -434,7 +475,7 @@ export class High {
           if (S.phase === 'show' && now - S.anim.t0 > HOP + (S.anim.build >= 0 ? DROP : 0) + 0.15) {
             if (S.anim.build >= 0) io.play('whack', { volume: 0.35 });
             S.phase = g.winner >= 0 ? 'done' : 'turn'; S.thinkAt = now + L.think;
-            if (g.winner >= 0) io.play(g.winner === S.me ? 'bell' : 'fail');
+            if (g.winner >= 0) { io.play(g.winner === S.me ? 'victory' : 'fail'); if (g.winner === S.me) io.play('cheer', { volume: 0.5 }); }
             for (let s = 0; s < g.n; s++) if (g.out[s] && !S.seats[s].gone) { S.seats[s].gone = true; io.note(`${S.seats[s].name} (${SEAT_NAMES[s]}) has no turn left, and is out.`, 3600); }
           }
           if (S.phase === 'turn' || S.phase === 'pick' || S.phase === 'step' || S.phase === 'build') {
@@ -482,7 +523,7 @@ export class High {
               if (who.robot || (who.me && session.auto)) {
                 // (the robot that plays against one alone is careless now and then; one that stands in for a player is not)
                 // (…and hardly looks ahead at all against the player that plays by itself, in the checks)
-                if (now >= S.thinkAt) { const t = robotTurn(g, who.me || who.id ? 1 : session.auto ? 0 : 0.85); if (t) { if (who.me) mine(t, now); else make(t, now); } }
+                if (now >= S.thinkAt) { const t = robotTurn(g, who.me || who.id ? 1 : session.auto ? 0 : LEVELS[S.level].skill); if (t) { if (who.me) mine(t, now); else make(t, now); } }
               } else if (mate && (mate.d[2] | 0) === S.known[seat] + 1) {
                 // the turn that player tells: played only if it is one
                 const b = mate.d[5] | 0, t = findTurn(g, mate.d[3] | 0, mate.d[4] | 0, (b % 32) - 1);
@@ -492,7 +533,8 @@ export class High {
           }
           if (S.phase === 'done') {
             S.after += dt; S.mine = false; S.marks = {}; S.hover = -1;
-            if (!session.over) { session.over = true; session.score = g.winner === S.me ? g.made[S.me] : 0; }
+            // (a win against the robot at its most careless is not for the board)
+            if (!session.over) { session.over = true; session.score = g.winner === S.me && !(S.level === 0 && S.seats.some((p) => p.robot && !p.id)) ? g.made[S.me] : 0; }
             if (S.after > 7) session.ended = true;
           }
         }
@@ -511,7 +553,13 @@ export class High {
         else if (S.mine && S.phase === 'build') { say.n = 3; say.mine = true; say.back = true; say.text = 'Tap an orange square: your robot builds a storey there'; say.sub = 'On a third storey it sets a glowing core: nobody climbs there any more'; }
         else if (S.phase === 'show') { say.text = S.anim.seat === S.me ? 'Done.' : `${names(S.anim.seat)} has played`; say.tone = CSS_TONES[S.anim.seat]; }
         else { say.text = g.turn === S.me ? 'You are thinking…' : `${names(g.turn)} is thinking…`; say.sub = 'Your turn comes next: watch where their robots climb'; say.tone = CSS_TONES[g.turn]; }
-        if (hud) { hud.on.back = takeBack; hud.show(say); }
+        // (alone against the robot: how well it plays is said, and changed, by a button)
+        say.level = g && g.winner < 0 && S.seats.some((p) => p.robot && !p.id) ? LEVELS[S.level].name : '';
+        if (hud) {
+          hud.on.back = takeBack;
+          hud.on.level = () => { S.level = (S.level + 1) % LEVELS.length; try { localStorage.setItem(KEPT, String(S.level)); } catch { /* no storage */ } io.play('pick'); io.note(`${LEVELS[S.level].name}: ${LEVELS[S.level].note}`, 3200); };
+          hud.show(say);
+        }
         session.line = !g ? `${L.name} · the table is made up in ${Math.max(1, Math.ceil(L.grace - real))}…${mates.length ? ` · ${mates.length + 1} here` : ''}`
           : g.winner >= 0 ? `${L.name} · ${g.winner === S.me ? `you win in ${turns1(g.made[S.me])}` : `${names(g.winner)} wins`}`
             : S.mine ? (S.phase === 'pick' ? 'Your turn · choose a robot' : S.phase === 'step' ? 'Your turn · step to a square beside it' : S.phase === 'build' ? 'Your turn · now build on a square beside it' : 'Your turn')
@@ -519,7 +567,7 @@ export class High {
       },
       /** The camera: behind one's own side of the board and above it, the whole board in the picture — turned round the board by a drag. */
       camera: (cam) => {
-        const tall = cam.aspect < 1, [sx, sz] = S.side, far = (tall ? 21 : 17.5) * S.zoom, up = (tall ? 25 : 16.5) * S.zoom, c = Math.cos(S.orbit), s = Math.sin(S.orbit), dx = sx * c - sz * s, dz = sx * s + sz * c;
+        const tall = cam.aspect < 1, [sx, sz] = S.side, far = (tall ? 21 : 17.4) * S.zoom, up = (tall ? 24.5 : 15.4) * S.zoom, c = Math.cos(S.orbit), s = Math.sin(S.orbit), dx = sx * c - sz * s, dz = sx * s + sz * c;
         cam.position.set(L.at.x + S.look[0] + dx * far, L.deck + up, L.at.z + S.look[1] + dz * far);
         cam.up.set(0, 1, 0); cam.lookAt(L.at.x + S.look[0] - dx * 2.2 * S.zoom, L.deck + 1.2, L.at.z + S.look[1] - dz * 2.2 * S.zoom);
         cam.updateMatrixWorld();
