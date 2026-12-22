@@ -1,4 +1,4 @@
-// Checks of Robot Empire played by two (src/world/zones/games/empire: Empire.js, Screen.js; ../lands/table.js), with
+// Checks of Robot Empire played by two (src/world/zones/games/empire: Empire.js, Screen.js, table.js), with
 // two browsers in one room of the game as built: the site is built, the game's own server started (rooms, relay),
 // and Alice and Bob walk up to the map table. Switched on as the owner does, Alice opens a table and takes the
 // French Empire; Bob is offered her table, joins it, finds her empire taken and takes the English; she begins:
@@ -18,7 +18,7 @@ import { stubOutside } from './lib/outside.mjs';
 import { freePort } from './lib/net.mjs';
 import { LANDS } from '../src/world/zones/games/empire/map.js';
 import { EMPIRE, EMPIRES, HOMES, wayBetween } from '../src/world/zones/games/empire/rules.js';
-import { TABLE } from '../src/world/zones/games/lands/table.js';
+import { TABLE } from '../src/world/zones/games/empire/table.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

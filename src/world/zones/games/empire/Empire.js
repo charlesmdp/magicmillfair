@@ -2,7 +2,7 @@
 // map of the world laid on it — one asks there, and the map opens over the whole screen (./Screen.js): flat, the
 // real continents, 130 lands, seven empires of robots. One stays at the table while one plays: those who stand
 // there with one are the ones a table is made up with. The game is the rules' (./rules.js); alone or with others,
-// every page plays the whole of it (../lands/table.js): the orders of those who play are told from page to page,
+// every page plays the whole of it (./table.js): the orders of those who play are told from page to page,
 // the empires nobody took are played by each page, alike. A conquest played alone is kept in the browser.
 import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
@@ -13,7 +13,7 @@ import { canvasBoard } from '../Boards.js';
 import { SIZE, LANDS } from './map.js';
 import { OUTLINES, landColor } from './board.js';
 import * as rules from './rules.js';
-import { TABLE, newTable, stamp, unwrap } from '../lands/table.js';
+import { TABLE, newTable, stamp, unwrap } from './table.js';
 import { EmpireScreen, money } from './Screen.js';
 
 const { EMPIRE, EMPIRES, N, HOMES, newGame, landsOf, incomeOf, empireTurn } = rules;

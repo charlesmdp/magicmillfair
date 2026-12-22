@@ -50,7 +50,7 @@ existing game*):
 | 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below |
 | 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 5 | The life-size board game: **Higher Ground** (`high`) | **done, online** (`bc41a82`), off as delivered — see below |
-| 6 | The conquest game: **World in Pieces** (`lands`) | **done, online**, off as delivered — alone (`bc41a82`) and at a table with others (`51258ed`, online with `394c652`) — see below |
+| 6 | The conquest game: **World in Pieces** (`lands`) | **taken out on 2026-12-22 at the owner's word** (Robot Empire replaces it: `docs/HANDOFF-redo.md`) — it was done and online, off as delivered, alone (`bc41a82`) and at a table with others (`51258ed`, online with `394c652`); what follows of it is history |
 | 7 | Paintball in teams: **Wet Paint** (`paint`) | **done, online** (`394c652`), off as delivered — see below |
 
 The order above is the order of work: the shortest first, so that something ships early — and the conquest game
@@ -169,6 +169,10 @@ Played by two browsers since (`node tools/games-two-test.mjs`): one table, a who
 page, the same board and the same winner on both.
 
 ## 6. World in Pieces (`lands`) — alone and at a table
+
+**Taken out on 2026-12-22** (the owner: "take the old conquest game on the globe out"). This section is kept as it
+was written, for what it says of the table of orders, which Robot Empire kept (`empire/table.js`): the files it
+names are in the history of the repository only (`f754c0d` is the last commit that has them).
 
 The README has it in full (*World in Pieces*), and the owner's own rules are at the top of this file. In short:
 `tools/lands-make.mjs` writes `planet.js` (a tracked file: 130 lands, seven regions, borders, shut borders, fords,

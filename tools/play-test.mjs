@@ -34,7 +34,6 @@ const SPECS = {
   herd: { offer: /The Rusty Herd/, score: (m) => m > 10 && m < 99999 }, // (metres ridden by its rider: a minute or two, until the herd or a rock has it)
   tree: { offer: /Up the Tall Tree/, score: (ms) => ms > 20000 && ms < 600000 }, // (its climber: under a minute, as a rule)
   high: { offer: /Higher Ground/, score: (n) => n >= 3 && n < 999 }, // (the turns its player took to beat a careless robot)
-  lands: { offer: /World in Pieces/, score: (n) => n >= 8 && n <= 200 }, // (the seasons its player took, against empires that never attack: a turn of its own every second or so)
   empire: { offer: /Robot Empire/, score: (n) => n >= 12 && n <= 240 }, // (the seasons its player took, against empires that never attack: a turn of its own every second or so)
   paint: { offer: /Wet Paint/, score: (n) => n >= 1 && n <= 400 }, // (those its player painted in a match — it waits for the next one if little is left of the one that is on)
   coaster: { offer: /Hold the Rails!/, score: (ms) => ms > 100000 && ms < 900000 }, // (the whole line by its bot: two and a half minutes)

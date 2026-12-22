@@ -1,4 +1,4 @@
-// World in Pieces played by several: one planet, the same on every page. Nothing keeps the game but the pages of
+// Robot Empire played by several: one world, the same on every page. Nothing keeps the game but the pages of
 // those who play it: each has the whole of it, and plays the same orders in the same order — the rules leave
 // nothing to chance but the seed (./rules.js). What travels is small: the orders of whoever plays an empire, each
 // with its place in the game (the count of orders played before it), told to the others through the relay's small
@@ -11,15 +11,15 @@
 // moment it ended, on the clock everybody shares), never from when a page happened to hear of it. One's own page
 // gives no order once the time is up; the others wait a while longer before they go on.
 //
-// Without a renderer and without a network: the game (Lands.js) hands on what `take` gives and brings what it
-// hears; the checks (tools/lands-table-test.mjs) make several tables talk through a line that loses and delays.
+// Without a renderer and without a network: the game (Empire.js) hands on what `take` gives and brings what it
+// hears; the checks (tools/empire-table-test.mjs) make several tables talk through a line that loses and delays.
 //
 // The table knows no rules of its own: it is given those of the game it keeps (`rules`: EMPIRES, newGame, give,
-// refuses, empireTurn, landsOf) — World in Pieces' (./rules.js) or Robot Empire's (../empire/rules.js), whose worlds
-// are both of 130 lands and seven empires at the most.
+// refuses, empireTurn, landsOf — ./rules.js), a world of 130 lands and seven empires at the most. (It was written
+// for World in Pieces, the conquest game on an invented planet that Robot Empire replaced: the owner had that one
+// taken out on 2026-12-22. Its orders had the relay's kind 6, which nothing uses now.)
 
 export const TABLE = {
-  kind: 6, // the relay's "kind" of the orders of this game (Presence.sendThing)
   limit: 180, // s: what a turn may last when several play
   grace: 10, // s after it before the others play the turn of who is not there
   late: 2, // s after it: one's own page gives no order any more

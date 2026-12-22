@@ -29,8 +29,13 @@ The owner tried the six games and wrote, in French (the game named as a model is
    lands, beside the borders): **"the relief must be ON the borders, not floating loose. Improve the game so that
    it is five times more beautiful. Add flags if need be. Really make the game more beautiful."**
 
-Nothing was said yet of how the other four (the lane-crossing, the stampede, the ascent, the paintball) are to be
-done again: "we start again with…" — ask before touching them.
+7. Having seen that (the same day): **"Take the old conquest game on the globe out. Improve the new one again, it
+   must be ten times better — look at everything you find on the internet about [its model]. Improve [the
+   stampede], because as it is it is catastrophic beside the real game. The same for [the board game]: improve
+   it!!"**
+
+Nothing was said yet of how the three others (the lane-crossing, the ascent, the paintball) are to be done again —
+ask before touching them.
 
 ## Decisions taken (and why)
 
@@ -44,9 +49,15 @@ done again: "we start again with…" — ask before touching them.
 - **Real place names are allowed in games** (the owner, 2026-12-22). `CLAUDE.md` and the README's *Privacy* were
   changed to say so. What stands: nothing may say, or let one work out, where the valley is, nor tie the owner to a
   place — a map of the whole world does neither.
-- **World in Pieces (`lands`) is left as it was**, behind its switch (off): nothing that exists is lost, and its
-  table of orders (`lands/table.js`) is what Robot Empire is played on by several. The owner may never switch it
-  on again; taking it out is theirs to ask.
+- **World in Pieces (`lands`) was taken out on 2026-12-22, at the owner's word** (7 above) — the one thing of the
+  fair that was ever removed, against "nothing that exists may be lost": it is the owner's to say, and it is in the
+  history (`f754c0d` is the last commit that has it: `src/world/zones/games/lands/`, `src/extras/lands.js`, its three
+  tests and `tools/lands-make.mjs`). What Robot Empire had of it is its own now: the table of orders is
+  `empire/table.js`, its test `tools/empire-table-test.mjs` (played with Robot Empire's rules: 24 checks). Its
+  place in `GAMES` of `mates.js` stays empty (the numbers of the other games on the wire must not move), the
+  relay's kind 6 is free, its board and its switch are gone from the server's lists — scores it may have had, and
+  a sponsor's place over its board if one was ever sold (it was only for sale while its switch was on), stay in
+  the Worker's storage, unread.
 - **A screen of its own, not a place far away.** Robot Empire is a flat map laid over the whole screen; one's
   robot stays at the map table. So nothing of it needs a stage beyond the island, and those who stand at the table
   hear each other (the relay's small messages reach 160 m).
@@ -78,7 +89,11 @@ done again: "we start again with…" — ask before touching them.
 | 1 | **Robot Empire** (`empire`) | **done, online** (`8bf6e81`), off as delivered — see below |
 | 2 | The board game done again: **Higher Ground** (`high`) — robots in togas, reactor drums, played with the pointer | **done** — see below, and *Where the last session stopped* for what is online |
 | 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** (`94fdbef`) — see *Where the last session stopped* for what is online |
-| 4 | The lane-crossing, the stampede, the ascent, the paintball | **waiting for the owner's word** on how |
+| 4 | World in Pieces (`lands`) taken out | **done** — see *Decisions* and *Where the last session stopped* |
+| 5 | Robot Empire "ten times better" | see section 1 and *Where the last session stopped* |
+| 6 | The stampede (`herd`) done again | see *Where the last session stopped* |
+| 7 | Higher Ground improved again | see *Where the last session stopped* |
+| 8 | The lane-crossing, the ascent, the paintball | **waiting for the owner's word** on how |
 
 ## 1. Robot Empire (`empire`)
 
@@ -89,7 +104,8 @@ beyond it:
   `rules.js` (the game, without a renderer), `board.js` (the outlines as points, `landAt`; the painter of the
   map), `Screen.js` (the screen: its styles, its panels, the pointer), `Empire.js` (the arch and the table; the
   session: first page, table, turns). `src/extras/empire.js`. `tools/geo/` (the outlines and their licence).
-  `lands/table.js` now takes `rules` (the lands' game passes its own).
+  `table.js` (the orders told from page to page: it came from World in Pieces, and takes the `rules` of the game it
+  keeps).
 - **Registered** as every game with a board: `RELEASE` (off), `EXTRAS`, `EXTRA`, `LAB_GAMES`, `LAB_BOARD`,
   `MAJOR_GAMES` / `MAJOR_BOARDS`, `BOARDS` (names and rules: seasons, the fewer the better, 12 to 240), `GAMES`
   of `mates.js` (appended: the numbers of the others do not move), `PLAY` of `RegularScores.js`, `SPECS` of

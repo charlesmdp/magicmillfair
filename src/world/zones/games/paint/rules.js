@@ -14,7 +14,7 @@ export const PAINT = {
   name: 'Wet Paint',
   at: { x: 0, z: 1700 }, // the middle of the yard: out at sea south of the island, far from everything of the fair (and within the 2 km the relay carries of where a visitor is: who shares a match is seen)
   floor: 7, // m: its ground, above the sea
-  gate: { x: 30, z: 105, yaw: 0 }, // where one asks to play: on the grass south-west of The Nuclear Cave, before the arches of the board game and of the planet
+  gate: { x: 30, z: 105, yaw: 0 }, // where one asks to play: on the grass south-west of The Nuclear Cave, before the arch of the board game
   radius: 30, // m: the yard, to its fence
   round: 180, play: 156, // s: a match every so often; how long it is played (the rest: who won, and a breath)
   short: 30, // s: with less of a match left than that, whoever comes waits in the yard for the next

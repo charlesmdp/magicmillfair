@@ -16,10 +16,11 @@
 //   m.frame()                 every frame: who is hidden (see above), who is not any more
 const KIND = 15; // (the relay's "kind" of this message: the boats have 1)
 const SILENT = 2500; // ms without a word: that visitor is not in a game any more
-// (the place of a game in this list is its number on the wire: only ever add at the end)
+// (the place of a game in this list is its number on the wire: only ever add at the end — the empty place is that
+// of a game taken out, World in Pieces: the numbers of the others have not moved)
 // (exported: a game that listens to its own messages — the cave under the oasis, whose players are watched — finds
 // its number here, never hard-coded)
-export const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'slide', 'pond', 'hill', 'crack', 'hollow', 'boats', 'under', 'cross', 'herd', 'tree', 'high', 'lands', 'paint', 'empire'];
+export const GAMES = ['waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'slide', 'pond', 'hill', 'crack', 'hollow', 'boats', 'under', 'cross', 'herd', 'tree', 'high', '', 'paint', 'empire'];
 
 export function mates(app) {
   if (app.mates) return app.mates;

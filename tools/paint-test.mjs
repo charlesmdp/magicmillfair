@@ -12,8 +12,7 @@ import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
 import { GAMES } from '../src/extras/mates.js';
 import { HIGH } from '../src/world/zones/games/high/rules.js';
-import { WORLD } from '../src/world/zones/games/lands/rules.js';
-import { TABLE } from '../src/world/zones/games/lands/table.js';
+import { EMPIRE } from '../src/world/zones/games/empire/rules.js';
 import { PAINT, TEAMS, teamsOf, matchAt, makeYard, keepOut, stepWalk, botAt, sees, launch, aimAt, stepBall, botsOf, botInput } from '../src/world/zones/games/paint/rules.js';
 
 const P = PAINT, height = await ground();
@@ -24,10 +23,10 @@ const fly = (ball, yard, bodies = []) => { for (let i = 0; i < 400; i++) { const
   const g = P.gate, hs = [];
   for (let dx = -3; dx <= 3; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) hs.push(height(g.x + dx, g.z + dz));
   const rx = -Math.cos(g.yaw), rz = Math.sin(g.yaw), posts = [-1, 1].map((s) => height(g.x + rx * s * 1.7, g.z + rz * s * 1.7));
-  const apart = Math.min(...[HIGH, WORLD].map((o) => Math.hypot(g.x - o.gate.x, g.z - o.gate.z))), far = Math.min(...[HIGH, WORLD].map((o) => Math.hypot(P.at.x - o.at.x, P.at.z - o.at.z)));
-  check('one asks on the grass south-west of The Nuclear Cave, before the two other arches there, on ground one can walk — a gentle slope', inside(g.x, g.z) && Math.min(...hs) > 1 && Math.max(...hs) - Math.min(...hs) < 3.2 && Math.abs(posts[0] - posts[1]) < 0.8 && apart > 8, `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${apart.toFixed(0)} m from the next arch`);
+  const apart = Math.min(...[HIGH, EMPIRE].map((o) => Math.hypot(g.x - o.gate.x, g.z - o.gate.z))), far = Math.hypot(P.at.x - HIGH.at.x, P.at.z - HIGH.at.z);
+  check('one asks on the grass south-west of The Nuclear Cave, before the other arch there, on ground one can walk — a gentle slope', inside(g.x, g.z) && Math.min(...hs) > 1 && Math.max(...hs) - Math.min(...hs) < 3.2 && Math.abs(posts[0] - posts[1]) < 0.8 && apart > 8, `at ${g.x}, ${g.z}: the ground between ${Math.min(...hs).toFixed(1)} and ${Math.max(...hs).toFixed(1)} m, ${apart.toFixed(0)} m from the next arch`);
   check('the yard is far from the island and from the other games — and where the relay still says where a visitor is: who shares a match is seen', Math.hypot(P.at.x, P.at.z) > 1500 && far > 1500 && carried(P.at.x + P.radius, P.floor, P.at.z + P.radius) && carried(P.at.x - P.radius, P.floor, P.at.z - P.radius), `${Math.round(Math.hypot(P.at.x, P.at.z))} m out, ${Math.round(far)} m from the nearest stage`);
-  check('what it tells has a kind of its own on the relay, and a number among the games that tell each other', P.kind >= 0 && P.kind <= 15 && ![1, 2, 3, 4, 9, 15, TABLE.kind].includes(P.kind) && GAMES.includes('paint'), `kind ${P.kind}`);
+  check('what it tells has a kind of its own on the relay, and a number among the games that tell each other', P.kind >= 0 && P.kind <= 15 && ![1, 2, 3, 4, 6, 8, 9, 15].includes(P.kind) && P.kind !== EMPIRE.kind && GAMES.includes('paint'), `kind ${P.kind}`);
 }
 {
   // ---- matches

@@ -1,18 +1,18 @@
-// Checks of a conquest of World in Pieces played by several (src/world/zones/games/lands/table.js), without a
+// Checks of a conquest of Robot Empire played by several (src/world/zones/games/empire/table.js), without a
 // browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a
 // player of its own, and must keep one world between them. An order goes into two numbers and comes back; a moment
 // is told modulo and read again; three players and four empires of the game play years of one conquest and end
-// with the same planet — on a line that loses one message in six too, where what is missing is told again —;
+// with the same world — on a line that loses one message in six too, where what is missing is told again —;
 // nobody who plays in time has a turn taken; somebody who does not come has the turn played by the game, on every
 // page alike, and after two the empire with it — and their own page says so; a page that sleeps and wakes catches
 // up; somebody who leaves is replaced at once; a page that slept through the end of its own turn gives no order
 // late; a turn one played some of ends by itself, one that one did nothing of is the game's; alone, nothing is
 // timed; two worlds that have come apart know it, and so does a page the others have gone on without.
-// usage: node tools/lands-table-test.mjs
+// usage: node tools/empire-table-test.mjs
 import { check, done } from './lib/check.mjs';
-import { EMPIRES, empireTurn, landsOf } from '../src/world/zones/games/lands/rules.js';
-import * as rules from '../src/world/zones/games/lands/rules.js';
-import { TABLE, newTable, pack, unpack, stamp, unwrap, sumOf } from '../src/world/zones/games/lands/table.js';
+import { EMPIRE, EMPIRES, empireTurn, landsOf } from '../src/world/zones/games/empire/rules.js';
+import * as rules from '../src/world/zones/games/empire/rules.js';
+import { TABLE, newTable, pack, unpack, stamp, unwrap, sumOf } from '../src/world/zones/games/empire/table.js';
 import { GAMES } from '../src/extras/mates.js';
 
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -69,7 +69,7 @@ function play(who, o = {}) {
   }
   return { pages, stats, now };
 }
-/** One world between those pages: wherever two of them have both been (the places of the game each remembers), the planet added up to the same — and they are within a turn of each other. */
+/** One world between those pages: wherever two of them have both been (the places of the game each remembers), the world added up to the same — and they are within a turn of each other. */
 const same = (pages) => {
   const live = pages.filter((p) => !p.gone);
   for (const a of live) for (const b of live) {
@@ -88,13 +88,13 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
   check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n)) === JSON.stringify(o); }) && unpack(0, 1) === null && unpack(8 * 200 + 1, 1) === null && unpack(5.5, 1) === null && unpack(5, -1) === null, 'seven kinds of order; what is no order comes back as nothing');
   const moments = [0, 1000.7, 65535.9, 65536, 1e6 + 17, 1766300000.4];
   check('a moment of the shared clock is told modulo, and read again as the nearest to now', moments.every((m) => stamp(m) < TABLE.wrap && Math.abs(unwrap(stamp(m), m + 900) - Math.floor(m)) < 1e-6 && Math.abs(unwrap(stamp(m), m - 900) - Math.floor(m)) < 1e-6), `modulo ${TABLE.wrap} s`);
-  check('the orders of the game have a kind of their own on the relay, and the game its number among those that tell each other', TABLE.kind >= 0 && TABLE.kind <= 15 && ![1, 2, 3, 4, 9, 15].includes(TABLE.kind) && GAMES.includes('lands'), `kind ${TABLE.kind}`);
+  check('the orders of the game have a kind of their own on the relay, and the game its number among those that tell each other', EMPIRE.kind >= 0 && EMPIRE.kind <= 15 && ![1, 2, 3, 4, 7, 9, 15].includes(EMPIRE.kind) && GAMES.includes('empire'), `kind ${EMPIRE.kind}`);
 }
 {
   // ---- three players, four empires of the game, a line that keeps everything
   const { pages, stats } = play([0, 2, 5], { seconds: 900, seed: 3 });
   const g = pages[0].t.g;
-  check('three play one conquest on three pages: after years of it, one planet', same(pages) && g.year >= 3 && stats.orders > 60, `year ${g.year}, ${g.count} orders played (${stats.orders} by hand), lands ${[0, 2, 5].map((e) => landsOf(g, e)).join(' / ')}`);
+  check('three play one conquest on three pages: after years of it, one world', same(pages) && g.year >= 3 && stats.orders > 60, `year ${g.year}, ${g.count} orders played (${stats.orders} by hand), lands ${[0, 2, 5].map((e) => landsOf(g, e)).join(' / ')}`);
   check('…nobody who plays in time has a turn taken, nobody is said to be gone, no world comes apart', !said(pages, 'missed').length && !said(pages, 'gone').length && !said(pages, 'out').length, `${said(pages, 'missed').length} turns taken`);
   check('…and nothing had to be told again', stats.retold === 0, `${stats.sent} messages`);
 }
@@ -102,7 +102,7 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
   // ---- a line that loses one message in six, delays up to a second and a half, and repeats some
   const { pages, stats } = play([1, 3, 4, 6], { seconds: 900, seed: 11, loss: 0.17, max: 1.5, dup: 0.2, game: 9, pages: { 1: { skew: 0.4 }, 3: { skew: -0.4 }, 4: { skew: 0.25 } } });
   const g = pages[0].t.g;
-  check('four play on a line that loses, delays and repeats, their clocks not quite alike: still one planet', same(pages) && g.year >= 2 && stats.lost > 20, `year ${g.year}, ${stats.lost} messages lost of ${stats.sent}, ${stats.retold} told again`);
+  check('four play on a line that loses, delays and repeats, their clocks not quite alike: still one world', same(pages) && g.year >= 2 && stats.lost > 20, `year ${g.year}, ${stats.lost} messages lost of ${stats.sent}, ${stats.retold} told again`);
   check('…what was missing was told again, and nobody was taken for gone', stats.retold > 0 && !said(pages, 'gone').length && !said(pages, 'out').length, `${said(pages, 'missed').length} turns taken by the clock`);
 }
 {
@@ -111,13 +111,13 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
   const missed = said(pages, 'missed'), away = pages.find((p) => p.e === 2);
   check('somebody who lets the time of a turn pass has it played by the game, on every page alike', same(pages.filter((p) => p.e !== 2)) && missed.filter((m) => m === '0:2').length === TABLE.misses && missed.filter((m) => m === '5:2').length === TABLE.misses, `${TABLE.limit} s a turn, ${TABLE.grace} s more; said ${missed.join(' ')}`);
   check(`…after ${TABLE.misses} in a row the empire is the game's, and the others go on`, said(pages, 'gone').filter((s) => /^[05]:2:away$/.test(s)).length === 2 && pages[0].t.seats[2].gone && pages[0].t.g.year >= 3, `year ${pages[0].t.g.year}`);
-  check('…their own page comes to the same, and says so', away.t.out && said([away], 'out').join() === '2:away' && same(pages), 'the same planet there too');
+  check('…their own page comes to the same, and says so', away.t.out && said([away], 'out').join() === '2:away' && same(pages), 'the same world there too');
 }
 {
   // ---- a page sleeps (a tab one has left), and wakes
   const { pages } = play([0, 2, 5], { seconds: 700, seed: 7, pages: { 5: { sleep: [1030, 1400] } } });
   const slept = pages.find((p) => p.e === 5), missed = said(pages, 'missed');
-  check('a page that slept catches up with what it was sent meanwhile: one planet again', same(pages) && pages[0].t.g.year >= 2, `asleep ${1400 - 1030} s; turns taken meanwhile: ${missed.filter((m) => m.startsWith('0:')).length}`);
+  check('a page that slept catches up with what it was sent meanwhile: one world again', same(pages) && pages[0].t.g.year >= 2, `asleep ${1400 - 1030} s; turns taken meanwhile: ${missed.filter((m) => m.startsWith('0:')).length}`);
   check('…and whoever woke plays on, unless two turns went by', slept.t.out === (missed.filter((m) => m === '0:5').length >= TABLE.misses), slept.t.out ? 'two went by: the empire is the game\'s' : 'still theirs');
 }
 {

@@ -23,7 +23,7 @@ import { GAMES } from '../src/extras/mates.js';
 import { SIZE, FRAME, LANDS, REGIONS, ARCS, BESIDE, RIDGES } from '../src/world/zones/games/empire/map.js';
 import { landAt, landNear, xOf, yOf, FLAGS, WASH_OF } from '../src/world/zones/games/empire/board.js';
 import * as rules from '../src/world/zones/games/empire/rules.js';
-import { TABLE, newTable, pack, unpack, sumOf } from '../src/world/zones/games/lands/table.js';
+import { TABLE, newTable, pack, unpack, sumOf } from '../src/world/zones/games/empire/table.js';
 
 const { EMPIRE, EMPIRES, TERRAIN, N, REGION_LANDS, HOMES, newGame, copyGame, landsOf, holdsRegion, yieldOf, incomeOf, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, give, knows, roughly, between, empireTurn } = rules;
 const E = EMPIRE, height = await ground();
@@ -73,7 +73,7 @@ const say = (g, o) => refuses(g, o);
   const walk = (x, z) => { let c = false; for (let i = 0, j = BOUNDS.length - 1; i < BOUNDS.length; j = i++) if ((BOUNDS[j][1] > z) !== (BOUNDS[i][1] > z) && x < ((BOUNDS[i][0] - BOUNDS[j][0]) * (z - BOUNDS[j][1])) / (BOUNDS[i][1] - BOUNDS[j][1]) + BOUNDS[i][0]) c = !c; return c; };
   const slope = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => Math.abs(height(tx + dx * 2, tz + dz * 2) - height(tx, tz))));
   check('its arch and its table stand in the west meadow, where one may walk, on ground level enough for a table — one plays there, where the relay says who stands beside one', walk(g.x, g.z) && walk(tx, tz) && height(g.x, g.z) > 1 && slope < 1.2 && carried(g.x, height(g.x, g.z), g.z), `the arch at (${g.x}, ${g.z}), ${height(g.x, g.z).toFixed(1)} m up; ${slope.toFixed(2)} m of slope across the table`);
-  check('what it tells has a kind of its own on the relay, and a number among the games that tell each other', E.kind >= 0 && E.kind <= 15 && ![1, 2, 3, 4, 7, 9, 15, TABLE.kind].includes(E.kind) && GAMES.includes('empire') && GAMES.indexOf('empire') === GAMES.length - 1, `kind ${E.kind}`);
+  check('what it tells has a kind of its own on the relay, and a number among the games that tell each other', E.kind >= 0 && E.kind <= 15 && ![1, 2, 3, 4, 6, 7, 9, 15].includes(E.kind) && GAMES.includes('empire') && GAMES.indexOf('empire') === GAMES.length - 1, `kind ${E.kind}`);
 }
 {
   // ---- a game begins

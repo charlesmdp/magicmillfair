@@ -126,9 +126,6 @@ export const BOARDS = {
   // Higher Ground (src/extras/high.js): the turns one took to win a game, the fewer the better — nobody wins in
   // fewer than three (three storeys are to be built first), and no game is over in a few seconds (`length`)
   high: { order: 'asc', min: 3, max: 999, length: 12_000, release: 'high' },
-  // World in Pieces (src/extras/lands.js): the seasons a conquest took — sixty-six lands of the planet's 130 —, the
-  // fewer the better; no planet is taken in a few minutes (`length`), nor in fewer than two years
-  lands: { order: 'asc', min: 8, max: 200, length: 60_000, release: 'lands' },
   // Wet Paint (src/extras/paint.js): those one painted in a match of two and a half minutes — the more the better;
   // nobody paints faster than a ball can be fired (`each`), and no match is over in a few seconds (`length`)
   paint: { order: 'desc', min: 1, max: 400, each: 320, length: 10_000, release: 'paint' },

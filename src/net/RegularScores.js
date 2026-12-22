@@ -26,7 +26,6 @@ const PLAY = {
   herd: [90, 620, 0.6], // (metres ridden)
   tree: [310_000, 104_000, 0.5],
   high: [24, 11, 0.4], // (turns to win)
-  lands: [150, 92, 0.15], // (seasons a conquest took)
   paint: [3, 22, 0.5], // (those painted in a match)
   empire: [190, 120, 0.15], // (seasons a conquest took)
 };

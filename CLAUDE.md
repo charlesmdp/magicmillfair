@@ -9,14 +9,19 @@ starts with what to do first**. Read those before touching the RPG.
 again ("all the games are catastrophic"), one after the other — first the conquest game, as **Robot Empire**: flat,
 on the real map of the world, with the real names of its seven empires; then the board game (the game's robots in
 a toga as its pieces, buildings of our universe, far more intuitive); then Robot Empire's map again (its
-mountains ON the borders, "five times more beautiful", flags). **All of it is done, each game behind its switch,
-off as delivered; nothing was said yet on how the other four are to be done — ask.** **`docs/HANDOFF-redo.md` says
-what was asked, what was decided, where each stands, what is online and what was tested** — start there.
+mountains ON the borders, "five times more beautiful", flags) — all of that done and online. **Then, the same
+day: take the old conquest game on the globe out (done: World in Pieces is gone, see below); make Robot Empire
+"ten times better" still, after reading what the web says of its model; the stampede, "catastrophic" beside its
+model, and the board game are to be improved.** Each game is behind its switch, off as delivered.
+**`docs/HANDOFF-redo.md` says what was asked, what was decided, where each stands, what is online and what was
+tested** — start there; nothing was said yet of the three other games (lane-crossing, ascent, paintball): ask.
 
 Before it, on 2026-12-21: a switch that disables everything of the sponsors and six games — a lane-crossing game,
 a stampede in a canyon, an ascent from animal to animal, a life-size board game, paintball in teams, a large
 conquest game on a planet (alone or at a table with others) —, each shipped when it was done, behind its switch
-(the owner's word again: "ship things as you go"). All seven are online, the six games off as delivered:
+(the owner's word again: "ship things as you go"). All seven went online, the six games off as delivered (the
+conquest game on a planet, World in Pieces, was taken out on 2026-12-22 at the owner's word: Robot Empire replaces
+it):
 **`docs/HANDOFF-six.md`** — its table says where each stands, its last section what was tested and what was not,
 and it keeps the rules the owner wrote out for the conquest game.
 
@@ -83,6 +88,6 @@ card (the game makes about ten pictures a second there): run one at a time, in t
 check that depends on how fast the machine is. What the RPG adds is in the handoff.
 
 Not everything in `tools/` is a test: some tools **write tracked files** — `node tools/docs.mjs` renders the
-README's screenshots again into `docs/`, the `bake` scripts rebuild the world's assets, `node tools/lands-make.mjs`
-and `node tools/empire-make.mjs` write the maps of the two conquest games. Read the first lines of a
-tool before running it, and look at `git status` afterwards.
+README's screenshots again into `docs/`, the `bake` scripts rebuild the world's assets, `node
+tools/empire-make.mjs` writes the map of Robot Empire. Read the first lines of a tool before running it, and look
+at `git status` afterwards.
