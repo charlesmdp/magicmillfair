@@ -186,32 +186,21 @@ const LEFT_OUT = new Set(['Antarctica', 'Fr. S. Antarctic Lands', 'S. Geo. and t
 const CLEARED = [[75.5, 8, 82, 36], [78, 44, 82, 68], [77.5, 88, 82, 110], [18, -162, 23, -154], [50, 165, 56, 180], [50, -180, 56, -169.5]];
 /**
  * The mountain ranges, as lines (lat, lon): a land does not grow across one, and a border that runs along one is
- * shut to armies. `quiet`: drawn only — it shuts nothing.
+ * shut to armies — and the mountains are drawn on it: on the border, nowhere else.
  */
 const RANGES = [
   { name: 'Rocky Mountains', pts: [[61, -128], [57, -124], [53.5, -118.5], [49.5, -114.5], [45, -111.5], [41, -106.5], [37, -105.5], [34, -106]] },
   { name: 'Sierra Nevada', pts: [[49.2, -121.2], [44, -122], [40.5, -121.6], [37.5, -119], [35, -118.2], [33.5, -116.2], [32.4, -115.5]] },
   { name: 'Appalachians', pts: [[46, -69], [43, -73], [41, -76.5], [38.5, -79.5], [36, -82], [34.5, -84.5]] },
-  { name: 'Sierra Madre', quiet: true, pts: [[30, -108], [25, -105.5], [21, -103.5]] },
-  { name: 'Alaska Range', quiet: true, pts: [[63.4, -152.5], [62.3, -146]] },
   { name: 'Andes', pts: [[8, -72.5], [4, -74.5], [0, -78.3], [-6, -78], [-11, -75.5], [-15.5, -71.5], [-19, -68.3], [-24, -68], [-30, -69.8], [-35, -70.2], [-41, -71.6], [-48, -73.2]] },
-  { name: 'Guiana Highlands', quiet: true, pts: [[5.6, -62.5], [4.3, -59]] },
   { name: 'Pyrenees', pts: [[43.3, -1.8], [42.7, 0.6], [42.4, 3]] },
   { name: 'Alps', pts: [[44.1, 7.3], [45.9, 7.2], [46.5, 9.8], [46.9, 11.8]] },
-  { name: 'Apennines', quiet: true, pts: [[44.3, 9.6], [42.6, 13.2], [40.6, 15.6]] },
   { name: 'Carpathians', pts: [[49.4, 19.4], [48.7, 22.6], [47.7, 24.9], [46.1, 26.2], [45.5, 25], [45.2, 22.9]] },
   { name: 'Scandinavian Mountains', pts: [[60.6, 12.4], [61.7, 12.3], [62.8, 12.1], [63.8, 12.6], [64.6, 13.8], [65.6, 14.5], [66.6, 15.6], [67.8, 16.9], [68.7, 18.6]] },
   { name: 'Urals', pts: [[68, 66], [64, 60], [59, 59.5], [54, 58.5], [51.3, 58]] },
   { name: 'Caucasus', pts: [[43.6, 39.8], [43, 43.5], [42.2, 46], [41.2, 48.2]] },
-  { name: 'Atlas', quiet: true, pts: [[30.6, -9], [32.5, -4.6], [34.5, 1], [35.8, 6], [36.3, 9]] },
-  { name: 'Ahaggar', quiet: true, pts: [[23.6, 5.3], [22.6, 7.2]] },
-  { name: 'Tibesti', quiet: true, pts: [[21.2, 17.4], [20, 19]] },
-  { name: 'Taurus', quiet: true, pts: [[37, 31], [37.9, 36]] },
   { name: 'Zagros', pts: [[37.6, 44.4], [34.6, 46.3], [31.6, 49.8], [28.6, 53.4]] },
-  { name: 'Hejaz', quiet: true, pts: [[27, 37.2], [21, 40.8], [15.5, 43.8]] },
-  { name: 'Ethiopian Highlands', quiet: true, pts: [[13.2, 38.2], [9.5, 39.4], [7, 38.3]] },
   { name: 'Mitumba', pts: [[-2.3, 28.9], [-5.5, 29.1], [-8.6, 30.2]] },
-  { name: 'Drakensberg', quiet: true, pts: [[-28, 29.2], [-31, 28]] },
   { name: 'Hindu Kush', pts: [[36.9, 67.5], [36.4, 71.5], [35.9, 74.6]] },
   { name: 'Karakoram', pts: [[35.9, 74.6], [35.6, 77.4], [34.6, 79.4]] },
   { name: 'Himalaya', pts: [[35, 75.6], [32, 78.6], [30.2, 81.2], [28.3, 85.6], [27.9, 89.4], [28.3, 93], [28.9, 96.2]] },
@@ -226,11 +215,6 @@ const RANGES = [
   { name: 'Hengduan', pts: [[32.4, 98.6], [28.6, 99], [25.6, 99.2]] },
   { name: 'Arakan', pts: [[27, 96.6], [24, 94], [20.6, 93.6]] },
   { name: 'Annamite Range', pts: [[19.6, 104], [16.6, 106.4], [13.2, 108]] },
-  { name: 'Western Ghats', quiet: true, pts: [[20, 73.6], [15, 74.2], [10.2, 76.8]] },
-  { name: 'Elburz', quiet: true, pts: [[36.8, 50], [36.3, 54]] },
-  { name: 'Great Dividing Range', quiet: true, pts: [[-17, 145.2], [-22, 147.6], [-27, 151.4], [-32, 150.8], [-36.4, 148.6]] },
-  { name: 'Southern Alps', quiet: true, pts: [[-42.6, 171.6], [-44.6, 169.4]] },
-  { name: 'New Guinea Highlands', quiet: true, pts: [[-4, 137.2], [-5.5, 142], [-6.6, 146]] },
 ];
 /** The great lakes of the world: water inside the land — a blot (lat, lon, half-width and half-height in degrees) or a line (its width in degrees). */
 const LAKES = [
@@ -242,6 +226,15 @@ const LAKES = [
 ];
 /** Lands that are not neighbours although islands of theirs touch on the grid: the sea parts them. */
 const APART = [['Java', 'Celebes'], ['Celebes', 'New Guinea'], ['Sumatra', 'Java'], ['Borneo', 'Celebes'], ['Java', 'Borneo'], ['Sumatra', 'Malaya'], ['Japan', 'Hokkaido'], ['Ireland', 'Scotland'], ['Scotland', 'Iceland']];
+/**
+ * Borders a range shuts although the line drawn above does not follow most of them — the real range does: [land,
+ * land, the name of the range]. And borders left open although a range runs along them (a pass, a gap).
+ */
+const SHUT = [
+  ['Mesopotamia', 'Persia', 'Zagros'], ['Turkestan', 'Xinjiang', 'Tian Shan'], ['Yakutia', 'Kolyma', 'Verkhoyansk'], ['Bengal', 'Burma', 'Arakan'],
+  ['Alaska', 'British Columbia', 'Coast Mountains'], ['Indus', 'Xinjiang', 'Karakoram'], ['Afghanistan', 'Indus', 'Hindu Kush'],
+];
+const OPEN = [];
 /** Where the sea is known to be the sea (lat, lon): what is joined to none of these is a lake, and makes no coast. */
 const SEAS = [[30, -40], [35, 18], [43, 34], [58, 19.5], [20, 38.5], [26, 52], [60, -86], [40, 135], [66, 37]];
 
@@ -289,8 +282,8 @@ for (const l of LAKES) {
   else along(l.line, 0.5, (x, y) => disc(country, x, y, l.w * DEG, l.w * DEG * 1.25, -1));
 }
 // the ranges: where no land grows across, and what is near enough to one to be "along" it
-const wall = new Uint8Array(W * H), near = new Uint8Array(W * H);
-for (const r of RANGES) { if (r.quiet) continue; along(r.pts, 0.5, (x, y) => { disc(wall, x, y, 1.6, 1.6, 1); disc(near, x, y, 4, 4, 1); }); }
+const wall = new Uint8Array(W * H), near = new Uint8Array(W * H); // (near: which range runs close by — its number, from 1)
+RANGES.forEach((r, k) => along(r.pts, 0.5, (x, y) => { disc(wall, x, y, 1.6, 1.6, 1); disc(near, x, y, 4, 4, k + 1); }));
 
 // ---------------------------------------------------------------------------------------------- the lands, on the grid
 const N = LANDS.length;
@@ -369,7 +362,7 @@ const sea = new Uint8Array(W * H);
   while (stack.length) { const j = stack.pop(), x = j % W; for (const d of [1, -1, W, -W]) { const q = j + d; if (q < 0 || q >= W * H || (d === 1 && x === W - 1) || (d === -1 && x === 0)) continue; if (land[q] < 0 && !sea[q]) { sea[q] = 1; stack.push(q); } } } }
 
 // ---------------------------------------------------------------------------------------------- who is beside whom
-const border = new Map(); // "a,b" (a < b) → { n: the length of their border (cell sides), peaks: how much of it is along a range }
+const border = new Map(); // "a,b" (a < b) → { n: the length of their border (cell sides), peaks: how much of it is along a range, by: how much along each range }
 const coast = new Array(N).fill(false), area = new Array(N).fill(0);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   const i = y * W + x, a = land[i];
@@ -380,23 +373,32 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
     const j = ny * W + nx, b = land[j];
     if (b < 0) { if (sea[j]) coast[a] = true; continue; }
-    if (b > a) { const key = `${a},${b}`, e = border.get(key) || { n: 0, peaks: 0 }; e.n++; if (near[i] || near[j]) e.peaks++; border.set(key, e); }
+    if (b > a) { const key = `${a},${b}`, e = border.get(key) || { n: 0, peaks: 0, by: new Map() }; e.n++; const r = near[i] || near[j]; if (r) { e.peaks++; e.by.set(r - 1, (e.by.get(r - 1) || 0) + 1); } border.set(key, e); }
   }
 }
 const next = LANDS.map(() => []), shut = LANDS.map(() => []);
+const ridgeName = new Map(); // "a,b" (a < b) → the range that shuts that border
+const said = (list, a, b) => list.find(([p, q]) => (LANDS[a][0] === p && LANDS[b][0] === q) || (LANDS[a][0] === q && LANDS[b][0] === p));
+for (const pair of [...APART, ...SHUT, ...OPEN]) for (const name of pair.slice(0, 2)) if (!LANDS.some((l) => l[0] === name)) throw new Error(`no land called ${name}`);
 for (const [key, e] of border) {
   if (e.n < 5) continue; // (two lands that only touch are not neighbours)
   const [a, b] = key.split(',').map(Number);
-  if (APART.some(([p, q]) => (LANDS[a][0] === p && LANDS[b][0] === q) || (LANDS[a][0] === q && LANDS[b][0] === p))) continue;
+  if (said(APART, a, b)) continue;
   next[a].push(b); next[b].push(a);
-  if (e.peaks / e.n >= 0.5) { shut[a].push(b); shut[b].push(a); }
+  const forced = said(SHUT, a, b);
+  if ((forced || e.peaks / e.n >= 0.5) && !said(OPEN, a, b)) {
+    shut[a].push(b); shut[b].push(a);
+    ridgeName.set(key, forced ? forced[2] : RANGES[[...e.by].sort((p, q) => q[1] - p[1])[0][0]].name);
+  }
 }
+for (const [p, q] of SHUT) { const a = LANDS.findIndex((l) => l[0] === p), b = LANDS.findIndex((l) => l[0] === q); if (!next[a].includes(b)) throw new Error(`${p} and ${q} are said to be parted by a range: they are not neighbours`); }
 // (nobody is walled in: a land with no way out by land and no coast has the shortest of its shut borders opened)
 for (let a = 0; a < N; a++) {
   if (coast[a] || next[a].some((b) => !shut[a].includes(b))) continue;
   const open = shut[a].slice().sort((p, q) => border.get(p < a ? `${p},${a}` : `${a},${p}`).peaks - border.get(q < a ? `${q},${a}` : `${a},${q}`).peaks)[0];
   if (open === undefined) throw new Error(`${LANDS[a][0]} has no neighbour and no coast`);
   shut[a] = shut[a].filter((b) => b !== open); shut[open] = shut[open].filter((b) => b !== a);
+  ridgeName.delete(open < a ? `${open},${a}` : `${a},${open}`);
 }
 
 // ---------------------------------------------------------------------------------------------- the borders, traced
@@ -515,7 +517,7 @@ const cityOf = LANDS.map((row, id) => {
 const nums = (a) => `[${a.join(',')}]`;
 const lines = [];
 lines.push('// The map of Robot Empire: the world laid flat — 130 lands in seven regions, their borders (each drawn once, and shared by');
-lines.push('// the two lands it parts), the mountain ranges, the cities. WRITTEN BY tools/empire-make.mjs — never by hand: change its');
+lines.push('// the two lands it parts), the borders mountains shut, the cities. WRITTEN BY tools/empire-make.mjs — never by hand: change its');
 lines.push('// tables and run it again. Outlines of the countries: Natural Earth (public domain).');
 lines.push('// Lengths are tenths of a cell of the grid the map was traced on; (0, 0) is its north-west corner.');
 lines.push(`export const SIZE = { w: ${W * 10}, h: ${H * 10} };`);
@@ -538,8 +540,8 @@ lines.push('];');
 lines.push('/** The arcs: the points of each (x, y, x, y…), and the lands on its left and on its right (-1: water). */');
 lines.push(`export const ARCS = [\n${ARCS.map((a) => `  ${nums(a.pts)},`).join('\n')}\n];`);
 lines.push(`export const BESIDE = [${ARCS.map((a) => `${a.l},${a.r}`).join(', ')}];`);
-lines.push('/** The mountain ranges, as lines (x, y, x, y…); `quiet`: drawn only — it shuts no border. */');
-lines.push(`export const RANGES = [\n${RANGES.map((r) => `  { name: ${JSON.stringify(r.name)}, quiet: ${!!r.quiet}, pts: ${nums(r.pts.flatMap(([la, lo]) => px(lo, la).map((v) => Math.round(v * 10))))} },`).join('\n')}\n];`);
+lines.push('/** The borders a range of mountains shuts: the two lands it parts (a < b) and the name of the range. The mountains are drawn on those borders, and nowhere else. */');
+lines.push(`export const RIDGES = [\n${[...ridgeName].map(([key, name]) => { const [a, b] = key.split(',').map(Number); return [a, b, name]; }).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([a, b, name]) => `  { a: ${a}, b: ${b}, name: ${JSON.stringify(name)} }, // ${LANDS[a][0]} · ${LANDS[b][0]}`).join('\n')}\n];`);
 const text = `${lines.join('\n')}\n`;
 
 const points = ARCS.reduce((n, a) => n + a.pts.length / 2, 0);
@@ -551,7 +553,7 @@ if (opt.picture) {
   const sharp = createRequire(path.join(ROOT, 'package.json'))('sharp');
   const TONES = [[214, 180, 120], [150, 190, 120], [190, 160, 200], [225, 200, 130], [200, 150, 120], [140, 180, 190], [210, 140, 150]];
   const paths = LANDS.map((row, id) => { const q = (((id * 2654435761) >>> 0) % 40) - 20, c = TONES[row[1]].map((v) => Math.max(0, Math.min(255, v + q))); const d = rings[id].map((ring) => { const pts = []; for (const k of ring) { const p = k >= 0 ? ARCS[k].pts : ARCS[~k].pts, n = p.length / 2; for (let i = 0; i < n; i++) { const j = k >= 0 ? i : n - 1 - i; pts.push(`${p[j * 2] / 10},${p[j * 2 + 1] / 10}`); } } return `M${pts.join('L')}Z`; }).join(''); return `<path d="${d}" fill="rgb(${c.join()})" fill-rule="evenodd" stroke="#3a2c1c" stroke-width="0.7"/>`; });
-  const ranges = RANGES.map((r) => `<polyline points="${r.pts.map(([la, lo]) => px(lo, la).join(',')).join(' ')}" fill="none" stroke="${r.quiet ? '#9a8a6a' : '#5a3a1a'}" stroke-width="${r.quiet ? 3 : 5}" stroke-linecap="round" stroke-dasharray="2 6"/>`);
+  const ranges = RANGES.map((r) => `<polyline points="${r.pts.map(([la, lo]) => px(lo, la).join(',')).join(' ')}" fill="none" stroke="#5a3a1a" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 6"/>`);
   const shutLines = []; ARCS.forEach((a) => { if (a.l >= 0 && a.r >= 0 && shut[a.l].includes(a.r)) { const p = a.pts, pts = []; for (let i = 0; i < p.length; i += 2) pts.push(`${p[i] / 10},${p[i + 1] / 10}`); shutLines.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#b02a1a" stroke-width="2.6"/>`); } });
   const dots = cityOf.map((c, id) => (c ? `<circle cx="${c.at[0] / 10}" cy="${c.at[1] / 10}" r="${c.home >= 0 ? 7 : 4.5}" fill="${c.home >= 0 ? '#ffd21a' : '#ffffff'}" stroke="#222" stroke-width="1.5"/>` : `<circle cx="${spot[id][0]}" cy="${spot[id][1]}" r="2" fill="#222"/>`));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#7fb2c8"/>${paths.join('')}${ranges.join('')}${shutLines.join('')}${dots.join('')}</svg>`;

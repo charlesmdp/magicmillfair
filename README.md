@@ -2482,52 +2482,61 @@ French, English, Japanese, American, Brazilian, African)" and a map that is beau
 invented map would do: "it cannot be an invented map, it must really be the planet" — "as close as can be in the
 way it plays, and above all in the map, the mountains, the relief" — "with elements of our own": robots for the
 armies, the fair's galleons for the ships. For the rule that kept every real place name out of the repository:
-"lift that rule for all future games" (*Privacy*, below, says what of it stands). It is a game of its genre and
-of ours — our drawing, our screen, our rules' numbers; World in Pieces is left as it was, behind its switch.
-**The map is the world, laid flat** (`map.js`, written by `node tools/empire-make.mjs` — never by hand): the
-outlines of the countries of Natural Earth (public domain; `tools/geo/`, *Credits*), a Miller projection cut in
-the Bering Strait, made into **130 lands in seven regions** by the tool's own tables — whole countries, small
-ones joined (the Low Countries, the Balkans, Central America), large ones cut into the parts their relief makes
-(Russia in nine, the United States in eight, Canada and China in six) along lines grown from seeds that never
-cross a range of mountains. **The ranges are the world's** — the Rockies, the Andes, the Alps, the Pyrenees, the
-Urals, the Caucasus, the Himalaya: forty-two of them, drawn as rows of peaks; where one runs along most of a
-border the border is **shut** (twenty-three are: no robot crosses, but the African ones), a brown ridge on the
-map. Each border is traced once and shared by the two lands it parts (850 arcs, 40 000 points, 450 KB — loaded
-with the extra, never before). Twenty-four cities, seven of them the capitals: Moscow, Paris, London, Tokyo,
-Washington, Rio de Janeiro, Addis Ababa. **The rules** (`rules.js`, without a renderer) are World in Pieces' in
-kind — a year is four seasons, a turn each, nothing left to chance but the seed — with numbers of their own:
-money in dollars every spring (a land yields $100 to $400, a city $200 more, a whole region $1 600 to $4 200);
-robots raised ten at a time in the cities one holds ($30 to $45 each, by the empire); galleons built five at a
-time in a city on a coast ($50 to $100) — **a galleon carries robots from a coast to any coast and fights
-nobody**: a landing that fails sends it home empty, a harbour taken gives those that lay in it —; one fort a
-land ($1 000: its defenders are worth ×1.75, it falls with the land); spies ($200, until spring). A battle is
-robot against robot, one falls a round; what each is worth is said by the ground (forest, hills, mountains,
-ice), the fort, winter on ice and mountains, the way one came (a landing: ×0.75) and the empire — **the seven
-differ**: Russia numerous and at home in the cold, France the best attack, England and Japan sailors whose
-galleons carry two, Japan the best defence, America the richest cities, Brazil at home in the forest, Africa
+"lift that rule for all future games" (*Privacy*, below, says what of it stands). It is a game of its genre and of
+ours — our drawing, our screen, our rules' numbers; World in Pieces is left as it was, behind its switch. **The
+map is the world, laid flat** (`map.js`, written by `node tools/empire-make.mjs` — never by hand): the outlines of
+the countries of Natural Earth (public domain; `tools/geo/`, *Credits*), a Miller projection cut in the Bering
+Strait, made into **130 lands in seven regions** by the tool's own tables — whole countries, small ones joined
+(the Low Countries, the Balkans, Central America), large ones cut into the parts their relief makes (Russia in
+nine, the United States in eight, Canada and China in six) along lines grown from seeds that never cross a range
+of mountains. **The ranges are the world's** — the Rockies, the Andes, the Alps, the Pyrenees, the Urals, the
+Caucasus, the Himalaya, twenty-six of them in the tool's table: where one runs along a border, the border is
+**shut** (thirty are: no robot crosses, but the African ones), and **the mountains are drawn on those borders and
+nowhere else** — a row of peaks along the border itself, the name of the range beside it (`RIDGES` in `map.js`;
+the owner, of the first map, on which the ranges were lines of their own that crossed the lands: "the relief must
+be ON the borders, not floating loose"). Each border is traced once and shared by the two lands it parts (850
+arcs, 40 000 points, 450 KB — loaded with the extra, never before). Twenty-four cities, seven of them the
+capitals: Moscow, Paris, London, Tokyo, Washington, Rio de Janeiro, Addis Ababa. **The rules** (`rules.js`,
+without a renderer) are World in Pieces' in kind — a year is four seasons, a turn each, nothing left to chance but
+the seed — with numbers of their own: money in dollars every spring (a land yields $100 to $400, a city $200 more,
+a whole region $1 600 to $4 200); robots raised ten at a time in the cities one holds ($30 to $45 each, by the
+empire); galleons built five at a time in a city on a coast ($50 to $100) — **a galleon carries robots from a
+coast to any coast and fights nobody**: a landing that fails sends it home empty, a harbour taken gives those that
+lay in it —; one fort a land ($1 000: its defenders are worth ×1.75, it falls with the land); spies ($200, until
+spring). A battle is robot against robot, one falls a round; what each is worth is said by the ground (forest,
+hills, mountains, ice), the fort, winter on ice and mountains, the way one came (a landing: ×0.75) and the empire
+— **the seven differ**: Russia numerous and at home in the cold, France the best attack, England and Japan sailors
+whose galleons carry two, Japan the best defence, America the richest cities, Brazil at home in the forest, Africa
 over the mountains that stop everybody else. **In the first year the empires leave each other alone.** Whoever
-holds 66 lands has the world. `empireTurn` plays an empire by itself, the same on every page. **It is played on
-a screen of its own** (`Screen.js`, `board.js`), opened at an arch and a round map table in the west meadow —
-one's robot stays at the table, so those who stand there are the ones a table is made up with. The map is a
-canvas one drags and zooms (the wheel, two fingers, buttons); what never moves is painted once, wider than the
-screen, and slid. Each land wears the colour of who holds it over the tone and the signs of its ground; a plate
-says what stands there **as far as one knows** — one's own lands and those spied on: the number; those beside
-one's own: "≤40"; the others: nothing, the map stays a map. **One plays with the pointer alone**: a land of
-one's own — its card says what stands there, what may be bought and for how much, where its robots may go —,
-then a land with a red outline: a sheet with a slider says how many go, **what the chances are** and what weighs
-on them; a report says how the battle went. By galleon: a button, then any coast. A bar on top says the season,
-the year, whose turn it is; a bar below one's money and what comes next spring, the share of the world each
-empire holds, and *End turn*. A coach leads the first turn in three lines; the rules are a sheet of the screen.
-The chosen land is always brought out from under the card — on a phone the card is the lower half of the
-screen. Its styles come with its module: nothing of it is in the page while its switch is off. **Alone or at a
-table**: the table is World in Pieces' (`../lands/table.js`, which is now given the rules of the game it keeps):
-whoever asks may open one, those who ask after are offered it and take an empire nobody there has, the game
-plays the rest; a turn may last three minutes; a conquest played alone is kept in the browser. The score is the
-seasons a conquest took. `node tools/empire-test.mjs` checks the map and the rules (forty-nine checks: Paris is
-in France and the middle of the ocean is the sea, a battle goes as its forecast says, seven empires that play by
-themselves finish a game, two pages on a line that loses and delays keep one world);
-`node tools/empire-two-test.mjs` plays it with two browsers in one room (twenty checks, everything clicked as a
-visitor does); `node tools/play-test.mjs empire` lets its own player conquer the world in the running game.
+holds 66 lands has the world. `empireTurn` plays an empire by itself, the same on every page. **It is played on a
+screen of its own** (`Screen.js`, `board.js`), opened at an arch and a round map table in the west meadow — one's
+robot stays at the table, so those who stand there are the ones a table is made up with. The map is a canvas one
+drags and zooms (the wheel, two fingers, buttons); what never moves is painted once, wider than the screen, and
+slid — the sea as a picture of its own, which a land that changes hands does not paint again. **It is painted like
+a page of an old atlas** (the owner, of the first one: "five times more beautiful — add flags if need be"): a sea
+with its names, its shallows in bands round every shore, a compass rose, a galleon or two under sail, the frame of
+the map ticked in degrees; each land in the colour of who holds it over the tone and the small signs of its ground
+(trees, dunes, ice), a darker band of that colour inside its border — and, while nobody holds it, a pale wash that
+no neighbour shares; the grain of the paper over it all. **Each empire has its flag** (`FLAGS`): it flies over
+every capital it holds, and says whose a thing is on the plates, the cards, the sheets and the bar. A plate says
+what stands in a land **as far as one knows** — one's own lands and those spied on: the number; those beside one's
+own: "≤40"; the others: nothing, the map stays a map. **One plays with the pointer alone**: a land of one's own —
+its card says what stands there, what may be bought and for how much, where its robots may go —, then a land with
+a red outline: a sheet with a slider says how many go, **what the chances are** and what weighs on them; a report
+says how the battle went. By galleon: a button, then any coast. A bar on top says the season, the year, whose turn
+it is; a bar below one's money and what comes next spring, each empire's flag with the lands it holds (a click:
+who holds what, and what comes to each next spring), how far one is from the 66 that win, and *End turn*. A coach
+leads the first turn in three lines; the rules are a sheet of the screen. The chosen land is always brought out
+from under the card — on a phone the card is the lower half of the screen. Its styles come with its module:
+nothing of it is in the page while its switch is off. **Alone or at a table**: the table is World in Pieces'
+(`../lands/table.js`, which is now given the rules of the game it keeps): whoever asks may open one, those who ask
+after are offered it and take an empire nobody there has, the game plays the rest; a turn may last three minutes;
+a conquest played alone is kept in the browser. The score is the seasons a conquest took. `node
+tools/empire-test.mjs` checks the map and the rules (fifty-one checks: Paris is in France and the middle of the
+ocean is the sea, a battle goes as its forecast says, seven empires that play by themselves finish a game, two
+pages on a line that loses and delays keep one world); `node tools/empire-two-test.mjs` plays it with two browsers
+in one room (twenty checks, everything clicked as a visitor does); `node tools/play-test.mjs empire` lets its own
+player conquer the world in the running game.
 
 **Wet Paint** (`paint`: paintball in two or three teams — `src/extras/paint.js`, `src/world/zones/games/paint/`).
 The owner asked for "a paintball game in which one can play in two or three different teams". Its arch stands on
@@ -2998,7 +3007,7 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/lands-two-test.mjs` | World in Pieces with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: what the second one sees), everything done as a visitor does it — the lists clicked, the key pressed: Alice opens a table and takes an empire; Bob is offered her table and the empires that are left; she begins: the same planet, the same moment; her turn on both pages, timed alike; the army she raises and the battle she fights are on his page as on hers; she ends her turn and it is his; the empires of the game play and the two planets still add up alike; he leaves: she is told, the game plays his empire, nothing is timed any more |
 | `node tools/games-two-test.mjs [id …]` | five games played by two — Look Both Ways, The Rusty Herd, Up the Tall Tree, Higher Ground, Wet Paint (`cross herd tree high paint`; all when none is named) — with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`), each played by its own player on both pages: in the three races they leave with the same start, each page counts the other in its run and sees the other's robot where the other's page has it; at the board game they sit at one table and the turns one page makes are played by the other, to the end — the same board, the same winner, no robot standing in; in the yard they are in one match, in two teams: the balls of one fly on the other's page, a bot one paints is out on both, and who is painted is counted by who fired |
 | `node tools/lands-make.mjs` | **writes a tracked file**: the planet of World in Pieces (`src/world/zones/games/lands/planet.js`), from one seed — the same file each time; `--check` writes nothing and fails if the file is not what it would write; `--picture=some.png` paints the planet laid flat |
-| `node tools/empire-test.mjs` | Robot Empire. Without a browser: the map's file is what its tool writes, from outlines whose licence lies beside them; 130 lands in seven regions, the seven capitals; neighbours both ways, the ranges of the world shut the borders they run along and wall no land in; every name and every city inside its land; the map is the world (a place of the globe falls in the land one expects); its arch and its table on ground one may walk; money, the seven empires, orders refused in words, marches, battles as their forecast says, ground, forts and winter, galleons, the first year, spies, the end; empires that play by themselves, the same on every page; a conquest kept and read again; two pages at one table through a line that loses and delays; its board. Forty-nine checks, a minute |
+| `node tools/empire-test.mjs` | Robot Empire. Without a browser: the map's file is what its tool writes, from outlines whose licence lies beside them; 130 lands in seven regions, the seven capitals; neighbours both ways, the ranges of the world shut the borders they run along and wall no land in; every name and every city inside its land; the map is the world (a place of the globe falls in the land one expects); its arch and its table on ground one may walk; money, the seven empires, orders refused in words, marches, battles as their forecast says, ground, forts and winter, galleons, the first year, spies, the end; empires that play by themselves, the same on every page; a conquest kept and read again; two pages at one table through a line that loses and delays; its board; the mountains on the borders they shut, each under its name; a flag for each empire. Fifty-one checks, a minute |
 | `node tools/empire-two-test.mjs` | Robot Empire with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: what each sees), everything clicked as a visitor does: a table opened, joined — the empire taken says by whom —, begun; the same world on both pages, turns timed alike, robots raised and a battle fought on one page seen on the other, the empires of the game played by each page alike; one leaves, the other is told and nothing is timed any more. Twenty checks, two minutes |
 | `node tools/empire-make.mjs` | **writes a tracked file**: the map of Robot Empire (`src/world/zones/games/empire/map.js`), from the outlines of `tools/geo/` and its own tables — the same file each time; `--check` writes nothing and says whether the file is what it would write, `--dry` lists the lands and their neighbours, `--picture=some.png` paints what it made |
 | `node tools/dash-test.mjs` | The Dash. Without a browser: ten courses, each with ten marks twenty-five metres apart — two hundred and fifty metres from mark to mark —; no two that follow each other start near each other; which course is on by the clock everybody shares (ten minutes each, round again after a hundred); a run — the marks in their turn, the last one stops the clock —, and what does not count (a mark before its turn, from too high, from too far; a run that lasts too long); the shortest way through each course, which no point can be moved to shorten; what the server's board believes (nothing under what the shortest course takes at a run), the switch off as delivered, its note in the back office. Then in the running game (a headless browser): off, nothing of it is in the world or asked for; on, the arch where the course of the moment starts, the star of the map with it, the butler's words, the board on the plaza; each course in turn — its arch, every start and every mark on dry ground with nothing standing on it —; the game's own walker, in a time of its own, is offered each run, runs the ten courses from mark to mark (29.7 to 33.4 s: never under the shortest way) and is given its time, which goes to the board; a quad, a leap, a run too long, giving up end a run with nothing on the board; the course that changes during a run; a run among the games that are on, its note asked once (27 checks) |

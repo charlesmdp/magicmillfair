@@ -54,7 +54,7 @@ export class Empire {
       LANDS.forEach((L, i) => {
         ctx.beginPath();
         for (const r of OUTLINES[i]) { ctx.moveTo(r[0] * k, r[1] * k); for (let q = 2; q < r.length; q += 2) ctx.lineTo(r[q] * k, r[q + 1] * k); ctx.closePath(); }
-        const c = landColor(L.ground, L.city && L.city.home >= 0 ? EMPIRES[L.city.home].tone : null);
+        const c = landColor(L.ground, L.city && L.city.home >= 0 ? EMPIRES[L.city.home].tone : null, i);
         ctx.fillStyle = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; ctx.fill('evenodd');
         ctx.strokeStyle = 'rgba(50, 36, 20, 0.45)'; ctx.lineWidth = 0.7; ctx.stroke();
       });

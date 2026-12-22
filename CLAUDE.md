@@ -8,8 +8,9 @@ starts with what to do first**. Read those before touching the RPG.
 **Last asked on the main game — by the owner on 2026-12-22**: the six games of the day before are to be done
 again ("all the games are catastrophic"), one after the other — first the conquest game, as **Robot Empire**: flat,
 on the real map of the world, with the real names of its seven empires; then the board game (the game's robots in
-a toga as its pieces, buildings of our universe, far more intuitive). **Both are done, each behind its switch, off
-as delivered; nothing was said yet on how the other four are to be done — ask.** **`docs/HANDOFF-redo.md` says
+a toga as its pieces, buildings of our universe, far more intuitive); then Robot Empire's map again (its
+mountains ON the borders, "five times more beautiful", flags). **All of it is done, each game behind its switch,
+off as delivered; nothing was said yet on how the other four are to be done — ask.** **`docs/HANDOFF-redo.md` says
 what was asked, what was decided, where each stands, what is online and what was tested** — start there.
 
 Before it, on 2026-12-21: a switch that disables everything of the sponsors and six games — a lane-crossing game,

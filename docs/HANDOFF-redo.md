@@ -25,6 +25,10 @@ The owner tried the six games and wrote, in French (the game named as a model is
 5. Asked whether the rule against real place names is lifted for Robot Empire: **"lift that rule for all future
    games!"**
 
+6. Having seen Robot Empire (the same day, with a picture of its map — rows of peaks running across the middle of
+   lands, beside the borders): **"the relief must be ON the borders, not floating loose. Improve the game so that
+   it is five times more beautiful. Add flags if need be. Really make the game more beautiful."**
+
 Nothing was said yet of how the other four (the lane-crossing, the stampede, the ascent, the paintball) are to be
 done again: "we start again with…" — ask before touching them.
 
@@ -51,6 +55,16 @@ done again: "we start again with…" — ask before touching them.
   the map or on a button that says what it does, and a coach leads the first turn.
 - **What one knows.** One's own lands and those one had spied on show their number; the lands beside one's own a
   bound ("≤40"); the others show nothing — a spy is worth its $200.
+- **Mountains are drawn on the borders they shut, and nowhere else** (the owner's word, 6 above). The first map
+  drew each range as a line of its own, where the range is in the world: it ran beside the borders, across the
+  lands, and a few ranges that shut nothing were drawn all the same. Now the tool writes which borders are shut and
+  under what name (`RIDGES`), the painter sets the peaks along those borders, and the ranges that shut nothing are
+  gone from the tool's table. Seven borders that real ranges shut were added by hand (`SHUT` in the tool: the
+  Zagros, the Tian Shan, the Arakan…) — thirty in all, of 227.
+- **The flags are the real ones, drawn plain** (the Russian, the French, the English cross, the Japanese disc, the
+  American stripes, the Brazilian lozenge; for the African Empire the green, yellow and red of its capital's
+  colours): the owner asked for flags, and lifted the rule on real names for games. The colours of the lands are
+  the empires' own, as before — a flag has too many colours to be one.
 - **The numbers were set by letting the seven empires play each other** (a scratch script, a few hundred games):
   no neutral land too strong to take in the first year, no empire out before the fifth. An empire played by the
   game is weaker in Europe (three capitals, the sea all round) than alone on its continent (America, Brazil): a
@@ -63,7 +77,8 @@ done again: "we start again with…" — ask before touching them.
 |---|---|---|
 | 1 | **Robot Empire** (`empire`) | **done, online** (`8bf6e81`), off as delivered — see below |
 | 2 | The board game done again: **Higher Ground** (`high`) — robots in togas, reactor drums, played with the pointer | **done** — see below, and *Where the last session stopped* for what is online |
-| 3 | The lane-crossing, the stampede, the ascent, the paintball | **waiting for the owner's word** on how |
+| 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** — see *Where the last session stopped* for what is online |
+| 4 | The lane-crossing, the stampede, the ascent, the paintball | **waiting for the owner's word** on how |
 
 ## 1. Robot Empire (`empire`)
 
@@ -81,10 +96,23 @@ beyond it:
   `play-test.mjs`, the switch and its words in `public/admin/admin.js`. The relay's kind of its orders: 8.
 - **To change the map**: edit the tables at the top of `tools/empire-make.mjs` (`LANDS`: name, region, ground,
   yield, what it is made of — `C(...)` whole countries, `S(country, lat, lon)` a seed inside a country that is cut,
-  `B(country, …)` a box taken from one —; `RANGES`; `LAKES`; `APART`), run it (`--dry` lists every land and its
+  `B(country, …)` a box taken from one —; `RANGES`: the lines lands do not grow across, and that shut the borders
+  they run along; `SHUT` / `OPEN`: borders shut, or left open, by hand; `LAKES`; `APART`), run it (`--dry` lists every land and its
   neighbours, `^` after one a range shuts; `--picture=x.png` paints it), look at `git status`. **The numbers of the
   lands are their order in that table**: a conquest kept in a browser is thrown away when its shape changes
   (`KEPT` in `Empire.js`) — raise it if lands are added, taken out or moved.
+- **How the map is painted** (`board.js`, `paintBase`). *When the view changes* (one has moved or zoomed): the
+  sea — its swell, the lines of the atlas, the rose and the galleons, the names of the waters, the shallows and
+  the shadow of the lands — as a picture of its own, and the band that runs inside every border as another. *Each
+  time a land changes hands*: the lands and the signs of their ground on nothing, that band laid over them where
+  there is land, the sea slid under them; then the borders, the foot of the ranges and their peaks, the frame, the
+  grain. That picture is kept; over it, every frame: what flashes, the land chosen and where its robots may go,
+  the cities and the flags that fly, the plates and the names — each written only where nothing is written yet
+  (`taken`) —, the names of the ranges, the badges, the arrows. **Wide lines along the shores are what costs**
+  (measured part by part in a browser without a graphics card, 1280 × 720: the shallows alone took 130 to 280 ms
+  of the 270 to 450 a painting took): hence the lines made of the arcs one sees only, the shallows and the band
+  painted at half the size along a lighter line, and the sea kept apart — 70 to 85 ms a painting now. Before
+  adding a wide line along every shore or border, measure.
 - **To change the pace**: `EMPIRE` and `EMPIRES` at the top of `rules.js`; then let them play (a loop over
   `empireTurn`, as the test's) and look at who holds what after ten years.
 - **What could be better** (nothing of it was asked): the empires the game plays do not ally against whoever is

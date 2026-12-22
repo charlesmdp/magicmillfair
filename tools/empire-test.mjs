@@ -20,8 +20,8 @@ import { BOARDS as NAMES } from '../server/catalog.js';
 import { RELEASE } from '../src/app/config.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
 import { GAMES } from '../src/extras/mates.js';
-import { SIZE, FRAME, LANDS, REGIONS, ARCS, RANGES } from '../src/world/zones/games/empire/map.js';
-import { landAt, landNear, xOf, yOf } from '../src/world/zones/games/empire/board.js';
+import { SIZE, FRAME, LANDS, REGIONS, ARCS, BESIDE, RIDGES } from '../src/world/zones/games/empire/map.js';
+import { landAt, landNear, xOf, yOf, FLAGS, WASH_OF } from '../src/world/zones/games/empire/board.js';
 import * as rules from '../src/world/zones/games/empire/rules.js';
 import { TABLE, newTable, pack, unpack, sumOf } from '../src/world/zones/games/lands/table.js';
 
@@ -50,7 +50,14 @@ const say = (g, o) => refuses(g, o);
   const borders = LANDS.reduce((s, l) => s + l.next.length, 0) / 2, shut = LANDS.reduce((s, l) => s + l.shut.length, 0) / 2;
   check('neighbours are neighbours both ways, a border a range shuts is shut both ways; no land is walled in — each has an open border, or a coast', both && walled.length === 0 && shut >= 15 && shut < borders * 0.2, `${borders} borders, ${shut} of them shut; ${LANDS.filter((l) => l.coast).length} lands on a coast`);
   const isShut = (a, b) => LANDS[land(a)].shut.includes(land(b)), beside = (a, b) => LANDS[land(a)].next.includes(land(b));
-  check('the ranges of the world shut the borders they run along — the Pyrenees, the Alps, the Andes, the Himalaya, the Urals, the Rockies — and leave the plains open', isShut('France', 'Spain') && isShut('France', 'Italy') && isShut('Chile', 'Pampas') && isShut('Hindustan', 'Tibet') && isShut('Volga', 'West Siberia') && isShut('Rocky Mountains', 'Great Plains') && isShut('Norway', 'Sweden') && beside('France', 'Germany') && !isShut('France', 'Germany') && beside('Poland', 'Germany') && !isShut('Poland', 'Germany') && RANGES.length >= 30, `${RANGES.filter((r) => !r.quiet).length} ranges that shut, ${RANGES.filter((r) => r.quiet).length} only drawn`);
+  check('the ranges of the world shut the borders they run along — the Pyrenees, the Alps, the Andes, the Himalaya, the Urals, the Rockies — and leave the plains open', isShut('France', 'Spain') && isShut('France', 'Italy') && isShut('Chile', 'Pampas') && isShut('Hindustan', 'Tibet') && isShut('Volga', 'West Siberia') && isShut('Rocky Mountains', 'Great Plains') && isShut('Norway', 'Sweden') && beside('France', 'Germany') && !isShut('France', 'Germany') && beside('Poland', 'Germany') && !isShut('Poland', 'Germany') && isShut('Mesopotamia', 'Persia') && isShut('Bengal', 'Burma'), `${shut} borders shut`);
+  // (the mountains are drawn on the borders they shut, and nowhere else: the map says which, and under what name)
+  const ridge = (a, b) => (RIDGES.find((r) => (r.a === land(a) && r.b === land(b)) || (r.a === land(b) && r.b === land(a))) || {}).name;
+  const drawn = new Set(); for (let a = 0; a < ARCS.length; a++) { const l = BESIDE[a * 2], r = BESIDE[a * 2 + 1]; if (l >= 0 && r >= 0 && LANDS[l].shut.includes(r)) drawn.add(Math.min(l, r) * 1000 + Math.max(l, r)); }
+  check('the mountains stand ON the borders they shut, and nowhere else: each of those borders has its range, by name, and a line to draw its peaks along', RIDGES.length === shut && RIDGES.every((r) => r.a < r.b && LANDS[r.a].shut.includes(r.b) && r.name.length > 3 && drawn.has(r.a * 1000 + r.b)) && ridge('France', 'Spain') === 'Pyrenees' && ridge('France', 'Italy') === 'Alps' && ridge('Chile', 'Pampas') === 'Andes' && ridge('Hindustan', 'Tibet') === 'Himalaya' && ridge('Volga', 'West Siberia') === 'Urals' && ridge('France', 'Germany') === undefined,
+    `${RIDGES.length} borders under ${new Set(RIDGES.map((r) => r.name)).size} ranges: ${[...new Set(RIDGES.map((r) => r.name))].slice(0, 8).join(', ')}…`);
+  let alike = 0; LANDS.forEach((l, i) => l.next.forEach((q) => { if (WASH_OF[i] === WASH_OF[q]) alike++; }));
+  check('each empire has its flag; and no two neighbours wear the same pale wash while nobody holds them', FLAGS.length === 7 && FLAGS.every((f) => /^<svg[^>]*viewBox="0 0 30 20"/.test(f) && f.endsWith('</svg>')) && new Set(FLAGS).size === 7 && alike === 0 && new Set(WASH_OF).size >= 4, `${new Set(WASH_OF).size} washes`);
   const islands = ['Japan', 'Iceland', 'Madagascar', 'Ireland', 'New Zealand', 'Greenland', 'Ceylon'];
   check('islands are reached by sea alone: no neighbour, a coast', islands.every((n) => LANDS[land(n)].next.length === 0 && LANDS[land(n)].coast) && beside('England', 'Scotland'), islands.join(', '));
   let inside = 0; LANDS.forEach((l, i) => { if (landAt(l.at[0], l.at[1]) === i && (!l.city || landAt(l.city.at[0], l.city.at[1]) === i)) inside++; });
