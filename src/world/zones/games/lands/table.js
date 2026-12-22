@@ -12,8 +12,11 @@
 // gives no order once the time is up; the others wait a while longer before they go on.
 //
 // Without a renderer and without a network: the game (Lands.js) hands on what `take` gives and brings what it
-// hears; the checks (tools/lands-test.mjs) make several tables talk through a line that loses and delays.
-import { EMPIRES, N, newGame, give, refuses, empireTurn, landsOf } from './rules.js';
+// hears; the checks (tools/lands-table-test.mjs) make several tables talk through a line that loses and delays.
+//
+// The table knows no rules of its own: it is given those of the game it keeps (`rules`: EMPIRES, newGame, give,
+// refuses, empireTurn, landsOf) — World in Pieces' (./rules.js) or Robot Empire's (../empire/rules.js), whose worlds
+// are both of 130 lands and seven empires at the most.
 
 export const TABLE = {
   kind: 6, // the relay's "kind" of the orders of this game (Presence.sendThing)
@@ -29,18 +32,19 @@ export const TABLE = {
   wrap: 65536, // a moment of the shared clock is told in seconds, modulo this
 };
 
-const TYPES = ['', 'raise', 'ship', 'fort', 'spy', 'march', 'sail', 'end'];
+const TYPES = ['fleet', 'raise', 'ship', 'fort', 'spy', 'march', 'sail', 'end']; // ('fleet': galleons alone — an order of Robot Empire's)
 /** An order as two numbers: what it is and where (`code`), and how many — for the end of a turn, the moment it ended. */
 export function pack(o) {
-  const t = TYPES.indexOf(o.t), a = o.t === 'march' || o.t === 'sail' ? o.from : o.t === 'end' ? 0 : o.at, b = o.t === 'march' || o.t === 'sail' ? o.to : 0;
+  const moves = o.t === 'march' || o.t === 'sail' || o.t === 'fleet', t = TYPES.indexOf(o.t), a = moves ? o.from : o.t === 'end' ? 0 : o.at, b = moves ? o.to : 0;
   return [t + 8 * (a + 256 * b), o.t === 'end' ? o.at || 0 : o.n || 0];
 }
-/** …and back: null when the numbers are no order. */
-export function unpack(code, n) {
-  if (!Number.isInteger(code) || code < 1 || !Number.isInteger(n) || n < 0) return null;
+/** …and back: null when the numbers are no order (`N`: how many lands the world has). */
+export function unpack(code, n, N = 130) {
+  if (!Number.isInteger(code) || code < 0 || !Number.isInteger(n) || n < 0) return null;
   const t = TYPES[code % 8], a = Math.floor(code / 8) % 256, b = Math.floor(code / 2048);
-  if (!t || a >= N || b >= N) return null;
-  return t === 'end' ? { t, at: n } : t === 'march' || t === 'sail' ? { t, from: a, to: b, n } : t === 'raise' ? { t, at: a, n } : { t, at: a };
+  if (a >= N || b >= N || (t === 'fleet' && a === b)) return null;
+  // (how many: of the robots raised or moved — and, where the game counts them, of the galleons built)
+  return t === 'end' ? { t, at: n } : t === 'march' || t === 'sail' || t === 'fleet' ? { t, from: a, to: b, n } : t === 'raise' || (t === 'ship' && n > 0) ? { t, at: a, n } : { t, at: a };
 }
 /** A moment of the shared clock (s), as it is told… */
 export const stamp = (now) => Math.floor(now) % TABLE.wrap;
@@ -49,15 +53,15 @@ export const unwrap = (st, near) => { const w = TABLE.wrap, d = (((st - near) % 
 /** What a world adds up to: a number that two pages have alike only if their worlds are (as good as surely). */
 export function sumOf(g) {
   let h = (g.turn + 7 * g.season + 31 * g.year) | 0;
-  for (let i = 0; i < N; i++) h = (Math.imul(h, 31) + (g.own[i] + 2) * 131 + g.arm[i] * 17 + g.fort[i] * 5 + g.ships[i]) | 0;
-  for (let e = 0; e < EMPIRES.length; e++) h = (Math.imul(h, 33) + g.gold[e]) | 0;
+  for (let i = 0; i < g.own.length; i++) h = (Math.imul(h, 31) + (g.own[i] + 2) * 131 + g.arm[i] * 17 + g.fort[i] * 5 + g.ships[i]) | 0;
+  for (let e = 0; e < g.gold.length; e++) h = (Math.imul(h, 33) + g.gold[e]) | 0;
   return (h >>> 0) % 9999991;
 }
 
 /**
  * A table: the game of seed `seed` (or `game`: one that was kept), in which the empires of `mask` (a bit an empire)
  * are played by somebody — `me` by this page (-1: by nobody here) —, begun at the moment `startAt` (s, the shared
- * clock).
+ * clock). `rules`: the rules of the game it keeps.
  *   t.g                 the game (rules.js)
  *   t.order(o, now)     an order of one's own: null when it may not be given now (t.why says why), else what happened
  *   t.step(now)         every frame: plays what has been heard, the empires of the game, the turns nobody came for
@@ -72,8 +76,9 @@ export function sumOf(g) {
  *   t.seats[e]          { human, gone, missed }; t.humans() how many are still played by somebody
  *   t.remaining(now)        s left of the turn that is on (Infinity when nobody is timed)
  */
-export function newTable({ seed, me = -1, mask = 0, startAt = 0, game = null, bold = TABLE.bold, pace = TABLE.pace } = {}) {
-  const g = game || newGame(seed);
+export function newTable({ rules, seed, me = -1, mask = 0, startAt = 0, game = null, bold = TABLE.bold, pace = TABLE.pace } = {}) {
+  const { EMPIRES, newGame, give, refuses, empireTurn, landsOf } = rules;
+  const g = game || newGame(seed), N = g.own.length;
   const t = {
     g, me, mask, bold, pace, since: startAt, events: [], why: '', out: false,
     seats: EMPIRES.map((_, e) => ({ human: !!(mask & (1 << e)), gone: false, missed: 0 })),
@@ -140,7 +145,7 @@ export function newTable({ seed, me = -1, mask = 0, startAt = 0, game = null, bo
     if (!Number.isInteger(e) || e < 0 || e >= EMPIRES.length || e === t.me) return;
     if (place === -1) { gone(e, 'left'); return; }
     if (!Number.isInteger(place) || place < 0) return;
-    for (let k = 2; k + 1 < d.length; k += 2) { const at = place + (k - 2) / 2; if (at >= g.count && !t.inbox.has(at) && unpack(d[k], d[k + 1])) t.inbox.set(at, [e, d[k], d[k + 1]]); }
+    for (let k = 2; k + 1 < d.length; k += 2) { const at = place + (k - 2) / 2; if (at >= g.count && !t.inbox.has(at) && unpack(d[k], d[k + 1], N)) t.inbox.set(at, [e, d[k], d[k + 1]]); }
   };
 
   t.told = (e, count, sum, now) => {
@@ -162,7 +167,7 @@ export function newTable({ seed, me = -1, mask = 0, startAt = 0, game = null, bo
       if (heard) t.inbox.delete(g.count);
       // ---- an order somebody gave for this place: played if it is one, by whoever's turn it is
       if (heard && heard[0] === e && s.human && e !== t.me) {
-        const o = unpack(heard[1], heard[2]);
+        const o = unpack(heard[1], heard[2], N);
         if (o && !refuses(g, o)) { t.log.set(g.count, [heard[0], heard[1], heard[2], now]); play(o, 'hand'); continue; }
         gone(e, 'apart'); // (an order that cannot be played here: their world is not this one)
         continue;

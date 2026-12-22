@@ -1301,7 +1301,7 @@ async function boot() {
   // The big attractions have up to five sponsors: the highest bid has the panel over the board of scores, and the
   // board beside it lists the five (GamesZone.scoreStand: `roll`). Their places: 'board:<id>' and
   // 'board:<id>-2' … '-5' (server/catalog.js).
-  const MAJOR_GAMES = ['sky', 'race', 'wing', 'slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'cross', 'herd', 'tree', 'high', 'lands', 'paint'], rotors = [];
+  const MAJOR_GAMES = ['sky', 'race', 'wing', 'slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'cross', 'herd', 'tree', 'high', 'lands', 'paint', 'empire'], rotors = [];
   const gameOf = (id) => String(id).split(':')[1]?.replace(/-\d$/, '') || '';
   /** What a place of a panel weighs: what was bid for it (or what was said to be paid for a place filled by hand); -1 when it is free. */
   const weightOf = (id) => { const v = shop.slots[id]; return v ? v.bid || v.pays?.amount || 0 : -1; };
@@ -2063,14 +2063,14 @@ async function boot() {
   // ---------- what is released, and new versions (app/Updates.js; the switches: RELEASE in app/config.js)
   // The extras of src/extras are loaded when their switch is on — as the game runs when it goes on later;
   // one that goes off again is only undone by loading the page again.
-  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'stones', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar', 'under', 'fish', 'arena', 'galleons', 'dash', 'cross', 'herd', 'tree', 'high', 'lands', 'paint'];
+  const EXTRA = ['slide', 'pond', 'boats', 'hill', 'crack', 'hollow', 'waves', 'lava', 'stones', 'hive', 'flip', 'spiral', 'cars', 'golf', 'ages', 'raft', 'walls', 'sneak', 'mine', 'coaster', 'sanctuary', 'guide', 'plane', 'caves', 'stats', 'dive', 'weapons', 'bar', 'under', 'fish', 'arena', 'galleons', 'dash', 'cross', 'herd', 'tree', 'high', 'lands', 'paint', 'empire'];
   // (the games among them — each says, while one of its runs is on, which run: app.slideRide(), app.pondRun()…;
   // the seven with a gate are plugged in the same way, by src/extras/plug.js: app.wavesRun(), app.lavaRun()…)
   const LAB_GAMES = {
     slide: 'slideRide', pond: 'pondRun', boats: 'boatRace', hill: 'hillClimb', crack: 'cleftClimb', hollow: 'hollowFlight',
     waves: 'wavesRun', lava: 'lavaRun', hive: 'hiveRun', flip: 'flipRun', spiral: 'spiralRun', cars: 'carsRun', golf: 'golfRun',
     ages: 'agesRun', raft: 'raftRun', walls: 'wallsRun', sneak: 'sneakRun', mine: 'mineRun', coaster: 'coasterRun', under: 'underRun',
-    dash: 'dashRun', cross: 'crossRun', herd: 'herdRun', tree: 'treeRun', high: 'highRun', lands: 'landsRun', paint: 'paintRun',
+    dash: 'dashRun', cross: 'crossRun', herd: 'herdRun', tree: 'treeRun', high: 'highRun', lands: 'landsRun', paint: 'paintRun', empire: 'empireRun',
   };
   // (…and those that have no board: a round of the arena one is in, a galleon one has the helm of, are games that
   // are on all the same — app.arenaRun(), app.galleonsRun())
@@ -2134,6 +2134,7 @@ async function boot() {
     tree: { title: 'BEST TIMES', sub: 'from the sand to the nest, fifty-four metres up · fastest', at: [4.4, -0.5, 0] },
     high: { title: 'FEWEST TURNS', sub: 'turns taken to win a game — against a robot, or against others · the fewer the better', at: [4.4, -0.5, 0], format: (n) => `${n} turn${n === 1 ? '' : 's'}` },
     lands: { title: 'FASTEST CONQUESTS', sub: 'seasons taken to hold sixty-six lands of the planet · the fewer the better', at: [4.4, -0.5, 0], format: (n) => `${n} seasons (${Math.floor((n - 1) / 4) + 1} y)` },
+    empire: { title: 'FASTEST EMPIRES', sub: 'seasons taken to hold sixty-six lands of the world · the fewer the better', at: [4.6, 1.2, 0], format: (n) => `${n} seasons (${Math.floor((n - 1) / 4) + 1} y)` },
     paint: { title: 'MOST PAINTED', sub: 'players and bots painted in one match of two and a half minutes · the more the better', at: [4.4, -0.5, 0], format: (n) => `${n} painted` },
     dash: { title: 'BEST TIMES', sub: '250 m on foot, from mark to mark · the start is elsewhere every ten minutes: see the map', planks: false }, // (its stand on the plaza, where the game says — its arch moves: no plank of the forks points at it)
   };

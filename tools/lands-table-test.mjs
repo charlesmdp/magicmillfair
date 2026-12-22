@@ -11,6 +11,7 @@
 // usage: node tools/lands-table-test.mjs
 import { check, done } from './lib/check.mjs';
 import { EMPIRES, empireTurn, landsOf } from '../src/world/zones/games/lands/rules.js';
+import * as rules from '../src/world/zones/games/lands/rules.js';
 import { TABLE, newTable, pack, unpack, stamp, unwrap, sumOf } from '../src/world/zones/games/lands/table.js';
 import { GAMES } from '../src/extras/mates.js';
 
@@ -25,7 +26,7 @@ const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) 
  */
 function play(who, o = {}) {
   const R = rng(o.seed || 1), mask = who.reduce((m, e) => m | (1 << e), 0), start = 1000;
-  const pages = who.map((e) => ({ e, t: newTable({ seed: o.game || 5, me: e, mask, startAt: start, pace: 0.35 }), plan: null, at: 0, said: 0, told: 0, events: [], ...(o.pages?.[e] || {}) }));
+  const pages = who.map((e) => ({ e, t: newTable({ rules, seed: o.game || 5, me: e, mask, startAt: start, pace: 0.35 }), plan: null, at: 0, said: 0, told: 0, events: [], ...(o.pages?.[e] || {}) }));
   const wire = [], stats = { sent: 0, lost: 0, retold: 0, orders: 0 };
   const send = (from, kind, d, now) => {
     for (const p of pages) {
@@ -127,7 +128,7 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
 }
 {
   // ---- the end of one's own turn, slept through
-  const t = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
+  const t = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
   t.step(1000);
   const first = t.order({ t: 'spy', at: 60 }, 1005);
   const late = t.order({ t: 'end' }, 1000 + TABLE.limit + TABLE.late + 0.1);
@@ -137,7 +138,7 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
   t.step(1000 + TABLE.limit + TABLE.grace + 0.5);
   check('…it plays that turn as the others do: by the game, when they would', before === 0 && t.g.turn !== 0 && t.seats[0].missed === 1 && !t.out, 'one turn taken, the empire still one\'s own');
   // (awake and playing, the turn ends by itself just before its time — with what one did of it)
-  const u = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
+  const u = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
   u.step(1000);
   u.order({ t: 'spy', at: 60 }, 1004);
   u.step(1000 + TABLE.limit - 3);
@@ -145,7 +146,7 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
   u.step(1000 + TABLE.limit - 1);
   check('awake, a turn one has played some of ends by itself as its time runs out', still === 0 && u.g.turn !== 0 && u.seats[0].missed === 0 && u.take()?.length === 6, `${Math.round(told)} s a turn; the spy and the end go in one message`);
   // (awake and doing nothing: no end is sent — the game plays the turn, as for somebody who is not there)
-  const v = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
+  const v = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
   v.step(1000 + TABLE.limit - 1); v.step(1000 + TABLE.limit + 1);
   const waits = v.g.turn === 0 && v.take() === null;
   v.step(1000 + TABLE.limit + TABLE.grace + 0.5);
@@ -153,7 +154,7 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
 }
 {
   // ---- alone
-  const t = newTable({ seed: 5, me: 3, mask: 1 << 3, startAt: 1000, pace: 0 });
+  const t = newTable({ rules, seed: 5, me: 3, mask: 1 << 3, startAt: 1000, pace: 0 });
   for (let k = 0; k < 40; k++) t.step(1000 + k);
   const mine = t.g.turn;
   t.step(1000 + 5000);
@@ -165,19 +166,19 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
 }
 {
   // ---- two worlds come apart
-  const a = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 }), b = newTable({ seed: 5, me: 2, mask: 0b101, startAt: 1000, pace: 0 });
+  const a = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 }), b = newTable({ rules, seed: 5, me: 2, mask: 0b101, startAt: 1000, pace: 0 });
   b.g.arm[b.g.own.indexOf(2)] += 1; // (a world that is not the other's)
   a.told(2, b.tell()[0], sumOf(b.g), 1001); b.told(0, a.tell()[0], a.tell()[1], 1001);
   check('two pages whose worlds differ at the same place know it: each goes on without the other', a.seats[2].gone && a.events.some((ev) => ev.gone === 2 && ev.why === 'apart') && a.humans() === 1, 'said once, to each');
-  const c = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
+  const c = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 });
   c.order({ t: 'end' }, 1002); c.step(1003);
   c.heard([c.g.count, 2, ...pack({ t: 'march', from: 0, to: 1, n: 99 })], 1004); c.step(1005);
   check('an order that cannot be played is played by nobody: whoever sent it is taken for gone', c.seats[2].gone && c.g.turn !== 2 || c.seats[2].gone, 'refused by the rules');
   // (a page the others have taken for gone — the relay said so, wrongly or not: they are further than it in its own turn)
-  const p = newTable({ seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 }), o = newTable({ seed: 5, me: 2, mask: 0b101, startAt: 1000, pace: 0 });
+  const p = newTable({ rules, seed: 5, me: 0, mask: 0b101, startAt: 1000, pace: 0 }), o = newTable({ rules, seed: 5, me: 2, mask: 0b101, startAt: 1000, pace: 0 });
   p.step(1001); o.left(0); o.step(1001); o.step(1002);
   p.told(2, o.tell()[0], o.tell()[1], 1003);
   check('a page the others have gone on without knows it, and gives no order into a world that is not theirs', o.g.count > 0 && p.out && p.events.some((ev) => ev.out === 'left') && p.order({ t: 'end' }, 1004) === null, `they are ${o.g.count} orders further`);
-  check('seven empires at the most, each a bit of the mask', EMPIRES.length === 7 && newTable({ seed: 1, mask: 0b1111111 }).humans() === 7, '');
+  check('seven empires at the most, each a bit of the mask', EMPIRES.length === 7 && newTable({ rules, seed: 1, mask: 0b1111111 }).humans() === 7, '');
 }
 done();

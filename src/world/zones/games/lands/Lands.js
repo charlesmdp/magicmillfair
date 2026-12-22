@@ -12,6 +12,7 @@ import { ANIM } from '../../../../player/Character.js';
 import { V, clamp, worldClock, nextStart, STARTS as ROUNDS, gateArch, stakeSign } from '../gates.js';
 import { LANDS, REGIONS, REACH } from './planet.js';
 import { fromLatLon, icosphere, landOf, edgesOf } from './globe.js';
+import * as rules from './rules.js';
 import { WORLD, TERRAIN, EMPIRES, N, HOMES, REGION_LANDS, newGame, landsOf, wayBetween, attackOf, defenceOf, forecast, refuses, costOf, knows, roughly, empireTurn } from './rules.js';
 import { TABLE, newTable, stamp, unwrap } from './table.js';
 
@@ -209,7 +210,7 @@ export class Lands {
     const keep = () => { if (S.t && S.t.humans() <= 1 && !S.t.out && S.game.winner < 0 && S.me >= 0 && S.game.alive[S.me] && !session.auto) store.set({ g: S.game, me: S.me }); };
     /** The game begins: the empires of `mask` are somebody's — `me` one's own —, from the moment `startAt` (`game`: one that was kept). */
     const begin = (me, mask, startAt, game) => {
-      S.t = newTable({ seed: 1 + (session.instance % 9973), me, mask, startAt, game, bold: session.auto ? -3 : TABLE.bold, pace: session.auto ? 0 : TABLE.pace });
+      S.t = newTable({ rules, seed: 1 + (session.instance % 9973), me, mask, startAt, game, bold: session.auto ? -3 : TABLE.bold, pace: session.auto ? 0 : TABLE.pace });
       S.game = S.t.g; S.me = me; S.empire = me; S.mask = mask; S.startAt = startAt; S.phase = 'play'; S.turn = -2;
       for (const d of S.early.splice(0)) S.t.heard(d, now());
       look(HOMES[me]); this.shown.fill('');

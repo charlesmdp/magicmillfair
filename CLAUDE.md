@@ -5,12 +5,19 @@ at atomicoasis.io. Everything about it is in `README.md` (long; its outline is i
 is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDOFF.md` says where it stands and
 starts with what to do first**. Read those before touching the RPG.
 
-**Last asked on the main game — by the owner on 2026-12-21**: a switch that disables everything of the sponsors
-and six games — a lane-crossing game, a stampede in a canyon, an ascent from animal to animal, a life-size board
-game, paintball in teams, a large conquest game on a planet (alone or at a table with others) —, each shipped
-when it was done, behind its switch (the owner's word again: "ship things as you go"). **All seven are done and
-online, the six games off as delivered**: **`docs/HANDOFF-six.md`** — its table says where each stands, its last
-section what was tested and what was not, and it keeps the rules the owner wrote out for the conquest game.
+**Last asked on the main game — by the owner on 2026-12-22**: the six games of the day before are to be done
+again ("all the games are catastrophic"), one after the other — first the conquest game, as **Robot Empire**: flat,
+on the real map of the world, with the real names of its seven empires; then the board game (the game's robots in
+a toga as its pieces, buildings of our universe, far more intuitive); nothing yet on how the other four are to be
+done. **`docs/HANDOFF-redo.md` says what was asked, what was decided, where each stands and what was tested** —
+start there.
+
+Before it, on 2026-12-21: a switch that disables everything of the sponsors and six games — a lane-crossing game,
+a stampede in a canyon, an ascent from animal to animal, a life-size board game, paintball in teams, a large
+conquest game on a planet (alone or at a table with others) —, each shipped when it was done, behind its switch
+(the owner's word again: "ship things as you go"). All seven are online, the six games off as delivered:
+**`docs/HANDOFF-six.md`** — its table says where each stands, its last section what was tested and what was not,
+and it keeps the rules the owner wrote out for the conquest game.
 
 Before it, all done and online — five things the owner asked on 2026-12-07: stepping stones to the volcano, fishing,
 an arena, galleons, a film —, what the owner asked next on 2026-12-08 (eight things, all done), and what the owner
@@ -34,8 +41,12 @@ Pass (`docs/HANDOFF-regulars.md`), online since 2026-12-07; what is left of it i
 
 - **Everything in the repository is in English** — the game, the interface, comments, documents, commits — in the
   plain style of the code that is there (read a file before writing in it).
-- **No real-world place name and no real coordinates anywhere**: code, comments, documents, commit messages, tool
-  output that is committed. (Positions in the game's own world are fine.)
+- **Nothing says where the valley is**: no real-world place name and no real coordinates for the world of the game
+  — its relief comes from real data — in code, comments, documents, commit messages, tool output that is
+  committed. (Positions in the game's own world are fine.) **A game may show the real world and name its
+  countries, cities and mountains** — the owner lifted the rule for games on 2026-12-22 ("lift that rule for all
+  future games": Robot Empire is played on the map of the planet) —, as long as nothing ties the valley, or the
+  owner, to a place.
 - **No secrets, ever**, in a file or in the chat. The Worker's secrets live in Cloudflare only (`STRIPE_*`,
   `ADMIN_KEY`, `STRIPE_WEBHOOK_SECRET`, `TURNSTILE_SECRET`; `TURNSTILE_SITE_KEY` is a public variable). Never ask
   for the owner's key or for a provider's credentials in the conversation.
@@ -71,5 +82,6 @@ card (the game makes about ten pictures a second there): run one at a time, in t
 check that depends on how fast the machine is. What the RPG adds is in the handoff.
 
 Not everything in `tools/` is a test: some tools **write tracked files** — `node tools/docs.mjs` renders the
-README's screenshots again into `docs/`, the `bake` scripts rebuild the world's assets. Read the first lines of a
+README's screenshots again into `docs/`, the `bake` scripts rebuild the world's assets, `node tools/lands-make.mjs`
+and `node tools/empire-make.mjs` write the maps of the two conquest games. Read the first lines of a
 tool before running it, and look at `git status` afterwards.

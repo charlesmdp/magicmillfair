@@ -132,6 +132,9 @@ export const BOARDS = {
   // Wet Paint (src/extras/paint.js): those one painted in a match of two and a half minutes — the more the better;
   // nobody paints faster than a ball can be fired (`each`), and no match is over in a few seconds (`length`)
   paint: { order: 'desc', min: 1, max: 400, each: 320, length: 10_000, release: 'paint' },
+  // Robot Empire (src/extras/empire.js): the seasons a conquest took — sixty-six lands of the world's 130 —, the
+  // fewer the better; nobody takes the world in a few seasons (`min`), nor in under a minute (`length`)
+  empire: { order: 'asc', min: 12, max: 240, length: 60_000, release: 'empire' },
 };
 export const KEPT = { all: 200, month: 100, week: 100, day: 100 }, SHOWN = 10;
 export const PERIODS = ['day', 'week', 'month', 'all'];
