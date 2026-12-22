@@ -177,10 +177,12 @@ export class Herd {
       wall([[-0.5, 0, -2.6, 0.3, 4.2, -0.4], [-0.25, 4.2, -2.2, 0.3, 6.4, -0.9], [-0.3, 0, 1.2, 0.3, 2.1, 3.4]]),
       wall([[-0.6, 0, 0.6, 0.3, 5.6, 2.8], [-0.3, 0, -3.6, 0.3, 1.5, -1.6], [0.4, 9, -1.4, 1.0, 12.5, 0.8]]),
     ];
-    // a rock in the way: a pillar the wind has worn (a unit wide: a copy is as big as its rock)
+    // a rock in the way: a boulder the wind has worn, no taller than a beast and its rider — the camera sees over it:
+    // a pillar hid the herd ahead as one went by —, and a thin needle on it that one sees from far over the backs
+    // (a unit wide: a copy is as big as its rock)
     this.rocks = pool((p) => {
-      p.tint(0.58, 0.28, 0.18, 1).place(0, 0, 0).lathe([[1.05, 0], [1.0, 0.6], [0.8, 1.3], [0.86, 2.0], [0.62, 2.9], [0.7, 3.6], [0.4, 4.3], [0.001, 4.6]], 9).pop();
-      p.tint(0.76, 0.42, 0.25, 1).place(0, 1.3, 0).lathe([[0.83, 0], [0.9, 0.35], [0.88, 0.7]], 9).pop();
+      p.tint(0.58, 0.28, 0.18, 1).place(0, 0, 0).lathe([[1.06, 0], [1.03, 0.4], [0.88, 0.85], [0.92, 1.2], [0.7, 1.6], [0.34, 1.95], [0.17, 2.5], [0.2, 3.3], [0.11, 4.2], [0.001, 4.6]], 9).pop();
+      p.tint(0.76, 0.42, 0.25, 1).place(0, 0.85, 0).lathe([[0.885, 0], [0.95, 0.18], [0.925, 0.35]], 9).pop();
       p.tint(1.5, 0.3, 0.1, 1).place(0, 0.02, 0).lathe([[1.18, 0], [1.42, 0]], 14).lathe([[1.42, 0], [1.18, 0]], 14).pop(); // (a ring of red on the sand round it: one sees it from far)
     }, 40, true);
     // (the rubble a mammoth leaves of one)

@@ -332,6 +332,12 @@ page too, and fit. **In a fresh clone of the commit**: `node tools/empire-test.m
 build, `node tools/smoke.mjs`, `node tools/play-test.mjs empire` (13), `node tools/empire-two-test.mjs` (20) — all
 passed. **Not tested**: a real phone.
 
+**2026-12-22, ninth shipment — the rocks of The Rusty Herd.** The last pictures taken of it for the owner showed
+a rock filling the middle of the picture as one rode by it: they were pillars four to six metres tall, and the
+camera sits under four. A rock is now a boulder no taller than a beast and its rider, with a thin needle on it
+that one sees from far over the backs (`Herd.js`: `this.rocks`); the rules did not change (a rock is as wide as
+it was). The commit says what it was tested with.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again
 (the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
