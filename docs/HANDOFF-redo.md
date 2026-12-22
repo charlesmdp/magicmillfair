@@ -336,7 +336,10 @@ passed. **Not tested**: a real phone.
 a rock filling the middle of the picture as one rode by it: they were pillars four to six metres tall, and the
 camera sits under four. A rock is now a boulder no taller than a beast and its rider, with a thin needle on it
 that one sees from far over the backs (`Herd.js`: `this.rocks`); the rules did not change (a rock is as wide as
-it was). The commit says what it was tested with.
+it was). `7b58927`, online (*Deploy to Cloudflare* and *Workers Builds* succeeded). **Tested**: the scratch script
+that rides it and takes pictures (the herd ahead is seen over a rock one rides by); **in a fresh clone of the
+commit**, `node tools/herd-test.mjs` (24), `npm test` (358), the build, `node tools/smoke.mjs`,
+`node tools/play-test.mjs herd` (13), `node tools/games-two-test.mjs herd` (4) — all passed.
 
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again
