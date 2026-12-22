@@ -231,6 +231,8 @@ const CSS = `
 .re-graph { display: block; width: 100%; height: auto; margin: 8px 0 2px; background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
 .re-bar-of { display: inline-block; vertical-align: middle; width: 70px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-right: 6px; } .re-bar-of u { display: block; height: 100%; background: #f2c14e; text-decoration: none; }
 @media (max-width: 760px) { .re-next span, .re-news span { display: none; } .re-next { padding: 11px 9px !important; } .re-next::before { content: '▸▸'; } }
+.re-when .tight { display: none; }
+@media (max-width: 760px) { .re-pips, .re-when .wide { display: none; } .re-when .tight { display: inline; } .re-news, .re-help { padding: 7px 9px !important; } .re-top { gap: 6px; } }
 @media (max-width: 760px) { .re-title { display: none; } .re-flag.big { width: 42px; height: 28px; } .re-flags { gap: 5px; } .re-flag.mid { width: 27px; height: 18px; } }
 body.empire-open #ui .stick-zone, body.empire-open #ui .pads { display: none !important; }
 body.empire-open > button[title="Show the keys of this game again"] { display: none !important; }
@@ -689,7 +691,7 @@ export class EmpireScreen {
     const key = play ? `${g.year}|${g.season}|${g.turn}|${g.winner}|${S.me}|${S.phase}|${ctl.started()}` : S.phase;
     if (key !== this.keys.top) {
       this.keys.top = key;
-      this.q('.re-when').innerHTML = play ? `<span class="re-pips" title="A year is four seasons: money comes in spring">${EMPIRE.seasons.map((_, k) => `<i class="${k === g.season ? 'on' : ''}"></i>`).join('')}</span><span>${EMPIRE.seasons[g.season]} · Year ${g.year}</span>` : '';
+      this.q('.re-when').innerHTML = play ? `<span class="re-pips" title="A year is four seasons: money comes in spring">${EMPIRE.seasons.map((_, k) => `<i class="${k === g.season ? 'on' : ''}"></i>`).join('')}</span><span class="wide">${EMPIRE.seasons[g.season]} · Year ${g.year}</span><span class="tight">${EMPIRE.seasons[g.season]} ${g.year}</span>` : '';
       const turn = this.q('.re-turn');
       if (!play) { turn.textContent = ''; turn.style.display = 'none'; }
       else {
