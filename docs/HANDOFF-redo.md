@@ -90,7 +90,7 @@ ask before touching them.
 | 2 | The board game done again: **Higher Ground** (`high`) — robots in togas, reactor drums, played with the pointer | **done** — see below, and *Where the last session stopped* for what is online |
 | 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** (`94fdbef`) — see *Where the last session stopped* for what is online |
 | 4 | World in Pieces (`lands`) taken out | **done** — see *Decisions* and *Where the last session stopped* |
-| 5 | Robot Empire "ten times better" | see section 1 and *Where the last session stopped* |
+| 5 | Robot Empire "ten times better" | **a first step done** (spring, militias, levels, dispatches, next army, figures on the map, a tune) — see section 1 and *Where the last session stopped*; what is left of the model is the owner's to ask (allies) |
 | 6 | The stampede (`herd`) done again | see *Where the last session stopped* |
 | 7 | Higher Ground improved again | see *Where the last session stopped* |
 | 8 | The lane-crossing, the ascent, the paintball | **waiting for the owner's word** on how |
@@ -129,11 +129,30 @@ beyond it:
   of the 270 to 450 a painting took): hence the lines made of the arcs one sees only, the shallows and the band
   painted at half the size along a lighter line, and the sea kept apart — 70 to 85 ms a painting now. Before
   adding a wide line along every shore or border, measure.
+- **What the web says of the model** (read on 2026-12-22 at the owner's word, "look at everything you find": the
+  pages of the shops that listed it and of those who reviewed it and its sequel — through a search engine alone,
+  the session's network reaches none of those sites; the game is not named here). Of how it plays: a year is four
+  seasons; **everything is bought in spring, once a year, at the capitals one holds** — armies, ships,
+  fortifications, and spies for a small sum —, the three other seasons are for moving; armies move from a land to
+  a neighbour, mountains cannot be crossed, ships carry them from a coast to a coast; each nation has strengths
+  and weaknesses in battle, the ground counts; **one may have allies among the other powers, give them money when
+  they are in trouble, or turn against them**; **rival lands can be corrupted**; the battles are reported; the
+  game shows how each power does over time; up to six play, each on their own device or passing one. What its
+  reviewers held against it: no music, an interface that explains too little to a beginner, a strategy that comes
+  down to attacking until one wins. **Taken from it on 2026-12-22**: money is spent in spring only; the militia
+  of a free land can be bought over (our reading of "corrupt": only lands that are nobody's, beside one's own);
+  the dispatches and the line of each empire year after year; three levels; a tune. **Not taken, and worth the
+  owner's word**: allies — a pact with another empire, money given to it, and breaking it (it asks for orders of
+  its own on the wire, and empires of the game that know when to accept and when to betray); corrupting the land
+  of a rival; ships that fight ships (the owner's own rules say they only carry).
 - **To change the pace**: `EMPIRE` and `EMPIRES` at the top of `rules.js`; then let them play (a loop over
   `empireTurn`, as the test's) and look at who holds what after ten years.
-- **What could be better** (nothing of it was asked): the empires the game plays do not ally against whoever is
-  about to win, and use the sea timidly; no sound of its own (it uses the game's); the chat of the game is under
-  the screen while one plays; nobody may watch a table without sitting at it; no music.
+- **What could be better**: the empires the game plays use the sea timidly — the English one holds three lands
+  after ten years when nobody plays it — and, left to themselves, the two American ones win nearly every game
+  (forty games of the seven by themselves: Brazil 26, America 13, France 1; twenty-one years a game — it was so
+  before the rules of spring, too): alone on a continent, they are whole and rich before anybody reaches them. A
+  player meets them late, across the sea. The chat of the game is under the screen while one plays; nobody may
+  watch a table without sitting at it.
 
 ## 2. Higher Ground (`high`), done again
 

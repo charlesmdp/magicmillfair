@@ -1,8 +1,9 @@
 // Robot Empire's screen: laid over the game while one plays — the map of the world (./board.js), which one drags and
 // zooms; a bar on top (the season, the year, whose turn it is), a bar below (one's money, the share of the world
 // each empire holds, the end of the turn); the card of the land one has chosen — what stands there, what may be
-// bought, where its robots may go —; and sheets over it all: the first page, the choice of an empire, a table being
-// made up, an attack and its chances, the rules.
+// bought, where its robots may go —; and sheets over it all: the first page, the choice of an empire and of how hard
+// the game is, a table being made up, an attack and its chances, the treasury in spring, the dispatches, who holds
+// what (and how that went, year after year), the rules.
 //
 // One plays with the pointer alone: a land of one's own, then a land beside it; everything else is a button that
 // says what it does. The screen decides nothing: what may be done is the rules' (./rules.js), what is done goes
@@ -10,7 +11,7 @@
 // nothing of it is in the page while the game's switch is off.
 import { LANDS, REGIONS } from './map.js';
 import { makeBoard, landNear, ICONS, FLAGS } from './board.js';
-import { EMPIRE, EMPIRES, TERRAIN, HOMES, REGION_LANDS, landsOf, incomeOf, yieldOf, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, knows, roughly, between } from './rules.js';
+import { EMPIRE, EMPIRES, LEVELS, TERRAIN, HOMES, REGION_LANDS, landsOf, incomeOf, incomeParts, yieldOf, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, knows, roughly, between } from './rules.js';
 
 const CSS = `
 .robot-empire { position: absolute; inset: 0; display: none; z-index: 15; pointer-events: auto; overflow: hidden; background: #2c6388; color: #f4efe2; font: 14px/1.35 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -207,6 +208,29 @@ const CSS = `
 .re-coach { background: linear-gradient(#fbe08a, #f2c14e); border: 1px solid #fff3c4; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 .re-report { background: linear-gradient(180deg, #1d2738, #0f1622); }
 .re-zoom button { background: linear-gradient(180deg, rgba(30, 40, 58, 0.94), rgba(13, 19, 30, 0.94)) !important; border: 1px solid rgba(242, 193, 78, 0.3) !important; }
+.re-next { padding: 11px 13px !important; border-radius: 12px; background: rgba(255, 255, 255, 0.1) !important; border: 1px solid rgba(242, 193, 78, 0.45) !important; font-weight: 700; white-space: nowrap; flex: none; }
+.re-next:hover:not(:disabled) { background: rgba(242, 193, 78, 0.22) !important; }
+.re-next:disabled { opacity: 0.35; }
+.re-next b, .re-news b { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #f2c14e; color: #2a1d05; font-size: 12px; line-height: 18px; text-align: center; }
+.re-news b:empty, .re-next b:empty { display: none; }
+.re-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.re-levels button { flex: 1 1 150px; padding: 8px 11px !important; border-radius: 11px; background: rgba(255, 255, 255, 0.07) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; text-align: left; }
+.re-levels button:hover { background: rgba(255, 255, 255, 0.14) !important; }
+.re-levels button.on { background: rgba(242, 193, 78, 0.22) !important; border-color: #f2c14e !important; }
+.re-levels b { display: block; font: 700 15px/1.2 Georgia, 'Times New Roman', serif; }
+.re-levels small { display: block; font-size: 11.5px; color: rgba(244, 239, 226, 0.72); }
+.re-start { justify-self: start; display: inline-block; padding: 1px 8px; border-radius: 8px; font: 700 11px/17px system-ui, sans-serif; font-style: normal; }
+.re-start.easy { background: rgba(127, 224, 138, 0.2); color: #9cf0a6; } .re-start.medium { background: rgba(242, 193, 78, 0.2); color: #f2c14e; } .re-start.hard { background: rgba(255, 130, 102, 0.2); color: #ffa08a; }
+.re-sum { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.re-sum td { padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); } .re-sum td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
+.re-sum tr.total td { border-top: 2px solid rgba(242, 193, 78, 0.6); font-size: 17px; color: #f2c14e; }
+.re-log { list-style: none; padding: 0 !important; margin: 8px 0 0; display: grid; gap: 4px; max-height: 52vh; overflow-y: auto; }
+.re-log button { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 6px 9px !important; border-radius: 8px; background: rgba(255, 255, 255, 0.06) !important; text-align: left; box-shadow: inset 4px 0 0 var(--tone, #888); font-size: 13px; }
+.re-log button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14) !important; }
+.re-log small { flex: none; width: 78px; color: rgba(244, 239, 226, 0.6); font-size: 11.5px; }
+.re-graph { display: block; width: 100%; height: auto; margin: 8px 0 2px; background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+.re-bar-of { display: inline-block; vertical-align: middle; width: 70px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-right: 6px; } .re-bar-of u { display: block; height: 100%; background: #f2c14e; text-decoration: none; }
+@media (max-width: 760px) { .re-next span, .re-news span { display: none; } .re-next { padding: 11px 9px !important; } .re-next::before { content: '▸▸'; } }
 @media (max-width: 760px) { .re-title { display: none; } .re-flag.big { width: 42px; height: 28px; } .re-flags { gap: 5px; } .re-flag.mid { width: 27px; height: 18px; } }
 body.empire-open #ui .stick-zone, body.empire-open #ui .pads { display: none !important; }
 body.empire-open > button[title="Show the keys of this game again"] { display: none !important; }
@@ -238,8 +262,8 @@ export class EmpireScreen {
 <div class="re-feed"></div><div class="re-tip"></div><div class="re-coach"></div><div class="re-report"></div>
 <div class="re-card"></div>
 <div class="re-zoom"><button type="button" data-do="zin" title="Nearer" aria-label="Nearer">+</button><button type="button" data-do="zout" title="Further" aria-label="Further">−</button><button type="button" class="txt" data-do="zhome" title="Back to your lands">HOME</button><button type="button" class="txt" data-do="zall" title="The whole world">ALL</button></div>
-<div class="re-top"><button type="button" class="re-x" data-do="leave" title="Leave the table" aria-label="Leave the table">✕</button><b class="re-title">${ic('robot', '#f2c14e', '#131a26')}${esc(EMPIRE.name.toUpperCase())}</b><span class="re-when"></span><span class="re-turn"></span><span class="re-clock"></span><span class="re-gap"></span><button type="button" class="re-btn re-help" data-do="rules" aria-label="How to play">?<span> How to play</span></button></div>
-<div class="re-bar"><div class="re-purse"></div><div class="re-world" data-do="standing" title="Who holds what"><div class="re-shares"></div><div class="re-goal"></div></div><button type="button" class="re-end" data-do="end">End turn ▸</button></div>
+<div class="re-top"><button type="button" class="re-x" data-do="leave" title="Leave the table" aria-label="Leave the table">✕</button><b class="re-title">${ic('robot', '#f2c14e', '#131a26')}${esc(EMPIRE.name.toUpperCase())}</b><span class="re-when"></span><span class="re-turn"></span><span class="re-clock"></span><span class="re-gap"></span><button type="button" class="re-btn re-news" data-do="news" aria-label="Dispatches" title="What has happened">✉<span> News</span><b></b></button><button type="button" class="re-btn re-help" data-do="rules" aria-label="How to play">?<span> How to play</span></button></div>
+<div class="re-bar"><div class="re-purse"></div><div class="re-world" data-do="standing" title="Who holds what"><div class="re-shares"></div><div class="re-goal"></div></div><button type="button" class="re-next" data-do="next" title="The next of your lands whose robots have not moved (N)"><span>Next army</span><b></b></button><button type="button" class="re-end" data-do="end">End turn ▸</button></div>
 <div class="re-toasts"></div>
 <div class="re-veil"><div class="re-sheet"></div></div>`;
     (document.getElementById('ui') || document.body).append(el);
@@ -250,7 +274,9 @@ export class EmpireScreen {
     this.sel = -1; this.hover = -1; this.sea = false; this.targets = new Map(); this.coasts = null;
     this.soft = null; // a sheet the player opened: { kind: 'rules' | 'move' | 'leave', … }
     this.lots = { army: 1, ship: 1 };
-    this.flashes = []; this.arrows = [];
+    this.flashes = []; this.arrows = []; this.pops = [];
+    this.log = []; this.unread = 0; // the dispatches: what happened that one may want to read again; those not read yet
+    this.nextK = 0; // (which of one's lands "next army" shows next)
     this.keys = {}; // what each part of the screen was last drawn from
     this.time = 0; this.dirty = true; this.moving = false; this.size = ''; this.reveal = false; this.painted = 0;
     this.coach = { step: 0, done: false };
@@ -311,6 +337,7 @@ export class EmpireScreen {
       if (t?.tagName === 'INPUT' || this.soft) return;
       const step = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70], KeyA: [70, 0], KeyD: [-70, 0], KeyW: [0, 70], KeyS: [0, -70] }[e.code];
       if (step) { e.preventDefault(); this.board.pan(step[0], step[1]); this.dirty = true; return; }
+      if (e.code === 'KeyN' || e.code === 'Tab') { e.preventDefault(); this.do('next'); return; }
       if (e.key === '+' || e.key === '=') this.do('zin'); else if (e.key === '-' || e.key === '_') this.do('zout');
     };
   }
@@ -326,7 +353,7 @@ export class EmpireScreen {
     this.app.covered = true; // (behind it the world is drawn one frame in four: main.js)
     try { document.exitPointerLock?.(); } catch { /* not locked */ }
     this.sel = -1; this.hover = -1; this.sea = false; this.targets = new Map(); this.coasts = null; this.soft = null; this.lots = { army: 1, ship: 1 };
-    this.flashes = []; this.arrows = []; this.keys = {}; this.size = ''; this.dirty = true; this.time = 0; this.painted = 0;
+    this.flashes = []; this.arrows = []; this.pops = []; this.log = []; this.unread = 0; this.nextK = 0; this.keys = {}; this.size = ''; this.dirty = true; this.time = 0; this.painted = 0;
     let done = false; try { done = localStorage.getItem('mmf.empire.coach') === '1'; } catch { /* no storage */ }
     this.coach = { step: 0, done };
     for (const s of ['.re-feed', '.re-toasts']) this.q(s).innerHTML = '';
@@ -395,23 +422,62 @@ export class EmpireScreen {
    * battles are reported in full.
    */
   played(r, by, mine) {
-    const ctl = this.ctl, S = ctl.S;
-    if (r.t === 'march' || r.t === 'sail' || r.t === 'fleet') this.arrows.push({ a: r.from, b: r.to, at: this.time, sea: r.t !== 'march', tone: EMPIRES[by].tone });
-    if (r.fought && r.won) this.flashes.push({ i: r.to, at: this.time, tone: EMPIRES[by].tone });
+    const ctl = this.ctl, S = ctl.S, T = EMPIRES[by].tone, told = mine || r.against === S.me; // (`told`: its numbers are one's to know)
+    if (r.t === 'march' || r.t === 'sail' || r.t === 'fleet') this.arrows.push({ a: r.from, b: r.to, at: this.time, sea: r.t !== 'march', tone: T, n: told || (r.t !== 'fleet' && !r.fought && S.game.own[r.to] === S.me) ? r.n : 0 });
+    if (r.fought && r.won) this.flashes.push({ i: r.to, at: this.time, tone: T });
     else if (r.fought) this.flashes.push({ i: r.to, at: this.time, tone: [1, 1, 1] });
-    else if (r.t === 'raise' || r.t === 'ship' || r.t === 'fort') this.flashes.push({ i: r.at, at: this.time, tone: [1, 0.95, 0.6] });
+    else if (r.t === 'raise' || r.t === 'ship' || r.t === 'fort' || r.t === 'bribe') this.flashes.push({ i: r.at, at: this.time, tone: r.t === 'bribe' ? T : [1, 0.95, 0.6] });
+    // (where robots fought, a burst; and what fell on each side, if it is one's to know)
+    if (r.fought) { this.pops.push({ i: r.to, at: this.time + 0.45, burst: true, tone: T, text: told ? `−${r.fell}` : '', big: true }); if (told && r.lost) this.pops.push({ i: r.from, at: this.time + 0.45, text: `−${r.lost}`, tone: [1, 0.62, 0.52] }); }
+    else if (mine && (r.t === 'raise' || r.t === 'ship')) this.pops.push({ i: r.at, at: this.time, text: `+${r.n}`, tone: r.t === 'ship' ? [0.75, 0.9, 1] : [0.62, 0.94, 0.65], big: true });
+    else if (mine && r.t === 'bribe') this.pops.push({ i: r.at, at: this.time, text: `+${r.n}`, tone: [0.62, 0.94, 0.65], big: true });
     if (this.arrows.length > 40) this.arrows.splice(0, this.arrows.length - 40);
     if (this.flashes.length > 60) this.flashes.splice(0, this.flashes.length - 60);
+    if (this.pops.length > 40) this.pops.splice(0, this.pops.length - 40);
     this.dirty = true;
+    if (r.t === 'bribe') {
+      const at = LANDS[r.at].name;
+      if (mine) { this.note(`The militia of ${at} comes over to you: ${robots(r.n)}`, r.at, by, true); this.say(`${at} is yours: its militia has come over, ${robots(r.n)}.`, 'good'); }
+      else { this.note(`${ctl.Who(by)} buys the militia of ${at} over`, r.at, by); if (LANDS[r.at].city || LANDS[r.at].next.some((q) => S.game.own[q] === S.me)) this.dispatch(`${ctl.Who(by)} buys the militia of ${at} over`, r.at, by); }
+      return;
+    }
     if (!r.fought) return;
-    const to = LANDS[r.to].name;
+    const to = LANDS[r.to].name, all = r.region !== undefined ? ` — and all of ${REGIONS[r.region].name}` : '';
+    if (mine) this.note(r.won ? `You take ${to}${all}` : `You are beaten back at ${to}`, r.to, by, true);
+    else if (r.against === S.me) this.note(r.won ? `${ctl.Who(by)} takes ${to} from you` : `${ctl.Who(by)} attacks ${to}: you hold it`, r.to, by);
+    else if (r.won && (r.fallen !== undefined || r.region !== undefined || LANDS[r.to].city)) this.note(r.fallen !== undefined ? `${EMPIRES[r.fallen].name} is no more: ${ctl.who(by)} took ${to}` : r.region !== undefined ? `${ctl.Who(by)} holds all of ${REGIONS[r.region].name}` : `${ctl.Who(by)} takes ${LANDS[r.to].city.name} (${to})`, r.to, by);
     if (mine) {
-      const rows = `<table><tr><td>${flagOf(by)}Your robots</td><td>${r.n} → ${r.left}</td></tr><tr><td>${r.against < 0 ? '<i class="re-dot"></i>' : flagOf(r.against)}${esc(r.against < 0 ? 'Its militia' : ctl.Who(r.against))}</td><td>${r.d} → ${r.d - r.fell}</td></tr>${r.taken ? `<tr><td>Galleons taken in its harbour</td><td>${r.taken}</td></tr>` : ''}${r.fallen !== undefined ? `<tr><td colspan="2">${esc(EMPIRES[r.fallen].name)} is no more.</td></tr>` : ''}</table>`;
+      const bonus = r.won && r.region !== undefined ? `<tr><td colspan="2">All of ${esc(REGIONS[r.region].name)} is yours: ${money(REGIONS[r.region].bonus)} more every spring.</td></tr>` : '';
+      const rows = `<table><tr><td>${flagOf(by)}Your robots</td><td>${r.n} → ${r.left}</td></tr><tr><td>${r.against < 0 ? '<i class="re-dot"></i>' : flagOf(r.against)}${esc(r.against < 0 ? 'Its militia' : ctl.Who(r.against))}</td><td>${r.d} → ${r.d - r.fell}</td></tr>${r.taken ? `<tr><td>Galleons taken in its harbour</td><td>${r.taken}</td></tr>` : ''}${r.fallen !== undefined ? `<tr><td colspan="2">${esc(EMPIRES[r.fallen].name)} is no more.</td></tr>` : ''}${bonus}</table>`;
       this.report(r.won ? `<b>Victory — ${esc(to)} is yours</b>${rows}` : `<b>Beaten back at ${esc(to)}</b>${rows}`, r.won ? 'win' : 'loss');
     } else if (r.against === S.me) {
       if (r.won) { this.dispatch(`${ctl.Who(by)} takes ${to} from you`, r.to, by); this.say(`${ctl.Who(by)} takes ${to} from you.`, 'bad'); }
       else this.dispatch(`${ctl.Who(by)} attacks ${to}: you hold it`, r.to, by);
-    } else if (r.won && (r.fallen !== undefined || LANDS[r.to].city)) this.dispatch(r.fallen !== undefined ? `${EMPIRES[r.fallen].name} is no more: ${ctl.who(by)} took ${to}` : `${ctl.Who(by)} takes ${LANDS[r.to].city.name} (${to})`, r.to, by);
+    } else if (r.won && (r.fallen !== undefined || r.region !== undefined || LANDS[r.to].city)) this.dispatch(r.fallen !== undefined ? `${EMPIRES[r.fallen].name} is no more: ${ctl.who(by)} took ${to}` : r.region !== undefined ? `${ctl.Who(by)} holds all of ${REGIONS[r.region].name}` : `${ctl.Who(by)} takes ${LANDS[r.to].city.name} (${to})`, r.to, by);
+  }
+  /** A line of the dispatches is written down (`i`: the land it is about, `e`: whose doing it was; `read`: one saw it happen). */
+  note(text, i = -1, e = -1, read = false) {
+    const g = this.ctl?.S.game;
+    this.log.push({ text, i, e, when: g ? `${EMPIRE.seasons[g.season]} ${g.year}` : '' });
+    if (this.log.length > 80) this.log.splice(0, this.log.length - 80);
+    if (!read && this.soft?.kind !== 'news') this.unread = Math.min(99, this.unread + 1);
+  }
+  /** One's turn begins (the session says so): in spring the treasury is laid out. */
+  myTurnBegins() {
+    const g = this.ctl?.S.game;
+    this.nextK = 0;
+    if (g && g.season === EMPIRE.buys && g.year > 1 && !this.soft) { this.soft = { kind: 'spring' }; this.keys.sheet = ''; }
+  }
+  /** One's lands whose robots may still do something this turn: those with somebody else's land beside them first, then those behind the lines with ten robots or more. */
+  idleLands() {
+    const S = this.ctl?.S, g = S?.game, me = S?.me, front = [], rear = [];
+    if (!g || !this.myTurn()) return [];
+    for (let i = 0; i < LANDS.length; i++) {
+      if (g.own[i] !== me || !(g.idle[i] > 0)) continue;
+      if (LANDS[i].next.some((b) => g.own[b] !== me && wayBetween(me, i, b))) front.push(i); else if (g.idle[i] >= 10) rear.push(i);
+    }
+    const by = (a, b) => g.idle[b] - g.idle[a] || a - b;
+    return [...front.sort(by), ...rear.sort(by)];
   }
 
   // ------------------------------------------------------------------------------------------ the map: pointing, choosing
@@ -493,8 +559,11 @@ export class EmpireScreen {
       case 'zout': B.zoomAt(B.w / 2, B.h / 2, 1 / 1.5); this.dirty = true; break;
       case 'zall': B.fitAll(); this.dirty = true; break;
       case 'zhome': { const at = this.homeLand(); if (at >= 0) B.focus(at); this.dirty = true; break; }
-      case 'look': { const at = Number(b.dataset.at); if (at >= 0) { B.focus(at, Math.max(B.k, B.kMin * 2.4)); this.dirty = true; if (S.phase === 'play' && !this.soft) this.select(at); } break; }
+      case 'look': { const at = Number(b.dataset.at); if (this.soft?.kind === 'news') this.closeSoft(); if (at >= 0) { B.focus(at, Math.max(B.k, B.kMin * 2.4)); this.dirty = true; if (S.phase === 'play' && !this.soft) this.select(at); } break; }
       case 'rules': this.soft = { kind: 'rules' }; break;
+      case 'news': if (g && (S.phase === 'play' || S.phase === 'over') && !this.soft) { this.soft = { kind: 'news' }; this.unread = 0; } break;
+      case 'next': { if (this.soft) break; const list = this.idleLands(); if (!list.length) { if (this.myTurn()) this.say('Every robot of yours has moved, or has nowhere to go this turn.'); break; } const at = list[this.nextK++ % list.length]; B.focus(at, Math.max(B.k, B.kMin * 2.4)); this.select(at); break; }
+      case 'level': ctl.setLevel(Number(b.dataset.k)); break;
       case 'standing': if (g && (S.phase === 'play' || S.phase === 'over') && !this.soft) this.soft = { kind: 'standing' }; break;
       case 'close': this.closeSoft(); break;
       case 'leave': if (S.phase === 'play' && g && g.winner < 0 && !S.t?.out) this.soft = { kind: 'leave' }; else ctl.quit(); break;
@@ -516,6 +585,7 @@ export class EmpireScreen {
       case 'raise': if (ctl.order({ t: 'raise', at: this.sel, n: this.lots.army * EMPIRE.lot.army })) { this.lots.army = 1; if (this.coach.step === 1) this.coach.step = 2; } break;
       case 'ship': if (ctl.order({ t: 'ship', at: this.sel, n: this.lots.ship * EMPIRE.lot.ship })) this.lots.ship = 1; break;
       case 'fort': ctl.order({ t: 'fort', at: this.sel }); break;
+      case 'bribe': ctl.order({ t: 'bribe', at: this.sel }); break;
       case 'spy': if (ctl.order({ t: 'spy', at: this.sel })) { const i = this.sel; this.say(`${LANDS[i].name}: ${robots(g.arm[i])}${g.fort[i] ? ', a fort' : ', no fort'}${LANDS[i].coast ? `, ${galleons(g.ships[i])}` : ''}.`, 'good'); } break;
       case 'sea': this.sea = !this.sea; this.retarget(); this.dirty = true; if (this.sea) this.say('Choose any coast on the map: your galleons carry your robots there.'); break;
       case 'to': this.openMove(this.sel, Number(b.dataset.at), b.dataset.way || 'march'); break;
@@ -577,6 +647,7 @@ export class EmpireScreen {
     // (the turn has gone to another: what was chosen to give orders from is let go)
     if (g && this.keys.turn !== `${g.turn}|${S.phase}`) { this.keys.turn = `${g.turn}|${S.phase}`; this.retarget(); if (this.soft?.kind === 'move' && !this.myTurn()) this.soft = null; this.dirty = true; }
     if (g && this.keys.count !== g.count) { this.keys.count = g.count; this.board.stale = true; this.dirty = true; this.retarget(); }
+    if (this.soft?.kind === 'spring' && (!this.myTurn() || g.season !== EMPIRE.buys)) this.closeSoft(); // (the treasury's sheet goes with the turn it was laid out for)
     this.drawTop(); this.drawBar(); this.drawCard(); this.drawSheet(); this.drawCoach();
     this.pads();
     if (this.dirty || this.moving || (this.board.flying && this.time - this.painted > 0.085)) {
@@ -590,12 +661,21 @@ export class EmpireScreen {
           if (!know) return null; // (a land one knows nothing of wears no plate: the map stays a map)
           return { n: short(know, g.arm[i]), ships: know === 2 && g.ships[i] > 0 ? String(g.ships[i]) : '', fort: know >= 1 && !!g.fort[i], dim: know < 2, mine: g.own[i] === me };
         },
-        sel: this.sel, hover: this.hover, targets: this.targets, coasts: this.coasts, flashes: this.flashes, arrows: this.arrows,
+        sel: this.sel, hover: this.hover, targets: this.targets, coasts: this.coasts, flashes: this.flashes, arrows: this.arrows, pops: this.pops, rings: this.rings(),
       }, this.time);
       this.dirty = false;
     }
   }
 
+  /** The cities where one's money may be spent now (a ring of gold on the map): one's own, in spring, in one's turn, while a lot of robots can be paid for. */
+  rings() {
+    const S = this.ctl.S, g = S.game, key = g ? `${g.count}|${g.turn}|${S.phase}|${this.myTurn()}` : '';
+    if (key === this.keys.rings) return this._rings;
+    this.keys.rings = key;
+    const out = new Set();
+    if (g && this.myTurn() && g.season === EMPIRE.buys && g.gold[S.me] >= EMPIRES[S.me].army * EMPIRE.lot.army) for (let i = 0; i < LANDS.length; i++) if (g.own[i] === S.me && LANDS[i].city) out.add(i);
+    return (this._rings = out);
+  }
   /** What of the map lies under the bars and the card is told to it; a land one has just chosen comes out from under them. */
   pads() {
     const B = this.board, card = this.q('.re-card'), bar = this.q('.re-bar'), narrow = this.el.clientWidth <= 760, open = card.classList.contains('on');
@@ -625,10 +705,12 @@ export class EmpireScreen {
 
   drawBar() {
     const ctl = this.ctl, S = ctl.S, g = S.game, play = g && (S.phase === 'play' || S.phase === 'over'), bar = this.q('.re-bar');
-    const key = play ? `${g.count}|${g.turn}|${S.me}|${S.phase}|${this.myTurn()}|${this.coach.step}` : 'none';
+    const key = play ? `${g.count}|${g.turn}|${S.me}|${S.phase}|${this.myTurn()}|${this.coach.step}|${this.unread}` : 'none';
     if (key === this.keys.bar) return;
     this.keys.bar = key;
     bar.style.display = play ? '' : 'none';
+    this.q('.re-news').style.display = play ? '' : 'none';
+    this.q('.re-news b').textContent = play && this.unread ? String(this.unread) : '';
     this.q('.re-zoom').style.display = play ? '' : 'none';
     if (!play) return;
     const me = S.me, E = EMPIRES[me];
@@ -640,6 +722,8 @@ export class EmpireScreen {
     const end = this.q('.re-end'), mine = this.myTurn();
     end.disabled = !mine; end.classList.toggle('nudge', mine && this.coach.step === 2 && !this.coach.done);
     end.textContent = mine ? 'End turn ▸' : g.winner >= 0 ? 'Over' : 'Wait…';
+    const idle = mine ? this.idleLands().length : 0, next = this.q('.re-next');
+    next.disabled = !idle; next.querySelector('b').textContent = idle ? String(idle) : '';
   }
 
   drawCoach() {
@@ -651,7 +735,7 @@ export class EmpireScreen {
       else if (!this.coach.done && this.myTurn()) {
         const home = LANDS[HOMES[S.me]];
         if (this.coach.step === 0) { text = `1 · Tap your home: ${home.name}`; sub = `It wears your colour, and ${home.city.name} is its gold dot`; }
-        else if (this.coach.step === 1) { text = '2 · Raise robots with your money, then tap a land with a moving outline'; sub = 'Red outline: a land to attack — your robots must beat those who stand there'; }
+        else if (this.coach.step === 1) { text = g.season === EMPIRE.buys ? '2 · It is spring: raise robots with your money, then tap a land with a moving outline' : '2 · Tap a land with a moving outline'; sub = 'Red outline: a land to attack — your robots must beat those who stand there'; }
         else if (this.coach.step === 2) { text = '3 · When you have done all you want, press End turn'; sub = 'Robots that have marched rest until your next turn · money comes every spring'; }
       }
     }
@@ -682,15 +766,16 @@ ${know >= 1 && g.fort[i] ? `<div class="re-force">${ic('fort', '#f2c14e', '#3a2a
     let body = '';
     if (mine) {
       // ---- one's own: what may be bought here, and where its robots may go
+      if (turn && g.season !== EMPIRE.buys) body += `<div class="re-sec"><div class="re-note">${ic('coin', '#f2c14e', '#5a3d05')} The treasury opens in spring: robots, galleons and forts are bought then. Next spring brings <b>+${money(incomeOf(g, me))}</b>.</div></div>`;
       if (turn) {
         const buy = [];
-        if (L.city) {
+        if (g.season !== EMPIRE.buys) { /* nothing is bought now */ } else if (L.city) {
           const lot = EMPIRE.lot.army, most = Math.floor(g.gold[me] / (E.army * lot)), n = Math.min(this.lots.army, Math.max(1, most));
           buy.push(`<div class="re-buy"><span>${ic('robot')} Raise ${n * lot} robots<small>${money(E.army)} each · they move next turn</small></span><div class="re-step"><button type="button" data-do="less" data-k="army" data-most="${most}" ${n <= 1 ? 'disabled' : ''}>−</button><b>${n * lot}</b><button type="button" data-do="more" data-k="army" data-most="${most}" ${n >= most ? 'disabled' : ''}>+</button></div><button type="button" class="re-go" data-do="raise" ${most < 1 ? 'disabled' : ''}>${money(n * lot * E.army)}</button></div>`);
           if (L.coast) { const lot2 = EMPIRE.lot.ship, most2 = Math.floor(g.gold[me] / (E.ship * lot2)), n2 = Math.min(this.lots.ship, Math.max(1, most2)); buy.push(`<div class="re-buy"><span>${ic('galleon', '#bfe6ff')} Build ${n2 * lot2} galleons<small>${money(E.ship)} each · each carries ${E.carry === 1 ? 'a robot' : `${E.carry} robots`} to any coast</small></span><div class="re-step"><button type="button" data-do="less" data-k="ship" data-most="${most2}" ${n2 <= 1 ? 'disabled' : ''}>−</button><b>${n2 * lot2}</b><button type="button" data-do="more" data-k="ship" data-most="${most2}" ${n2 >= most2 ? 'disabled' : ''}>+</button></div><button type="button" class="re-go" data-do="ship" ${most2 < 1 ? 'disabled' : ''}>${money(n2 * lot2 * E.ship)}</button></div>`); }
         }
-        if (!g.fort[i]) buy.push(`<div class="re-buy"><span>${ic('fort', '#f2c14e', '#3a2a08')} Fortify ${esc(L.name)}<small>its defenders are worth ${times(EMPIRE.fortified)}</small></span><span></span><button type="button" class="re-go" data-do="fort" ${g.gold[me] < E.fort ? 'disabled' : ''}>${money(E.fort)}</button></div>`);
-        body += `<div class="re-sec"><small>Spend — you have ${money(g.gold[me])}</small>${buy.join('')}${L.city ? '' : '<div class="re-note">Robots are raised in your cities (the dots on the map), galleons in those on a coast.</div>'}</div>`;
+        if (g.season === EMPIRE.buys && !g.fort[i]) buy.push(`<div class="re-buy"><span>${ic('fort', '#f2c14e', '#3a2a08')} Fortify ${esc(L.name)}<small>its defenders are worth ${times(EMPIRE.fortified)}</small></span><span></span><button type="button" class="re-go" data-do="fort" ${g.gold[me] < E.fort ? 'disabled' : ''}>${money(E.fort)}</button></div>`);
+        if (g.season === EMPIRE.buys) body += `<div class="re-sec"><small>Spring — spend: you have ${money(g.gold[me])}</small>${buy.join('')}${L.city ? '' : '<div class="re-note">Robots are raised in your cities (a ring of gold on the map), galleons in those on a coast.</div>'}</div>`;
         const rows = [], shut = [];
         if (g.idle[i] > 0) {
           for (const b of L.next) {
@@ -719,6 +804,11 @@ ${know >= 1 && g.fort[i] ? `<div class="re-force">${ic('fort', '#f2c14e', '#3a2a
       rows.sort((a, b) => b[0] - a[0]);
       const shutBy = L.next.filter((a) => g.own[a] === me && !wayBetween(me, a, i));
       body += `<div class="re-sec"><small>Take it</small>${truce ? '<div class="re-note">In the first year the empires leave each other alone: take what is nobody\'s.</div>' : rows.length ? rows.map((r) => r[1]).join('') : `<div class="re-note">${shutBy.length ? `Mountains shut the border with ${esc(shutBy.map((a) => LANDS[a].name).join(', '))}: go round, or land from galleons.` : L.coast ? 'None of your robots can reach it now: bring some to a land beside it, or to a harbour with galleons.' : 'None of your robots can reach it now: bring some to a land beside it.'}</div>`}</div>`;
+      if (o < 0 && L.next.some((a) => g.own[a] === me)) {
+        // (nobody's, beside one's own: its militia may be bought over — in spring, as everything that is bought)
+        const cost = costOf(g, { t: 'bribe', at: i }), why = refuses(g, { t: 'bribe', at: i }), spring = g.season === EMPIRE.buys;
+        body += `<div class="re-sec"><button type="button" class="re-row" style="--tone: #f2c14e" data-do="bribe" ${why ? 'disabled' : ''}><span>${ic('coin', '#f2c14e', '#5a3d05')} Buy its militia over<small>${spring ? (why && why !== 'not enough money' ? esc(why) : 'its robots join you, and the land is yours — without a fight') : 'in spring, when the treasury opens'}</small></span><em>${money(cost)}</em></button></div>`;
+      }
       if (know < 2) { const why = refuses(g, { t: 'spy', at: i }), cost = costOf(g, { t: 'spy', at: i }); body += `<div class="re-sec"><button type="button" class="re-row" data-do="spy" ${why ? 'disabled' : ''}><span>${ic('spy')} Send a spy<small>${why ? esc(why) : 'its robots, its fort and its galleons, known until spring'}</small></span><em>${cost ? money(cost) : 'free'}</em></button></div>`; }
     }
     box.innerHTML = head + forces + body;
@@ -730,14 +820,28 @@ ${know >= 1 && g.fort[i] ? `<div class="re-force">${ic('fort', '#f2c14e', '#3a2a
     let key = '', html = '', narrow = false, wide = false, clear = false;
     if (this.soft) {
       const m = this.soft;
-      key = `${m.kind}|${m.from}|${m.to}|${m.way}|${m.fleet}`;
+      key = `${m.kind}|${m.from}|${m.to}|${m.way}|${m.fleet}|${m.kind === 'news' ? this.log.length : ''}`;
       if (key === this.keys.sheet) return;
       if (m.kind === 'rules') html = this.rulesHtml();
+      else if (m.kind === 'spring') {
+        // (spring: what came in, part by part, and what it may be spent on)
+        narrow = true;
+        const me = S.me, P = incomeParts(g, me), n = landsOf(g, me), cities = LANDS.filter((L, i) => L.city && g.own[i] === me).length;
+        html = `<h2>${flagOf(me)}Spring of the year ${g.year}</h2><p>The treasury opens: what your lands yield has come in.</p>
+<table class="re-sum"><tr><td>${n} land${n === 1 ? '' : 's'}</td><td>+${money(P.lands)}</td></tr>${cities ? `<tr><td>${cities} ${cities === 1 ? 'city' : 'cities'}</td><td>+${money(P.cities)}</td></tr>` : ''}${P.regions.map((k) => `<tr><td>All of ${esc(REGIONS[k].name)}</td><td>+${money(REGIONS[k].bonus)}</td></tr>`).join('')}<tr class="total"><td>In your treasury</td><td>${money(g.gold[me])}</td></tr></table>
+<p class="re-note">Spring is when money is spent: <b>robots</b> and <b>galleons</b> in your cities — a ring of gold on the map —, a <b>fort</b> on any land of yours, the <b>militia</b> of a land that is nobody's, beside one of yours. What you keep is still there next spring.</p>
+<footer><button type="button" class="re-go" data-do="close">To the map</button></footer>`;
+      }
+      else if (m.kind === 'news') {
+        narrow = true;
+        html = `<h2>Dispatches</h2>${this.log.length ? `<ul class="re-log">${this.log.slice().reverse().map((n) => `<li><button type="button" style="--tone: ${toneOf(n.e)}" ${n.i >= 0 ? `data-do="look" data-at="${n.i}"` : 'disabled'}><small>${esc(n.when)}</small><span>${flagOf(n.e)}${esc(n.text)}</span></button></li>`).join('')}</ul>` : '<p class="re-note">Nothing yet. What the empires do to you, the cities that fall, the regions and the empires that end are written here — tap a line to look at the land it is about.</p>'}<footer><button type="button" class="re-go" data-do="close">Back to the map</button></footer>`;
+      }
       else if (m.kind === 'standing') {
         // (who holds what: the lands, the cities, what comes in next spring — the lands are there for all to see)
-        narrow = true;
         const rows = g.playing.map((e) => [e, landsOf(g, e)]).sort((p, q) => q[1] - p[1] || p[0] - q[0]).map(([e, n]) => `<tr><td>${flagOf(e)}${esc(ctl.Who(e))}</td><td>${n ? `${n} land${n === 1 ? '' : 's'}` : 'no more'}</td><td>${n ? ((c) => `${c} ${c === 1 ? 'city' : 'cities'}`)(LANDS.filter((L, i) => L.city && g.own[i] === e).length) : ''}</td><td>${n ? `+${money(incomeOf(g, e))}` : ''}</td></tr>`).join('');
-        html = `<h2>The world, ${EMPIRE.seasons[g.season].toLowerCase()} of the year ${g.year}</h2><p>Whoever holds ${EMPIRE.win} of its ${LANDS.length} lands has won. ${LANDS.length - g.playing.reduce((n, e) => n + landsOf(g, e), 0)} are still nobody's.</p><table class="re-table"><tr><th>Empire</th><th>Lands</th><th>Cities</th><th>Next spring</th></tr>${rows}</table><footer><button type="button" class="re-go" data-do="close">Back to the map</button></footer>`;
+        // (…and the seven regions: how much of each is one's own, who holds the most of it, what holding it whole brings)
+        const regions = REGIONS.map((r, k) => { const lands = REGION_LANDS[k], mine = lands.filter((i) => g.own[i] === S.me).length, top = g.playing.map((e) => [e, lands.filter((i) => g.own[i] === e).length]).sort((p, q) => q[1] - p[1] || p[0] - q[0])[0]; return `<tr><td>${esc(r.name)}</td><td><span class="re-bar-of"><u style="width: ${(mine / lands.length) * 100}%"></u></span>${mine} of ${lands.length}</td><td>${top && top[1] ? `${flagOf(top[0])}${top[1]}` : '—'}</td><td>+${money(r.bonus)}</td></tr>`; }).join('');
+        html = `<h2>The world, ${EMPIRE.seasons[g.season].toLowerCase()} of the year ${g.year}</h2><p>Whoever holds ${EMPIRE.win} of its ${LANDS.length} lands has won. ${LANDS.length - g.playing.reduce((n, e) => n + landsOf(g, e), 0)} are still nobody's. Level: ${esc(LEVELS[g.level]?.name || '')}.</p><table class="re-table"><tr><th>Empire</th><th>Lands</th><th>Cities</th><th>Next spring</th></tr>${rows}</table>${this.graphHtml()}<h3>The seven regions</h3><table class="re-table"><tr><th>Region</th><th>Yours</th><th>Holds the most</th><th>Whole, every spring</th></tr>${regions}</table><footer><button type="button" class="re-go" data-do="close">Back to the map</button></footer>`;
       }
       else if (m.kind === 'leave') { narrow = true; const alone = S.kind === 'alone' || (S.t?.humans() || 1) <= 1; html = `<h2>Leave the table?</h2><p>${alone ? 'Your conquest is kept as it stands: ask at the table again, and you take it up where you left it.' : `The others play on, and the game plays ${esc(EMPIRES[S.me].name)} from here: you cannot come back to this game.`}</p><footer><button type="button" class="re-btn" data-do="close">Stay</button><button type="button" class="re-go" data-do="quit">Leave</button></footer>`; }
       else if (m.kind === 'move') { narrow = true; clear = true; html = this.moveHtml(m); }
@@ -753,10 +857,11 @@ ${tables.map((t) => `<button type="button" class="re-big" style="--tone: #7cc4f0
 </div><p class="re-note">${ctl.looking() ? 'Looking for the tables that are open…' : tables.length ? '' : 'No table is open here just now.'}</p><footer><button type="button" class="re-btn" data-do="rules">How to play</button><button type="button" class="re-btn" data-do="quit">Not now</button></footer>`;
     } else if (S.phase === 'pick') {
       const taken = ctl.taken();
-      key = `pick|${S.kind}|${[...taken].map(([k, n]) => `${k}:${n}`).join()}`;
+      key = `pick|${S.kind}|${S.want}|${S.level}|${[...taken].map(([k, n]) => `${k}:${n}`).join()}`;
       if (key === this.keys.sheet) return;
       wide = true;
-      html = `<h2>Choose your empire</h2><p>Each begins in its own capital, pays its own price for robots and galleons, and has a way of its own.${S.kind === 'guest' && S.host ? ` You are joining ${esc(S.host.name)}'s table.` : ''}</p><div class="re-empires">${EMPIRES.map((E, k) => { const who = taken.get(k), L = LANDS[HOMES[k]]; return `<button type="button" class="re-emp" style="--tone: ${toneOf(k)}" data-do="pick" data-e="${k}" ${who ? 'disabled' : ''}>${flagOf(k, 'big')}<b>${esc(E.name)}</b><small>${who ? `taken by ${esc(who)}` : `${esc(L.city.name)} · ${esc(REGIONS[L.region].name)}`}</small><span>robot ${money(E.army)} · galleon ${money(E.ship)}${E.carry > 1 ? ` (carries ${E.carry})` : ''}</span><em>${esc(E.way)}</em></button>`; }).join('')}</div><footer><button type="button" class="re-btn" data-do="back">Back</button></footer>`;
+      const levels = S.want === 'guest' ? `<p class="re-note">This table plays at the level <b>${esc(LEVELS[g?.level]?.name || LEVELS[1].name)}</b>.</p>` : `<div class="re-levels">${LEVELS.map((V, k) => `<button type="button" data-do="level" data-k="${k}" class="${k === S.level ? 'on' : ''}"><b>${esc(V.name)}</b><small>${esc(V.note)}</small></button>`).join('')}</div>`;
+      html = `<h2>Choose your empire</h2><p>Each begins in its own capital, pays its own price for robots and galleons, and has a way of its own.${S.kind === 'guest' && S.host ? ` You are joining ${esc(S.host.name)}'s table.` : ' First, how hard the six others are:'}</p>${levels}<div class="re-empires">${EMPIRES.map((E, k) => { const who = taken.get(k), L = LANDS[HOMES[k]]; return `<button type="button" class="re-emp" style="--tone: ${toneOf(k)}" data-do="pick" data-e="${k}" ${who ? 'disabled' : ''}>${flagOf(k, 'big')}<b>${esc(E.name)}</b><small>${who ? `taken by ${esc(who)}` : `${esc(L.city.name)} · ${esc(REGIONS[L.region].name)}`}</small><i class="re-start ${E.start}">${E.start === 'easy' ? 'an easy start' : E.start === 'hard' ? 'a hard start' : 'a fair start'}</i><span>robot ${money(E.army)} · galleon ${money(E.ship)}${E.carry > 1 ? ` (carries ${E.carry})` : ''}</span><em>${esc(E.way)}</em></button>`; }).join('')}</div><footer><button type="button" class="re-btn" data-do="back">Back</button></footer>`;
     } else if (S.phase === 'lobby') {
       const there = ctl.there(), host = S.kind === 'host';
       key = `lobby|${S.kind}|${S.empire}|${there.map((t) => `${t.name}:${t.empire}`).join()}`;
@@ -772,7 +877,7 @@ ${tables.map((t) => `<button type="button" class="re-big" style="--tone: #7cc4f0
       if (key === this.keys.sheet) return;
       narrow = true;
       const rows = g.playing.map((e) => [e, landsOf(g, e)]).sort((a, b) => b[1] - a[1]).map(([e, n]) => `<tr><td>${flagOf(e)}${esc(ctl.Who(e))}</td><td>${n ? `${n} lands` : 'no more'}</td></tr>`).join('');
-      html = `<h1>${won ? 'THE WORLD IS YOURS' : g.winner >= 0 ? 'THE WORLD IS TAKEN' : dead ? 'YOUR EMPIRE IS NO MORE' : 'THE TABLE WENT ON'}</h1><p class="lead">${won ? `${esc(EMPIRES[S.me].name)} holds ${landsOf(g, S.me)} lands after ${seasonsOf(g)} seasons — year ${g.year}.` : g.winner >= 0 ? `${esc(ctl.Who(g.winner))} holds ${landsOf(g, g.winner)} lands in the year ${g.year}.` : dead ? `Your last land was taken in the year ${g.year}.` : 'The game plays your empire from here.'}</p><table class="re-table">${rows}</table><footer><button type="button" class="re-go" data-do="quit">Leave the table</button></footer>`;
+      html = `<h1>${won ? 'THE WORLD IS YOURS' : g.winner >= 0 ? 'THE WORLD IS TAKEN' : dead ? 'YOUR EMPIRE IS NO MORE' : 'THE TABLE WENT ON'}</h1><p class="lead">${won ? `${esc(EMPIRES[S.me].name)} holds ${landsOf(g, S.me)} lands after ${seasonsOf(g)} seasons — year ${g.year}.` : g.winner >= 0 ? `${esc(ctl.Who(g.winner))} holds ${landsOf(g, g.winner)} lands in the year ${g.year}.` : dead ? `Your last land was taken in the year ${g.year}.` : 'The game plays your empire from here.'}</p><table class="re-table">${rows}</table>${this.graphHtml()}<p class="re-note">${won ? (g.level >= 1 ? `Level ${esc(LEVELS[g.level].name)}: your ${seasonsOf(g)} seasons go to the board of the fastest empires.` : `Level ${esc(LEVELS[g.level].name)}: not for the board — try ${esc(LEVELS[1].name)}.`) : `Level ${esc(LEVELS[g.level]?.name || '')}.`}</p><footer><button type="button" class="re-go" data-do="quit">Leave the table</button></footer>`;
     }
     if (key === this.keys.sheet) return;
     this.keys.sheet = key;
@@ -780,6 +885,17 @@ ${tables.map((t) => `<button type="button" class="re-big" style="--tone: #7cc4f0
     sheet.className = `re-sheet${narrow ? ' narrow' : wide ? ' wide' : ''}`;
     sheet.innerHTML = html; sheet.scrollTop = 0;
     if (this.soft?.kind === 'move') this.moveLive();
+  }
+
+  /** How many lands each empire held, year after year: a line each, in its colour (what the session wrote down each spring, and now). */
+  graphHtml() {
+    const S = this.ctl.S, g = S.game, rows = [...(S.hist || []), [g.year + (g.season + 1) / 4, ...EMPIRES.map((_, e) => landsOf(g, e))]];
+    if (rows.length < 3) return '';
+    const W = 420, H = 124, l = 30, r = 10, t = 12, b = 22, y0 = rows[0][0], y1 = Math.max(rows[rows.length - 1][0], y0 + 1), most = Math.max(...rows.map((q) => Math.max(...q.slice(1)))), top = most * 1.3 >= EMPIRE.win ? Math.max(EMPIRE.win + 4, most + 2) : Math.max(8, Math.ceil(most * 1.3));
+    const x = (year) => l + ((year - y0) / (y1 - y0)) * (W - l - r), y = (n) => H - b - (n / top) * (H - t - b);
+    const lines = g.playing.map((e) => `<polyline points="${rows.map((q) => `${x(q[0]).toFixed(1)},${y(q[e + 1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${toneOf(e)}" stroke-width="${e === S.me ? 3.2 : 1.8}" stroke-linejoin="round" stroke-linecap="round" opacity="${e === S.me ? 1 : 0.85}"/>`).join('');
+    const years = []; for (let k = Math.ceil(y0), step = Math.max(1, Math.ceil((y1 - y0) / 8)); k <= y1; k += step) years.push(`<text x="${x(k).toFixed(1)}" y="${H - 7}" text-anchor="middle">${k}</text>`);
+    return `<svg class="re-graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="The lands of each empire, year after year"><g font-family="system-ui, sans-serif" font-size="10" fill="rgba(244, 239, 226, 0.6)">${top >= EMPIRE.win ? `<line x1="${l}" y1="${y(EMPIRE.win)}" x2="${W - r}" y2="${y(EMPIRE.win)}" stroke="#f2c14e" stroke-dasharray="4 4" opacity="0.7"/><text x="${l - 5}" y="${y(EMPIRE.win) + 3.5}" text-anchor="end" fill="#f2c14e">${EMPIRE.win}</text>` : `<text x="${l - 5}" y="${y(top) + 3.5}" text-anchor="end">${top}</text><line x1="${l}" y1="${y(top)}" x2="${W - r}" y2="${y(top)}" stroke="rgba(255, 255, 255, 0.12)"/>`}<text x="${l - 5}" y="${y(0) + 3.5}" text-anchor="end">0</text><line x1="${l}" y1="${y(0)}" x2="${W - r}" y2="${y(0)}" stroke="rgba(255, 255, 255, 0.25)"/>${years.join('')}<text x="${W - r}" y="${t + 4}" text-anchor="end">lands, year after year</text></g>${lines}</svg>`;
   }
 
   moveHtml(m) {
@@ -806,11 +922,13 @@ ${foe || m.fleet ? '' : '<p class="re-note" style="margin-top: 10px">Robots that
 <h3>Your turn</h3>
 <ul><li><b>Tap a land of yours</b>: its card says what stands there and what you may do.</li><li><b>Tap a land with a red outline</b> to attack it: a slider says how many robots go, and what your chances are.</li><li>Robots that have marched <b>rest until your next turn</b>. When you are done, press <b>End turn</b>.</li><li>Drag the map to move it; the wheel, two fingers or the + and − buttons bring it nearer.</li></ul>
 <h3>Money</h3>
-<ul><li>A year is four seasons, a turn each. <b>Money comes every spring</b>: what each of your lands yields, ${money(EMPIRE.city)} more for a city, and a bonus for each region you hold whole.</li><li><b>Robots</b> are raised in your cities, ${EMPIRE.lot.army} at a time; they move the turn after.</li><li><b>Galleons</b> are built in your cities on a coast. A galleon carries robots from a coast to any coast, and fights nobody — a landing is worth ${times(EMPIRE.landing)} a march.</li><li><b>A fort</b> (${money(EMPIRE.fort)}) makes the defenders of a land worth ${times(EMPIRE.fortified)}. It falls with the land.</li><li><b>A spy</b> (${money(EMPIRE.spy)}) counts the robots of a land you cannot see, until spring.</li></ul>
+<ul><li>A year is four seasons, a turn each. <b>Money comes every spring</b>: what each of your lands yields, ${money(EMPIRE.city)} more for a city, and a bonus for each region you hold whole. <b>It is spent in spring</b>, too: the three other seasons are for marching and sailing.</li><li><b>Robots</b> are raised in your cities, ${EMPIRE.lot.army} at a time; they move the turn after.</li><li><b>Galleons</b> are built in your cities on a coast. A galleon carries robots from a coast to any coast, and fights nobody — a landing is worth ${times(EMPIRE.landing)} a march.</li><li><b>A fort</b> (${money(EMPIRE.fort)}) makes the defenders of a land worth ${times(EMPIRE.fortified)}. It falls with the land.</li><li><b>The militia of a land that is nobody's</b>, beside one of yours, can be bought over: its robots join you and the land is yours, without a fight. Its price grows with its robots and with what it yields.</li><li><b>A spy</b> (${money(EMPIRE.spy)}, in any season) counts the robots of a land you cannot see, until spring.</li></ul>
 <h3>The ground</h3>
 <ul><li><b>Mountain ranges shut borders</b>: where a brown ridge runs between two lands, robots do not cross — go round, or by sea.</li><li>Defenders are worth more on rough ground: ${TERRAIN.filter((t, k) => t.def !== 1 && k !== 5).map((t) => `${t.name} ${times(t.def)}`).join(', ')}.</li><li>In <b>winter</b>, an attack on ice or on mountains is worth ${times(EMPIRE.winter)}.</li><li>In the <b>first year</b> the empires leave each other alone: take what is nobody's.</li></ul>
 <h3>The seven empires</h3>
 <table class="re-table"><tr><th>Empire</th><th>Robot</th><th>Galleon</th><th>Its way</th></tr>${rows}</table>
+<h3>How hard</h3>
+<ul>${LEVELS.map((V) => `<li><b>${esc(V.name)}</b> — ${esc(V.note)}</li>`).join('')}</ul>
 <h3>With others</h3>
 <p>Open a table: whoever asks at the map table may join, each takes an empire, the game plays the rest. A turn is timed; whoever lets two pass leaves their empire to the game.</p>
 <footer><button type="button" class="re-go" data-do="close">Back to the map</button></footer>`;

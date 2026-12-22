@@ -1,9 +1,10 @@
 // Robot Empire: the world laid flat — 130 lands in seven regions (./map.js) — and seven empires of robots that would
 // each have all of it: the Russian, the French, the English, the Japanese, the American, the Brazilian, the African.
 // A year is four seasons, a season a turn for each empire in its order. Money comes in every spring — what each land
-// yields, its cities more, a bonus for a whole region — and buys robots (raised in the cities one holds), galleons
-// (built in a city on a coast: a galleon carries a robot from a coast to any coast, and fights nobody), a fort for a
-// land, spies. Robots march from a land to a neighbour — never across a border that a range of mountains shuts — and
+// yields, its cities more, a bonus for a whole region — and is spent in spring: on robots (raised in the cities one
+// holds), galleons (built in a city on a coast: a galleon carries a robot from a coast to any coast, and fights
+// nobody), a fort for a land, the militia of a land that is nobody's, beside one's own (it comes over, with its
+// land); a spy is sent in any season. Robots march from a land to a neighbour — never across a border that a range of mountains shuts — and
 // take it if they beat who holds it; in winter, ice and mountains are harder to take. In the first year the empires
 // leave each other alone. The seven empires differ: what
 // a robot and a galleon cost them, how they attack and defend, and a way of their own. Whoever holds more than half
@@ -22,28 +23,40 @@ export const EMPIRE = {
   truce: 1, // for so many years the empires leave each other alone: they take only what is nobody's
   wild: [1.8, 1.6, 1, 1.25, 1.4, 1.45, 1.2], // how strong the militia of nobody's lands is, by region: stronger where one empire alone begins
   city: 200, // $ a city yields each spring, over what its land does
+  buys: 0, // the season in which money buys robots, galleons, forts and militias: spring (a spy is sent in any)
   spy: 200, fort: 1000, // what a spy costs, and a fort
+  bribe: { robot: 40, springs: 2, city: 400, least: 300 }, // what the militia of a land that is nobody's asks to come over: so much a robot, so many springs of what the land yields, more for a city — never less than `least`
   fortified: 1.75, // a fortified land is worth so much more to defend (the fort falls with the land)
   landing: 0.75, winter: 0.8, // what an attack from galleons is worth; and, in winter, one on ice or on mountains
   lot: { army: 10, ship: 5 }, // robots and galleons are bought so many at a time
   home: { armies: 60, ships: 25, gold: 800 }, // what an empire begins with, in its home (the two island empires: ten robots and ten galleons more)
 };
+/**
+ * How hard the empires the game plays are: `bold` (see empireTurn), and what they get of what their lands yield
+ * (`income`). The second is the game as its numbers were set; a conquest on the first is not for the board.
+ */
+export const LEVELS = [
+  { name: 'Recruit', bold: 0.15, income: 0.75, note: 'The other empires are careful, and a quarter poorer. Not for the board of scores.' },
+  { name: 'Captain', bold: 0.5, income: 1, note: 'The game as it is meant.' },
+  { name: 'Emperor', bold: 0.9, income: 1.25, note: 'The other empires are bold, and a quarter richer.' },
+];
 /** The ground of a land (as map.js numbers it): its name, and what it is worth to who defends it. */
 export const TERRAIN = [{ name: 'plains', def: 1 }, { name: 'forest', def: 1.15 }, { name: 'hills', def: 1.3 }, { name: 'mountains', def: 1.6 }, { name: 'desert', def: 1.1 }, { name: 'marsh', def: 1.2 }, { name: 'ice', def: 1.25 }];
 const FOREST = 1, PEAKS = 3, DESERT = 4, ICE = 6, PLAINS = 0;
 /**
  * The seven empires, in the order they play. `army`, `ship`: what a robot and a galleon cost it ($); `carry`: robots
  * a galleon of its own carries; `atk`, `def`: what one of its robots is worth attacking, defending; `fort`: what a
- * fort costs it; `way`: what it alone does (see the rules below); `tone`: its colour.
+ * fort costs it; `way`: what it alone does (see the rules below); `start`: how hard its beginning is (who stands
+ * beside its home); `tone`: its colour.
  */
 export const EMPIRES = [
-  { id: 'russia', name: 'The Russian Empire', short: 'Russia', army: 30, ship: 100, carry: 1, atk: 0.9, def: 1, fort: 1000, tone: [0.42, 0.62, 0.36], way: 'Numerous: a robot costs it $30 — each is worth a little less in attack. Winter does not hinder it, and it defends ice and forest half as well again.' },
-  { id: 'france', name: 'The French Empire', short: 'France', army: 35, ship: 80, carry: 1, atk: 1.2, def: 1, fort: 1000, tone: [0.27, 0.47, 0.88], way: 'Conscripts and dash: a robot costs it $35, and each is worth a fifth more when it attacks — the best attack there is.' },
-  { id: 'england', name: 'The English Empire', short: 'England', army: 45, ship: 50, carry: 2, atk: 1, def: 1.05, fort: 1000, tone: [0.86, 0.27, 0.25], way: 'Sailors: galleons at $50 that carry two robots each, and a landing as good as a march. Its robots are dearer.' },
-  { id: 'japan', name: 'The Japanese Empire', short: 'Japan', army: 40, ship: 50, carry: 2, atk: 1, def: 1.25, fort: 600, tone: [0.74, 0.46, 0.78], way: 'Hard to dislodge: the best defence, forts at $600, galleons at $50 that carry two robots each.' },
-  { id: 'america', name: 'The American Empire', short: 'America', army: 40, ship: 80, carry: 1, atk: 1, def: 1, fort: 1000, tone: [0.2, 0.66, 0.7], way: 'Industry: each of its cities yields $200 more, and it begins with half as much money again.' },
-  { id: 'brazil', name: 'The Brazilian Empire', short: 'Brazil', army: 40, ship: 80, carry: 1, atk: 1, def: 1, fort: 1000, tone: [0.93, 0.8, 0.25], way: 'At home in the forest: it attacks and defends forest a fifth better — and nobody else begins on its continent.' },
-  { id: 'africa', name: 'The African Empire', short: 'Africa', army: 40, ship: 90, carry: 1, atk: 1.05, def: 1, fort: 1000, tone: [0.92, 0.55, 0.2], way: 'Pathfinders: its robots cross the mountains that shut a border to everybody else, its spies cost nothing, and it attacks desert and plains harder.' },
+  { id: 'russia', name: 'The Russian Empire', short: 'Russia', start: 'medium', army: 30, ship: 100, carry: 1, atk: 0.9, def: 1, fort: 1000, tone: [0.42, 0.62, 0.36], way: 'Numerous: a robot costs it $30 — each is worth a little less in attack. Winter does not hinder it, and it defends ice and forest half as well again.' },
+  { id: 'france', name: 'The French Empire', short: 'France', start: 'hard', army: 35, ship: 80, carry: 1, atk: 1.2, def: 1, fort: 1000, tone: [0.27, 0.47, 0.88], way: 'Conscripts and dash: a robot costs it $35, and each is worth a fifth more when it attacks — the best attack there is.' },
+  { id: 'england', name: 'The English Empire', short: 'England', start: 'hard', army: 45, ship: 50, carry: 2, atk: 1, def: 1.05, fort: 1000, tone: [0.86, 0.27, 0.25], way: 'Sailors: galleons at $50 that carry two robots each, and a landing as good as a march. Its robots are dearer.' },
+  { id: 'japan', name: 'The Japanese Empire', short: 'Japan', start: 'medium', army: 40, ship: 50, carry: 2, atk: 1, def: 1.25, fort: 600, tone: [0.74, 0.46, 0.78], way: 'Hard to dislodge: the best defence, forts at $600, galleons at $50 that carry two robots each.' },
+  { id: 'america', name: 'The American Empire', short: 'America', start: 'easy', army: 40, ship: 80, carry: 1, atk: 1, def: 1, fort: 1000, tone: [0.2, 0.66, 0.7], way: 'Industry: each of its cities yields $200 more, and it begins with half as much money again.' },
+  { id: 'brazil', name: 'The Brazilian Empire', short: 'Brazil', start: 'easy', army: 40, ship: 80, carry: 1, atk: 1, def: 1, fort: 1000, tone: [0.93, 0.8, 0.25], way: 'At home in the forest: it attacks and defends forest a fifth better — and nobody else begins on its continent.' },
+  { id: 'africa', name: 'The African Empire', short: 'Africa', start: 'medium', army: 40, ship: 90, carry: 1, atk: 1.05, def: 1, fort: 1000, tone: [0.92, 0.55, 0.2], way: 'Pathfinders: its robots cross the mountains that shut a border to everybody else, its spies cost nothing, and it attacks desert and plains harder.' },
 ];
 export const N = LANDS.length;
 const RUSSIA = 0, ENGLAND = 2, JAPAN = 3, AMERICA = 4, BRAZIL = 5, AFRICA = 6;
@@ -60,11 +73,12 @@ export const HOMES = EMPIRES.map((_, e) => LANDS.findIndex((l) => l.city && l.ci
  * empire, -1: nobody's), arm (robots in each land), fort (0 or 1), ships (galleons in each land: its holder's), idle
  * (the robots of each land that have not marched this turn: the holder's alone are counted), docked (galleons that
  * have not sailed this turn), gold (empire → $), alive, spied (empire → the lands it has had spied on this year),
- * count (orders played: what a battle draws its chance from), winner (-1 while it goes on) }.
+ * count (orders played: what a battle draws its chance from), winner (-1 while it goes on), level (how hard: LEVELS),
+ * mask (a bit an empire: those somebody plays — the others are the game's, and are paid as the level says) }.
  * `playing`: which empires are in the game (all seven unless said).
  */
-export function newGame(seed = 1, playing = [0, 1, 2, 3, 4, 5, 6]) {
-  const g = { seed, year: 1, season: 0, turn: playing[0], playing: playing.slice(), own: new Array(N).fill(-1), arm: new Array(N).fill(0), fort: new Array(N).fill(0), ships: new Array(N).fill(0), idle: new Array(N).fill(0), docked: new Array(N).fill(0), gold: EMPIRES.map(() => 0), alive: EMPIRES.map((_, e) => playing.includes(e)), spied: EMPIRES.map(() => []), count: 0, winner: -1 };
+export function newGame(seed = 1, playing = [0, 1, 2, 3, 4, 5, 6], level = 1, mask = 127) {
+  const g = { seed, level: LEVELS[level] ? level : 1, mask: mask & 127, year: 1, season: 0, turn: playing[0], playing: playing.slice(), own: new Array(N).fill(-1), arm: new Array(N).fill(0), fort: new Array(N).fill(0), ships: new Array(N).fill(0), idle: new Array(N).fill(0), docked: new Array(N).fill(0), gold: EMPIRES.map(() => 0), alive: EMPIRES.map((_, e) => playing.includes(e)), spied: EMPIRES.map(() => []), count: 0, winner: -1 };
   // (nobody's lands: a militia of six to eighteen robots, a city's twelve more — nearly twice as many in the two
   // Americas, where one empire alone begins; the same in every game of this seed)
   for (let i = 0; i < N; i++) g.arm[i] = Math.round((6 + Math.floor(hash(seed * 131 + i, 7) * 13) + (LANDS[i].city ? 12 : 0)) * EMPIRE.wild[LANDS[i].region]);
@@ -80,13 +94,17 @@ export const landsOf = (g, e) => { let n = 0; for (let i = 0; i < N; i++) if (g.
 export const holdsRegion = (g, e, r) => REGION_LANDS[r].every((i) => g.own[i] === e);
 /** What land `i` yields each spring to empire `e`. */
 export const yieldOf = (e, i) => LANDS[i].gold + (LANDS[i].city ? EMPIRE.city + (e === AMERICA ? 200 : 0) : 0);
-/** What empire `e` gets next spring: its lands, its cities, the regions it holds whole. */
-export function incomeOf(g, e) {
-  let gold = 0;
-  for (let i = 0; i < N; i++) if (g.own[i] === e) gold += yieldOf(e, i);
-  REGIONS.forEach((r, k) => { if (holdsRegion(g, e, k)) gold += r.bonus; });
-  return gold;
+/** What empire `e` gets next spring, in its parts: { lands, cities, regions (their numbers), bonus, share (what an empire of the game keeps of it: LEVELS), total }. */
+export function incomeParts(g, e) {
+  const out = { lands: 0, cities: 0, regions: [], bonus: 0, share: 1, total: 0 };
+  for (let i = 0; i < N; i++) if (g.own[i] === e) { out.lands += LANDS[i].gold; if (LANDS[i].city) out.cities += yieldOf(e, i) - LANDS[i].gold; }
+  REGIONS.forEach((r, k) => { if (holdsRegion(g, e, k)) { out.regions.push(k); out.bonus += r.bonus; } });
+  out.share = (g.mask >> e) & 1 ? 1 : (LEVELS[g.level] || LEVELS[1]).income;
+  out.total = Math.round(((out.lands + out.cities + out.bonus) * out.share) / 10) * 10;
+  return out;
 }
+/** What empire `e` gets next spring: its lands, its cities, the regions it holds whole. */
+export const incomeOf = (g, e) => incomeParts(g, e).total;
 /** A turn begins: in spring the empire is paid, and what it knew of others' lands is forgotten; its robots and galleons are rested. */
 function begin(g) {
   const e = g.turn;
@@ -172,6 +190,7 @@ function fight(g, wa, wd, n, d) {
 /**
  * What an order would cost and whether it may be given now by the empire whose turn it is: '' when it may, else
  * why not (a few words). Orders: { t: 'raise', at, n } · { t: 'ship', at, n } · { t: 'fort', at } · { t: 'spy', at } ·
+ * { t: 'bribe', at } (the militia of a land that is nobody's, beside one's own, comes over with its land) ·
  * { t: 'march', from, to, n } · { t: 'sail', from, to, n } · { t: 'fleet', from, to, n } (galleons alone, from a harbour of
  * one's own to another) · { t: 'end' }.
  */
@@ -182,6 +201,8 @@ export function refuses(g, o) {
   const at = o.t === 'march' || o.t === 'sail' || o.t === 'fleet' ? o.from : o.at;
   if (!Number.isInteger(at) || at < 0 || at >= N) return 'no such land';
   if (o.t === 'spy') return g.own[at] === e ? 'it is yours' : g.spied[e].includes(at) ? 'already spied on this year' : g.gold[e] < costOf(g, o) ? 'not enough money' : '';
+  if ((o.t === 'raise' || o.t === 'ship' || o.t === 'fort' || o.t === 'bribe') && g.season !== EMPIRE.buys) return 'the treasury opens in spring: robots, galleons and forts are bought then';
+  if (o.t === 'bribe') return g.own[at] === e ? 'it is yours' : g.own[at] >= 0 ? 'only the militia of a land that is nobody\'s can be bought' : !LANDS[at].next.some((b) => g.own[b] === e) ? 'it is beside none of your lands' : g.gold[e] < costOf(g, o) ? 'not enough money' : '';
   if (g.own[at] !== e) return 'not your land';
   if (o.t === 'raise') return !LANDS[at].city ? 'robots are raised in cities' : !(o.n >= 1) || !Number.isInteger(o.n) ? 'how many?' : g.gold[e] < costOf(g, o) ? 'not enough money' : '';
   if (o.t === 'ship') return !LANDS[at].city || !LANDS[at].coast ? 'galleons are built in cities on a coast' : !(o.n >= 1) || !Number.isInteger(o.n) ? 'how many?' : g.gold[e] < costOf(g, o) ? 'not enough money' : '';
@@ -205,12 +226,14 @@ export function refuses(g, o) {
 /** What an order costs the empire whose turn it is ($). */
 export function costOf(g, o) {
   const e = g.turn, E = EMPIRES[e];
+  if (o.t === 'bribe') { const B = EMPIRE.bribe, L = LANDS[o.at]; return Math.max(B.least, Math.ceil((g.arm[o.at] * B.robot + L.gold * B.springs + (L.city ? B.city : 0)) / 50) * 50); }
   return o.t === 'raise' ? E.army * o.n : o.t === 'ship' ? E.ship * o.n : o.t === 'fort' ? E.fort : o.t === 'spy' ? (e === AFRICA ? 0 : EMPIRE.spy) : 0;
 }
 /**
  * Plays an order (one that `refuses` nothing). Returns what happened: { t, … } — a battle says { fought: true, won,
  * left, fell, lost, n, from, to, by (the attacker), against (who held it, -1 nobody), taken (galleons taken with a
- * coast), boats (galleons that carried them) }; the end of a turn says { ended, next (the empire whose turn it is),
+ * coast), boats (galleons that carried them), region (the number of the region the land completed for its taker —
+ * absent when none) }; the end of a turn says { ended, next (the empire whose turn it is),
  * spring (true when a year begins) }.
  */
 export function give(g, o) {
@@ -220,6 +243,13 @@ export function give(g, o) {
   if (o.t === 'ship') { g.gold[e] -= costOf(g, o); g.ships[o.at] += o.n; return { t: 'ship', at: o.at, n: o.n }; }
   if (o.t === 'fort') { g.gold[e] -= costOf(g, o); g.fort[o.at] = 1; return { t: 'fort', at: o.at }; }
   if (o.t === 'spy') { g.gold[e] -= costOf(g, o); g.spied[e].push(o.at); return { t: 'spy', at: o.at }; }
+  if (o.t === 'bribe') {
+    // (its militia comes over, and the land with it: they are not rested — they march next turn)
+    const cost = costOf(g, o);
+    g.gold[e] -= cost; g.own[o.at] = e; g.idle[o.at] = 0; g.docked[o.at] = 0;
+    if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
+    return { t: 'bribe', at: o.at, n: g.arm[o.at], cost, by: e };
+  }
   if (o.t === 'fleet') { g.ships[o.from] -= o.n; g.docked[o.from] -= o.n; g.ships[o.to] += o.n; return { t: 'fleet', from: o.from, to: o.to, n: o.n }; } // (they have sailed: they are not rested there)
   if (o.t === 'march' || o.t === 'sail') {
     const { from, to, n } = o, way = o.t === 'sail' ? 'sail' : 'march', boats = o.t === 'sail' ? Math.ceil(n / E.carry) : 0;
@@ -234,6 +264,7 @@ export function give(g, o) {
       out.taken = g.ships[to];
       g.own[to] = e; g.arm[to] = r.left; g.idle[to] = 0; g.fort[to] = 0; g.ships[to] += boats; g.docked[to] = 0;
       if (against >= 0 && landsOf(g, against) === 0) { g.alive[against] = false; out.fallen = against; }
+      if (holdsRegion(g, e, LANDS[to].region)) out.region = LANDS[to].region;
       if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
     } else if (boats) { g.ships[from] += boats; } // (the galleons come home without them)
     return out;
@@ -253,6 +284,8 @@ export function give(g, o) {
   return { t: 'end', ended: e, next: g.turn, spring };
 }
 
+/** How far a conquest has come, 0 to 1 (its music reads it: `S`, the state of the session — its game, and whose empire is one's own). */
+export const heatOf = (S) => { const g = S?.game; if (!g || S.phase !== 'play' || !(S.me >= 0)) return 0.08; return Math.min(1, 0.1 + 0.9 * Math.max(landsOf(g, S.me) / EMPIRE.win, (g.year - 1) / 16)); };
 /** How much empire `e` knows of land `at`: 2 its numbers, 1 roughly (a land beside one of its own), 0 nothing. */
 export function knows(g, e, at) {
   if (g.own[at] === e || g.spied[e].includes(at)) return 2;
@@ -266,8 +299,9 @@ export const between = (n) => (n <= 15 ? [1, 15] : n <= 40 ? [16, 40] : n <= 100
 // ---------------------------------------------------------------------------------- an empire that plays by itself
 /**
  * The orders an empire that plays by itself gives for its whole turn — the last of them ends it. The same on every
- * page, from the same game. It buys in spring and whenever it has money (a fort for a home that has none, galleons when
- * it has nothing left to take by land, robots in the city nearest its front), attacks where it is likely to win —
+ * page, from the same game. In spring it spends (a fort for a home that has none, the militia of a land beside its
+ * own when the land pays that back in three springs, galleons when it has nothing left to take by land, robots in
+ * the city nearest its front), attacks where it is likely to win —
  * what completes a region and what holds a city first —, marches what is behind its lines towards them, and sails
  * for another shore when it has no neighbour left to take. `bold` (0 to 1): the chance of winning it wants before
  * it attacks is 0.8 less a quarter of it.
@@ -284,8 +318,20 @@ export function empireTurn(g, bold = 0.5) {
   const kept = (a) => (a === home ? (threat(a) || w.year > EMPIRE.truce ? Math.max(40, Math.ceil(w.arm[a] * 0.4)) : Math.max(20, Math.ceil(w.arm[a] * 0.25))) : LANDS[a].city ? Math.max(threat(a) ? 20 : 10, Math.ceil(w.arm[a] * 0.2)) : foreign(a) ? 3 : 0);
   const spare = (a) => Math.min(w.idle[a], w.arm[a] - kept(a));
   // ---- money: a fort for a home that an enemy stands beside in strength; galleons when there is nothing left to take by land; robots in the city nearest its front
-  const front = mine().filter(foreign), cities = mine().filter((i) => LANDS[i].city);
   if (w.own[home] === e && !w.fort[home] && w.gold[e] >= E.fort + E.army * 10) order({ t: 'fort', at: home }); // (a home that has lost its fort gets one again, as soon as there is money for it)
+  if (w.season === EMPIRE.buys) for (let k = 0; k < 2; k++) {
+    // (a militia bought over: the land beside its own that pays the most for its price — a city, the last land of a region — if that is a third of the price a spring, and half its money at the most)
+    let best = -1, bv = 1 / 3;
+    for (const a of mine()) for (const b of LANDS[a].next) {
+      if (w.own[b] !== -1) continue;
+      const cost = costOf(w, { t: 'bribe', at: b });
+      if (cost > w.gold[e] * 0.5) continue;
+      const L = LANDS[b], region = REGION_LANDS[L.region].every((i) => i === b || w.own[i] === e), v = (yieldOf(e, b) + (region ? REGIONS[L.region].bonus : 0)) / cost + hash(g.count * 17 + b, e) * 1e-4;
+      if (v > bv) { bv = v; best = b; }
+    }
+    if (best < 0 || !order({ t: 'bribe', at: best })) break;
+  }
+  const front = mine().filter(foreign), cities = mine().filter((i) => LANDS[i].city);
   if (cities.length) {
     const ports = cities.filter((c) => LANDS[c].coast).sort((a, b) => w.arm[b] - w.arm[a] || a - b);
     // (galleons: when the sea is all its front — or for a third of its money while it has fewer than a harbour's robots need)
@@ -336,7 +382,7 @@ export function empireTurn(g, bold = 0.5) {
     const n = Math.min(spare(port), w.docked[port] * E.carry);
     if (n < 5) continue;
     let best = -1, bv = want;
-    for (let b = 0; b < N; b++) { if (!LANDS[b].coast || w.own[b] === e) continue; const f = forecast(attackOf(w, e, b, 'sail'), defenceOf(w, b), n, w.arm[b]); const v = f.win + (LANDS[b].city ? 0.05 : 0) + rival(b) * 0.2 - farBetween(port, b) * 1.6; if (f.win >= want && v > bv) { bv = v; best = b; } }
+    for (let b = 0; b < N; b++) { if (!LANDS[b].coast || w.own[b] === e) continue; const f = forecast(attackOf(w, e, b, 'sail'), defenceOf(w, b), n, w.arm[b]); const v = f.win + (LANDS[b].city ? 0.05 : 0) + rival(b) * 0.2 + (w.own[b] >= 0 && held[w.own[b]] >= 45 ? 0.6 : 0) - farBetween(port, b) * 1.6; /* (whoever is two thirds of the way to the world is sailed against from afar) */ if (f.win >= want && v > bv) { bv = v; best = b; } }
     if (best >= 0) order({ t: 'sail', from: port, to: best, n });
     else if (lines.length) {
       // (no shore it can take: its robots go to the nearest land of its own that has a front, and is by the sea)

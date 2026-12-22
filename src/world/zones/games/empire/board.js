@@ -127,7 +127,9 @@ const WATERS = [
  *                              kept clear of it; b.reveal(x, y) brings a point of the map out from under them
  *   b.paint(model, time)       paints: model = { owner(i) → empire or -1, plate(i) → { n, ships, fort, dim, mine } |
  *                              null, sel, hover, targets (Map land → 'own' | 'foe': a few lands, a line runs round
- *                              each), coasts (a Set of lands, or null: the shores galleons may sail to), flashes
+ *                              each), coasts (a Set of lands, or null: the shores galleons may sail to), rings (a
+ *                              Set of lands: the cities where one's money may be spent now), pops ([{ i, at, text,
+ *                              tone, burst, big, dy }]: what rises from a land where something just happened), flashes
  *                              ([{ i, at, tone }]), arrows ([{ a, b, at, sea, tone }]) } — and says whether something
  *                              still moves
  *   b.stale = true             the lands have changed hands: what was kept of them is painted again
@@ -459,9 +461,10 @@ export function makeBoard(canvas, tones) {
     for (let i = 0; i < N; i++) {
       const L = LANDS[i];
       if (!L.city || !seen(i)) continue;
-      const room = L.room * b.k, home = L.city.home >= 0;
+      const room = L.room * b.k, home = L.city.home >= 0, [x, y] = b.toScreen(L.city.at[0], L.city.at[1]), e = model.owner(i);
+      // (a city where one's money may be spent now: a ring of gold that breathes round it)
+      if (model.rings?.has(i)) { const q = 0.5 + 0.5 * Math.sin(time * 4.2 + i); ctx.beginPath(); ctx.arc(x, y, 11 + q * 5, 0, 7); ctx.strokeStyle = `rgba(247, 207, 58, ${0.9 - q * 0.5})`; ctx.lineWidth = 2.8; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 11 + q * 5, 0, 7); ctx.strokeStyle = 'rgba(60, 40, 5, 0.35)'; ctx.lineWidth = 0.8; ctx.stroke(); moving = true; }
       if (room < 5 && !home) continue;
-      const [x, y] = b.toScreen(L.city.at[0], L.city.at[1]), e = model.owner(i);
       if (home) {
         const rad = Math.min(8, Math.max(3.6, room * 0.2));
         ctx.beginPath(); ctx.arc(x, y, rad + 1.6, 0, 7); ctx.fillStyle = 'rgba(20, 22, 28, 0.9)'; ctx.fill();
@@ -605,6 +608,37 @@ export function makeBoard(canvas, tones) {
       const hx = qx(grow), hy = qy(grow), ang = Math.atan2(hy - qy(Math.max(0, grow - 0.08)), hx - qx(Math.max(0, grow - 0.08)));
       ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * 9, hy + Math.sin(ang) * 9); ctx.lineTo(hx + Math.cos(ang + 2.5) * 8, hy + Math.sin(ang + 2.5) * 8); ctx.lineTo(hx + Math.cos(ang - 2.5) * 8, hy + Math.sin(ang - 2.5) * 8); ctx.closePath();
       ctx.fillStyle = css(a.tone || [1, 1, 1], alpha); ctx.fill(); ctx.strokeStyle = `rgba(16, 20, 28, ${0.8 * alpha})`; ctx.lineWidth = 1.2; ctx.stroke();
+      // (how many go, when it is told: a small plate that rides behind the head of the arrow)
+      if (a.n) {
+        const text = String(a.n);
+        ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(text).width + 11, px = hx - Math.cos(ang) * 17, py = hy - Math.sin(ang) * 17 - 12;
+        ctx.globalAlpha = alpha;
+        round(ctx, px - w / 2, py - 8.5, w, 17, 8.5); ctx.fillStyle = 'rgba(16, 20, 28, 0.92)'; ctx.fill(); ctx.strokeStyle = css(a.tone || [1, 1, 1]); ctx.lineWidth = 1.3; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillText(text, px, py + 0.5);
+        ctx.globalAlpha = 1;
+      }
+    }
+    // ---- where something has just happened: a burst where robots fought, and figures that rise — those fallen, those raised
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of model.pops || []) {
+      const t = (time - p.at) / 1.8;
+      if (t >= 1 || t < 0) continue;
+      moving = true;
+      const [x, y0] = b.toScreen(LANDS[p.i].at[0], LANDS[p.i].at[1]);
+      if (p.burst) {
+        const u = Math.min(1, t * 2.6);
+        if (u < 1) {
+          ctx.beginPath(); ctx.arc(x, y0, 7 + u * 30, 0, 7); ctx.strokeStyle = css(p.tone || [1, 1, 1], (1 - u) * 0.95); ctx.lineWidth = 1 + 3 * (1 - u); ctx.stroke();
+          ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + p.i, r0 = 6 + u * 18, r1 = 12 + u * 34; ctx.moveTo(x + Math.cos(a) * r0, y0 + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y0 + Math.sin(a) * r1); }
+          ctx.strokeStyle = `rgba(255, 236, 170, ${(1 - u) * 0.9})`; ctx.lineWidth = 2; ctx.stroke();
+        }
+      }
+      if (!p.text) continue;
+      const y = y0 - 18 - t * 30 + (p.dy || 0), alpha = t < 0.6 ? 1 : (1 - t) / 0.4;
+      ctx.font = `900 ${p.big ? 17 : 14}px ${FONT}`; ctx.globalAlpha = alpha;
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(16, 20, 28, 0.92)'; ctx.strokeText(p.text, x, y); ctx.fillStyle = css(p.tone || [1, 1, 1]); ctx.fillText(p.text, x, y);
+      ctx.globalAlpha = 1;
     }
     b.flying = flying; // (a flag flies in the picture: it is worth painting again now and then, even when nothing else moves)
     return moving;

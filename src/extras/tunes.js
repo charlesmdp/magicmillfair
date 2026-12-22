@@ -483,6 +483,35 @@ export const TUNES = {
     ],
     heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 1200),
   },
+
+  /**
+   * Robot Empire (src/extras/empire.js): a march for a table of maps, in D minor and never in a hurry — one is
+   * thinking. From the first season the low strings walk and a side drum counts under its breath; a horn has the
+   * tune, far off; as one's lands add up (rules.js: heatOf — the share of the 66 one holds, or the years gone by)
+   * the chord swells behind it, the drum says its roll aloud, the strings turn the chord in eighths, and the brass
+   * take the tune an octave down with a cymbal at the head of every eighth bar.
+   */
+  empire: {
+    bpm: 88, beats: 4, accel: 0.05, room: 0.22,
+    chords: 'Dm Dm Bb C Dm Dm Gm A F C Dm Bb Gm A Dm Dm',
+    theme: 'd5:1.5 d5:.5 f5 a5 | a5:1.5 g5:.5 f5:2 | d5:1.5 f5:.5 bb5 a5 | g5:3 e5 | '
+      + 'd5:1.5 d5:.5 f5 a5 | d6:2 c6 a5 | bb5:1.5 a5:.5 g5 f5 | e5:3 a4 | '
+      + 'c6:1.5 a5:.5 f5 a5 | g5:1.5 e5:.5 c5:2 | d5 f5 a5 d6 | d6:1.5 c6:.5 bb5:2 | '
+      + 'bb5:1.5 a5:.5 g5 bb5 | a5:1.5 g5:.5 e5 c#5 | d5:3 a5 | d5:4',
+    parts: [
+      { pattern: '1 r 5 r', root: 36, wave: 'strings', vel: 0.07, gate: 0.8, attack: 0.03, release: 0.05, cents: -4 },
+      { kit: 'snare', pattern: 'o r o:.5 o:.5 o', vel: 0.35 },
+      { line: 'theme', shift: -12, wave: 'brass', vel: 0.055, from: 0.05, to: 0.5, every: 8, gate: 0.9, attack: 0.05, sustain: 0.8, decay: 0.3, release: 0.06, cents: 4 },
+      { pattern: 'c:4', root: 12, wave: 'chord', vel: 0.045, from: 0.2, gate: 0.94, attack: 0.2, release: 0.05 },
+      { kit: 'drum', pattern: 'x r r:.5 o:.5 x', vel: 0.8, from: 0.3 },
+      { kit: 'snare', pattern: 'x:.5 o:.25 o:.25 x:.5 o:.5 x:.5 o:.25 o:.25 x:.25 o:.25 o:.25 o:.25', vel: 0.6, from: 0.45 },
+      { line: 'theme', wave: 'brass', vel: 0.1, from: 0.5, every: 8, gate: 0.92, attack: 0.03, sustain: 0.8, decay: 0.3, release: 0.04, cents: -5 },
+      { pattern: '1:.5 5:.5 8:.5 5:.5 10:.5 8:.5 5:.5 8:.5', root: 48, wave: 'strings', standing: true, lp: 2600, vel: 0.045, from: 0.65, gate: 0.6, attack: 0.005, release: 0.03 },
+      { kit: 'cymbal', pattern: 'x:4', mod: [8, 0], vel: 0.7, from: 0.65 },
+      { line: 'theme', shift: -12, wave: 'brass', standing: true, lp: 2400, vel: 0.07, from: 0.85, every: 8, gate: 0.92, attack: 0.03, release: 0.05 },
+    ],
+    heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 900),
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- the score

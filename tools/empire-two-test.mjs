@@ -77,7 +77,7 @@ const tap = async (v, i) => {
 const state = (v) => v.page.evaluate(() => {
   const lab = window.__mmf.labGames.empire, run = lab.run(), S = run && run.state, t = S && S.t, g = S && S.game, q = (s) => (document.querySelector(`.robot-empire.on ${s}`) || {}).textContent || '';
   return run ? { line: run.line, phase: S.phase, kind: S.kind, me: S.me, instance: run.instance, mask: S.mask, startAt: S.startAt, turnText: q('.re-turn'), clock: q('.re-clock'), card: q('.re-card'), end: !(document.querySelector('.robot-empire.on .re-end') || {}).disabled, says: window.__says || [],
-    t: t ? { tell: t.tell(), turn: g.turn, year: g.year, season: g.season, humans: t.humans(), left: ((l) => (Number.isFinite(l) ? l : null))(t.remaining(lab.game.clock() / 1000)), gone: t.seats.map((s) => s.gone), out: t.out, gold: g.gold.slice(), own: g.own.slice(), arm: g.arm.slice() } : null } : null;
+    t: t ? { tell: t.tell(), turn: g.turn, year: g.year, season: g.season, humans: t.humans(), left: ((l) => (Number.isFinite(l) ? l : null))(t.remaining(lab.game.clock() / 1000)), gone: t.seats.map((s) => s.gone), out: t.out, level: g.level, whose: g.mask, gold: g.gold.slice(), own: g.own.slice(), arm: g.arm.slice() } : null } : null;
 });
 /** Asks at the table: the screen opens; what it says in passing is kept (a word lasts a few seconds). */
 const start = (v) => v.page.evaluate(() => { const a = window.__mmf, l = a.labGames.empire, g = l.game.gate; a.player.teleport(g.x, g.z, g.yaw); a.player.grounded = true; const ok = !!l.start(), s = l.game.screen, say = s.say.bind(s); window.__says = []; s.say = (text, kind) => { window.__says.push(String(text)); return say(text, kind); }; return ok && s.isOpen; });
@@ -97,6 +97,7 @@ try {
   await press(alice, '[data-do="host"]');
   const seven = await sheetOf(alice, /Choose your empire/);
   check('…then the seven empires, each with its capital, its prices and its way', !!seven && EMPIRES.every((e) => seven.text.includes(e.name)) && seven.off.length === 0 && /Paris/.test(seven.text) && /robot \$35/.test(seven.text), seven ? `${seven.buttons.length - 1} to choose from` : 'no sheet');
+  await press(alice, '[data-do="level"][data-k="2"]'); // (how hard the others are: she chooses the third level — her table is played at it)
   await press(alice, `[data-do="pick"][data-e="${FRANCE}"]`);
   const opened = await until(async () => { const s = await state(alice); return s && s.phase === 'lobby' && s.kind === 'host' && s.me === FRANCE ? s : null; });
   const hers0 = await sheetOf(alice, /Your table/);
@@ -109,7 +110,7 @@ try {
   check('Bob asks at the table: he is offered Alice\'s', !!offered, offered ? offered.buttons.map((b) => b.slice(0, 24)).join(' | ') : JSON.stringify(await sheet(bob)));
   await press(bob, '[data-do="join"]');
   const six = await until(async () => { const s = await sheet(bob); return s && /Choose your empire/.test(s.title) && s.off.length === 1 ? s : null; }, 30000);
-  check('…and the empires that are left: hers is taken, and says by whom', !!six && /^The French Empire/.test(six.off[0]) && /taken by Alice/.test(six.off[0]) && /joining Alice's table/.test(six.text), six ? six.off[0].slice(0, 44) : 'no sheet');
+  check('…and the empires that are left: hers is taken, and says by whom — and how hard her table is played', !!six && /^The French Empire/.test(six.off[0]) && /taken by Alice/.test(six.off[0]) && /joining Alice's table/.test(six.text) && /level Emperor/.test(six.text), six ? six.off[0].slice(0, 44) : 'no sheet');
   await press(bob, `[data-do="pick"][data-e="${ENGLAND}"]`);
   const sat = await until(async () => { const s = await state(bob); return s && s.phase === 'lobby' && s.kind === 'guest' && s.me === ENGLAND ? s : null; });
   const seen = await until(async () => { const s = await sheet(alice); return s && /Bob — The English Empire/.test(s.text) && s.buttons.includes('Begin with Bob') ? s : null; });
@@ -120,7 +121,7 @@ try {
   // ---- she begins
   await press(alice, '[data-do="begin"]');
   const begun = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a && b && a.phase === 'play' && b.phase === 'play' && a.t && b.t ? [a, b] : null; }, 40000);
-  check('she begins: both are at the same world — the same empires somebody\'s, the same moment to begin', !!begun && begun[0].mask === ((1 << FRANCE) | (1 << ENGLAND)) && begun[1].mask === begun[0].mask && begun[0].startAt === begun[1].startAt && begun[0].instance === begun[1].instance && begun[0].t.humans === 2 && begun[1].t.humans === 2,
+  check('she begins: both are at the same world — the same empires somebody\'s, the same moment to begin, as hard on both pages', !!begun && begun[0].mask === ((1 << FRANCE) | (1 << ENGLAND)) && begun[1].mask === begun[0].mask && begun[0].startAt === begun[1].startAt && begun[0].instance === begun[1].instance && begun[0].t.humans === 2 && begun[1].t.humans === 2 && begun[0].t.level === 2 && begun[1].t.level === 2 && begun[0].t.whose === begun[0].mask && begun[1].t.whose === begun[0].mask,
     begun ? { mask: begun[0].mask, startAt: [begun[0].startAt, begun[1].startAt] } : 'not begun');
 
   // ---- her turn, on both pages

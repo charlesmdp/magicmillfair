@@ -25,7 +25,7 @@ import { landAt, landNear, xOf, yOf, FLAGS, WASH_OF } from '../src/world/zones/g
 import * as rules from '../src/world/zones/games/empire/rules.js';
 import { TABLE, newTable, pack, unpack, sumOf } from '../src/world/zones/games/empire/table.js';
 
-const { EMPIRE, EMPIRES, TERRAIN, N, REGION_LANDS, HOMES, newGame, copyGame, landsOf, holdsRegion, yieldOf, incomeOf, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, give, knows, roughly, between, empireTurn } = rules;
+const { EMPIRE, EMPIRES, LEVELS, TERRAIN, N, REGION_LANDS, HOMES, newGame, copyGame, landsOf, holdsRegion, yieldOf, incomeOf, incomeParts, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, give, knows, roughly, between, empireTurn } = rules;
 const E = EMPIRE, height = await ground();
 const RUSSIA = 0, FRANCE = 1, ENGLAND = 2, JAPAN = 3, AMERICA = 4, BRAZIL = 5, AFRICA = 6;
 const land = (name) => { const i = LANDS.findIndex((l) => l.name === name); if (i < 0) throw new Error(`no land called ${name}`); return i; };
@@ -97,12 +97,34 @@ const say = (g, o) => refuses(g, o);
 }
 {
   // ---- orders
-  const g = turnOf(FRANCE), fr = land('France'), sp = land('Spain'), ge = land('Germany'), lc = land('Low Countries'), po = land('Poland');
+  const g = turnOf(FRANCE, 0), fr = land('France'), sp = land('Spain'), ge = land('Germany'), lc = land('Low Countries'), po = land('Poland'); // (spring: the season in which money is spent)
   hold(g, lc, FRANCE, 20);
   g.gold[FRANCE] = 500;
   const words = [say(g, { t: 'raise', at: ge, n: 10 }), say(g, { t: 'raise', at: lc, n: 10 }), say(g, { t: 'raise', at: fr, n: 100 }), say(g, { t: 'ship', at: fr, n: 50 }), say(g, { t: 'fort', at: fr }), say(g, { t: 'fort', at: lc }), say(g, { t: 'march', from: fr, to: po, n: 5 }), say(g, { t: 'march', from: fr, to: sp, n: 5 }), say(g, { t: 'march', from: fr, to: ge, n: 500 }), say(g, { t: 'sail', from: fr, to: po, n: 500 }), say(g, { t: 'nonsense' })];
   check('an order that may not be given is refused, in words', words.every((v) => typeof v === 'string' && v.length > 4) && /not your land/.test(words[0]) && /cities/.test(words[1]) && /money/.test(words[2]) && /fortified already/.test(words[4]) && /money/.test(words[5]) && /not a neighbour/.test(words[6]) && /mountains shut/.test(words[7]) && /rested/.test(words[8]), words.join(' · '));
   check('…and one that may is not: robots raised in a city, galleons built in one on a coast, a march to a neighbour, the end of the turn', say(g, { t: 'raise', at: fr, n: 10 }) === '' && say(g, { t: 'ship', at: fr, n: 5 }) === '' && say(g, { t: 'march', from: fr, to: ge, n: 30 }) === '' && say(g, { t: 'end' }) === '' && costOf(g, { t: 'raise', at: fr, n: 10 }) === 10 * EMPIRES[FRANCE].army && costOf(g, { t: 'ship', at: fr, n: 5 }) === 5 * EMPIRES[FRANCE].ship);
+  {
+    // ---- money is spent in spring; a militia may be bought over; how hard the game is
+    const summer = turnOf(FRANCE, 1); summer.gold[FRANCE] = 5000;
+    check('money is spent in spring: in the three other seasons robots, galleons, forts and militias are refused, in words — a spy is not',
+      [{ t: 'raise', at: fr, n: 10 }, { t: 'ship', at: fr, n: 5 }, { t: 'fort', at: fr }, { t: 'bribe', at: ge }].every((o) => /spring/.test(say(summer, o))) && say(summer, { t: 'spy', at: ge }) === '' && [2, 3].every((q) => /spring/.test(say(turnOf(FRANCE, q), { t: 'raise', at: fr, n: 10 }))) && E.buys === 0, say(summer, { t: 'raise', at: fr, n: 10 }));
+    const b = turnOf(FRANCE, 0); b.gold[FRANCE] = 5000;
+    const price = (q, i) => Math.max(E.bribe.least, Math.ceil((q.arm[i] * E.bribe.robot + LANDS[i].gold * E.bribe.springs + (LANDS[i].city ? E.bribe.city : 0)) / 50) * 50);
+    const cost = costOf(b, { t: 'bribe', at: ge }), had = b.arm[ge], gold = b.gold[FRANCE], no = [say(b, { t: 'bribe', at: po }), say(b, { t: 'bribe', at: fr }), say(b, { t: 'bribe', at: HOMES[RUSSIA] })], may = say(b, { t: 'bribe', at: ge }), over = say(b, { t: 'bribe', at: sp });
+    const poor = turnOf(FRANCE, 0); poor.gold[FRANCE] = 100;
+    const r = give(b, { t: 'bribe', at: ge });
+    check("the militia of a land that is nobody's, beside one's own, can be bought over: its robots join, the land is one's own, they rest that turn — its price grows with them and with what the land yields",
+      may === '' && over === '' && b.own[ge] === FRANCE && b.arm[ge] === had && b.idle[ge] === 0 && b.gold[FRANCE] === gold - cost && cost === price(turnOf(FRANCE, 0), ge) && cost >= E.bribe.least && r.t === 'bribe' && r.n === had && r.cost === cost
+      && /beside none/.test(no[0]) && /yours/.test(no[1]) && /nobody/.test(no[2]) && /money/.test(say(poor, { t: 'bribe', at: ge })) && /yours/.test(say(b, { t: 'bribe', at: ge })),
+      `Germany: ${had} robots for $${cost}; ${no.join(' · ')}`);
+    const easy = newGame(5, undefined, 0, 1 << FRANCE), hard = newGame(5, undefined, 2, 1 << FRANCE), fair = newGame(5), P = incomeParts(fair, RUSSIA), ten = (v) => Math.round(v / 10) * 10;
+    check('how hard the game is: the empires the game plays get three quarters of what their lands yield, or a quarter more — whoever plays an empire gets what it yields; two worlds that differ in it do not add up alike',
+      LEVELS.length === 3 && LEVELS[1].income === 1 && incomeOf(easy, FRANCE) === incomeOf(fair, FRANCE) && incomeOf(hard, FRANCE) === incomeOf(fair, FRANCE) && incomeOf(easy, RUSSIA) === ten(incomeOf(fair, RUSSIA) * LEVELS[0].income) && incomeOf(hard, RUSSIA) === ten(incomeOf(fair, RUSSIA) * LEVELS[2].income)
+      && P.total === P.lands + P.cities + P.bonus && P.total === incomeOf(fair, RUSSIA) && sumOf(easy) !== sumOf(fair) && sumOf(hard) !== sumOf(fair) && LEVELS[0].bold < LEVELS[1].bold && LEVELS[1].bold < LEVELS[2].bold,
+      `Russia next spring: $${incomeOf(easy, RUSSIA)}, $${incomeOf(fair, RUSSIA)}, $${incomeOf(hard, RUSSIA)}`);
+    const idle = turnOf(RUSSIA, 2); idle.gold[RUSSIA] = 3000; const busy = turnOf(RUSSIA, 0); busy.gold[RUSSIA] = 3000;
+    check('an empire that plays by itself spends in spring, and keeps its money in the other seasons', !empireTurn(idle, 0.5).some((o) => ['raise', 'ship', 'fort', 'bribe'].includes(o.t)) && empireTurn(busy, 0.5).some((o) => o.t === 'raise') && EMPIRES.every((q) => ['easy', 'medium', 'hard'].includes(q.start)), `${empireTurn(busy, 0.5).filter((o) => o.t === 'raise' || o.t === 'bribe').map((o) => o.t).join(', ')}`);
+  }
   const before = g.arm[fr];
   give(g, { t: 'raise', at: fr, n: 10 });
   const moved = give(g, { t: 'march', from: fr, to: lc, n: 25 });
@@ -213,8 +235,8 @@ const say = (g, o) => refuses(g, o);
 }
 {
   // ---- at a table
-  const orders = [{ t: 'raise', at: 39, n: 10 }, { t: 'raise', at: 129, n: 250 }, { t: 'ship', at: 39, n: 5 }, { t: 'fort', at: 7 }, { t: 'spy', at: 100 }, { t: 'march', from: 39, to: 41, n: 60 }, { t: 'sail', from: 0, to: 129, n: 999 }, { t: 'fleet', from: 39, to: 60, n: 12 }, { t: 'fleet', from: 0, to: 129, n: 1 }];
-  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c >= 0 && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n, N)) === JSON.stringify(o); }) && unpack(...pack({ t: 'end', at: 4321 }), N).t === 'end' && unpack(8 * 200, 1, N) === null, `${orders.length} orders`);
+  const orders = [{ t: 'raise', at: 39, n: 10 }, { t: 'raise', at: 129, n: 250 }, { t: 'ship', at: 39, n: 5 }, { t: 'fort', at: 7 }, { t: 'spy', at: 100 }, { t: 'march', from: 39, to: 41, n: 60 }, { t: 'sail', from: 0, to: 129, n: 999 }, { t: 'fleet', from: 39, to: 60, n: 12 }, { t: 'fleet', from: 0, to: 129, n: 1 }, { t: 'bribe', at: 77 }];
+  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c >= 0 && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n, N)) === JSON.stringify(o); }) && unpack(...pack({ t: 'end', at: 4321 }), N).t === 'end' && unpack(16 * 200, 1, N) === null && unpack(15, 1, N) === null, `${orders.length} orders`);
   // two pages, France and England, through a line that loses one message in five and delays the rest
   let s = 99; const R = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const mask = (1 << FRANCE) | (1 << ENGLAND), start = 1000;

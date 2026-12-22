@@ -84,8 +84,8 @@ const said = (pages, key) => pages.flatMap((p) => p.events.filter((ev) => ev[key
 
 {
   // ---- what travels
-  const orders = [{ t: 'raise', at: 7, n: 12 }, { t: 'ship', at: 129 }, { t: 'fort', at: 0 }, { t: 'spy', at: 64 }, { t: 'march', from: 3, to: 129, n: 1 }, { t: 'sail', from: 129, to: 0, n: 4000 }, { t: 'end', at: 31234 }];
-  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n)) === JSON.stringify(o); }) && unpack(0, 1) === null && unpack(8 * 200 + 1, 1) === null && unpack(5.5, 1) === null && unpack(5, -1) === null, 'seven kinds of order; what is no order comes back as nothing');
+  const orders = [{ t: 'raise', at: 7, n: 12 }, { t: 'ship', at: 129 }, { t: 'fort', at: 0 }, { t: 'spy', at: 64 }, { t: 'march', from: 3, to: 129, n: 1 }, { t: 'sail', from: 129, to: 0, n: 4000 }, { t: 'bribe', at: 12 }, { t: 'end', at: 31234 }];
+  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n)) === JSON.stringify(o); }) && unpack(0, 1) === null && unpack(16 * 200 + 1, 1) === null && unpack(5.5, 1) === null && unpack(5, -1) === null, 'eight kinds of order; what is no order comes back as nothing');
   const moments = [0, 1000.7, 65535.9, 65536, 1e6 + 17, 1766300000.4];
   check('a moment of the shared clock is told modulo, and read again as the nearest to now', moments.every((m) => stamp(m) < TABLE.wrap && Math.abs(unwrap(stamp(m), m + 900) - Math.floor(m)) < 1e-6 && Math.abs(unwrap(stamp(m), m - 900) - Math.floor(m)) < 1e-6), `modulo ${TABLE.wrap} s`);
   check('the orders of the game have a kind of their own on the relay, and the game its number among those that tell each other', EMPIRE.kind >= 0 && EMPIRE.kind <= 15 && ![1, 2, 3, 4, 7, 9, 15].includes(EMPIRE.kind) && GAMES.includes('empire'), `kind ${EMPIRE.kind}`);

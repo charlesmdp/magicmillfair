@@ -32,17 +32,17 @@ export const TABLE = {
   wrap: 65536, // a moment of the shared clock is told in seconds, modulo this
 };
 
-const TYPES = ['fleet', 'raise', 'ship', 'fort', 'spy', 'march', 'sail', 'end']; // ('fleet': galleons alone — an order of Robot Empire's)
+const TYPES = ['fleet', 'raise', 'ship', 'fort', 'spy', 'march', 'sail', 'end', 'bribe']; // (sixteen at the most: only ever add at the end)
 /** An order as two numbers: what it is and where (`code`), and how many — for the end of a turn, the moment it ended. */
 export function pack(o) {
   const moves = o.t === 'march' || o.t === 'sail' || o.t === 'fleet', t = TYPES.indexOf(o.t), a = moves ? o.from : o.t === 'end' ? 0 : o.at, b = moves ? o.to : 0;
-  return [t + 8 * (a + 256 * b), o.t === 'end' ? o.at || 0 : o.n || 0];
+  return [t + 16 * (a + 256 * b), o.t === 'end' ? o.at || 0 : o.n || 0];
 }
 /** …and back: null when the numbers are no order (`N`: how many lands the world has). */
 export function unpack(code, n, N = 130) {
   if (!Number.isInteger(code) || code < 0 || !Number.isInteger(n) || n < 0) return null;
-  const t = TYPES[code % 8], a = Math.floor(code / 8) % 256, b = Math.floor(code / 2048);
-  if (a >= N || b >= N || (t === 'fleet' && a === b)) return null;
+  const t = TYPES[code % 16], a = Math.floor(code / 16) % 256, b = Math.floor(code / 4096);
+  if (!t || a >= N || b >= N || (t === 'fleet' && a === b)) return null;
   // (how many: of the robots raised or moved — and, where the game counts them, of the galleons built)
   return t === 'end' ? { t, at: n } : t === 'march' || t === 'sail' || t === 'fleet' ? { t, from: a, to: b, n } : t === 'raise' || (t === 'ship' && n > 0) ? { t, at: a, n } : { t, at: a };
 }
@@ -55,6 +55,7 @@ export function sumOf(g) {
   let h = (g.turn + 7 * g.season + 31 * g.year) | 0;
   for (let i = 0; i < g.own.length; i++) h = (Math.imul(h, 31) + (g.own[i] + 2) * 131 + g.arm[i] * 17 + g.fort[i] * 5 + g.ships[i]) | 0;
   for (let e = 0; e < g.gold.length; e++) h = (Math.imul(h, 33) + g.gold[e]) | 0;
+  h = (Math.imul(h, 37) + (g.level | 0) * 131 + (g.mask | 0)) | 0; // (how hard the game is, and whose the empires are: two pages that differ in it are not in one world)
   return (h >>> 0) % 9999991;
 }
 
