@@ -323,6 +323,15 @@ fresh clone of the commit**: `node tools/high-test.mjs` (24), `tunes-test` (193)
 `node tools/games-two-test.mjs high` (6: two browsers at one table) — all passed. **Not tested**: a phone-sized
 page with the new button; the tune by ear; a person's hands.
 
+**2026-12-22, eighth shipment — Robot Empire's top bar on a phone.** `9b03ca9`, online (*Deploy to Cloudflare* and
+*Workers Builds* succeeded). The scratch scenario, run on a phone-sized page with touch (390 by 780) for the first
+time since the News button came, showed "Your turn" cut short beside it: on a narrow screen the season and the
+year are now said in two words ("Spring 1") and the pips of the seasons are left out. The other new screens — the
+spring sheet, the news, the standing with its graph, the card with the militia to buy — were looked at on that
+page too, and fit. **In a fresh clone of the commit**: `node tools/empire-test.mjs` (55), `npm test` (358), the
+build, `node tools/smoke.mjs`, `node tools/play-test.mjs empire` (13), `node tools/empire-two-test.mjs` (20) — all
+passed. **Not tested**: a real phone.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again
 (the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
