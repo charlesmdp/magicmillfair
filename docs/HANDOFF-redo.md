@@ -144,3 +144,21 @@ kept. **In a fresh clone of the commit**: `node tools/empire-test.mjs` (49), `la
 `node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs empire lands` (23:
 the game's own player takes the world in fifty seasons, and its score is on its board), `empire-two-test` (20),
 `lands-two-test` (21), `npm run test:shop` (46), `crowd-test` (11), `sponsors-switch-test` (17) — all passed.
+
+**2026-12-22, second shipment — Higher Ground done again** (and two small touches to Robot Empire's screen: the
+map is painted less finely on very large screens, and a key pressed later no longer presses the last button
+again). `7a50679`. Its switch is off as delivered (`/admin`, *Higher Ground*). **Tested** before the commit, on
+the working folder: a scratch script that plays it with the pointer and takes pictures — a computer, a phone
+held upright with touch —: the table made up, a robot chosen, a green square, an orange square, the step taken
+back, the robot's answer, a game to its end, the sheet of rules, a robot seen from near (the robe, the drape, the
+wreath). It is that script which showed that a robot's head took the tap meant for the square behind it — hence
+"the nearest thing that may be chosen". **In a fresh clone of the commit**: `node tools/high-test.mjs` (23),
+`empire-test` (49), `npm test` (358), the build, `node tools/smoke.mjs`, `extras-test` (15), `extras-once-test`
+(10), `node tools/play-test.mjs high empire` (23), `node tools/games-two-test.mjs high` (6: two browsers at one
+table, the turns of one page played by the other to the end), `empire-two-test` (20) — all passed.
+
+**What waits for the owner's word**: how the other four games are to be done again (the lane-crossing, the
+stampede, the ascent, the paintball) — "all the games are catastrophic" is all that was said of them; whether
+World in Pieces (`lands`), which Robot Empire replaces, is to be taken out; and their own hands on the two games
+that were done again: nothing here was played by a person.
+
