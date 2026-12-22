@@ -512,6 +512,33 @@ export const TUNES = {
     ],
     heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 900),
   },
+
+  /**
+   * The Rusty Herd (src/extras/herd.js): a gallop in E minor — the big drum and a low string go da, da-da from the
+   * first stride, a trumpet has the tune over them; as the herd gets up to its pace (rules.js: heatOf) the chords
+   * come in on the off-beats, then the snare, a piano that rattles the chord in sixteenths, the trumpet an octave
+   * down with it, and a cymbal at the head of every eighth bar. It pulls forward as the herd does.
+   */
+  herd: {
+    bpm: 132, beats: 4, accel: 0.1, room: 0.14,
+    chords: 'Em Em G D Em Em C B Em G D Am C D Em Em',
+    theme: 'e5:.5 g5:.5 b5 a5:.5 g5:.5 e5 | g5:1.5 f#5:.5 e5:2 | g5:.5 b5:.5 d6 b5:.5 a5:.5 g5 | a5:3 f#5 | '
+      + 'e5:.5 g5:.5 b5 a5:.5 g5:.5 e5 | b5:2 a5 g5 | e5:.5 g5:.5 c6 b5:.5 a5:.5 g5 | f#5:3 b4 | '
+      + 'b5:1.5 g5:.5 e5 g5 | d6:1.5 b5:.5 g5:2 | a5 f#5 d5 f#5 | e5:1.5 a5:.5 c6:2 | '
+      + 'c6:.5 b5:.5 a5 g5 e5 | d5:.5 f#5:.5 a5 d6 a5 | b5:3 g5 | e5:4',
+    parts: [
+      { kit: 'kick', pattern: 'x:.5 r:.25 o:.25 x:.5 r:.25 o:.25 x:.5 r:.25 o:.25 x:.5 r:.25 o:.25', vel: 0.75 },
+      { pattern: '1:.5 1:.25 1:.25 1:.5 1:.25 1:.25 5:.5 5:.25 5:.25 8:.5 5:.5', root: 40, wave: 'bourdon', vel: 0.1, gate: 0.6, attack: 0.005, sustain: 0.6, decay: 0.12, release: 0.03 },
+      { line: 'theme', wave: 'brass', vel: 0.085, from: 0.04, every: 8, gate: 0.86, attack: 0.02, sustain: 0.8, decay: 0.25, release: 0.04, cents: 4 },
+      { pattern: 'r:.5 c:.5 r:.5 c:.5 r:.5 c:.5 r:.5 c:.5', root: 12, wave: 'chord', vel: 0.045, from: 0.2, gate: 0.45, attack: 0.004, release: 0.04 },
+      { kit: 'snare', pattern: 'r x r x:.5 o:.5', vel: 0.6, from: 0.35 },
+      { kit: 'hat', pattern: 'o:.5 x:.25 o:.25 o:.5 x:.25 o:.25 o:.5 x:.25 o:.25 o:.5 x:.25 o:.25', from: 0.5 },
+      { pattern: '8:.25 5:.25 10:.25 8:.25 12:.25 10:.25 8:.25 5:.25 8:.25 5:.25 10:.25 8:.25 12:.25 10:.25 8:.25 5:.25', root: 64, wave: 'pianoHigh', standing: true, lp: 5000, vel: 0.045, from: 0.6, gate: 0.5, attack: 0.002, release: 0.03 },
+      { line: 'theme', shift: -12, wave: 'brass', standing: true, lp: 2600, vel: 0.06, from: 0.8, every: 8, gate: 0.9, attack: 0.025, release: 0.05 },
+      { kit: 'cymbal', pattern: 'x:4', mod: [8, 0], vel: 0.7, from: 0.6 },
+    ],
+    heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 130),
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- the score

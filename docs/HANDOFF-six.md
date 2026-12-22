@@ -47,7 +47,7 @@ existing game*):
 |---|---|---|
 | 1 | The switch `sponsors` | **done, online** (`07f690f`) — see below |
 | 2 | The lane-crossing game: **Look Both Ways** (`cross`) | **done, online** (`75376e0`), off as delivered — see below |
-| 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below |
+| 3 | The stampede in a canyon: **The Rusty Herd** (`herd`) | **done, online** (`75376e0`), off as delivered — see below — **done again on 2026-12-22** (`docs/HANDOFF-redo.md`, section 3): what is said of it below is of the first one |
 | 4 | The ascent: **Up the Tall Tree** (`tree`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 5 | The life-size board game: **Higher Ground** (`high`) | **done, online** (`bc41a82`), off as delivered — see below |
 | 6 | The conquest game: **World in Pieces** (`lands`) | **taken out on 2026-12-22 at the owner's word** (Robot Empire replaces it: `docs/HANDOFF-redo.md`) — it was done and online, off as delivered, alone (`bc41a82`) and at a table with others (`51258ed`, online with `394c652`); what follows of it is history |

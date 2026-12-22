@@ -91,7 +91,7 @@ ask before touching them.
 | 3 | Robot Empire's map again: the mountains on the borders, "five times more beautiful", flags | **done** (`94fdbef`) — see *Where the last session stopped* for what is online |
 | 4 | World in Pieces (`lands`) taken out | **done** — see *Decisions* and *Where the last session stopped* |
 | 5 | Robot Empire "ten times better" | **a first step done** (spring, militias, levels, dispatches, next army, figures on the map, a tune) — see section 1 and *Where the last session stopped*; what is left of the model is the owner's to ask (allies) |
-| 6 | The stampede (`herd`) done again | see *Where the last session stopped* |
+| 6 | The stampede (`herd`) done again | **done** — section 3, and *Where the last session stopped* for what is online |
 | 7 | Higher Ground improved again | see *Where the last session stopped* |
 | 8 | The lane-crossing, the ascent, the paintball | **waiting for the owner's word** on how |
 
@@ -178,6 +178,29 @@ The README has its section (*Higher Ground*). What changed, and what a session n
   use and the other would refuse; every page is of one version once the site is built.
 - **What could be better** (nothing of it was asked): the robots do not carry what they build; no sound of its
   own; on a phone the top of the screen is crowded (the game's line, its button, the line that says what to do).
+
+## 3. The Rusty Herd (`herd`), done again
+
+The owner: "improve [the stampede], because as it is it is catastrophic beside the real game". What was wrong, seen
+in its own pictures: a canyon nearly empty (a beast every thirteen metres), beasts made of boxes, nothing that says
+where a leap comes down nor which back would catch one, the temper of one's beast as five small squares in a line
+of text, nothing that goes by. The README has it as it is now (*The Rusty Herd*). What a session needs beyond it:
+
+- **The rules are the same game, with more in it** (`rules.js`): a wider canyon, a herd two and a half times as
+  dense whose beasts take their place across the canyon by the golden ratio (those abreast do not rub), more
+  rocks, six kinds (`spring`: a leap from a hare's back is longer and higher; the tortoise is a rest), the leaps
+  landed in a row (`row`) and the kinds ridden (`kinds`) kept in the run, and **`aimOf`**: the back one is heading
+  for, which the picture marks and the player of the checks aims with. The pace (9 to 14 m/s, a strider ×1.8)
+  keeps under what the server's board allows (`each: 35` ms a metre: 28 m/s) — raise both or neither.
+- **The picture is new** (`Herd.js`): the beasts are balls, rods and plates put together by hand in the builder
+  (`ball` adds a small icosahedron, stretched), one mesh a kind with a copy a beast, their legs apart so that they
+  gallop; `LOOK` says where one sits, where the hips are and the stride. A beast's copy is tinted red as it has
+  enough. Dust is the one thing with a paint of its own (it is seen through); everything else is the game's
+  `paint`. The marks (`rings`, `arrows`) are drawn from `session.aim`. The display is a small `Hud` of the module's
+  own (styles `hd-…`, injected with it), as the board game's.
+- **Not done**: beasts one tames and keeps, missions, a place to see those one has ridden — what its model has
+  around the ride itself; several canyons; anything for one finger alone on a phone (it is the stick and the
+  arrow, as before).
 
 ## How it was tested
 

@@ -1,9 +1,11 @@
 // Checks of The Rusty Herd, without a browser: the canyon stands far from the island and its arch on the west
 // meadow; a canyon is the same for everybody who leaves with one start; it winds gently, narrows and opens, and
-// every rock in it leaves room to pass; the herd starts with an ox under its rider, has four kinds of beasts, goes
-// faster for two minutes and a half, and a beast nobody rides keeps inside the walls and round the rocks; a beast
-// steers as its kind does, a wall slows it, a rock ends the run — but for a mammoth, which goes through it —; a
-// beast that has had enough bucks, then throws its rider; a leap lands on a back within reach, or under the herd;
+// every rock in it leaves room to pass; the herd starts with an ox under its rider, has six kinds of beasts — a
+// great many of them, which keep apart side by side —, goes faster for a while, and a beast nobody rides keeps
+// inside the walls and round the rocks; a beast steers as its kind does, a wall slows it, a rock ends the run — but
+// for a mammoth, which goes through it —; a beast that has had enough bucks, then throws its rider; a leap lands on
+// a back within reach, or under the herd — the back one is heading for is known before one leaps —, and goes
+// further from the back of a hare;
 // a rider that knows the herd goes far, the same on every device; the line of its board of scores.
 // usage: node tools/herd-test.mjs
 import { check, done, ground, carried } from './lib/check.mjs';
@@ -11,7 +13,7 @@ import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
 import { CROSS } from '../src/world/zones/games/cross/rules.js';
-import { HERD, KINDS, OX, STRIDER, MAMMOTH, makeCanyon, middleAt, halfAt, rocksBetween, runAt, paceAt, beastOf, beastAt, herdBetween, startRun, stepRun, placeOfBeast, botInput } from '../src/world/zones/games/herd/rules.js';
+import { HERD, KINDS, OX, STRIDER, MAMMOTH, HARE, TORTOISE, aimOf, makeCanyon, middleAt, halfAt, rocksBetween, runAt, paceAt, beastOf, beastAt, herdBetween, startRun, stepRun, placeOfBeast, botInput } from '../src/world/zones/games/herd/rules.js';
 
 const H = HERD, height = await ground();
 const play = (st, secs, drive, stop) => { const input = { x: 0, jump: false }, events = []; for (let t = 0; t < secs && !st.over; t += H.step) { input.x = 0; input.jump = false; drive?.(st, input, t); stepRun(st, H.step, input, events); if (stop?.(st, events)) break; } return events; };
@@ -41,15 +43,19 @@ const riding = (kind, seed = 4) => { const st = startRun(seed, 0); let i = 0; wh
     const rocks = rocksBetween(q, 0, 20000).slice();
     rocks.forEach((r, i) => { n++; first = Math.min(first, r.s); const half = halfAt(q, r.s); tight = Math.min(tight, Math.max(half - r.l - r.r, half + r.l - r.r)); if (i) close = Math.min(close, r.s - rocks[i - 1].s); });
   }
-  check('it starts at its mouth, winds gently, narrows and opens: six to thirteen metres from its middle to a wall', Math.abs(middleAt(a, 0)) < 1e-9 && narrow > 5.9 && wide < 13.1 && bend < 0.45, `half its width from ${narrow.toFixed(1)} to ${wide.toFixed(1)} m; it turns ${(bend * 100).toFixed(0)} cm aside in a metre at the most`);
-  check('rocks stand in it, none before seventy metres, never two close together, and every one leaves room to pass on a side', first > 70 && close > 20 && tight > 2.6 && n > 1500, `${n} rocks on five canyons of twenty kilometres; ${close.toFixed(0)} m apart at the least, ${tight.toFixed(1)} m of room at the least`);
+  check('it starts at its mouth, winds gently, narrows and opens: nine to seventeen metres from its middle to a wall', Math.abs(middleAt(a, 0)) < 1e-9 && narrow > 8.7 && wide < 17.3 && bend < 0.45, `half its width from ${narrow.toFixed(1)} to ${wide.toFixed(1)} m; it turns ${(bend * 100).toFixed(0)} cm aside in a metre at the most`);
+  check('rocks stand in it, none before seventy metres, never two close together, and every one leaves room to pass on a side', first > 70 && close > 14 && tight > 2.6 && n > 1500, `${n} rocks on five canyons of twenty kilometres; ${close.toFixed(0)} m apart at the least, ${tight.toFixed(1)} m of room at the least`);
 }
 {
   // ---- the herd
-  const c = makeCanyon(21), kinds = [0, 0, 0, 0];
+  const c = makeCanyon(21), kinds = KINDS.map(() => 0);
   for (let i = 0; i < 4000; i++) kinds[beastOf(c, i).kind]++;
   const early = Array.from({ length: 6 }, (_, i) => beastOf(c, i).kind), gap = beastOf(c, 4000).s0 / 4000;
-  check('the herd: an ox under its rider at the start, then the four kinds — oxen the most, a mammoth now and then, none among the first', beastOf(c, 0).kind === OX && beastOf(c, 0).s0 === 0 && kinds.every((k) => k > 200) && kinds[OX] > kinds[STRIDER] && kinds[MAMMOTH] < kinds[STRIDER] && !early.includes(MAMMOTH), KINDS.map((k, i) => `${k.id} ${kinds[i]}`).join(', ') + `; a beast every ${gap.toFixed(1)} m`);
+  // (those that run within four metres of one another along the canyon: how far apart they are across it)
+  let pairs = 0, tight = 0;
+  for (let i = 1; i < 3000; i++) for (let j = i + 1; j < i + 4; j++) { const p = beastOf(c, i), q = beastOf(c, j); if (q.s0 - p.s0 > 4) break; pairs++; if (Math.abs(p.side - q.side) * (halfAt(c, p.s0) - 2.2) < 1.7) tight++; }
+  check('the herd is dense — a beast every five metres or so — and side by side its beasts keep apart', gap > 4 && gap < 6 && pairs > 300 && tight < pairs * 0.04 && KINDS.length === 6 && KINDS.every((k) => typeof k.trait === 'string' && k.trait.length > 8), `a beast every ${gap.toFixed(1)} m; of ${pairs} pairs that run abreast, ${tight} would rub`);
+  check('the herd: an ox under its rider at the start, then the six kinds — oxen the most, a mammoth and a tortoise now and then, no mammoth among the first', beastOf(c, 0).kind === OX && beastOf(c, 0).s0 === 0 && kinds.every((k) => k > 200) && kinds[OX] > kinds[STRIDER] && kinds[MAMMOTH] < kinds[STRIDER] && kinds[TORTOISE] < kinds[HARE] && !early.includes(MAMMOTH), KINDS.map((k, i) => `${k.id} ${kinds[i]}`).join(', ') + `; a beast every ${gap.toFixed(1)} m`);
   let mono = true, last = 0;
   for (let t = 0; t < 400; t += 0.5) { const r = runAt(t); if (r < last) mono = false; last = r; }
   check('it goes faster and faster for two minutes and a half, then holds its pace', mono && paceAt(0) === H.pace.from && paceAt(H.pace.over) === H.pace.to && paceAt(999) === H.pace.to && Math.abs((runAt(100.01) - runAt(100)) / 0.01 - paceAt(100)) < 0.01 && runAt(-5) === 0, `${H.pace.from} to ${H.pace.to} m/s; ${Math.round(runAt(60))} m in the first minute`);
@@ -91,11 +97,20 @@ const riding = (kind, seed = 4) => { const st = startRun(seed, 0); let i = 0; wh
   const land = st.s + far, when = st.clock + H.leap.time;
   b.s0 = land - b.f * runAt(when); b.side = 0; b.ph = 0;
   let top = 0;
+  const aim = aimOf(st), aimed = aim ? { ...aim } : null;
   const ev = play(st, 2, (s, i, t) => { i.jump = t < 0.05; i.x = 0; }, (s) => { top = Math.max(top, s.up); return s.mode === 'ride' && s.on === ahead; });
   check('a leap goes up and forward, and the back of a beast within reach is a landing: one rides it, and it is calm', st.on === ahead && st.mode === 'ride' && st.mood < 0.05 && st.rode === 2 && top > H.leap.high * 0.8 && ev.some((e) => e.type === 'leap') && ev.some((e) => e.type === 'mount'), `${top.toFixed(1)} m high`);
   const miss = riding(OX); const mc = miss.canyon; for (let i = 0; i < 40; i++) beastOf(mc, i); for (let i = 1; i < 40; i++) mc.beasts[i].s0 += 5000;
+  const lost = aimOf(miss);
   const xe = play(miss, 3, (s, i, t) => { i.jump = t < 0.05; });
   check('with no back to land on, one comes down under the herd: that ends the run', miss.over && miss.why === 'trampled' && xe.some((e) => e.type === 'out' && e.why === 'trampled') && Math.abs(miss.time / 1000 - H.leap.time) < 0.05);
+  const mount = ev.find((e) => e.type === 'mount');
+  check('the back one is heading for is known before one leaps — and when there is none; a leap landed counts in a row, a kind ridden for the first time is said', !!aimed && aimed.i === ahead && aimed.d < 0.8 && Math.abs(aimed.after - H.leap.time) < 1e-9 && (!lost || lost.d > 1) && !!mount && mount.row === 1 && mount.fresh === (KINDS[beastOf(c, ahead).kind].id !== 'ox') && st.row === 1 && st.kinds.has(beastOf(c, ahead).kind), aimed ? `heading for beast ${aimed.i}, ${aimed.d.toFixed(2)} of its reach from its middle` : 'no aim');
+  // (a spring hare: a leap from its back is longer, and higher)
+  const hare = riding(HARE); for (let i = 0; i < 60; i++) beastOf(hare.canyon, i); hare.canyon.beasts.forEach((q, i) => { if (i !== hare.on) q.s0 += 5000; });
+  let peak = 0;
+  play(hare, 3, (s, i, t) => { i.jump = t < 0.05; }, (s) => { peak = Math.max(peak, s.up); return false; });
+  check('a leap from the back of a spring hare is half as long again, and higher; a tortoise is the slowest and the most patient', Math.abs(hare.time / 1000 - H.leap.time * KINDS[HARE].spring) < 0.05 && KINDS[HARE].spring > 1.3 && peak > H.leap.high * 1.3 && KINDS[TORTOISE].calm > KINDS[MAMMOTH].calm && KINDS.every((k, i) => i === TORTOISE || k.ride > KINDS[TORTOISE].ride), `${(hare.time / 1000).toFixed(2)} s in the air, ${peak.toFixed(1)} m high`);
   const early = startRun(3, 4); play(early, 2, (s, i) => { i.x = 1; i.jump = true; });
   check('before the start the herd waits, and its rider with it', early.s === 0 && early.l === 0 && early.mode === 'ride' && early.time === 0);
 }

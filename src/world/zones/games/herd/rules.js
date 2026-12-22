@@ -1,6 +1,7 @@
-// The Rusty Herd: a herd of machines that were beasts of burden thunders down a canyon that never ends. One rides
-// one of them, steers it between the walls and round the rocks, and leaps from its back onto another before it has
-// had enough of its rider — as far down the canyon as one can. Its rules, without a renderer: the game, its checks
+// The Rusty Herd: a herd of machines that were beasts of burden thunders down a canyon that never ends — a great
+// many of them, side by side and nose to tail. One rides one of them, steers it between the walls, the rocks and
+// the others, and leaps from its back onto another before it has had enough of its rider — as far down the canyon
+// as one can. Six kinds, each its own to ride. Its rules, without a renderer: the game, its checks
 // and the player that plays by itself read them.
 //
 // Places: `s`, metres down the canyon from the start; `l`, metres to the right (east) of the middle of the canyon
@@ -18,22 +19,25 @@ export const HERD = {
   gate: { x: -244, z: 10, yaw: -1.75 }, // where one asks to play: the south-west corner of the west meadow, by the arch of the causeway
   every: 15, // s: a start leaves every so often, on the clock everybody shares
   step: 1 / 120,
-  pace: { from: 8.5, to: 13, over: 150 }, // the herd: m/s at the start, at its fastest, and the seconds it takes to get there
-  leap: { time: 0.85, high: 2.6, more: 2, steer: 5.5, thrown: 0.7 }, // a leap: s in the air, m high, m/s faster than the beast one leaves, m/s sideways; s in the air when thrown
+  pace: { from: 9, to: 14, over: 130 }, // the herd: m/s at the start, at its fastest, and the seconds it takes to get there
+  leap: { time: 0.85, high: 2.6, more: 2, steer: 6.5, thrown: 0.7 }, // a leap: s in the air, m high, m/s faster than the beast one leaves, m/s sideways; s in the air when thrown
   buck: 2.2, // s a beast bucks before it throws its rider
   scrape: 0.6, // s a beast is slowed after it rubbed a wall
 };
 /**
  * The beasts. `ride`: how much faster than the herd it runs with a rider; `turn`: m/s sideways; `calm`: s before it
- * has had enough; `r`: how wide it is (m: half); `reach`: how far from its middle one may land on it — along, across.
+ * has had enough; `r`: how wide it is (m: half); `reach`: how far from its middle one may land on it — along, across;
+ * `spring`: how much longer, and higher, a leap from its back is; `trait`: what it is like, in a few words.
  */
 export const KINDS = [
-  { id: 'ox', name: 'a plough ox', ride: 1.55, turn: 6.5, calm: 6.5, r: 0.9, reach: [2.1, 1.45], share: 4 },
-  { id: 'strider', name: 'a strider', ride: 1.9, turn: 9, calm: 4.2, r: 0.7, reach: [1.9, 1.3], share: 3 },
-  { id: 'boar', name: 'a drill boar', ride: 1.7, turn: 7.5, calm: 5.2, r: 0.8, reach: [1.9, 1.35], share: 2 },
-  { id: 'mammoth', name: 'a crane mammoth', ride: 1.35, turn: 4.5, calm: 9, r: 1.5, reach: [3.2, 2.0], share: 1 }, // (it goes through a rock as if it were not there)
+  { id: 'ox', name: 'a plough ox', ride: 1.5, turn: 7, calm: 6.5, r: 0.9, reach: [2.2, 1.55], share: 4, trait: 'steady, and patient' },
+  { id: 'strider', name: 'a strider', ride: 1.8, turn: 9.5, calm: 4.2, r: 0.7, reach: [2.0, 1.4], share: 3, trait: 'the fastest — and soon fed up' },
+  { id: 'boar', name: 'a drill boar', ride: 1.65, turn: 8, calm: 5.2, r: 0.8, reach: [2.0, 1.45], share: 2, trait: 'low, quick and nervous' },
+  { id: 'mammoth', name: 'a crane mammoth', ride: 1.3, turn: 5, calm: 9, r: 1.5, reach: [3.3, 2.1], share: 1, trait: 'slow, patient — and straight through the rocks' }, // (it goes through a rock as if it were not there)
+  { id: 'hare', name: 'a spring hare', ride: 1.72, turn: 10, calm: 3.6, r: 0.65, reach: [1.9, 1.35], share: 2, spring: 1.45, trait: 'a leap from its back goes half as far again' },
+  { id: 'tortoise', name: 'a boiler tortoise', ride: 1.2, turn: 5.5, calm: 14, r: 1.3, reach: [2.7, 2.1], share: 1, trait: 'slow and wide: a back to rest on' },
 ];
-export const OX = 0, STRIDER = 1, BOAR = 2, MAMMOTH = 3;
+export const OX = 0, STRIDER = 1, BOAR = 2, MAMMOTH = 3, HARE = 4, TORTOISE = 5;
 const FMIN = 0.95, FMAX = 1.05; // the pace of a beast nobody rides, as a share of the herd's: they overtake one another
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -50,11 +54,11 @@ export function makeCanyon(seed) {
 /** The middle of the canyon at `s`: metres east of its mouth (the canyon winds). */
 export const middleAt = (c, s) => 15 * Math.sin(s / 67 + c.ph[0]) + 5 * Math.sin(s / 26 + c.ph[1]) - 15 * Math.sin(c.ph[0]) - 5 * Math.sin(c.ph[1]);
 /** Half its width at `s` (m): it narrows and opens. */
-export const halfAt = (c, s) => 9.5 + 2.6 * Math.sin(s / 41 + c.ph[2]) + 0.9 * Math.sin(s / 13 + c.ph[3]);
+export const halfAt = (c, s) => 13 + 3.2 * Math.sin(s / 41 + c.ph[2]) + 1.0 * Math.sin(s / 13 + c.ph[3]);
 /** The rocks that stand in the canyon between s0 and s1: [{ i, s, l, r }] (made, with those before them, when first asked for). */
 export function rocksBetween(c, s0, s1, out = []) {
   while (c.rockS < s1 + 60) {
-    const R = c.rockRnd, s = c.rockS + 22 + R() * 26, half = halfAt(c, s), r = 1.1 + R() * 0.9;
+    const R = c.rockRnd, s = c.rockS + 15 + R() * 21, half = halfAt(c, s), r = 1.0 + R() * 1.1;
     c.rocks.push({ i: c.rocks.length, s, l: (R() * 2 - 1) * (half - r - 1.2), r });
     c.rockS = s;
   }
@@ -84,8 +88,9 @@ export function beastOf(c, i) {
     const R = c.beastRnd, n = c.beasts.length;
     let kind = OX;
     if (n > 0) { let pick = R() * KINDS.reduce((a, k, j) => a + (j === MAMMOTH && n < 6 ? 0 : k.share), 0); for (let j = 0; j < KINDS.length; j++) { const w = j === MAMMOTH && n < 6 ? 0 : KINDS[j].share; if (pick < w) { kind = j; break; } pick -= w; } }
-    c.beastS = n === 0 ? 0 : c.beastS + 9 + R() * 8;
-    c.beasts.push({ i: n, kind, s0: c.beastS, side: n === 0 ? 0 : R() * 2 - 1, f: n === 0 ? 1 : FMIN + R() * (FMAX - FMIN), ph: R() * 6.28 });
+    c.beastS = n === 0 ? 0 : c.beastS + 3.2 + R() * 3.8;
+    // (side by side they keep apart: each takes the place across the canyon that is furthest from those just before it)
+    c.beasts.push({ i: n, kind, s0: c.beastS, side: n === 0 ? 0 : clamp((((n * 0.6180339887) % 1) * 2 - 1) + (R() - 0.5) * 0.24, -1, 1), f: n === 0 ? 1 : FMIN + R() * (FMAX - FMIN), ph: R() * 6.28 });
   }
   return c.beasts[i];
 }
@@ -112,7 +117,7 @@ const _near = [], _b = {};
  */
 export function herdBetween(c, s0, s1, t) {
   const run = runAt(t), lo = s0 - 4 - FMAX * run, hi = s1 + 4 - FMIN * run;
-  let i = Math.max(0, Math.floor(lo / 17));
+  let i = Math.max(0, Math.floor(lo / 7.1));
   while (i > 0 && beastOf(c, i - 1).s0 >= lo) i--;
   while (beastOf(c, i).s0 < lo) i++;
   const a = i;
@@ -126,12 +131,13 @@ export function herdBetween(c, s0, s1, t) {
  * ('ride' | 'air' | 'out'), on (the beast one rides: its number), mood (0…1: how much it has had of its rider;
  * over 1 it bucks), air (0…1 through a leap), up (m over a back), slow (s it is still slowed), left (where the
  * beasts one rode were left), smashed (the rocks a mammoth went through), over, why ('crash' | 'trampled'), time (ms),
- * rode (how many beasts) }. The score is `s`, in whole metres.
+ * rode (how many beasts), row (leaps of one's own landed in a row: being thrown ends it), kinds (those one has
+ * ridden) }. The score is `s`, in whole metres.
  */
 export function startRun(seed, wait = 0) {
   const canyon = makeCanyon(seed);
   beastOf(canyon, 0);
-  return { seed, canyon, clock: -wait, s: 0, l: 0, v: 0, mode: 'ride', on: 0, mood: 0, air: 0, airT: HERD.leap.time, up: 0, slow: 0, was: -1, pressed: false, left: new Map(), smashed: new Set(), over: false, why: '', time: 0, rode: 1 };
+  return { seed, canyon, clock: -wait, s: 0, l: 0, v: 0, mode: 'ride', on: 0, mood: 0, air: 0, airT: HERD.leap.time, high: HERD.leap.high, up: 0, slow: 0, was: -1, pressed: false, left: new Map(), smashed: new Set(), over: false, why: '', time: 0, rode: 1, row: 0, kinds: new Set([OX]) };
 }
 /** Where beast `i` is now in the run `st` — under its rider if it is the one ridden: sets out.s, out.l. */
 export function placeOfBeast(st, i, out = {}) {
@@ -169,7 +175,10 @@ function tick(st, dt, input, events) {
       st.left.set(st.on, { t, s: st.s, l: st.l });
       // (those left long ago are far behind: forgotten — they are where the herd would have them again)
       if (st.left.size > 12) for (const [k, q] of st.left) if (q.s < st.s - 400) st.left.delete(k);
-      st.was = st.on; st.mode = 'air'; st.air = 0; st.airT = thrown ? L.leap.thrown : L.leap.time; st.v += L.leap.more * (thrown ? 0.3 : 1);
+      // (a leap of one's own from a back that springs is longer, and higher)
+      const spring = thrown ? 1 : K.spring || 1;
+      st.was = st.on; st.mode = 'air'; st.air = 0; st.airT = (thrown ? L.leap.thrown : L.leap.time) * spring; st.high = L.leap.high * (spring > 1 ? 1.5 : 1); st.v += L.leap.more * (thrown ? 0.3 : 1);
+      if (thrown) st.row = 0; else st.row++;
       events.push({ type: thrown ? 'thrown' : 'leap' });
     }
   } else if (st.mode === 'air') {
@@ -177,7 +186,7 @@ function tick(st, dt, input, events) {
     st.s += st.v * dt;
     const half = halfAt(c, st.s) - 0.6;
     st.l = clamp(st.l + steer * L.leap.steer * dt, -half, half);
-    st.up = 4 * L.leap.high * st.air * (1 - st.air);
+    st.up = 4 * st.high * st.air * (1 - st.air);
     // coming down: the back of a beast under one is a landing — the nearest within its reach
     if (st.air >= 0.62) {
       const done = st.air >= 1, [a, b] = herdBetween(c, st.s - 4, st.s + 4, t);
@@ -190,12 +199,37 @@ function tick(st, dt, input, events) {
       }
       if (best >= 0) {
         const p = placeOfBeast(st, best, _b);
+        const kind = beastOf(c, best).kind, fresh = !st.kinds.has(kind);
         st.mode = 'ride'; st.on = best; st.s = p.s; st.l = p.l; st.mood = 0; st.up = 0; st.air = 0; st.rode++;
-        st.left.delete(best);
-        events.push({ type: 'mount', beast: best, kind: KINDS[beastOf(c, best).kind].id });
-      } else if (done) { st.over = true; st.why = 'trampled'; st.mode = 'out'; st.up = 0; events.push({ type: 'out', why: 'trampled', s: Math.floor(st.s) }); }
+        st.left.delete(best); st.kinds.add(kind);
+        events.push({ type: 'mount', beast: best, kind: KINDS[kind].id, fresh, row: st.row });
+      } else if (done) { st.over = true; st.why = 'trampled'; st.mode = 'out'; st.up = 0; st.row = 0; events.push({ type: 'out', why: 'trampled', s: Math.floor(st.s) }); }
     }
   }
+}
+
+/** How far a run has come, 0 to 1: the herd at its fastest (its music reads it). */
+export const heatOf = (st) => clamp((st?.clock || 0) / HERD.pace.over, 0, 1);
+
+/**
+ * The back one is heading for: riding, the beast a leap begun now would bring one down on; in the air, the one under
+ * where one comes down — if one does not steer. Returns { i (its number), s, l (where it will be then), d (how far
+ * from its middle one comes down: under 1 is on its back), after (s) }, or null when no beast is anywhere near.
+ * (What the picture marks; the player that plays by itself aims with the same.)
+ */
+export function aimOf(st, out = {}) {
+  if (st.over || st.clock < 0) return null;
+  const L = HERD, c = st.canyon, t = st.clock, riding = st.mode === 'ride';
+  const K0 = KINDS[beastOf(c, st.on).kind], after = riding ? L.leap.time * (K0.spring || 1) : (1 - st.air) * st.airT, s1 = st.s + (riding ? st.v + L.leap.more : st.v) * after;
+  const [a, b] = herdBetween(c, s1 - 9, s1 + 9, t + after);
+  let best = null, bd = Infinity;
+  for (let i = a; i <= b; i++) {
+    if (riding ? i === st.on : i === st.was) continue;
+    const p = beastAt(c, beastOf(c, i), t + after, _p, st.left.get(i) || null), K = KINDS[beastOf(c, i).kind];
+    const d = Math.hypot((p.s - s1) / K.reach[0], (p.l - st.l) / K.reach[1]);
+    if (d < bd) { bd = d; best = i; out.i = i; out.s = p.s; out.l = p.l; out.d = d; out.after = after; out.at = s1; }
+  }
+  return best === null ? null : out;
 }
 
 /**
@@ -237,10 +271,10 @@ export function botInput(st, input) {
     if (aim) input.x = clamp((aim.l - st.l) / 0.6, -1, 1);
     return;
   }
-  const K = KINDS[beastOf(c, st.on).kind], half = halfAt(c, st.s) - K.r;
+  const K = KINDS[beastOf(c, st.on).kind], half = halfAt(c, st.s) - K.r, T = L.leap.time * (K.spring || 1);
   // the rocks ahead: steer for the side with more room (a mammoth does not care)
   let want = clamp(-st.l / 4, -0.5, 0.5);
-  const aim = target(L.leap.time, st.s + (st.v + L.leap.more) * L.leap.time);
+  const aim = target(T, st.s + (st.v + L.leap.more) * T);
   if (aim) want = clamp((aim.l - st.l) / 1.5, -1, 1);
   if (K.id !== 'mammoth') for (const rock of rocksBetween(c, st.s, st.s + st.v * 1.4, _rocks)) {
     if (st.smashed.has(rock.i)) continue;
@@ -250,5 +284,5 @@ export function botInput(st, input) {
   }
   input.x = want;
   // leap when a back is within reach where one would land — at once if the beast has had nearly enough, sooner or later otherwise
-  if (aim && aim.ds < 0.8 && Math.abs(aim.l - st.l) < KINDS[beastOf(c, aim.i).kind].reach[1] + L.leap.steer * L.leap.time * 0.7 && (st.mood > 0.55 || KINDS[beastOf(c, aim.i).kind].ride > K.ride)) input.jump = !st.pressed;
+  if (aim && aim.ds < 0.8 && Math.abs(aim.l - st.l) < KINDS[beastOf(c, aim.i).kind].reach[1] + L.leap.steer * T * 0.7 && (st.mood > 0.55 || KINDS[beastOf(c, aim.i).kind].ride > K.ride)) input.jump = !st.pressed;
 }
