@@ -561,6 +561,32 @@ export const TUNES = {
     ],
     heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 300),
   },
+
+  /**
+   * Wet Paint (src/extras/paint.js): a chase in A minor, quick and light on its feet — a plucked bass that never
+   * stands still, the tune on a bright piano; as one paints (rules.js: heatOf — a match that is on, and one's hits
+   * in it) the snare comes in on the off beats, the hats run, brass doubles the tune and a cymbal marks every
+   * eighth bar.
+   */
+  paint: {
+    bpm: 138, beats: 4, room: 0.15,
+    chords: 'Am Am F G Am Am F E Am Am C G F F E E',
+    theme: 'a4:.5 c5:.5 e5:.5 a5:.5 g5 e5 | d5:.5 e5:.5 d5:.5 c5:.5 a4:2 | f4:.5 a4:.5 c5:.5 f5:.5 e5 c5 | d5:.5 b4:.5 g4 b4:2 | '
+      + 'a4:.5 c5:.5 e5:.5 a5:.5 c6 a5 | g5:.5 e5:.5 d5:.5 c5:.5 a4:2 | f4:.5 a4:.5 c5 a4:.5 c5:.5 f5 | e5:.5 g#4:.5 b4 e5:2 | '
+      + 'a5 e5:.5 a5:.5 c6 a5 | g5:.5 a5:.5 g5:.5 e5:.5 c5:2 | c5:.5 e5:.5 g5 e5:.5 g5:.5 c6 | b5:.5 g5:.5 d5 g5:2 | '
+      + 'f5 c5:.5 f5:.5 a5 f5 | f5:.5 e5:.5 d5:.5 c5:.5 a4:2 | e5:.5 g#4:.5 b4:.5 e5:.5 d5 b4 | e5:3 e5',
+    parts: [
+      { kit: 'kick', pattern: 'x r:.5 x:.5 r x', vel: 0.7 },
+      { pattern: '1:.5 8:.5 5:.5 8:.5 1:.5 8:.5 7:.5 5:.5', root: 33, wave: 'bourdon', vel: 0.1, gate: 0.55, attack: 0.004, sustain: 0.6, decay: 0.1, release: 0.03 },
+      { line: 'theme', wave: 'pianoHigh', vel: 0.08, from: 0.05, every: 8, gate: 0.8, attack: 0.003, sustain: 0.5, decay: 0.3, release: 0.08 },
+      { pattern: 'r:.5 c:.5 r:.5 c:.5 r:.5 c:.5 r:.5 c:.5', root: 12, wave: 'chord', vel: 0.04, from: 0.2, gate: 0.4, attack: 0.004, release: 0.04 },
+      { kit: 'snare', pattern: 'r x r x', vel: 0.55, from: 0.3 },
+      { kit: 'hat', pattern: 'x:.5 x:.5 x:.5 x:.5 x:.5 x:.5 x:.5 x:.5', from: 0.45 },
+      { line: 'theme', shift: -12, wave: 'brass', standing: true, lp: 2600, vel: 0.055, from: 0.6, every: 8, gate: 0.88, attack: 0.02, release: 0.05 },
+      { kit: 'cymbal', pattern: 'x:4', mod: [8, 0], vel: 0.6, from: 0.5 },
+    ],
+    heat: (st, secs, R) => or(R?.heatOf?.(st), secs, 150),
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- the score

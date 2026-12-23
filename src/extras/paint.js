@@ -7,7 +7,7 @@ import * as rules from '../world/zones/games/paint/rules.js';
 
 const { PAINT, matchAt } = rules;
 
-/** Plants the arch on the grass of `app` (the game, once it runs) and lays the yard far out at sea. Returns it. */
+/** Ropes the field off on its meadow of `app` (the game, once it runs), with all that stands on it, and plants its arch. Returns it. */
 export function attach(app) {
   const paint = new Paint(app.world);
   paint.app = app; // (the sight is the interface's; one aims with the camera of the walk)
@@ -21,10 +21,10 @@ export function attach(app) {
       return m.playing && m.left > PAINT.short ? `Play ${PAINT.name} — paintball, ${m.teams === 2 ? 'two teams' : 'three teams'}: a match is on, ${Math.ceil(m.left)} s left${with_}`
         : `Play ${PAINT.name} — paintball, ${((m.n + 1) % 2) ? 'three teams' : 'two teams'}: the next match begins in ${Math.max(1, Math.ceil(PAINT.round - m.t))} s${with_}`;
     },
-    leave: 'Leave the yard', left: 'Yard left.',
+    leave: 'Leave the field', left: 'Field left.',
     quietKeys: false,
     keys: (touch) => (touch
-      ? 'Paintball: a match every three minutes — two teams, then three; bots make up a team of three · stick: run · a finger dragged: look, and aim — the sight is where the ball goes · the arrow: fire · cover stops balls; the low pieces only the low ones · painted, you are out for four seconds and come back at your base · before a match, stand on another colour to play for it · the score: those you painted in a match'
-      : 'Paintball: a match every three minutes — two teams, then three; bots make up a team of three · W A S D or the arrows: run · the mouse: look, and aim — the sight is where the ball goes (it is held while you play: Esc frees it, a double click holds it again) · a click (held: again and again) or Space: fire · cover stops balls; the low pieces only the low ones · painted, you are out for four seconds and come back at your base · before a match, stand on another colour to play for it · the score: those you painted in a match · E: leave · H: these keys again'),
+      ? 'Paintball: a match every three minutes — two teams, then three; bots make up a team of three, and fight each other · stick: run · a finger dragged: look, and aim — the sight is where the ball goes · the arrow: fire · twelve balls, then you reload · cover stops balls; the low pieces — a bush, a quad, tyres — only the low ones · painted, you are out for four seconds and come back at your flag · before a match, stand by another flag to play for it · the score: those you painted in a match'
+      : 'Paintball: a match every three minutes — two teams, then three; bots make up a team of three · W A S D or the arrows: run · the mouse: look, and aim — the sight is where the ball goes (it is held while you play: Esc frees it, a double click holds it again) · a click (held: again and again) or Space: fire · twelve balls, then you reload (R: before that) · cover stops balls; the low pieces — a bush, a quad, tyres — only the low ones · painted, you are out for four seconds and come back at your flag · before a match, stand by another flag to play for it · the score: those you painted in a match · E: leave · H: these keys again'),
   });
 }

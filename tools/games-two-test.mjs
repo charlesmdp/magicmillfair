@@ -119,7 +119,7 @@ try {
 
   // ---- the paintball: one match, two teams; balls, bots and hits from page to page
   if (GAMES.includes('paint')) {
-    const yard = (v) => v.page.evaluate(() => { const run = window.__mmf.labGames.paint.run(), S = run && run.state; return run ? { n: S.n, team: S.team, phase: S.phase, hits: S.hits, botHits: S.botHits, outs: S.outs.slice(), heard: S.heard || 0, botOut: [...S.botOut.keys()], scores: S.scores.slice(), teams: S.yard.teams, line: run.line } : null; });
+    const yard = (v) => v.page.evaluate(() => { const run = window.__mmf.labGames.paint.run(), S = run && run.state; return run ? { n: S.n, team: S.team, phase: S.phase, hits: S.hits, botHits: S.botHits, outs: S.outs.slice(), heard: S.heard || 0, botOut: [...S.botOut].filter(([, o]) => o.told).map(([k]) => k), scores: S.scores.slice(), teams: S.yard.teams, line: run.line } : null; });
     // (a whole match is wanted, whatever the time is: they come as one ends — the yard keeps whoever comes then for the next)
     await until(() => alice.page.evaluate(([round, play]) => { const t = (window.__mmf.labGames.paint.game.clock() / 1000) % round; return t > play - 16 && t < round - 14; }, [PAINT.round, PAINT.play]), PAINT.round * 1000 + 20000, 500);
     // (they come by their own hands, so that each hears the other before a team is taken; then their players play)
@@ -132,7 +132,7 @@ try {
     const played = await until(async () => {
       const [a, b] = [await yard(alice), await yard(bob)];
       if (!a || !b) return null;
-      // (a bot of one's own team that is out was painted by the other: their page said so)
+      // (a bot of one's own team that another page says it painted — the bots' own fight, which every page plays by the clock, is not told)
       const told = a.botOut.some((k) => Math.floor(k / 8) === a.team) || b.botOut.some((k) => Math.floor(k / 8) === b.team);
       return a.heard > 0 && b.heard > 0 && told ? [a, b] : null;
     }, (PAINT.round + 60) * 1000, 400);

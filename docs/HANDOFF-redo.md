@@ -105,7 +105,7 @@ touching them.
 | 7 | Higher Ground improved again | **done** — the end of section 2, and *Where the last session stopped* for what is online |
 | 8 | The lane-crossing, the ascent | **waiting for the owner's word** on how |
 | 9 | Robot Empire: galleons seen from far, a land then a land, a season played by all at once (word 8) | **done** — section 1, *All at once*, and *Where the last session stopped* for what is online |
-| 10 | The paintball on our terrain, with the things of our world (word 8) | see *Where the last session stopped* |
+| 10 | The paintball on our terrain, with the things of our world (word 8) | **done** — section 4, and *Where the last session stopped* for what is online |
 | 11 | The stampede far nearer its model (word 8) | see *Where the last session stopped* |
 | 12 | The board game in the world, the building under the pointer (word 8) | see *Where the last session stopped* |
 
@@ -276,6 +276,40 @@ of text, nothing that goes by. The README has it as it is now (*The Rusty Herd*)
 - **Not done**: beasts one tames and keeps, missions, a place to see those one has ridden — what its model has
   around the ride itself; several canyons; anything for one finger alone on a phone (it is the stick and the
   arrow, as before).
+
+## 4. Wet Paint (`paint`), on our terrain (the owner's word 8)
+
+It was a round deck far out at sea, its cover made anew from the number of each match, hidden until one played.
+It is now **a field roped off on a meadow of the valley** — `PAINT.at`: the sloping meadow north of the golf, 27 m
+to its rope, the arch on its south side —, **there for everybody once its switch is on**.
+
+- **How the place was found**: a scratch survey in a browser (every extra built, so that what stands in the world
+  is known) over the walkable ground, for a round of thirty metres: gentle, clear of the collision the world
+  already has, of ponds (`depthAt` — the first place it found was the Great Pond: the bed of a pond is ground too,
+  to `heightAt`), of streams and of paths. Its north-west edge runs a few metres past the bounds a visitor walks
+  in, up the foot of the mountain: those who play are inside the rope, and are set back at the arch when they
+  leave. One tree of the world stands a metre outside the rope on the east side.
+- **`rules.js`**: `coverOf()` lays the cover once (a fixed seed): the container in the middle, then six parts
+  alike a sixth of a turn apart, eight pieces each (`KINDS`: tree ×2, sheet, quad, drums, bush, crates, tyres —
+  a sheet and the container are three circles in a row). Bases at a sixth of a turn, then shared between the
+  teams: two teams stand across the slope (as high as each other), three cannot. `makeYard(n, ground)` is given
+  the ground and keeps it (`yard.h`); balls, bodies and cover all stand on it. There is no fence any more: a ball
+  that flies over the rope is spent. `wayRound` takes a bot round what stands between two ends of a leg (the
+  first version slid them along the cover: they jumped three metres at a time round the container — the check on
+  their pace caught it). `duelsOf(yard, slot)` is the bots' own fight: who fires at whom, when, and whether it
+  hits, from the match, the slot and the two bots alone.
+- **`Paint.js`**: the field (rope, cover, flags) is built once and always shown; `fieldOf(n)` keeps what a match
+  adds (who of the bots is out, the balls, the paint) and is washed when the match changes; `update` runs the
+  bots and their fight for whoever is within 170 m, played or not — a passer-by sees the match; the bots are
+  `Character`s of the game's own maker (made when first seen). The session reads the same field. A page that
+  plays tells the bots it painted itself (`told`); the bots' own fight is played by every page from the clock,
+  and counted for its team (`F.duel`) — two pages can differ by a point for a moment when somebody joins.
+- **What is written over the picture** (`wp-…`, its styles in the module): the count of each team and the clock,
+  one's twelve balls and the reload, the word in the middle (the wait, "Painted! Back in 3", who won), who
+  painted whom, a cross on the sight for a hit, the edge of the screen in the paint one wears.
+- **Not done**: crouching behind the low pieces; a flag to capture, or a place to hold (the count is still who
+  painted whom); the trees of the world outside the rope are not cover for a ball; a marker in the robots' hands;
+  the splashes are flat rounds that do not lie along the slope.
 
 ## How it was tested
 

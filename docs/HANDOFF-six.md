@@ -215,6 +215,10 @@ line that loses, delays and repeats) and `node tools/lands-two-test.mjs` (two br
 
 ## 7. Wet Paint (`paint`) — done, online
 
+**(Moved on 2026-12-23, at the owner's word, from its deck out at sea to a meadow of the valley, among things of
+the oasis — and its bots now fight each other: `docs/HANDOFF-redo.md`, section 4, says what stands. What follows
+is the first one.)**
+
 The README has it in full (*Wet Paint*). In short: an arch on the grass south-west of the mouth of The Nuclear
 Cave, before the two others there (`PAINT.gate`: the spot first kept for it, further west, is on too steep a
 bank); a round yard on a deck far out at sea (`PAINT.at`). `rules.js`: a match every three minutes on the shared

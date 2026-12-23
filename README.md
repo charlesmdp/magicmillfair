@@ -2554,30 +2554,46 @@ delays and repeats keep one world); `node tools/empire-two-test.mjs` plays it wi
 conquer the world in the running game.
 
 **Wet Paint** (`paint`: paintball in two or three teams — `src/extras/paint.js`, `src/world/zones/games/paint/`).
-The owner asked for "a paintball game in which one can play in two or three different teams". Its arch stands on
-the grass south-west of the mouth of The Nuclear Cave, before the arch of the board game;
-the yard is **a round deck far out at sea**, sixty metres across inside its fence. **A match every three
-minutes**, on the clock everybody shares (`matchAt`): two and a half minutes of play, then who won and a
-breath; **two teams in the even matches, three in the odd ones** — Red, Blue, Yellow. The cover is **laid out
-anew for each match** from its number (`makeYard`): barrels, tyres, drums, tanks, a tower in the middle, and
-low pieces that stop only the low balls and hide nobody — the same for every team, turned round the middle, a
-robot's width and more between any two. **A team is three**: paint-bots make up the number (`botsOf`), and
-whoever comes walks into the match that is on, on the team that has the fewest — or, with less than thirty
-seconds of it left, waits in the yard for the next; before a match one stands on another colour's pad to play
-for it. **One runs on foot**, the camera over one's shoulder (it comes in front of cover that stands behind
-one), and **fires where the sight is**: a ball of paint leaves at 42 m/s, falls a little, and leaves its splash
-where it lands — a puddle on the ground, a blob on cover or on the fence, in its team's colour, for the rest of
-the match. Who is hit is **out for four seconds** and comes back at their base, out of reach for two more.
-**The bots walk where the rules say** (`botAt`: from their spot to the back of a piece of cover, on to another,
-and back — a function of the match and of the clock, the same on every page, never through cover), turn to
-whoever of another team they see, and fire, not too well, at where one is — not at where one will be. **Who
-decides**: a ball tells the others where it left from and which way (the relay's small message, a kind of its
-own); each page flies it, and **the page of who is hit says so** — with the number of the ball, so that whoever
-fired it counts it; a bot one has painted is said by one's own page, and is out on every page. A team's count
-is every time somebody of another team was painted by it, and every bot its players painted; the score, for
-the board, is those one painted oneself in a match. `node tools/paint-test.mjs` checks the rules (twenty-three
-checks: the yard is fair, a ball aimed at a chest comes to the chest at six metres as at twenty-six, the bots
-never walk through cover); `node tools/play-test.mjs paint` plays a match in the running game.
+The owner asked for "a paintball game in which one can play in two or three different teams" — and, having played
+the first one, which was a round deck of its own far out at sea: "it must be played on our terrain, and have many
+more things of our world (overturned quads, trees, bushes, sheets of corrugated iron, etc.) — and improve the game
+ten times". **The field is a meadow of the valley**: the sloping one north of the golf, roped off — fifty-four
+metres across, seven metres between its lowest and its highest —, its arch just outside the rope on the south
+side; its north-west edge runs a few metres up the foot of the mountain, past where a visitor walks. **It is there
+for everybody, played or not**: what stands on it never moves (`coverOf`: the same for every match) — twelve
+trees, bushes, **quads on their side**, **sheets of corrugated iron** nailed to two stakes, the yellow drums of
+the old plant, crates, tyres, and a container on its side in the middle —, six parts alike round the middle, so
+that every team has the same cover wherever its base is; a visitor who walks by bumps into it, and sees the match
+that is on. **A match every three minutes**, on the clock everybody shares (`matchAt`): two and a half minutes of
+play, then who won and a breath; **two teams in the even matches, three in the odd ones** — Red, Blue, Yellow —,
+their flags set across the slope when they are two, so that both stand as high. Low pieces (a bush, a quad, tyres)
+stop only the low balls and hide nobody. **A team is three**: paint-bots make up the number (`botsOf`) — **robots
+like the visitors, in their team's paint** —, and whoever comes walks into the match that is on, on the team that
+has the fewest — or, with less than thirty seconds of it left, waits on the field for the next; before a match one
+stands by another flag to play for it. **One runs on foot**, on the ground as it is, the camera over one's
+shoulder (it comes in front of cover that stands behind one, and never under the grass), and **fires where the
+sight is**: a ball of paint leaves at 42 m/s, falls a little, and leaves its splash where it lands — a puddle in
+the grass, a blob on what stood in the way, in its team's colour, for the rest of the match (the rules are given
+the ground: `makeYard(n, ground)`; a ball ends where the hill rises to meet it, a robot is hit where it stands).
+**Twelve balls, then one reloads** (R, before that). Who is hit is **out for four seconds** and comes back at
+their flag, out of reach for two more. **The bots walk where the rules say** (`botAt`: from their spot to the back
+of a tall piece of cover on the way to the middle, on to one further, then past the middle, and back — round what
+stands between, a function of the match and of the clock, the same on every page), turn to whoever of another team
+they see, and fire, not too well, at where one is — not at where one will be. **And they fight each other**
+(`duelsOf`: in each slot of 1.6 s every bot fires once at a bot of another team that it sees — and paints it or
+not, by the match, the slot and the two of them alone: the same on every page, counted for its team; a painted bot
+lies where it was caught for four seconds). **What one needs to know is written over the picture** (`wp-…`): the
+count of each team and the time left, one's balls, who painted whom, a cross on the sight when one's ball hits,
+and the screen edged in the colour of the paint one wears while one is out. **Who decides**: a ball tells the
+others where it left from and which way (the relay's small message, a kind of its own); each page flies it, and
+**the page of who is hit says so** — with the number of the ball, so that whoever fired it counts it; a bot one
+has painted is said by one's own page, and is out on every page. A team's count is every time somebody of another
+team was painted by it, every bot its players painted, and what its bots painted of the others'; the score, for
+the board, is those one painted oneself in a match. It has a tune of its own (`tunes.js`: a chase that fills out
+as one paints). `node tools/paint-test.mjs` checks the rules (twenty-seven checks: the field is on ground of the
+valley and fair to every team, a ball aimed at a chest comes to the chest at six metres as at twenty-six — on a
+slope too —, the bots never walk through cover and fight each other alike on every page); `node
+tools/play-test.mjs paint` plays a match in the running game.
 
 With a switch off nothing of its game is loaded, built or drawn: the fair is the fair as it was. Switched on,
 a game is built at once on every screen, its board of scores exists from that moment (`BOARDS` in
@@ -3016,7 +3032,7 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/herd-test.mjs` | The Rusty Herd. Without a browser: the canyon stands far from the island and its arch on the west meadow; a canyon is the same for everybody who leaves with one start; it winds gently, narrows and opens, and every rock leaves room to pass; the herd starts with an ox under its rider, has six kinds of beasts — a great many, which keep apart side by side — and goes faster for two minutes; a beast nobody rides keeps inside the walls and round the rocks; a beast steers as its kind does, a wall slows it, a rock ends the run — but for a mammoth —; a beast that has had enough bucks, then throws its rider; a leap lands on a back within reach, or under the herd — the back one is heading for is known before one leaps —, and goes further from the back of a hare; a rider that knows the herd goes far, the same on every device; the line of its board |
 | `node tools/tree-test.mjs` | Up the Tall Tree. Without a browser: the tree stands on an islet far from the island and its arch on the west meadow; a tree is the same for everybody who leaves with one start; two ways go up it, each begun by a giraffe whose head comes down within a jump of the sand; every perch is within a jump of the one before, the last of a stretch within a jump of the shelf over it; the five kinds of helpers are there, and bees; a jump held is higher than a jump tapped, a perch is landed on from above and passed through from below; a toucan carries, a sloth lifts, a snake is a step only while it is stretched out, a monkey throws one up, a bee stings; a fall stops on the shelf below; nobody leaves the ground before the start; a climber that knows the tree reaches the nest of every tree, the same on every device; the line of its board |
 | `node tools/high-test.mjs` | Higher Ground. Without a browser: its platform stands far from the island and its arch on the grass south-west of The Nuclear Cave; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board |
-| `node tools/paint-test.mjs` | Wet Paint. Without a browser: a match every three minutes on the shared clock, two teams then three; its arch where one may walk, its yard far from everything; every team has the same cover, turned round the middle, a robot's width between any two pieces; one walks, stops at cover and at the fence; a ball flies in a slight arc and ends on the ground, on cover, on the fence, on a robot; the low pieces stop the low balls only and hide nobody; the way to fire allows for the fall; the bots walk the same on every page, never through cover, and come round; bots make up a team; the player that plays by itself paints some; the line of its board |
+| `node tools/paint-test.mjs` | Wet Paint. Without a browser: a match every three minutes on the shared clock, two teams then three; the field on a meadow of the valley — a slope a robot runs up — and its arch just outside its rope; what stands on it is of the oasis (trees, bushes, overturned quads, sheets of iron, drums, crates, tyres, a container), always the same, six parts alike round the middle; a robot's width between any two pieces; one walks, stops at cover and at the rope; a ball flies in a slight arc and ends on the grass — where a hill rises to meet it —, on cover, on a robot where it stands; the low pieces stop the low balls only and hide nobody; the way to fire allows for the fall; the bots walk the same on every page, round what stands in their way, and come round; they fight each other by the clock, alike on every page; bots make up a team; the player that plays by itself paints some; the line of its board. Twenty-seven checks |
 | `node tools/empire-table-test.mjs` | Robot Empire played by several (`table.js`). Without a browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a player of its own: an order goes into two numbers and comes back; the orders of a season travel three a message and arrive whole; three players and four empires of the game, each giving its orders at the same time as the others, end years of one conquest with the same world — on a line that loses one message in six too, with clocks that differ, where what is missing is told again —; nobody who says OK in time has a season taken; somebody who does not come has the season played by the game on every page alike, and after two the empire with it; a page that sleeps through a season wakes into the same world; somebody who leaves is replaced at once; nothing is said late; alone, nothing is timed; two worlds that have come apart know it. Twenty-six checks |
 | `node tools/games-two-test.mjs [id …]` | five games played by two — Look Both Ways, The Rusty Herd, Up the Tall Tree, Higher Ground, Wet Paint (`cross herd tree high paint`; all when none is named) — with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`), each played by its own player on both pages: in the three races they leave with the same start, each page counts the other in its run and sees the other's robot where the other's page has it; at the board game they sit at one table and the turns one page makes are played by the other, to the end — the same board, the same winner, no robot standing in; in the yard they are in one match, in two teams: the balls of one fly on the other's page, a bot one paints is out on both, and who is painted is counted by who fired |
 | `node tools/empire-test.mjs` | Robot Empire. Without a browser: the map's file is what its tool writes, from outlines whose licence lies beside them; 130 lands in seven regions, the seven capitals; neighbours both ways, the ranges of the world shut the borders they run along and wall no land in; every name and every city inside its land; the map is the world (a place of the globe falls in the land one expects); its arch and its table on ground one may walk; money, the seven empires, orders refused in words, marches, a season played by all at once (orders that wait in one's view, robots home before the attack, columns that meet on a border, the stronger first at a land, several lands that fight as one), battles as their forecast says, ground, forts and winter, galleons, the first year, spies, the end; empires that play by themselves, the same on every page; a conquest kept and read again; two pages at one table through a line that loses and delays; its board; the mountains on the borders they shut, each under its name; a flag for each empire. money is spent in spring and at no other time, a militia is bought over at its price, the three levels pay the empires of the game as they say. Fifty-five checks, a minute |
