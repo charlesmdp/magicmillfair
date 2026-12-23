@@ -484,6 +484,18 @@ commit**: `node tools/paint-test.mjs` (27), `node tools/tunes-test.mjs` (194), `
 the middle: the last five were run again in the same clone). **Not tested**: a person's hands — the feel of the
 aim with a real mouse and its lock, the key that reloads, a phone —, the tune by ear, more than two browsers.
 
+**2026-12-23, twelfth shipment — The Rusty Herd, nearer its model in the way it is played** (the owner's word 8;
+the end of section 3). `3d0e52e`. **Tested** before the commit, on the working folder: a scratch ride with the
+mouse alone (held, slid, let go: 665 m, six leaps, five sorts tamed and kept in the browser) and one on a
+phone-sized page with one finger (549 m, ten leaps; the stick and the pads put away), with pictures (the loop of
+the lasso over the rider and flying to a back, the heart that fills, the stable, "Tamed") — they showed the stable
+standing on the small map, and the keys' text filling a phone's screen: both put right. **In a fresh clone of the
+commit**: `node tools/herd-test.mjs` (28), `npm test` (358), the build, `node tools/smoke.mjs`, `extras-test`
+(15), `extras-once-test` (10), `node tools/play-test.mjs herd` (13), `node tools/games-two-test.mjs herd` (4: two
+browsers in one herd) — all passed. **Not tested**: a real finger on a real phone (the hold and the let-go were
+played by a script), whether letting go by mistake costs too many rides, a gilded beast met and tamed in the
+running game (the rules' check tames none: it counts them), the eye of the owner on how near "nearer" is.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the two other games are to be done again
 (the lane-crossing, the ascent); and their own hands on all of it: nothing here was played by a person.
