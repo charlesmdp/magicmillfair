@@ -13,7 +13,9 @@ game improved: all of that done and online. **Then, the same day, having played 
 seen from however far, a land then a land to say how many robots go, and a season played by all the empires at
 once, when one says OK; the paintball on OUR terrain, with the things of our world (overturned quads, trees,
 bushes, sheets of iron); the stampede "much too far from the real game"; the board game in the world, not on a
-map elsewhere, with the building shown under the pointer before one clicks.** Each game is behind its switch, off
+map elsewhere, with the building shown under the pointer before one clicks.** **All four are done and online
+(2026-12-23)** — the stampede nearer its model in the way it is played only (one finger, a lasso, beasts to tame):
+a game of that kind, not a copy of that game, and the owner was told so. Each game is behind its switch, off
 as delivered. **`docs/HANDOFF-redo.md` says what was asked, what was decided, where each stands, what is online
 and what was tested** — start there, at its table and at *Where the last session stopped*; nothing was said yet
 of the two other games (lane-crossing, ascent): ask.

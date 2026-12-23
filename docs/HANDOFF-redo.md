@@ -527,7 +527,23 @@ browsers in one herd) — all passed. **Not tested**: a real finger on a real ph
 played by a script), whether letting go by mistake costs too many rides, a gilded beast met and tamed in the
 running game (the rules' check tames none: it counts them), the eye of the owner on how near "nearer" is.
 
-**What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
+**2026-12-23, thirteenth shipment — Higher Ground in the valley** (the owner's word 8; the end of section 2).
+`ca0ab91`. **Tested** before the commit, on the working folder: a scratch survey of the valley's ground, and
+pictures of three places, that chose where it stands; a scratch look as one who walks by (the board's own game going
+on, seen from the road, from the field, from the track's ramp) and then playing with the mouse, hovering before each
+click (the robot of glass on a step, the storey of glass on a build, the line that says "storey 1 of 3", a square
+somebody else could win on found and framed); a scratch walk (up the steps, against the mosaic, at the low side
+from below, along the border, off the north edge). The play test found the player put back too far from the arch:
+put right. **In a fresh clone of the commit**: `node tools/high-test.mjs` (32), `npm test` (358), the build,
+`node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs high` (13),
+`node tools/games-two-test.mjs high` (8: two browsers at one table to the end, then one of them standing by the
+board — it sees the game the board plays by itself, then the other's table and the other at their side of it) — all
+passed. **Not tested**: a person's hands and eyes on it; a phone (touch has no pointer to hover with: no preview
+there); three browsers at a table and a fourth watching; a quad driven at the terrace, the fair's own robots walking
+by it (their map is made again when the world changes: not looked at here); the core of glass on a tower of three
+(the scratch game never came to seal one with the pointer over it — the rules' side of it is the storey's).
+
+**All four things of the owner's word 8 are done and online.** **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the two other games are to be done again
 (the lane-crossing, the ascent); and their own hands on all of it: nothing here was played by a person.
 
