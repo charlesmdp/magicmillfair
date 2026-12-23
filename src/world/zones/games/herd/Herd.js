@@ -13,7 +13,7 @@ import { Parts } from '../../../props/MeshBuilder.js';
 import { staticCaster } from '../../../../render/Shadows.js';
 import { ANIM } from '../../../../player/Character.js';
 import { V, clamp, worldClock, nextStart, STARTS, gateArch, stakeSign } from '../gates.js';
-import { HERD, KINDS, middleAt, halfAt, rocksBetween, beastOf, herdBetween, startRun, stepRun, placeOfBeast, botInput, aimOf } from './rules.js';
+import { HERD, KINDS, STABLE, sortOf, middleAt, halfAt, rocksBetween, beastOf, herdBetween, startRun, stepRun, placeOfBeast, botInput, aimOf } from './rules.js';
 
 const SLICE = 8, BACK = 5, SLICES = 44; // m: a slice of canyon; how many are drawn behind the rider, and in all
 const WALL = 26; // m: how high the walls stand over the bed
@@ -33,6 +33,8 @@ const LOOK = [
 ];
 const POOL = [44, 34, 26, 16, 26, 16]; // (how many of each kind may be drawn at once)
 const WORDS = { crash: 'Straight into a rock', trampled: 'Under the herd' };
+const KEPT = 'mmf.herd.stable'; // (the sorts of beast one has tamed, a bit each: kept in the browser)
+const bits = (n) => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c += v & 1; return c; };
 /**
  * The canyon changes as one goes down it: every `ZONE` metres another stretch — the tone of its bed, and what its
  * walls are tinted with (they are red rock under it).
@@ -75,49 +77,64 @@ const CSS = `
 .hd-row { position: absolute; right: calc(16px + var(--safe-r, 0px)); bottom: calc(26px + var(--safe-b, 0px)); padding: 6px 12px; border-radius: 12px; background: rgba(28, 16, 10, 0.74); border: 1px solid rgba(255, 214, 150, 0.4); font: 800 20px/1 system-ui, sans-serif; display: none; }
 .hd-row.on { display: block; }
 .hd-row small { display: block; margin-top: 3px; font: 600 10.5px/1 system-ui, sans-serif; letter-spacing: 0.08em; opacity: 0.8; }
-.hd-kinds { position: absolute; left: calc(16px + var(--safe-l, 0px)); bottom: calc(26px + var(--safe-b, 0px)); display: flex; gap: 5px; }
-.hd-kinds span { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.3); }
+.hd-kinds { position: absolute; left: calc(16px + var(--safe-l, 0px)); bottom: calc(178px + var(--safe-b, 0px)); padding: 7px 9px 8px; border-radius: 12px; background: rgba(28, 16, 10, 0.6); }
+.hd-kinds small { display: block; margin-bottom: 5px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.1em; opacity: 0.85; }
+.hd-kinds div { display: grid; grid-template-columns: repeat(6, 13px); gap: 5px; }
+.hd-kinds span { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4); background: rgba(0, 0, 0, 0.3); }
+.hd-kinds span.rare { border-color: rgba(242, 193, 78, 0.55); }
 .hd-kinds span.on { border-color: #fff; background: var(--tone, #fff); }
+.hd-kinds span.rare.on { border-color: #ffe08a; background: #f2c14e; box-shadow: 0 0 7px #f2c14e; }
+.hd-tame { position: absolute; left: 50%; bottom: calc(108px + var(--safe-b, 0px)); transform: translateX(-50%); width: min(250px, 48vw); display: none; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: rgba(28, 16, 10, 0.74); border: 1px solid rgba(255, 150, 170, 0.6); font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0.06em; }
+.hd-tame.on { display: flex; }
+.hd-tame b { color: #ff7f9c; font-size: 15px; }
+.hd-tame i { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.hd-tame u { display: block; height: 100%; width: 0; border-radius: 4px; background: #ff7f9c; text-decoration: none; }
+.hd-mood.gold { border-color: #f2c14e; box-shadow: 0 0 18px rgba(242, 193, 78, 0.55); }
+body.herd-open #ui .stick-zone, body.herd-open #ui .pads { display: none !important; }
 @keyframes hd-pulse { to { transform: translate(-50%, -50%) scale(1.14); } }
 @keyframes hd-shake { 50% { transform: translateX(-50%) rotate(-1.2deg); } }
-@media (max-width: 760px) { .hd-mood { bottom: calc(132px + var(--safe-b, 0px)); } .hd-row, .hd-kinds { bottom: calc(190px + var(--safe-b, 0px)); } }
+@media (max-width: 760px) { .hd-zone { top: 33%; white-space: normal; width: 92vw; text-align: center; } .hd-leap { top: 44%; } .hd-mood { bottom: calc(26px + var(--safe-b, 0px)); } .hd-tame { bottom: calc(112px + var(--safe-b, 0px)); } .hd-row { bottom: calc(150px + var(--safe-b, 0px)); } .hd-kinds { bottom: auto; top: calc(150px + var(--safe-t, 0px)); } }
 `;
 const TONES = ['#e0702a', '#2fb5ad', '#c2332e', '#f0b81a', '#9a6ee0', '#4f9a48']; // (the paint of each kind, as its dot says it)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = (s) => s.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
 
-/** What is said on the screen while one rides: the beast, its temper, the leaps landed in a row, the kinds ridden, the stretch of canyon one enters. */
+/** What is said on the screen while one rides: the beast, its temper, how near it is to being tamed, the leaps landed in a row, one's stable, the stretch of canyon one enters. */
 class Hud {
   constructor() {
     if (!document.getElementById('herd-style')) { const st = document.createElement('style'); st.id = 'herd-style'; st.textContent = CSS; document.head.append(st); }
     const el = (this.el = document.createElement('div'));
     el.className = 'hd-hud';
-    el.innerHTML = `<div class="hd-zone"></div><div class="hd-leap">LEAP!</div><div class="hd-kinds">${KINDS.map((K, k) => `<span style="--tone: ${TONES[k]}" title="${esc(cap(K.name))}"></span>`).join('')}</div><div class="hd-row"></div><div class="hd-mood"><b></b><i><u></u></i><em></em></div>`;
+    el.innerHTML = `<div class="hd-zone"></div><div class="hd-leap">LEAP!</div><div class="hd-kinds"><small>STABLE</small><div>${STABLE.map((Q) => `<span class="${Q.rare ? 'rare' : ''}" style="--tone: ${TONES[Q.kind]}" title="${esc(cap(Q.name))}"></span>`).join('')}</div></div><div class="hd-row"></div><div class="hd-tame"><b>♥</b>TAMING<i><u></u></i></div><div class="hd-mood"><b></b><i><u></u></i><em></em></div>`;
     (document.getElementById('ui') || document.body).append(el);
     this.q = (s) => el.querySelector(s);
     this.key = ''; this.zoneT = 0;
   }
-  open() { this.el.classList.add('on'); this.key = ''; this.q('.hd-zone').classList.remove('on'); }
-  close() { this.el.classList.remove('on'); clearTimeout(this.zoneT); }
+  open() { this.el.classList.add('on'); document.body.classList.add('herd-open'); this.key = ''; this.q('.hd-zone').classList.remove('on'); }
+  close() { this.el.classList.remove('on'); document.body.classList.remove('herd-open'); clearTimeout(this.zoneT); }
   /** The name of a stretch of canyon, a few seconds. */
   zone(name, sub) { const z = this.q('.hd-zone'); z.innerHTML = `${esc(name)}<small>${esc(sub)}</small>`; z.classList.add('on'); clearTimeout(this.zoneT); this.zoneT = setTimeout(() => z.classList.remove('on'), 3200); }
-  /** Says it: { kind (-1: in the air), mood (0 … 1 and over), row, kinds (a Set), over }. */
+  /** Says it: { kind (-1: in the air), rare, mood (0 … 1 and over), tame (0 … 1: how near it is to being tamed — -1 on a sort one has), tamed (the stable: a bit a sort), row, over }. */
   show(m) {
-    const fill = Math.round(clamp(m.mood, 0, 1) * 40), key = `${m.kind}|${fill}|${m.mood >= 1}|${m.row}|${m.kinds.size}|${m.over}`;
+    const fill = Math.round(clamp(m.mood, 0, 1) * 40), heart = m.tame < 0 ? -1 : Math.round(clamp(m.tame, 0, 1) * 25), key = `${m.kind}|${m.rare}|${fill}|${heart}|${m.mood >= 1}|${m.row}|${m.tamed}|${m.over}`;
     if (key === this.key) return;
     this.key = key;
-    const mood = this.q('.hd-mood'), K = KINDS[m.kind];
+    const mood = this.q('.hd-mood'), K = KINDS[m.kind], Q = K ? STABLE[m.kind + (m.rare ? 6 : 0)] : null;
     mood.style.display = m.over ? 'none' : '';
     mood.classList.toggle('buck', m.mood >= 1 && !!K);
-    this.q('.hd-mood b').textContent = K ? cap(K.name) : 'In the air';
-    this.q('.hd-mood em').textContent = K ? (m.mood >= 1 ? 'It has had enough of you!' : K.trait) : 'Steer for a back to land on';
+    mood.classList.toggle('gold', !!K && !!m.rare);
+    this.q('.hd-mood b').textContent = K ? cap(Q.name) : 'In the air';
+    this.q('.hd-mood em').textContent = K ? (m.mood >= 1 ? 'It has had enough of you!' : m.tame < 0 ? `${K.trait} · tamed: it bears you longer` : K.trait) : 'Steer for a back to land on';
+    const tame = this.q('.hd-tame');
+    tame.classList.toggle('on', !!K && heart >= 0 && !m.over);
+    if (heart >= 0) this.q('.hd-tame u').style.width = `${heart * 4}%`;
     const u = this.q('.hd-mood u'), v = clamp(m.mood, 0, 1);
     u.style.width = `${K ? fill * 2.5 : 0}%`; u.style.background = v < 0.5 ? '#6fdc7a' : v < 0.8 ? '#f2c14e' : '#ff5a3c';
     this.q('.hd-leap').classList.toggle('on', m.mood >= 1 && !!K && !m.over);
     const row = this.q('.hd-row');
     row.classList.toggle('on', m.row >= 2 && !m.over);
     if (m.row >= 2) row.innerHTML = `×${m.row}<small>LEAPS IN A ROW</small>`;
-    this.el.querySelectorAll('.hd-kinds span').forEach((n, k) => n.classList.toggle('on', m.kinds.has(k)));
+    this.el.querySelectorAll('.hd-kinds span').forEach((n, k) => n.classList.toggle('on', !!((m.tamed >> k) & 1)));
   }
 }
 
@@ -285,6 +302,9 @@ export class Herd {
     // ---- what marks the back one is heading for, and where one comes down: a ring on the sand, an arrow over it
     this.rings = pool((p) => { p.tint(1, 1, 1, 1).lathe([[0.84, 0.05], [1, 0.05]], 26).lathe([[1, 0.05], [0.84, 0.05]], 26); }, 4, true);
     this.arrows = pool((p) => { p.tint(1, 1, 1, 1).cylinder(0, 0, 0, 0.001, 0.34, 0.55, 4).cylinder(0, 0.55, 0, 0.34, 0.001, 0.02, 4); }, 2, true);
+    // the rider's lasso: a loop of rope that turns over one's head, and flies to the back one leaps for — and the rope to it
+    this.lasso = pool((p) => { p.tint(1.5, 1.28, 0.7, 1).lathe([[0.5, -0.05], [0.6, 0], [0.5, 0.05], [0.4, 0], [0.5, -0.05]], 18); }, 2);
+    this.rope = pool((p) => p.tint(1.5, 1.28, 0.7, 1).cylinder(0, 0, 0, 0.034, 0.034, 1, 5), 2);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._place = {}; this._rocks = []; this._c = [0, 0, 0];
     this.group.add(stage);
     this.group.updateMatrixWorld(true);
@@ -347,8 +367,9 @@ export class Herd {
       const K = LOOK[kind], phase = (along / K.stride) * Math.PI * 2, bob = K.bob * Math.abs(Math.sin(phase)), pitch = wild > 0 ? 0.24 * Math.sin(t * 13) * Math.min(1, wild * 3) : 0.04 * Math.sin(phase), roll = wild > 0 ? 0.12 * Math.sin(t * 17 + 1) : 0.02 * Math.sin(phase * 0.5 + id);
       if (!put(this.bodies[kind], nbody[kind], x, L.floor + bob, z, yaw, pitch, 1, 1, 1, roll)) return;
       // (a beast that has had enough goes red, in pulses)
-      const hot = wild > 0 ? 0.5 + 0.5 * Math.sin(t * 16) : 0;
-      this.bodies[kind].instanceColor.setXYZ(nbody[kind], 1 + hot * 1.1, 1 - hot * 0.45, 1 - hot * 0.5);
+      const hot = wild > 0 ? 0.5 + 0.5 * Math.sin(t * 16) : 0, gold = id >= 0 && id < 9000 && beastOf(c, id).rare, shine = gold ? 1 + 0.18 * Math.sin(t * 6 + id) : 1;
+      // (a gilded one — rare — is gold from nose to tail, and glints)
+      this.bodies[kind].instanceColor.setXYZ(nbody[kind], (gold ? 1.75 * shine : 1) * (1 + hot * 1.1), (gold ? 1.3 * shine : 1) * (1 - hot * 0.45), (gold ? 0.4 : 1) * (1 - hot * 0.5));
       nbody[kind]++;
       K.hips.forEach(([hx, hy, hz], j) => {
         // (opposite corners swing together; a leg swings about its hip, across the way it runs)
@@ -397,6 +418,20 @@ export class Herd {
       if (put(this.rings, ng, x, L.floor + 0.05, L.at.z - down, 0, 0, 0.7, 1, 0.7)) { this.rings.instanceColor.setXYZ(ng, 1.6, 1.6, 1.6); ng++; }
     }
     flush(this.rings, ng); flush(this.arrows, na);
+    // ---- the lasso: riding, its loop turns over one's head; in the air it flies ahead, to the back one comes down on
+    let nl = 0;
+    const me = this._rider;
+    if (me && !st.over && t >= 0) {
+      const hx = me.x + 0.3, hy = me.y + 1.2, hz = me.z;
+      let lx, ly, lz, tilt = 0.22;
+      if (st.mode === 'ride') { const a2 = t * 9; lx = me.x + Math.cos(a2) * 0.4; ly = me.y + 2.05 + 0.07 * Math.sin(a2 * 2); lz = me.z + Math.sin(a2) * 0.4; }
+      else { const k = Math.min(1, st.air * 1.7), tx = aimAt ? aimAt.x : me.x, tz = aimAt ? aimAt.z : me.z - 7, ty = L.floor + (aimAt ? LOOK[aimAt.kind].seat + 0.35 : 1.2); lx = me.x + (tx - me.x) * k; lz = me.z + (tz - me.z) * k; ly = hy + (ty - hy) * k + Math.sin(k * Math.PI) * 1.3; tilt = 1.0 - 0.85 * k; }
+      const wide = st.mode === 'ride' ? 1.15 : 1.3 + 1.5 * Math.min(1, st.air * 1.7);
+      if (put(this.lasso, 0, lx, ly, lz, t * 9, tilt, wide, 1, wide)) nl = 1;
+      const dx = lx - hx, dy = ly - hy, dz = lz - hz, len = Math.hypot(dx, dy, dz) || 1;
+      put(this.rope, 0, hx, hy, hz, Math.atan2(dx, dz), Math.acos(clamp(dy / len, -1, 1)), 1, len, 1);
+    }
+    flush(this.lasso, nl); flush(this.rope, nl);
   }
 
   update() {
@@ -412,9 +447,19 @@ export class Herd {
    */
   open(player, io) {
     const L = HERD, start = this.nextStart(), events = [], input = { x: 0, jump: false }, back = this.gate;
-    const st = startRun(start.n, Math.max(0, (start.at - this.clock()) / 1000)), c = st.canyon;
+    // (the stable one comes with: what one tamed on other rides, kept in the browser)
+    let stable = 0; try { stable = parseInt(localStorage.getItem(KEPT), 10) || 0; } catch { /* no storage */ }
+    const st = startRun(start.n, Math.max(0, (start.at - this.clock()) / 1000), stable & 4095), c = st.canyon;
     const hud = (this.hud ||= typeof document !== 'undefined' ? new Hud() : null);
-    const S = { gone: false, last: 9, after: 0, acc: 0, cam: V(0, 0, 0), look: V(0, 0, 0), set: false, fov: 64, zone: 0, shake: 0, aim: {} };
+    const S = { st, gone: false, last: 9, after: 0, acc: 0, cam: V(0, 0, 0), look: V(0, 0, 0), set: false, fov: 64, zone: 0, shake: 0, aim: {}, leapBy: -1 };
+    // ---- one finger (or the button of the mouse): held, it is one's grip — its slide steers; let go, and one leaps
+    const view = typeof document !== 'undefined' ? document.getElementById('view') : null, ptr = { id: -1, x0: 0, x: 0, down: false, let: false };
+    const onDown = (e) => { if (ptr.down) return; ptr.id = e.pointerId; ptr.x0 = ptr.x = e.clientX; ptr.down = true; };
+    // (a mouse the page holds says how far it moved, not where it is)
+    const onMove = (e) => { if (e.pointerId === ptr.id) ptr.x = document.pointerLockElement ? ptr.x + (e.movementX || 0) : e.clientX; };
+    const onUp = (e) => { if (e.pointerId !== ptr.id || !ptr.down) return; ptr.down = false; ptr.let = true; };
+    view?.addEventListener('pointerdown', onDown);
+    if (typeof window !== 'undefined') { window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp); }
     const session = {
       game: this, over: false, ended: false, score: 0, line: '', start, riding: false, anim: ANIM.sit, state: st, auto: false, aim: null,
       // (what the others are told: still riding or out, how far, the kind of beast one is on — 0 in the air — and which)
@@ -434,7 +479,10 @@ export class Herd {
           S.acc += due;
           while (S.acc >= L.step && !st.over) { S.acc -= L.step; botInput(st, input); stepRun(st, L.step, input, events); }
         } else if (!st.over) {
-          input.x = control ? inp.move.x : 0; input.jump = control && (!!inp.jump || inp.move.y > 0.6);
+          // (the finger let go asks for a leap — kept a moment, until the rules have heard it)
+          if (ptr.let) { ptr.let = false; if (S.gone && st.mode === 'ride') S.leapBy = real + 0.25; }
+          const slide = ptr.down ? clamp((ptr.x - ptr.x0) / 70, -1, 1) : 0;
+          input.x = control ? clamp(inp.move.x + slide, -1, 1) : 0; input.jump = control && (!!inp.jump || inp.move.y > 0.6 || (S.leapBy > real && st.mode === 'ride'));
           stepRun(st, due, input, events);
         }
         this._lean = input.x;
@@ -455,13 +503,15 @@ export class Herd {
         pl.pos.set(x, L.floor + (riding ? K.seat + K.bob * Math.abs(Math.sin(phase)) : st.mode === 'air' ? LOOK[beastOf(c, Math.max(0, st.was)).kind].seat * (1 - st.air) + st.up + 0.3 * st.air : 0.1), L.at.z - st.s);
         pl.yaw = Math.PI - bend; pl.pitch = 0; pl.roll = 0;
         pl.speed = st.v; pl.grounded = riding;
+        this._rider = this._rider || { x: 0, y: 0, z: 0 }; this._rider.x = pl.pos.x; this._rider.y = pl.pos.y; this._rider.z = pl.pos.z;
         session.anim = st.over ? ANIM.dead : riding ? ANIM.sit : ANIM.jump;
-        hud?.show({ kind: riding ? kind : -1, mood: riding ? st.mood : 0, row: st.row, kinds: st.kinds, over: st.over || !S.gone });
+        const beast = beastOf(c, st.on), known = (st.tamed >> sortOf(beast)) & 1;
+        hud?.show({ kind: riding ? kind : -1, rare: riding && !!beast.rare, mood: riding ? st.mood : 0, tame: riding && !known ? st.tame : -1, tamed: st.tamed, row: st.row, over: st.over || !S.gone });
         const ahead = io.mates?.().reduce((a, o) => (o.d?.[1] > (a?.d?.[1] ?? -1) ? o : a), null), far = Math.floor(st.s);
         const race = ahead ? (ahead.d[1] > far + 5 ? ` · ${ahead.peer.name} is ${ahead.d[1] - far} m ahead` : ahead.d[1] < far - 5 ? ` · you lead by ${far - ahead.d[1]} m` : ' · neck and neck') : '';
         session.line = st.over ? `${L.name} · ${far} m · ${WORDS[st.why] || 'over'}`
           : !S.gone ? `${L.name} · ${start.name} start in ${Math.max(1, Math.ceil(-real))}…`
-            : `${far} m · ${riding ? `${KINDS[kind].name}${st.mood >= 1 ? ' — it bucks: leap!' : ''}` : 'in the air'}${this.best ? ` · best ${this.best} m` : ''}${race}`;
+            : `${far} m · ${riding ? `${STABLE[sortOf(beast)].name}${st.mood >= 1 ? ' — it bucks: leap!' : ''}` : 'in the air'} · stable ${bits(st.tamed)}/${STABLE.length}${this.best ? ` · best ${this.best} m` : ''}${race}`;
       },
       /** The camera: behind the rider and above, looking down the canyon to where it bends; wider as the herd runs faster. */
       camera: (cam, dt) => {
@@ -481,7 +531,11 @@ export class Herd {
       },
       /** The run is over (or left): the player is put back before the arch, on the meadow. */
       drop: (pl) => { pl.driver = null; pl.riding = false; pl.pitch = 0; pl.roll = 0; pl.teleport(back.x, back.z, back.yaw + Math.PI, back.y); session.close(); },
-      close: () => { if (this.session === session) { this.session = null; this.stage.visible = false; hud?.close(); } },
+      close: () => {
+        view?.removeEventListener('pointerdown', onDown);
+        if (typeof window !== 'undefined') { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); }
+        if (this.session === session) { this.session = null; this.stage.visible = false; this._rider = null; hud?.close(); }
+      },
     };
     this.session = session;
     hud?.open();
@@ -497,7 +551,15 @@ export class Herd {
     else if (e.type === 'bucks') { io.play('bell', { volume: 0.6 }); if (!S.bucked) { S.bucked = true; io.note('It has had enough of you and bucks: leap onto another before it throws you.', 3600); } }
     else if (e.type === 'mount') {
       io.play('land', { volume: 0.55 }); S.shake = Math.max(S.shake, 0.55);
-      if (e.fresh) { io.play('score', { volume: 0.5 }); const K = KINDS.find((q) => q.id === e.kind); if (K) io.note(`${cap(K.name)}: ${K.trait}.`, 3200); } else if (e.row >= 3 && e.row % 3 === 0) io.play('cheer', { volume: 0.35 });
+      if (e.rare && e.wild) { io.play('coin', { volume: 0.6 }); io.note('A gilded one — they are rare. Stay on it until its heart fills, and it is yours.', 3600); }
+      else if (e.fresh) { io.play('score', { volume: 0.5 }); const K = KINDS.find((q) => q.id === e.kind); if (K) io.note(`${cap(K.name)}: ${K.trait}.`, 3200); } else if (e.row >= 3 && e.row % 3 === 0) io.play('cheer', { volume: 0.35 });
+    }
+    else if (e.type === 'tamed') {
+      // (it joins the stable: kept in the browser, and shown — next time it bears one longer)
+      const all = S.st.tamed;
+      try { const had = parseInt(localStorage.getItem(KEPT), 10) || 0; localStorage.setItem(KEPT, String((had | all) & 4095)); } catch { /* no storage: it is tamed for this ride */ }
+      io.play('cheer', { volume: 0.45 }); io.play('score', { volume: 0.5 });
+      this.hud?.zone(`Tamed: ${cap(STABLE[e.sort].name)}`, `${bits(all)} of ${STABLE.length} in your stable`);
     }
     else if (e.type === 'scrape') { io.play('hit', { volume: 0.35 }); S.shake = Math.max(S.shake, 0.5); }
     else if (e.type === 'smash') { io.play('whack', { volume: 0.8 }); S.shake = 1; }

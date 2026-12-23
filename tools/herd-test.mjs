@@ -5,7 +5,8 @@
 // inside the walls and round the rocks; a beast steers as its kind does, a wall slows it, a rock ends the run — but
 // for a mammoth, which goes through it —; a beast that has had enough bucks, then throws its rider; a leap lands on
 // a back within reach, or under the herd — the back one is heading for is known before one leaps —, and goes
-// further from the back of a hare;
+// further from the back of a hare; a beast of a sort one has not tamed is tamed by staying on it — it joins the
+// stable, and a sort one has bears one longer —, and of each kind there is a gilded one, rare, further down;
 // a rider that knows the herd goes far, the same on every device; the line of its board of scores.
 // usage: node tools/herd-test.mjs
 import { check, done, ground, carried } from './lib/check.mjs';
@@ -13,7 +14,7 @@ import { BOARDS as SERVER } from '../server/scores.js';
 import { BOARDS as NAMES } from '../server/catalog.js';
 import { BOUNDS } from '../src/world/layout/layout.js';
 import { CROSS } from '../src/world/zones/games/cross/rules.js';
-import { HERD, KINDS, OX, STRIDER, MAMMOTH, HARE, TORTOISE, aimOf, makeCanyon, middleAt, halfAt, rocksBetween, runAt, paceAt, beastOf, beastAt, herdBetween, startRun, stepRun, placeOfBeast, botInput } from '../src/world/zones/games/herd/rules.js';
+import { HERD, KINDS, STABLE, sortOf, OX, STRIDER, MAMMOTH, HARE, TORTOISE, aimOf, makeCanyon, middleAt, halfAt, rocksBetween, runAt, paceAt, beastOf, beastAt, herdBetween, startRun, stepRun, placeOfBeast, botInput } from '../src/world/zones/games/herd/rules.js';
 
 const H = HERD, height = await ground();
 const play = (st, secs, drive, stop) => { const input = { x: 0, jump: false }, events = []; for (let t = 0; t < secs && !st.over; t += H.step) { input.x = 0; input.jump = false; drive?.(st, input, t); stepRun(st, H.step, input, events); if (stop?.(st, events)) break; } return events; };
@@ -86,6 +87,20 @@ const riding = (kind, seed = 4) => { const st = startRun(seed, 0); let i = 0; wh
   const calm = riding(OX), ce = play(calm, 30, null, (s) => s.mode === 'air');
   const bucks = ce.findIndex((e) => e.type === 'bucks'), thrown = ce.findIndex((e) => e.type === 'thrown');
   check('a beast that has had enough bucks, then throws its rider — an ox after six seconds and a half, and two more', bucks >= 0 && thrown > bucks && Math.abs(calm.time / 1000 - KINDS[OX].calm - H.buck) < 0.1 && calm.mode === 'air' && calm.airT === H.leap.thrown, `thrown after ${(calm.time / 1000).toFixed(2)} s`);
+  {
+    // ---- taming, and the stable
+    const wild = riding(OX), we = play(wild, 6, null), first = we.findIndex((e) => e.type === 'tamed'), when = we.filter((e) => e.type === 'tamed');
+    check('ridden for six tenths of its patience, a beast of a sort one has not tamed is tamed: said once, its sort in the stable — an ox after four seconds', first >= 0 && when.length === 1 && when[0].kind === 'ox' && when[0].sort === OX && !when[0].rare && (wild.tamed & 1) === 1 && wild.won === 1 && wild.tame === 0 && H.tame > 0.3 && H.tame < 0.9, `${(KINDS[OX].calm * H.tame).toFixed(1)} s on an ox`);
+    const mine = startRun(4, 0, 1 << OX); mine.canyon.rocks.length = 0; mine.canyon.rockS = 1e9;
+    const me = play(mine, 30, null, (q) => q.mode === 'air');
+    check('a sort one came with is not tamed again, and bears one longer: an ox of one\'s stable bucks a quarter later', !me.some((e) => e.type === 'tamed') && mine.gentle === true && Math.abs(mine.time / 1000 - KINDS[OX].calm * H.tamed - H.buck) < 0.1 && mine.won === 0 && H.tamed > 1, `thrown after ${(mine.time / 1000).toFixed(2)} s`);
+    const names = new Set(STABLE.map((q) => q.name));
+    check('the stable: twelve sorts to tame — the six kinds, and a gilded one of each', STABLE.length === 12 && names.size === 12 && STABLE.every((q, k) => q.id === k && q.kind === k % 6 && q.rare === k >= 6 && sortOf({ kind: q.kind, rare: q.rare }) === k) && STABLE.slice(6).every((q) => /gilded/.test(q.name)), STABLE.slice(6, 8).map((q) => q.name).join(', '));
+    const a = makeCanyon(31), b = makeCanyon(31);
+    let gilded = 0, early = 0, same = true; const of = new Set();
+    for (let i = 0; i < 1500; i++) { const p = beastOf(a, i), q = beastOf(b, i); if (p.rare !== q.rare) same = false; if (p.rare) { gilded++; of.add(p.kind); if (p.s0 <= H.rare.from) early++; } }
+    check('gilded beasts are rare: none in the first stretch of a canyon, then about one in fourteen, of every kind — the same for everybody who rides that canyon', same && early === 0 && gilded > 1500 * 0.03 && gilded < 1500 * 0.12 && of.size >= 5 && !beastOf(a, 0).rare, `${gilded} of 1500 beasts, of ${of.size} kinds`);
+  }
 }
 {
   // ---- leaping

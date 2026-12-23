@@ -106,7 +106,7 @@ touching them.
 | 8 | The lane-crossing, the ascent | **waiting for the owner's word** on how |
 | 9 | Robot Empire: galleons seen from far, a land then a land, a season played by all at once (word 8) | **done** — section 1, *All at once*, and *Where the last session stopped* for what is online |
 | 10 | The paintball on our terrain, with the things of our world (word 8) | **done** — section 4, and *Where the last session stopped* for what is online |
-| 11 | The stampede far nearer its model (word 8) | see *Where the last session stopped* |
+| 11 | The stampede far nearer its model (word 8) | **done, as far as a game of our own goes** — the end of section 3, and *Where the last session stopped* for what is online |
 | 12 | The board game in the world, the building under the pointer (word 8) | see *Where the last session stopped* |
 
 ## 1. Robot Empire (`empire`)
@@ -276,6 +276,30 @@ of text, nothing that goes by. The README has it as it is now (*The Rusty Herd*)
 - **Not done**: beasts one tames and keeps, missions, a place to see those one has ridden — what its model has
   around the ride itself; several canyons; anything for one finger alone on a phone (it is the stick and the
   arrow, as before).
+
+### The Rusty Herd, nearer its model (the owner's word 8: "we are MUCH too far from the real game, make something more similar, 1:1")
+
+**What "1:1" may be, and may not.** A game of the same kind, played the same way, is ours to make; a copy of a
+game that exists — its name, its animals as they are drawn, its pictures, its zoo — is not (the rule of this
+repository, and of whoever writes its code). So the way it is PLAYED went nearer, and the owner is told so plainly:
+
+- **One finger** (`Herd.js`, the session: a pointer on the view). Held, it is one's grip; its slide steers; let go,
+  and one leaps; down again, it steers the fall. The stick and the pads of the game are put away while one rides.
+  The keys are as they were; the mouse alone does what the finger does.
+- **A lasso**: a loop of rope turns over the rider's head, and flies ahead, in a leap, to the back one comes down on
+  (two small pools, `lasso` and `rope`: drawn where the rules' `aimOf` says).
+- **Taming** (`rules.js`: `HERD.tame`, `HERD.tamed`, `st.tamed`, `st.tame`, `st.gentle`): on a beast of a sort one
+  has not, a heart fills — six tenths of its patience —, then it is tamed (the event `tamed`), joins the stable
+  (`STABLE`: twelve sorts; a bit each, kept in the browser under `mmf.herd.stable`), and a sort one has bears one
+  a quarter longer — from the next beast of it one gets on (changing a beast's patience under its rider moved the
+  moment it bucks: the check on bucking caught it).
+- **Gilded beasts** (`beastOf`: `rare`, from a hash — the herd's own dice are not thrown once more, so every
+  canyon is the herd it was): none in the first 250 m, then about one in fourteen; gold, and a sort of their own
+  in the stable.
+- **Not done, of its model's kind**: a place to walk among one's tamed beasts; beasts with an errand each
+  (missions), coins, things to buy; riding in the air or in the water; a tall phone picture with the camera high
+  over the herd (it is behind the rider's shoulder here, as the owner's first complaint asked). The canyon is the
+  owner's own word, and stays.
 
 ## 4. Wet Paint (`paint`), on our terrain (the owner's word 8)
 

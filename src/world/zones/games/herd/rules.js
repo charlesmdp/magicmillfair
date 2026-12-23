@@ -23,6 +23,9 @@ export const HERD = {
   leap: { time: 0.85, high: 2.6, more: 2, steer: 6.5, thrown: 0.7 }, // a leap: s in the air, m high, m/s faster than the beast one leaves, m/s sideways; s in the air when thrown
   buck: 2.2, // s a beast bucks before it throws its rider
   scrape: 0.6, // s a beast is slowed after it rubbed a wall
+  tame: 0.6, // ridden for so much of its patience, a beast of a sort one has not tamed yet is tamed: it joins one's stable
+  tamed: 1.25, // …and a sort one has tamed keeps its patience so much longer under one
+  rare: { from: 250, share: 0.07 }, // gilded beasts: none in the first metres of a canyon, then about one in fourteen
 };
 /**
  * The beasts. `ride`: how much faster than the herd it runs with a rider; `turn`: m/s sideways; `calm`: s before it
@@ -38,6 +41,13 @@ export const KINDS = [
   { id: 'tortoise', name: 'a boiler tortoise', ride: 1.2, turn: 5.5, calm: 14, r: 1.3, reach: [2.7, 2.1], share: 1, trait: 'slow and wide: a back to rest on' },
 ];
 export const OX = 0, STRIDER = 1, BOAR = 2, MAMMOTH = 3, HARE = 4, TORTOISE = 5;
+/**
+ * The stable: the sorts of beast there are to tame — the six kinds, and the gilded one of each, which is rare. A
+ * sort's number is its kind, six more when gilded; what one has tamed is a bit for each (kept in the browser).
+ */
+export const STABLE = [...KINDS.map((K, kind) => ({ id: kind, kind, rare: false, name: K.name })), ...KINDS.map((K, kind) => ({ id: kind + 6, kind, rare: true, name: K.name.replace(/^an? /, 'a gilded ') }))];
+/** The sort of a beast: its number in the stable. */
+export const sortOf = (b) => b.kind + (b.rare ? 6 : 0);
 const FMIN = 0.95, FMAX = 1.05; // the pace of a beast nobody rides, as a share of the herd's: they overtake one another
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -82,7 +92,7 @@ export function runAt(t) {
 }
 /** Its pace at `t` (m/s). */
 export const paceAt = (t) => HERD.pace.from + (HERD.pace.to - HERD.pace.from) * clamp(t / HERD.pace.over, 0, 1);
-/** Beast `i` of the herd: { i, kind, s0, side (-1…1), f (its pace, as a share of the herd's), ph } — the first is the one one starts on. */
+/** Beast `i` of the herd: { i, kind, s0, side (-1…1), f (its pace, as a share of the herd's), ph, rare (gilded: one in a few, further down the canyon) } — the first is the one one starts on. */
 export function beastOf(c, i) {
   while (c.beasts.length <= i) {
     const R = c.beastRnd, n = c.beasts.length;
@@ -90,7 +100,7 @@ export function beastOf(c, i) {
     if (n > 0) { let pick = R() * KINDS.reduce((a, k, j) => a + (j === MAMMOTH && n < 6 ? 0 : k.share), 0); for (let j = 0; j < KINDS.length; j++) { const w = j === MAMMOTH && n < 6 ? 0 : KINDS[j].share; if (pick < w) { kind = j; break; } pick -= w; } }
     c.beastS = n === 0 ? 0 : c.beastS + 3.2 + R() * 3.8;
     // (side by side they keep apart: each takes the place across the canyon that is furthest from those just before it)
-    c.beasts.push({ i: n, kind, s0: c.beastS, side: n === 0 ? 0 : clamp((((n * 0.6180339887) % 1) * 2 - 1) + (R() - 0.5) * 0.24, -1, 1), f: n === 0 ? 1 : FMIN + R() * (FMAX - FMIN), ph: R() * 6.28 });
+    c.beasts.push({ i: n, kind, s0: c.beastS, side: n === 0 ? 0 : clamp((((n * 0.6180339887) % 1) * 2 - 1) + (R() - 0.5) * 0.24, -1, 1), f: n === 0 ? 1 : FMIN + R() * (FMAX - FMIN), ph: R() * 6.28, rare: n > 0 && c.beastS > HERD.rare.from && hash(c.seed * 31 + n, 77) < HERD.rare.share });
   }
   return c.beasts[i];
 }
@@ -132,12 +142,14 @@ export function herdBetween(c, s0, s1, t) {
  * over 1 it bucks), air (0…1 through a leap), up (m over a back), slow (s it is still slowed), left (where the
  * beasts one rode were left), smashed (the rocks a mammoth went through), over, why ('crash' | 'trampled'), time (ms),
  * rode (how many beasts), row (leaps of one's own landed in a row: being thrown ends it), kinds (those one has
- * ridden) }. The score is `s`, in whole metres.
+ * ridden), tamed (the sorts one has tamed, a bit each: those one came with — `tamed` — and those of this run), tame
+ * (0…1: how far the beast one rides is from being tamed — it stays 0 on a sort one has), gentle (the beast one
+ * rides is of a sort one had tamed when one got on: it bears one longer), won (how many one tamed in this run) }. The score is `s`, in whole metres.
  */
-export function startRun(seed, wait = 0) {
+export function startRun(seed, wait = 0, tamed = 0) {
   const canyon = makeCanyon(seed);
   beastOf(canyon, 0);
-  return { seed, canyon, clock: -wait, s: 0, l: 0, v: 0, mode: 'ride', on: 0, mood: 0, air: 0, airT: HERD.leap.time, high: HERD.leap.high, up: 0, slow: 0, was: -1, pressed: false, left: new Map(), smashed: new Set(), over: false, why: '', time: 0, rode: 1, row: 0, kinds: new Set([OX]) };
+  return { tamed: tamed | 0, tame: 0, won: 0, gentle: !!((tamed >> OX) & 1), seed, canyon, clock: -wait, s: 0, l: 0, v: 0, mode: 'ride', on: 0, mood: 0, air: 0, airT: HERD.leap.time, high: HERD.leap.high, up: 0, slow: 0, was: -1, pressed: false, left: new Map(), smashed: new Set(), over: false, why: '', time: 0, rode: 1, row: 0, kinds: new Set([OX]) };
 }
 /** Where beast `i` is now in the run `st` — under its rider if it is the one ridden: sets out.s, out.l. */
 export function placeOfBeast(st, i, out = {}) {
@@ -156,10 +168,16 @@ function tick(st, dt, input, events) {
   st.pressed = jump;
   st.slow = Math.max(0, st.slow - dt);
   if (st.mode === 'ride') {
-    const K = KINDS[beastOf(c, st.on).kind], half = halfAt(c, st.s) - K.r;
-    st.mood += dt / K.calm;
+    const B = beastOf(c, st.on), K = KINDS[B.kind], half = halfAt(c, st.s) - K.r, sort = sortOf(B), known = (st.tamed >> sort) & 1;
+    // (a sort one had tamed when one got on bears one longer; one that one has not is tamed by staying on it long enough)
+    const calm = K.calm * (st.gentle ? L.tamed : 1);
+    st.mood += dt / calm;
     const bucking = st.mood >= 1;
-    if (bucking && st.mood - dt / K.calm < 1) events.push({ type: 'bucks', kind: K.id });
+    if (bucking && st.mood - dt / calm < 1) events.push({ type: 'bucks', kind: K.id });
+    if (!known) {
+      st.tame += dt / (K.calm * L.tame);
+      if (st.tame >= 1) { st.tame = 0; st.tamed |= 1 << sort; st.won++; events.push({ type: 'tamed', kind: K.id, rare: !!B.rare, sort }); }
+    }
     st.v = paceAt(t) * K.ride * (st.slow > 0 ? 0.6 : 1);
     st.s += st.v * dt;
     // (a beast that has had enough throws itself about: it steers half as well, and lurches)
@@ -170,7 +188,7 @@ function tick(st, dt, input, events) {
       if (st.smashed.has(rock.i) || Math.hypot(rock.s - st.s, rock.l - st.l) > rock.r + K.r * 0.7) continue;
       if (K.id === 'mammoth') { st.smashed.add(rock.i); events.push({ type: 'smash', rock: rock.i }); } else { st.over = true; st.why = 'crash'; st.mode = 'out'; events.push({ type: 'out', why: 'crash', s: Math.floor(st.s) }); return; }
     }
-    const thrown = bucking && (st.mood - 1) * K.calm >= L.buck;
+    const thrown = bucking && (st.mood - 1) * calm >= L.buck;
     if (pressed || thrown) {
       st.left.set(st.on, { t, s: st.s, l: st.l });
       // (those left long ago are far behind: forgotten — they are where the herd would have them again)
@@ -200,9 +218,10 @@ function tick(st, dt, input, events) {
       if (best >= 0) {
         const p = placeOfBeast(st, best, _b);
         const kind = beastOf(c, best).kind, fresh = !st.kinds.has(kind);
-        st.mode = 'ride'; st.on = best; st.s = p.s; st.l = p.l; st.mood = 0; st.up = 0; st.air = 0; st.rode++;
+        st.mode = 'ride'; st.on = best; st.s = p.s; st.l = p.l; st.mood = 0; st.tame = 0; st.up = 0; st.air = 0; st.rode++;
+        st.gentle = !!((st.tamed >> sortOf(beastOf(c, best))) & 1);
         st.left.delete(best); st.kinds.add(kind);
-        events.push({ type: 'mount', beast: best, kind: KINDS[kind].id, fresh, row: st.row });
+        events.push({ type: 'mount', beast: best, kind: KINDS[kind].id, fresh, row: st.row, rare: !!beastOf(c, best).rare, wild: !((st.tamed >> sortOf(beastOf(c, best))) & 1) });
       } else if (done) { st.over = true; st.why = 'trampled'; st.mode = 'out'; st.up = 0; st.row = 0; events.push({ type: 'out', why: 'trampled', s: Math.floor(st.s) }); }
     }
   }
