@@ -7,12 +7,12 @@ import * as rules from '../world/zones/games/high/rules.js';
 
 const { HIGH } = rules;
 
-/** Plants the arch on the grass of `app` (the game, once it runs), sets the board on its platform out at sea and seats the player at it. Returns it. */
+/** Builds the terrace and its board in the valley of `app` (the game, once it runs), the arch at its edge, and seats the player at it. Returns it. */
 export function attach(app) {
   const high = new High(app.world);
   high.app = app; // (its pieces are robots made as the game's own are; what is to be done is written over the picture)
   high.build();
-  app.world.bakeShadows(); // (the arch was not there when the shadows of what never moves were drawn)
+  app.world.bakeShadows(); // (the terrace and its arch were not there when the shadows of what never moves were drawn)
   return plug(app, high, {
     id: 'high', rules,
     // (the score is the turns one took to win: the fewer the better)
@@ -24,6 +24,6 @@ export function attach(app) {
     },
     leave: 'Leave the table', left: 'Table left.',
     quietKeys: true, // (what is to be done is said on the screen at every step, and its button "How to play" says the rest)
-    keys: () => 'You have two robots, in a toga and your colour · a turn: tap one of your robots, tap a green square — it steps there: a square beside it, one storey up at the most, any way down —, then tap an orange square: it builds a storey there, beside where it now stands; on a third storey it sets a glowing core that nobody climbs · step UP onto a third storey and you win · whoever cannot make a turn is out · drag to look round the board · E: leave the table · H: these rules again',
+    keys: () => 'You have two robots, in a toga and your colour · a turn: tap one of your robots, tap a green square — it steps there: a square beside it, one storey up at the most, any way down —, then tap an orange square: it builds a storey there, beside where it now stands; on a third storey it sets a glowing core that nobody climbs · before you click, the pointer shows what you would do: your robot where it would stand, the storey where it would be built · a square framed in red: somebody else could step up onto it next turn — seal it · step UP onto a third storey and you win · whoever cannot make a turn is out · drag to look round the board · E: leave the table · H: these rules again',
   });
 }

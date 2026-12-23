@@ -161,7 +161,8 @@ it makes it: `lands`), `Tree.js`, `src/extras/tree.js`, `tools/tree-test.mjs`; r
 
 The README has it in full (*Higher Ground*). In short: an arch on the grass south-west of the mouth of The Nuclear
 Cave (`HIGH.gate` — the slope the owner pointed at is outside `BOUNDS`: the arch stands at its foot, where one may
-walk), a board of twenty-one squares on a platform far out at sea (`HIGH.at`); two builders each, a step then a
+walk), a board of twenty-one squares on a platform far out at sea (`HIGH.at`) — **both moved on 2026-12-23: the
+board stands in the valley, its arch at its edge: `docs/HANDOFF-redo.md`, section 2** —; two builders each, a step then a
 storey, a lid on a third storey, the spring once a game; one, two or three. Files:
 `src/world/zones/games/high/rules.js` (the rules, `robotTurn`), `High.js` (the view, the cursor, who sits where, the
 turns told between pages), `src/extras/high.js`, `tools/high-test.mjs`; registered in the same places as `cross`.

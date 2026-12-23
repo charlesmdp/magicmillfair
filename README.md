@@ -2413,41 +2413,59 @@ and a climber that tries each jump out in its head before making it: the nest of
 our own version and our own design", for one, two or three — and, having played the first one (2026-12-22): "make
 the game better, put a Greek toga on our robots and make them play instead of the thing you created, make it MUCH
 more intuitive — as it is, one understands nothing — and have the buildings be something of our universe instead
-of houses" — and, of that second one, the same day: "improve it!!". Its arch stands on the grass at the foot of
-the wooded slope south-west of the mouth of The Nuclear Cave (the slope itself is outside where one may walk); the
-board is on **an islet far out at sea**: rock, grass, a terrace of marble with olive trees in their tubs and the
-stumps of columns round it, a column with an atom alight at each cut corner, and the board itself — a mosaic of
-sand and of sea in a frieze of blue, twenty-one squares three metres wide: five by five, the corners cut off.
-**The pieces are robots like the visitors** (the game's own character, half as tall again), **in a toga**: a white
-robe to the ground with a hem and a belt of gold, a drape over one shoulder in the colour of their player, a
-wreath of laurel — each on a disc of its player's colour; they walk from square to square, jump up a storey, and
-dance under a rain of paper when they have won. **What they build is of the oasis**: a reactor tower — white
-stone, waisted as a cooling tower is, a storey narrower than the one under it and **ringed in the colour of its
-height** (blue, gold, red: one reads a tower at a glance) —, and on a tower of three **a glowing core** that seals
-it; a storey comes down from above and gives a little as it lands. **The rules** (`rules.js`): every player has
-two robots, set out either side of the middle. A turn is **a step, then a storey**: one robot steps to a square
-beside it — one storey up at the most, any way down, never onto a robot or a core —, then builds a storey on a
-square beside where it now stands (the square it has just left will do). **Whoever steps up onto a third storey
-wins**; whoever has no turn left is out, and the last one in wins. (The first version had a spring — once a game,
-a step two storeys up: the rules still know it, the game leaves it out: one thing fewer to explain.) **Playing
-it**: with the pointer alone. One stands at one's own side of the board, the camera above; **a line on the screen
-says, at every moment, what is to be done now** — "1 · tap one of your two robots" (a white ring turns under
-each), "2 · tap a green square: your robot steps there" (gold: a step that wins), "3 · tap an orange square: your
-robot builds a storey there" —, with a button to take the step back, the goal written under the board, who plays
-in which colour on the side, and a sheet of rules. A tap means the nearest thing that may be chosen: a robot
-stands in front of the squares behind it. A drag turns the picture round the board, the wheel or two fingers bring
-it nearer. **Who plays**: a table is made up every ten seconds with those who asked together, in the order they
-sat down (three at the most; a fourth is told another table follows). **Alone, one plays a robot** (`robotTurn`:
-it takes a step that wins, never leaves another one if it can help it, looks two turns ahead — and is careless now
+of houses" — and, of that second one, the same day: "improve it!!" — and, the day after (2026-12-23): "improve it
+so that it is really seen in the game too, not on a map elsewhere; I want to see on the mouse, before I click, the
+building I am going to put; and make it ten times better". **The board stands in the valley**: on the grass inside
+the loop of the quads' track, under Lookout Hill — open, nearly level ground with no tree on it, which whoever
+walks or drives by sees (`HIGH.at`; it stood on an islet out at sea before, where nobody saw it). A plinth of
+stone takes up the slope of the ground (`deckOf`: the terrace is a hand over the highest grass under it), steps
+lead up to it from its arch, at its south edge, and **one walks on it**, round the board, among the columns — the
+terrace is a floor of the world, as the pier is; only the mosaic is kept clear, where towers go up. On it: a
+terrace of marble with olive trees in their tubs and the stumps of columns round it, a column with an atom alight
+at each cut corner, and the board itself — a mosaic of sand and of sea in a frieze of blue, twenty-one squares
+three metres wide: five by five, the corners cut off. **The pieces are robots like the visitors** (the game's own
+character, half as tall again), **in a toga**: a white robe to the ground with a hem and a belt of gold, a drape
+over one shoulder in the colour of their player, a wreath of laurel — each on a disc of its player's colour; they
+walk from square to square, jump up a storey, and dance under a rain of paper when they have won. **What they
+build is of the oasis**: a reactor tower — white stone, waisted as a cooling tower is, a storey narrower than the
+one under it and **ringed in the colour of its height** (blue, gold, red: one reads a tower at a glance) —, and on
+a tower of three **a glowing core** that seals it; a storey comes down from above and gives a little as it lands.
+**The rules** (`rules.js`): every player has two robots, set out either side of the middle. A turn is **a step,
+then a storey**: one robot steps to a square beside it — one storey up at the most, any way down, never onto a
+robot or a core —, then builds a storey on a square beside where it now stands (the square it has just left will
+do). **Whoever steps up onto a third storey wins**; whoever has no turn left is out, and the last one in wins.
+(The first version had a spring — once a game, a step two storeys up: the rules still know it, the game leaves it
+out: one thing fewer to explain.) **Playing it**: with the pointer alone. One stands at one's own side of the
+board, the camera above; **a line on the screen says, at every moment, what is to be done now** — "1 · tap one of
+your two robots" (a white ring turns under each), "2 · tap a green square: your robot steps there" (gold: a step
+that wins), "3 · tap an orange square: your robot builds a storey there" —, with a button to take the step back,
+the goal written under the board, who plays in which colour on the side, and a sheet of rules. **Before one
+clicks, what one would do is shown under the pointer**, in glass that floats a little: one's robot on the square
+it would step to, the storey — in the tone and the ring of its height — or the core on the square it would be
+built on, and the line says which ("here it would build storey 2 of 3"). **A third storey somebody else could step
+up onto next turn is framed in red**, and the line says to seal it (`threats`); the square another player last
+built on wears a thin frame as one's turn begins. A tap means the nearest thing that may be chosen: a robot stands
+in front of the squares behind it. A drag turns the picture round the board, the wheel or two fingers bring it
+nearer. **Who plays**: a table is made up every ten seconds with those who asked together, in the order they sat
+down (three at the most; a fourth is told another table follows). **Alone, one plays a robot** (`robotTurn`: it
+takes a step that wins, never leaves another one if it can help it, looks two turns ahead — and is careless now
 and then, so that it can be beaten: **three levels**, `LEVELS` — Apprentice, Builder, Architect —, which a button
 of the screen says and changes, and one's browser remembers; a win against the first is not for the board); a
 robot also plays on for whoever leaves a table. Nothing is kept by a server: each page plays the same game from
 the turns the players tell each other — a number that only grows, the three squares of the turn —, and plays a
-turn it is told only if the rules allow it. The score is **the turns one took to win**. It has a tune of its own
-(`tunes.js`: a slow dance on a lyre, which fills out as the towers go up). `node tools/high-test.mjs` checks the
-rules and the robot (twenty-four checks: it beats a player who plays at random forty games out of forty, and its
-best level beats its first); `node tools/play-test.mjs high` plays a game in the running game, `node
-tools/games-two-test.mjs high` one between two browsers.
+turn it is told only if the rules allow it. **Whoever only walks by sees it**: a page tells, with its turn, the
+whole board as it has it — the storeys, the cores, the builders, who is out, whose turn it is: six whole numbers
+the relay carries (`tellOf`, `heard`: nothing that is no board is taken for one) —, and within 150 m of the
+terrace a page that does not play draws the table most are at: its towers going up, its robots walking, its
+players at their sides of the board. **When nobody plays, the board plays by itself** (`showAt`): two careless
+robots, a turn every 2.6 s on the clock everybody shares — the same game for everybody who looks, whenever they
+arrive —, another game ten seconds after one is won, no two alike (a game with a `salt` has its robots choose
+otherwise). The score is **the turns one took to win**. It has a tune of its own (`tunes.js`: a slow dance on a
+lyre, which fills out as the towers go up). `node tools/high-test.mjs` checks the place, the rules, the robot,
+what is told and heard, and the board's own game (thirty-two checks: the robot beats a player who plays at random
+forty games out of forty, and its best level beats its first); `node tools/play-test.mjs high` plays a game in the
+running game, `node tools/games-two-test.mjs high` one between two browsers — and then has one of them stand by
+the board and see the other's table.
 
 **Robot Empire** (`empire`: a large conquest game on the map of the world — `src/extras/empire.js`,
 `src/world/zones/games/empire/`). The owner had asked, on 2026-12-21, for a great game of conquering a world, "a
@@ -3040,7 +3058,7 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/cross-test.mjs` | Look Both Ways. Without a browser: the causeway stands far from the island and its arch on the west meadow; a course is the same for everybody who leaves with one start; lanes come in bands of one kind, never the same kind twice running, each followed by a strip that is never a wall; every lane can be crossed (a gap between the wrecks, a quiet time between the trains, pontoons close enough); a hop is a row or a column and takes its time; nobody passes the line before the start; a wreck, a train, the water and the open sea end a run, scrap only stops one; a pontoon and a belt carry one along; a spare battery sets one back on the last strip, once, and the sweeper takes none; whoever stands still is swept; a player that looks both ways goes far, the same on every device; the line of its board |
 | `node tools/herd-test.mjs` | The Rusty Herd. Without a browser: the canyon stands far from the island and its arch on the west meadow; a canyon is the same for everybody who leaves with one start; it winds gently, narrows and opens, and every rock leaves room to pass; the herd starts with an ox under its rider, has six kinds of beasts — a great many, which keep apart side by side — and goes faster for two minutes; a beast nobody rides keeps inside the walls and round the rocks; a beast steers as its kind does, a wall slows it, a rock ends the run — but for a mammoth —; a beast that has had enough bucks, then throws its rider; a leap lands on a back within reach, or under the herd — the back one is heading for is known before one leaps —, and goes further from the back of a hare; a beast of a sort one has not tamed is tamed by staying on it, joins the stable, and a sort one has bears one longer; twelve sorts, a gilded one of each kind, rare and the same for everybody; a rider that knows the herd goes far, the same on every device; the line of its board. Twenty-eight checks |
 | `node tools/tree-test.mjs` | Up the Tall Tree. Without a browser: the tree stands on an islet far from the island and its arch on the west meadow; a tree is the same for everybody who leaves with one start; two ways go up it, each begun by a giraffe whose head comes down within a jump of the sand; every perch is within a jump of the one before, the last of a stretch within a jump of the shelf over it; the five kinds of helpers are there, and bees; a jump held is higher than a jump tapped, a perch is landed on from above and passed through from below; a toucan carries, a sloth lifts, a snake is a step only while it is stretched out, a monkey throws one up, a bee stings; a fall stops on the shelf below; nobody leaves the ground before the start; a climber that knows the tree reaches the nest of every tree, the same on every device; the line of its board |
-| `node tools/high-test.mjs` | Higher Ground. Without a browser: its platform stands far from the island and its arch on the grass south-west of The Nuclear Cave; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board |
+| `node tools/high-test.mjs` | Higher Ground. Without a browser: its terrace stands in the valley, on nearly level ground inside the loop of the quads' track and clear of it, its arch at its south edge; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board; what a page tells of its table says the whole board to who only watches, in six numbers the relay carries, and what is no board is not taken for one; the squares somebody else could win on; the game the board plays by itself — the same for everybody, no two alike. Thirty-two checks |
 | `node tools/paint-test.mjs` | Wet Paint. Without a browser: a match every three minutes on the shared clock, two teams then three; the field on a meadow of the valley — a slope a robot runs up — and its arch just outside its rope; what stands on it is of the oasis (trees, bushes, overturned quads, sheets of iron, drums, crates, tyres, a container), always the same, six parts alike round the middle; a robot's width between any two pieces; one walks, stops at cover and at the rope; a ball flies in a slight arc and ends on the grass — where a hill rises to meet it —, on cover, on a robot where it stands; the low pieces stop the low balls only and hide nobody; the way to fire allows for the fall; the bots walk the same on every page, round what stands in their way, and come round; they fight each other by the clock, alike on every page; bots make up a team; the player that plays by itself paints some; the line of its board. Twenty-seven checks |
 | `node tools/empire-table-test.mjs` | Robot Empire played by several (`table.js`). Without a browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a player of its own: an order goes into two numbers and comes back; the orders of a season travel three a message and arrive whole; three players and four empires of the game, each giving its orders at the same time as the others, end years of one conquest with the same world — on a line that loses one message in six too, with clocks that differ, where what is missing is told again —; nobody who says OK in time has a season taken; somebody who does not come has the season played by the game on every page alike, and after two the empire with it; a page that sleeps through a season wakes into the same world; somebody who leaves is replaced at once; nothing is said late; alone, nothing is timed; two worlds that have come apart know it. Twenty-six checks |
 | `node tools/games-two-test.mjs [id …]` | five games played by two — Look Both Ways, The Rusty Herd, Up the Tall Tree, Higher Ground, Wet Paint (`cross herd tree high paint`; all when none is named) — with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`), each played by its own player on both pages: in the three races they leave with the same start, each page counts the other in its run and sees the other's robot where the other's page has it; at the board game they sit at one table and the turns one page makes are played by the other, to the end — the same board, the same winner, no robot standing in; in the yard they are in one match, in two teams: the balls of one fly on the other's page, a bot one paints is out on both, and who is painted is counted by who fired |

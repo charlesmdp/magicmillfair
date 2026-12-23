@@ -107,7 +107,7 @@ touching them.
 | 9 | Robot Empire: galleons seen from far, a land then a land, a season played by all at once (word 8) | **done** — section 1, *All at once*, and *Where the last session stopped* for what is online |
 | 10 | The paintball on our terrain, with the things of our world (word 8) | **done** — section 4, and *Where the last session stopped* for what is online |
 | 11 | The stampede far nearer its model (word 8) | **done, as far as a game of our own goes** — the end of section 3, and *Where the last session stopped* for what is online |
-| 12 | The board game in the world, the building under the pointer (word 8) | see *Where the last session stopped* |
+| 12 | The board game in the world, the building under the pointer (word 8) | **done** — the end of section 2, and *Where the last session stopped* for what is online |
 
 ## 1. Robot Empire (`empire`)
 
@@ -253,6 +253,37 @@ looks ahead at all; a button says and changes it, the browser remembers it; a wi
 the board). A tune (`tunes.js`). **Out at sea the sun is hard**: what was painted white came out blank in the
 first pictures — nothing there is painted above 0.9 now. **Not done**: powers that change the rules for a player
 (what gives its model its variety), a larger board, anything to watch a game one does not play.
+
+### Higher Ground, in the valley (the owner's word 8: "really seen in the game too, not on a map elsewhere; on the mouse, before I click, the building I am going to put; ten times better")
+
+- **Where.** The board stood on an islet 1.9 km out at sea: nobody saw it but who played. It stands now on the
+  grass inside the loop of the quads' track, under Lookout Hill (`HIGH.at`: -18, -130) — chosen by a scratch survey
+  of the valley's ground for a square of 26 m with nothing on it (no tree: the trees of the valley cannot be taken
+  out, only what the scatter grows), nearly level (1.3 m from its low side to its high one), by a road. The first
+  place tried, between the mill and the sea, had five trees in it. The middle of the track is 10.7 m from its
+  stone at the nearest (`tools/high-test.mjs` measures it on both layouts).
+- **How it stands.** `deckOf(ground)`: the terrace is a hand over the highest grass under it (6.7 m there); a plinth
+  of stone goes down below the lowest; steps lead up from the arch, at its south edge (`HIGH.gate`). **One walks
+  on it**: the terrace is a floor of the world (`collision.addPlatform`, as the pier is — its steps a slope under
+  the feet), a box keeps the mosaic clear (towers go up there, robots walk), circles stand for the stumps of
+  columns and the tubs; where the stone is too high over the grass to step up (three quarters of a metre), a ring
+  of circles that reach no higher than that stops whoever comes from below, and nobody who stands on it. (A
+  scratch walk checked it: up the steps to the edge of the mosaic, stopped at the low side from below, along the
+  border, off the north edge down to the grass.)
+- **Seen by who walks by** (`High.update`). The relay carries six numbers a game, none over ten million: `tellOf`
+  packs the whole board into them (with the turn the pages of a table play each other), `heard` unpacks and
+  refuses what is no board. Within `HIGH.watch` (150 m) a page that does not play makes the six robots and draws
+  the table most are at — and asks the relay's helper to show its players (`crowd.watch`). No table: `showAt`,
+  the game the board plays by itself, by the shared clock (a `salt` in the game makes each differ; whoever arrives
+  catches up two turns a frame).
+- **Under the pointer** (`S.preview`, the pools `ghosts`): a mouse over a square that may be chosen shows what the
+  click would do — one's robot of glass on a step, the storey (its tone, its ring) or the core on a build. Touch
+  has no pointer to hover with: a tap is the choice, as before.
+- **Read better**: squares somebody else could win on next turn are framed in red and said (`threats`); the square
+  another last built on wears a thin frame as one's turn begins; the towers throw shadows.
+- **Not done**: walking among the towers themselves (the mosaic is kept clear: a visitor would stand in a tower as
+  it comes down); a preview on touch (a first tap that shows, a second that does); the board's own game played by the robots'
+  best level (it is the careless one: quick to play to its end for whoever arrives).
 
 ## 3. The Rusty Herd (`herd`), done again
 

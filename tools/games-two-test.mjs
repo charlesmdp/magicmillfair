@@ -8,6 +8,8 @@
 // whole of the next — they are in the same match, in two teams; the
 // balls of one fly on the other's page, a bot one of them paints is out on both, and who is painted is counted by
 // who fired.
+// (the board game stands in the valley: a third thing is checked of it — who only stands by the board sees the game
+// it plays by itself, then the table of whoever plays)
 // usage: node tools/games-two-test.mjs [id …] [--q=low] [--shots=<folder>]   (cross herd tree high paint; all when none is named)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -114,6 +116,18 @@ try {
     check('…and no robot had to stand in for either of them', !!ended && ended[0].seats.every((s) => !s.robot) && ended[1].seats.every((s) => !s.robot), ended ? 'both there to the end' : '');
     if (SHOTS) await bob.page.screenshot({ path: path.join(SHOTS, 'two-high.png') });
     await leave(alice, 'high'); await leave(bob, 'high');
+    // ---- the board stands in the valley: who only stands by it sees what is played on it
+    const seen = (v) => v.page.evaluate(() => { const g = window.__mmf.labGames.high.game, W = g.watching; return W && W.game ? { live: W.live, h: W.game.h.join(''), n: W.game.n, names: W.names.slice(), robots: (g.robots || []).filter((r) => r.c.root.visible).length } : null; });
+    await bob.page.evaluate(() => { const a = window.__mmf, g = a.labGames.high.game.gate; a.player.teleport(g.x + 7, g.z + 1.5, g.yaw); a.player.grounded = true; });
+    const idle = await until(async () => { const w = await seen(bob); return w && !w.live ? w : null; }, 40000, 300);
+    check('Higher Ground: nobody plays — who stands by the board sees the game it plays by itself, two robots a side', !!idle && idle.n === 2 && idle.robots === 4, idle ? `its towers: ${idle.h}` : 'nothing shown');
+    await start(alice, 'high');
+    let lastSeen = null;
+    const live = await until(async () => { const [w, t] = [await seen(bob), await table(alice)]; lastSeen = [w, t]; return w && w.live && t && /[1-9]/.test(t.h) && w.h === t.h ? [w, t] : null; }, 150000, 250);
+    const her = live ? await bob.page.evaluate(() => window.__mmf.labGames.high.game.crowd.of().map((m) => ({ name: m.peer.name, visible: !!m.peer.visible && !m.peer.hidden }))) : [];
+    check('…somebody plays — who stands by sees their table: the same towers, and the player at their side of the board', !!live && live[0].names.includes('Alice') && her.some((m) => m.name === 'Alice' && m.visible),
+      live ? `Alice's towers ${live[1].h}, as Bob sees them ${live[0].h}` : `not seen: ${JSON.stringify(lastSeen)}`);
+    await leave(alice, 'high');
     await sleep(600);
   }
 
