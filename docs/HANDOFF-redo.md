@@ -449,8 +449,18 @@ flag of a report's line on a line of its own, put right. **In a fresh clone of t
 table of more than two browsers (three and four are in the table's test, without a browser); a person's hands —
 above all whether the pace of a season, and what the empires of the game do at the same time as one, feel right.
 
+**2026-12-23, eleventh shipment — Wet Paint on our terrain** (the owner's word 8; section 4). `b18cdb2`.
+**Tested** before the commit, on the working folder: the scratch look at a round played by itself (pictures: the
+meadow, the things of the oasis for cover, the robots, the display, "Painted! Back in 3"), a scratch look at the
+field from where a visitor walks (the arch, the stand of the board, the rope, the cover), a scratch survey of the
+ground that chose the place (it left out pond beds, paths and what stands there). **In a fresh clone of the
+commit**: `node tools/paint-test.mjs` (27), `node tools/tunes-test.mjs` (194), `npm test` (358), the build,
+`node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs paint` (13),
+`node tools/games-two-test.mjs paint` (6: two browsers in one round) — all passed (the machine was restarted in
+the middle: the last five were run again in the same clone). **Not tested**: a person's hands — the feel of the
+aim with a real mouse and its lock, the key that reloads, a phone —, the tune by ear, more than two browsers.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
-(section 1: the one large thing of the model that is not there); how the three other games are to be done again
-(the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
-person.
+(section 1: the one large thing of the model that is not there); how the two other games are to be done again
+(the lane-crossing, the ascent); and their own hands on all of it: nothing here was played by a person.
 
