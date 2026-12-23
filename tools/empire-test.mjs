@@ -3,8 +3,10 @@
 // neighbours both ways, the ranges shut the borders they run along and no land is walled in; every name and every
 // city falls inside its land; its arch and its table stand where one may walk; a game begins the same for
 // everybody; money comes in spring — lands, cities, whole regions —; the seven empires pay and fight differently;
-// orders that may not be given are refused in words; robots march once a turn, never across a border a range shuts
-// — but for the pathfinders —; a battle goes as its forecast says; ground, forts and winter weigh as the rules say;
+// orders that may not be given are refused in words; robots march once a season, never across a border a range
+// shuts — but for the pathfinders —; a season is played by all the empires at once: what one orders waits in one's
+// view of the game, robots bound for a land of their own are there before it is attacked, columns that march at
+// each other meet on the border, the stronger of two is first at a land both want; a battle goes as its forecast says; ground, forts and winter weigh as the rules say;
 // galleons carry and do not fight, a landing is worth less — but for the sailors —, a harbour taken gives its
 // galleons; in the first year the empires leave each other alone; spies and neighbours tell what stands in a land;
 // a land taken may be an empire's last, and the sixty-sixth wins; empires that play by themselves give only orders
@@ -25,7 +27,7 @@ import { landAt, landNear, xOf, yOf, FLAGS, WASH_OF } from '../src/world/zones/g
 import * as rules from '../src/world/zones/games/empire/rules.js';
 import { TABLE, newTable, pack, unpack, sumOf } from '../src/world/zones/games/empire/table.js';
 
-const { EMPIRE, EMPIRES, LEVELS, TERRAIN, N, REGION_LANDS, HOMES, newGame, copyGame, landsOf, holdsRegion, yieldOf, incomeOf, incomeParts, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, give, knows, roughly, between, empireTurn } = rules;
+const { EMPIRE, EMPIRES, LEVELS, TERRAIN, N, REGION_LANDS, HOMES, newGame, copyGame, landsOf, holdsRegion, yieldOf, incomeOf, incomeParts, wayBetween, attackOf, defenceOf, attackParts, defenceParts, forecast, refuses, costOf, give, knows, roughly, between, empireOrders, resolve, viewOf, roundOf } = rules;
 const E = EMPIRE, height = await ground();
 const RUSSIA = 0, FRANCE = 1, ENGLAND = 2, JAPAN = 3, AMERICA = 4, BRAZIL = 5, AFRICA = 6;
 const land = (name) => { const i = LANDS.findIndex((l) => l.name === name); if (i < 0) throw new Error(`no land called ${name}`); return i; };
@@ -34,6 +36,10 @@ const turnOf = (e, season = 1, year = 2) => { const g = newGame(3); g.turn = e; 
 /** Gives land `i` to empire `e`, with so many robots (rested) and galleons. */
 const hold = (g, i, e, arm = 10, ships = 0) => { g.own[i] = e; g.arm[i] = arm; g.ships[i] = ships; g.fort[i] = 0; if (e === g.turn) { g.idle[i] = arm; g.docked[i] = ships; } };
 const say = (g, o) => refuses(g, o);
+/** Every robot and every galleon of a game rested, as when a season begins. */
+const rested = (g) => { for (let i = 0; i < N; i++) { g.idle[i] = g.own[i] >= 0 ? g.arm[i] : 0; g.docked[i] = g.own[i] >= 0 ? g.ships[i] : 0; } return g; };
+/** A season of a game in which every empire plays by itself. */
+const season = (g, bold = 0.5) => { const lists = {}; for (const e of g.playing) if (g.alive[e]) lists[e] = empireOrders(g, e, typeof bold === 'function' ? bold(e) : bold); return { lists, out: resolve(g, lists) }; };
 
 {
   // ---- the map
@@ -85,9 +91,9 @@ const say = (g, o) => refuses(g, o);
   check('they begin with $800 — the American with half as much again', a.gold.every((v, e) => v === (e === AMERICA ? 1200 : 800)), a.gold.join(', '));
   // ---- money
   const g = newGame(7);
-  for (let k = 0; k < 7 * 4; k++) give(g, { t: 'end' });
+  for (let k = 0; k < 4; k++) resolve(g, {});
   const paid = EMPIRES.map((_, e) => g.gold[e] - a.gold[e]);
-  check('a year is four seasons, a turn each; money comes with the second spring — what the capital yields, and its city', g.year === 2 && g.season === 0 && g.turn === 0 && paid[RUSSIA] === yieldOf(RUSSIA, HOMES[RUSSIA]) && paid.slice(1).every((v) => v === 0), `year ${g.year}; Russia was paid $${paid[RUSSIA]} as its turn began`);
+  check('a year is four seasons, each played by all the empires at once; money comes with the second spring — to each what its capital yields, and its city', g.year === 2 && g.season === 0 && roundOf(g) === 4 && paid.every((v, e) => v === yieldOf(e, HOMES[e])) && paid[RUSSIA] > 0, `year ${g.year}; paid $${paid.join(', $')}`);
   const w = turnOf(FRANCE);
   for (const i of REGION_LANDS[2]) hold(w, i, FRANCE, 5);
   const lands = REGION_LANDS[2].reduce((s, i) => s + LANDS[i].gold, 0), towns = REGION_LANDS[2].filter((i) => LANDS[i].city).length;
@@ -102,7 +108,7 @@ const say = (g, o) => refuses(g, o);
   g.gold[FRANCE] = 500;
   const words = [say(g, { t: 'raise', at: ge, n: 10 }), say(g, { t: 'raise', at: lc, n: 10 }), say(g, { t: 'raise', at: fr, n: 100 }), say(g, { t: 'ship', at: fr, n: 50 }), say(g, { t: 'fort', at: fr }), say(g, { t: 'fort', at: lc }), say(g, { t: 'march', from: fr, to: po, n: 5 }), say(g, { t: 'march', from: fr, to: sp, n: 5 }), say(g, { t: 'march', from: fr, to: ge, n: 500 }), say(g, { t: 'sail', from: fr, to: po, n: 500 }), say(g, { t: 'nonsense' })];
   check('an order that may not be given is refused, in words', words.every((v) => typeof v === 'string' && v.length > 4) && /not your land/.test(words[0]) && /cities/.test(words[1]) && /money/.test(words[2]) && /fortified already/.test(words[4]) && /money/.test(words[5]) && /not a neighbour/.test(words[6]) && /mountains shut/.test(words[7]) && /rested/.test(words[8]), words.join(' · '));
-  check('…and one that may is not: robots raised in a city, galleons built in one on a coast, a march to a neighbour, the end of the turn', say(g, { t: 'raise', at: fr, n: 10 }) === '' && say(g, { t: 'ship', at: fr, n: 5 }) === '' && say(g, { t: 'march', from: fr, to: ge, n: 30 }) === '' && say(g, { t: 'end' }) === '' && costOf(g, { t: 'raise', at: fr, n: 10 }) === 10 * EMPIRES[FRANCE].army && costOf(g, { t: 'ship', at: fr, n: 5 }) === 5 * EMPIRES[FRANCE].ship);
+  check('…and one that may is not: robots raised in a city, galleons built in one on a coast, a march to a neighbour', say(g, { t: 'raise', at: fr, n: 10 }) === '' && say(g, { t: 'ship', at: fr, n: 5 }) === '' && say(g, { t: 'march', from: fr, to: ge, n: 30 }) === '' && /no such/.test(say(g, { t: 'end' })) && costOf(g, { t: 'raise', at: fr, n: 10 }) === 10 * EMPIRES[FRANCE].army && costOf(g, { t: 'ship', at: fr, n: 5 }) === 5 * EMPIRES[FRANCE].ship);
   {
     // ---- money is spent in spring; a militia may be bought over; how hard the game is
     const summer = turnOf(FRANCE, 1); summer.gold[FRANCE] = 5000;
@@ -123,15 +129,61 @@ const say = (g, o) => refuses(g, o);
       && P.total === P.lands + P.cities + P.bonus && P.total === incomeOf(fair, RUSSIA) && sumOf(easy) !== sumOf(fair) && sumOf(hard) !== sumOf(fair) && LEVELS[0].bold < LEVELS[1].bold && LEVELS[1].bold < LEVELS[2].bold,
       `Russia next spring: $${incomeOf(easy, RUSSIA)}, $${incomeOf(fair, RUSSIA)}, $${incomeOf(hard, RUSSIA)}`);
     const idle = turnOf(RUSSIA, 2); idle.gold[RUSSIA] = 3000; const busy = turnOf(RUSSIA, 0); busy.gold[RUSSIA] = 3000;
-    check('an empire that plays by itself spends in spring, and keeps its money in the other seasons', !empireTurn(idle, 0.5).some((o) => ['raise', 'ship', 'fort', 'bribe'].includes(o.t)) && empireTurn(busy, 0.5).some((o) => o.t === 'raise') && EMPIRES.every((q) => ['easy', 'medium', 'hard'].includes(q.start)), `${empireTurn(busy, 0.5).filter((o) => o.t === 'raise' || o.t === 'bribe').map((o) => o.t).join(', ')}`);
+    check('an empire that plays by itself spends in spring, and keeps its money in the other seasons', !empireOrders(idle, RUSSIA, 0.5).some((o) => ['raise', 'ship', 'fort', 'bribe'].includes(o.t)) && empireOrders(busy, RUSSIA, 0.5).some((o) => o.t === 'raise') && EMPIRES.every((q) => ['easy', 'medium', 'hard'].includes(q.start)), `${empireOrders(busy, RUSSIA, 0.5).filter((o) => o.t === 'raise' || o.t === 'bribe').map((o) => o.t).join(', ')}`);
   }
   const before = g.arm[fr];
   give(g, { t: 'raise', at: fr, n: 10 });
   const moved = give(g, { t: 'march', from: fr, to: lc, n: 25 });
-  check('robots march once a turn: those just raised, and those that have marched, rest until the next', g.arm[fr] === before + 10 - 25 && g.idle[fr] === before - 25 && !moved.fought && g.arm[lc] === 45 && g.idle[lc] === 20 && /rested/.test(say(g, { t: 'march', from: lc, to: fr, n: 21 })) && say(g, { t: 'march', from: lc, to: fr, n: 20 }) === '', `${g.idle[fr]} of ${g.arm[fr]} rested in France, ${g.idle[lc]} of ${g.arm[lc]} in the Low Countries`);
-  give(g, { t: 'end' });
-  for (let k = 0; k < 6; k++) give(g, { t: 'end' });
-  check('…and are rested when their turn comes again', g.turn === FRANCE && g.idle[lc] === g.arm[lc] && g.idle[fr] === g.arm[fr]);
+  check('robots march once a season: those just raised, and those that have marched, rest until the next', g.arm[fr] === before + 10 - 25 && g.idle[fr] === before - 25 && !moved.fought && g.arm[lc] === 45 && g.idle[lc] === 20 && /rested/.test(say(g, { t: 'march', from: lc, to: fr, n: 21 })) && say(g, { t: 'march', from: lc, to: fr, n: 20 }) === '', `${g.idle[fr]} of ${g.arm[fr]} rested in France, ${g.idle[lc]} of ${g.arm[lc]} in the Low Countries`);
+  resolve(g, {});
+  check('…and are rested when the next season begins', g.season === 1 && g.idle[lc] === g.arm[lc] && g.idle[fr] === g.arm[fr]);
+  {
+    // ---- a season is played by all the empires at once
+    const lc2 = lc, sc = land('Scotland'), en = HOMES[ENGLAND], ru = HOMES[RUSSIA];
+    const base = (year = 2) => { const q = newGame(3); q.year = year; q.season = 1; hold(q, lc2, FRANCE, 10); return rested(q); };
+    // (what one orders waits: in one's view the robots have left, nothing is fought, and the game itself has not changed)
+    const g0 = base(), before0 = JSON.stringify(g0);
+    const { v, kept } = viewOf(g0, FRANCE, [{ t: 'march', from: fr, to: ge, n: 40 }, { t: 'march', from: fr, to: ge, n: 30 }, { t: 'spy', at: land('Tibet') }]);
+    check('one\'s orders wait in one\'s view of the game: the robots sent have left their land there, what is bought is there, nothing is fought — and the game itself has not changed; an order that no longer holds is left out',
+      JSON.stringify(g0) === before0 && kept.length === 2 && v.arm[fr] === 20 && v.idle[fr] === 20 && v.own[ge] === -1 && v.arm[ge] === g0.arm[ge] && v.plans.length === 1 && v.plans[0].n === 40 && v.turn === FRANCE && knows(v, FRANCE, land('Tibet')) === 2 && knows(g0, FRANCE, land('Tibet')) === 0 && v.gold[FRANCE] === g0.gold[FRANCE] - E.spy,
+      `${kept.length} of 3 orders stand; ${v.arm[fr]} robots stay in France`);
+    // (robots bound for a land of their own are there before it is attacked)
+    const g1 = base(); g1.fort[lc2] = 0;
+    const out1 = resolve(g1, { [FRANCE]: [{ t: 'march', from: fr, to: lc2, n: 50 }], [ENGLAND]: [{ t: 'sail', from: en, to: lc2, n: 40 }] });
+    const landed = out1.events.find((q) => q.by === ENGLAND && q.r.fought);
+    check('robots bound for a land of their own are there before it is attacked: the landing meets them all', !!landed && landed.r.d === 60 && landed.r.n === 40 && out1.events.some((q) => q.by === FRANCE && q.r.t === 'march' && !q.r.fought && q.r.n === 50), landed ? `40 land against ${landed.r.d}: ${landed.r.won ? 'taken' : 'held'}` : 'no landing');
+    // (what one leaves behind is all that defends a land)
+    const g2 = base(); hold(g2, ge, RUSSIA, 80); rested(g2);
+    const out2 = resolve(g2, { [FRANCE]: [{ t: 'march', from: fr, to: lc2, n: 55 }], [RUSSIA]: [{ t: 'march', from: ge, to: fr, n: 80 }] });
+    const raid = out2.events.find((q) => q.by === RUSSIA && q.r.fought);
+    check('what one leaves behind is all that defends a land: the robots that marched away are not there when it is attacked', !!raid && raid.r.d === 5 && raid.r.to === fr, raid ? `80 against the ${raid.r.d} left in France: ${raid.r.won ? 'taken' : 'held'}` : 'no attack');
+    // (two columns that march at each other meet on the border)
+    const g3 = base(); hold(g3, ge, RUSSIA, 80); rested(g3);
+    const out3 = resolve(g3, { [FRANCE]: [{ t: 'march', from: fr, to: ge, n: 50 }], [RUSSIA]: [{ t: 'march', from: ge, to: fr, n: 50 }] });
+    const met = out3.events.find((q) => q.r.met), after = out3.events.filter((q) => q.r.fought && !q.r.met);
+    check('two columns that march at each other meet on the border: one goes no further, what is left of the other attacks on', !!met && met.r.n === 50 && met.r.d === 50 && met.r.fell === 50 && met.r.left >= 1 && met.r.left < 50 && after.length === 1 && after[0].by === met.by && after[0].r.n === met.r.left && after[0].r.d === (met.by === FRANCE ? 30 : 10),
+      met ? `${EMPIRES[met.by].short} has ${met.r.left} of 50 left, and attacks ${LANDS[after[0]?.r.to]?.name}` : 'no meeting');
+    // (robots from several lands of one empire fight as one)
+    const g4 = base(); hold(g4, lc2, FRANCE, 30); rested(g4);
+    const out4 = resolve(g4, { [FRANCE]: [{ t: 'march', from: fr, to: ge, n: 30 }, { t: 'march', from: lc2, to: ge, n: 20 }, { t: 'march', from: fr, to: ge, n: 5 }] });
+    const joint = out4.events.filter((q) => q.r.fought);
+    check('the robots an empire sends to a land from several of its own fight as one battle', joint.length === 1 && joint[0].r.n === 55 && joint[0].r.parts.length === 2 && joint[0].r.parts[0].from === fr && joint[0].r.parts[0].n === 35 && g4.arm[fr] === 25 && g4.arm[lc2] === 10, joint.length ? `${joint[0].r.n} robots from ${joint[0].r.parts.length} lands` : 'no battle');
+    // (of two empires that want the same land, the stronger is there first — the other turns back, in the first year)
+    const g5 = base(1); g5.arm[sc] = 3;
+    const sent5 = g5.ships[en], had5 = g5.arm[fr];
+    const out5 = resolve(g5, { [FRANCE]: [{ t: 'sail', from: fr, to: sc, n: 12 }], [ENGLAND]: [{ t: 'sail', from: en, to: sc, n: 60 }] });
+    const back = out5.events.find((q) => q.r.back);
+    check('of two empires that want the same land, the stronger is there first; in the first year the other finds it taken, and comes home — galleons and all', g5.own[sc] === ENGLAND && !!back && back.by === FRANCE && back.r.n === 12 && g5.arm[fr] === had5 && g5.ships[fr] === E.home.ships && g5.ships[en] + g5.ships[sc] === sent5, back ? `France: ${back.r.n} robots home again` : 'nobody turned back');
+    const g6 = base(2); g6.arm[sc] = 3;
+    const out6 = resolve(g6, { [FRANCE]: [{ t: 'sail', from: fr, to: sc, n: 12 }], [ENGLAND]: [{ t: 'sail', from: en, to: sc, n: 60 }] });
+    const second = out6.events.filter((q) => q.r.fought && q.r.to === sc);
+    check('…the year after, it fights whoever got there first', second.length === 2 && second[0].by === ENGLAND && second[0].r.against === -1 && second[1].by === FRANCE && second[1].r.against === ENGLAND && second[1].r.d === second[0].r.left, second.map((q) => `${EMPIRES[q.by].short} ${q.r.n} against ${q.r.d}`).join(', then '));
+    // (the same season, from the same orders, is the same on every page — in whatever order the empires are listed)
+    const one = base(), two = base(), o1 = { [FRANCE]: [{ t: 'march', from: fr, to: ge, n: 50 }], [ENGLAND]: [{ t: 'sail', from: en, to: lc2, n: 30 }], [RUSSIA]: empireOrders(one, RUSSIA, 0.5) }, o2 = { [RUSSIA]: o1[RUSSIA], [ENGLAND]: o1[ENGLAND], [FRANCE]: o1[FRANCE] };
+    resolve(one, o1); resolve(two, o2);
+    check('the same orders give the same season on every page, in whatever order they came', JSON.stringify(one) === JSON.stringify(two) && roundOf(one) === 6);
+    void ru;
+  }
   // (the pathfinders cross what shuts a border to everybody else)
   const p = turnOf(AFRICA), et = land('Ethiopia');
   const shutOne = LANDS.findIndex((l, i) => l.shut.length && i !== et);
@@ -195,7 +247,7 @@ const say = (g, o) => refuses(g, o);
   const k0 = [knows(g, FRANCE, fr), knows(g, FRANCE, ge), knows(g, FRANCE, far)];
   give(g, { t: 'spy', at: far });
   const spied = knows(g, FRANCE, far), paid = 800 - g.gold[FRANCE];
-  for (let k = 0; k < 7 * 4; k++) give(g, { t: 'end' }); // (a year on: spring has come again)
+  for (let k = 0; k < 4; k++) resolve(g, {}); // (a year on: spring has come again)
   check('one knows one\'s own lands, guesses at those beside them, and nothing of the rest — a spy counts a land\'s robots until spring; the African spies cost nothing', k0.join() === '2,1,0' && spied === 2 && paid === E.spy && knows(g, FRANCE, far) === 0 && costOf(turnOf(AFRICA), { t: 'spy', at: far }) === 0 && /already/.test(say((() => { const q = turnOf(FRANCE); give(q, { t: 'spy', at: far }); return q; })(), { t: 'spy', at: far })),
     `a spy: $${paid}`);
   check('what one guesses is a word, and the word says between how many and how many', [3, 15, 16, 40, 41, 100, 101, 400].every((n) => { const [lo, hi] = between(n); return n >= lo && n <= hi && roughly(lo) === roughly(n) && roughly(Math.min(hi, 100000)) === roughly(n); }) && roughly(3) !== roughly(30) && roughly(30) !== roughly(90) && roughly(90) !== roughly(300), [3, 30, 90, 300].map((n) => `${n}: ${roughly(n)}`).join(', '));
@@ -203,68 +255,88 @@ const say = (g, o) => refuses(g, o);
   const end = turnOf(FRANCE); hold(end, land('Low Countries'), FRANCE, 300); end.arm[HOMES[ENGLAND]] = 1; end.fort[HOMES[ENGLAND]] = 0;
   hold(end, land('Scotland'), FRANCE, 300);
   const fall = give(end, { t: 'march', from: land('Scotland'), to: HOMES[ENGLAND], n: 300 });
-  check('an empire whose last land is taken is no more, and plays no more turns', fall.won && fall.fallen === ENGLAND && !end.alive[ENGLAND] && (() => { give(end, { t: 'end' }); return end.turn === JAPAN; })(), 'France takes London: the turn after France is Japan\'s');
+  const fell = newGame(3); fell.year = 2; hold(fell, land('Scotland'), FRANCE, 300); fell.arm[HOMES[ENGLAND]] = 1; fell.fort[HOMES[ENGLAND]] = 0; rested(fell);
+  const gone = resolve(fell, { [FRANCE]: [{ t: 'march', from: land('Scotland'), to: HOMES[ENGLAND], n: 300 }], [ENGLAND]: [] }), goldThen = fell.gold[ENGLAND];
+  resolve(fell, { [ENGLAND]: [{ t: 'spy', at: land('Tibet') }] });
+  check('an empire whose last land is taken is no more: its orders count for nothing after', fall.won && fall.fallen === ENGLAND && !end.alive[ENGLAND] && gone.events.some((q) => q.r.fallen === ENGLAND) && !fell.alive[ENGLAND] && fell.gold[ENGLAND] === goldThen, 'France takes London');
   const win = turnOf(FRANCE); let n = 1;
   for (let i = 0; i < N && n < E.win - 1; i++) if (win.own[i] < 0 && i !== ge) { hold(win, i, FRANCE, 5); n++; }
   win.arm[ge] = 1;
   const last = give(win, { t: 'march', from: fr, to: ge, n: 60 });
-  check('whoever holds 66 lands — more than half the world — has won; nothing may be ordered after', last.won && landsOf(win, FRANCE) === E.win && win.winner === FRANCE && /over/.test(say(win, { t: 'end' })) && E.win === 66);
+  check('whoever holds 66 lands — more than half the world — has won; nothing may be ordered after', last.won && landsOf(win, FRANCE) === E.win && win.winner === FRANCE && /over/.test(say(win, { t: 'raise', at: fr, n: 10 })) && resolve(win, { [FRANCE]: [{ t: 'raise', at: fr, n: 10 }] }).events.length === 0 && E.win === 66);
 }
 {
   // ---- empires that play by themselves
   const t0 = Date.now();
-  const run = (seed, bold = 0.5, me = -1) => { const g = newGame(seed); let bad = 0, orders = 0, guard = 0; while (g.winner < 0 && guard++ < 5000) for (const o of empireTurn(g, g.turn === me ? 1 : bold)) { if (refuses(g, o)) { bad++; continue; } give(g, o); orders++; if (g.winner >= 0) break; } return { g, bad, orders }; };
+  const run = (seed, bold = 0.5) => { const g = newGame(seed); let bad = 0, orders = 0, guard = 0; while (g.winner < 0 && guard++ < 400) { const lists = {}; for (const e of g.playing) if (g.alive[e]) { lists[e] = empireOrders(g, e, bold); orders += lists[e].length; bad += lists[e].length - viewOf(g, e, lists[e]).kept.length; } resolve(g, lists); } return { g, bad, orders }; };
   const a = run(11), b = run(11), c = run(12), ms = Date.now() - t0;
   check('empires that play by themselves give only orders that may be given, and finish a game: one of them takes the world', a.bad === 0 && c.bad === 0 && a.g.winner >= 0 && c.g.winner >= 0 && a.g.year <= E.years && landsOf(a.g, a.g.winner) >= E.win, `${EMPIRES[a.g.winner].name} in the year ${a.g.year} (${a.orders} orders), ${EMPIRES[c.g.winner].name} in the year ${c.g.year}`);
   check('…the same game on every page: the same orders, the same world', JSON.stringify(a.g) === JSON.stringify(b.g) && sumOf(a.g) === sumOf(b.g) && a.orders === b.orders);
   check('…quickly: a whole game in a few seconds at the most', ms < 30000, `${ms} ms for three games`);
   const firsts = newGame(21); const seen = new Set();
-  for (let k = 0; k < 7 * 8; k++) { for (const o of empireTurn(firsts, 0.5)) { if (!refuses(firsts, o)) { seen.add(o.t); give(firsts, o); } } }
-  check('they raise robots, march, and take to the sea', ['raise', 'march', 'sail', 'end'].every((t) => seen.has(t)) && EMPIRES.every((_, e) => landsOf(firsts, e) >= 1 || !firsts.alive[e]), `in two years: ${[...seen].join(', ')}; ${EMPIRES.map((q, e) => `${q.short} ${landsOf(firsts, e)}`).join(', ')}`);
+  for (let k = 0; k < 12; k++) for (const list of Object.values(season(firsts).lists)) for (const o of list) seen.add(o.t);
+  check('they raise robots, march, and take to the sea', ['raise', 'march', 'sail'].every((t) => seen.has(t)) && EMPIRES.every((_, e) => landsOf(firsts, e) >= 1 || !firsts.alive[e]), `in three years: ${[...seen].join(', ')}; ${EMPIRES.map((q, e) => `${q.short} ${landsOf(firsts, e)}`).join(', ')}`);
   // (the player of the checks: bold, against empires that never attack — what the board of scores is checked with)
-  const solo = (() => { const g = newGame(5); let guard = 0; while (g.winner < 0 && guard++ < 6000) for (const o of empireTurn(g, g.turn === E.auto ? 1 : -3)) { if (refuses(g, o)) continue; give(g, o); if (g.winner >= 0) break; } return g; })();
+  const solo = (() => { const g = newGame(5); let guard = 0; while (g.winner < 0 && guard++ < 400) season(g, (e) => (e === E.auto ? 1 : -3)); return g; })();
   const seasons = (solo.year - 1) * 4 + solo.season + 1, B = SERVER.empire;
   check('against empires that never attack, a bold one takes the world — in a number of seasons its board accepts', solo.winner === E.auto && !!B && seasons >= B.min && seasons <= B.max, `${EMPIRES[E.auto].name}: ${seasons} seasons`);
   check('its board keeps the seasons a conquest took, the fewer the better; its switch is off as it is delivered', !!B && B.order === 'asc' && B.release === 'empire' && B.min >= 8 && B.max >= 200 && B.length >= 30000 && NAMES.empire === E.name && RELEASE.empire === false, B ? `between ${B.min} and ${B.max} seasons` : 'no board');
   // ---- a conquest that is kept
   const kept = newGame(9);
-  for (let k = 0; k < 30; k++) for (const o of empireTurn(kept, 0.5)) if (!refuses(kept, o)) give(kept, o);
+  for (let k = 0; k < 6; k++) season(kept);
   const back = JSON.parse(JSON.stringify(kept)), on = copyGame(kept);
-  for (let k = 0; k < 14; k++) { for (const o of empireTurn(back, 0.5)) if (!refuses(back, o)) give(back, o); for (const o of empireTurn(on, 0.5)) if (!refuses(on, o)) give(on, o); }
-  check('a conquest kept as words and read again plays on exactly as it would have', sumOf(back) === sumOf(on) && back.count === on.count && JSON.stringify(back.own) === JSON.stringify(on.own), `${back.count} orders played on each`);
+  for (let k = 0; k < 4; k++) { season(back); season(on); }
+  check('a conquest kept as words and read again plays on exactly as it would have', sumOf(back) === sumOf(on) && back.count === on.count && JSON.stringify(back.own) === JSON.stringify(on.own), `${roundOf(back)} seasons played on each`);
 }
 {
   // ---- at a table
   const orders = [{ t: 'raise', at: 39, n: 10 }, { t: 'raise', at: 129, n: 250 }, { t: 'ship', at: 39, n: 5 }, { t: 'fort', at: 7 }, { t: 'spy', at: 100 }, { t: 'march', from: 39, to: 41, n: 60 }, { t: 'sail', from: 0, to: 129, n: 999 }, { t: 'fleet', from: 39, to: 60, n: 12 }, { t: 'fleet', from: 0, to: 129, n: 1 }, { t: 'bribe', at: 77 }];
-  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c >= 0 && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n, N)) === JSON.stringify(o); }) && unpack(...pack({ t: 'end', at: 4321 }), N).t === 'end' && unpack(16 * 200, 1, N) === null && unpack(15, 1, N) === null, `${orders.length} orders`);
+  check('an order goes into two numbers the relay carries, and comes back as it was', orders.every((o) => { const [c, n] = pack(o); return Number.isInteger(c) && Number.isInteger(n) && c >= 0 && c < 1e7 && n < 1e7 && JSON.stringify(unpack(c, n, N)) === JSON.stringify(o); }) && unpack(7, 0, N) === null && unpack(16 * 200, 1, N) === null && unpack(15, 1, N) === null, `${orders.length} orders`);
   // two pages, France and England, through a line that loses one message in five and delays the rest
   let s = 99; const R = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const mask = (1 << FRANCE) | (1 << ENGLAND), start = 1000;
-  const pages = [FRANCE, ENGLAND].map((e) => ({ e, t: newTable({ rules, seed: 5, me: e, mask, startAt: start, pace: 0.3 }), plan: null, at: 0, said: 0, told: 0, mark: -1 }));
-  const wire = []; let sent = 0, dropped = 0, given = 0;
-  for (let now = start; now < start + 420; now += 0.1) {
+  const pages = [FRANCE, ENGLAND].map((e) => ({ e, t: newTable({ rules, seed: 5, me: e, mask, startAt: start }), at: 0, said: 0, told: 0, round: -1 }));
+  const wire = []; let sent = 0, dropped = 0, given = 0, alike = 0, apart = 0; const compared = new Set();
+  for (let now = start; now < start + 900 && Math.min(...pages.map((p) => roundOf(p.t.g))) < 14; now += 0.1) {
     for (let i = wire.length - 1; i >= 0; i--) { const m = wire[i]; if (m.at > now) continue; wire.splice(i, 1); if (m.kind === 'thing') m.to.t.heard(m.d, now); else m.to.t.told(m.e, m.d[0], m.d[1], now); }
     for (const p of pages) {
       const t = p.t, g = t.g, other = pages.find((q) => q !== p);
-      if (g.winner < 0 && g.turn === p.e && !t.out && g.year <= 3) {
-        if (!p.plan || p.mark !== g.count) { p.plan = empireTurn(g, 0.6); p.mark = g.count; p.at = now + 0.6 + R() * 1.5; }
-        if (now >= p.at && p.plan.length) { const o = p.plan.shift(); if (t.order(o, now)) given++; p.mark = g.count; p.at = now + 0.15 + R() * 0.3; }
-      } else p.plan = null;
+      if (g.winner < 0 && !t.out && !t.ready && g.alive[p.e]) {
+        // (each thinks a moment, gives the orders an empire would give itself, and says OK)
+        if (p.round !== roundOf(g)) { p.round = roundOf(g); p.at = now + 0.6 + R() * 2.5; }
+        if (now >= p.at) { for (const o of empireOrders(g, p.e, 0.6)) if (t.order(o, now)) given++; t.done(now); }
+      }
       t.step(now);
       t.events.length = 0;
       if (now - p.said >= 0.26) { const m = t.take(now); if (m) { p.said = now; sent++; if (R() < 0.2) dropped++; else wire.push({ to: other, kind: 'thing', d: m, e: p.e, at: now + 0.05 + R() * 0.6 }); } }
       if (now - p.told >= 0.33) { p.told = now; wire.push({ to: other, kind: 'tell', d: t.tell(), e: p.e, at: now + 0.05 + R() * 0.3 }); }
     }
+    // (wherever both have been, the two worlds add up the same)
+    const [x, y] = pages.map((p) => p.t);
+    for (const [r, sum] of x.sums) { if (compared.has(r)) continue; const o = y.sums.get(r); if (o === undefined) continue; compared.add(r); if (o === sum) alike++; else apart++; }
   }
   const [fr, en] = pages.map((p) => p.t);
-  let alike = 0, apart = 0; for (const [count, sum] of fr.sums) { const o = en.sums.get(count); if (o === undefined) continue; if (o === sum) alike++; else apart++; }
-  check('two pages at one table, through a line that loses one message in five and delays the rest: one world — wherever both have been, it adds up the same; nobody is dropped', apart === 0 && alike > 100 && !fr.out && !en.out && fr.seats[ENGLAND].human && !fr.seats[ENGLAND].gone && !en.seats[FRANCE].gone && Math.abs(fr.g.count - en.g.count) < 200 && fr.g.year >= 3 && given > 20 && dropped > 3,
-    `${given} orders given, ${sent} messages of which ${dropped} lost; the worlds alike at ${alike} places, year ${fr.g.year}`);
-  const two = newTable({ rules, seed: 5, me: FRANCE, mask, startAt: start, pace: 0 });
+  check('two pages at one table, through a line that loses one message in five and delays the rest: each gives its orders, says OK, and the season is played on both — one world, wherever both have been; nobody is dropped', apart === 0 && alike >= 14 && !fr.out && !en.out && fr.seats[ENGLAND].human && !fr.seats[ENGLAND].gone && !en.seats[FRANCE].gone && Math.abs(roundOf(fr.g) - roundOf(en.g)) <= 1 && fr.g.year >= 4 && given > 20 && dropped > 3,
+    `${given} orders given, ${sent} messages of which ${dropped} lost; the worlds alike at the beginning of ${alike} seasons, year ${fr.g.year}`);
+  const two = newTable({ rules, seed: 5, me: FRANCE, mask, startAt: start });
   two.step(start + 1);
-  check('a turn is timed when several play: three minutes from the moment the last one ended', two.g.turn === FRANCE && two.humans() === 2 && two.remaining(start + 1) <= TABLE.limit && two.remaining(start + 1) > TABLE.limit - 5 && two.remaining(start + 61) < TABLE.limit - 55, `${Math.round(two.remaining(start + 1))} s left`);
-  const alone = newTable({ rules, seed: 5, me: FRANCE, mask: 1 << FRANCE, startAt: start, pace: 0 });
+  check('a season is timed when several play: three minutes from the moment it began', two.humans() === 2 && two.remaining(start + 1) <= TABLE.limit && two.remaining(start + 1) > TABLE.limit - 5 && two.remaining(start + 61) < TABLE.limit - 55 && two.waiting().join() === `${FRANCE},${ENGLAND}`, `${Math.round(two.remaining(start + 1))} s left`);
+  // (who says nothing in time has the season played by the game; after two, the empire with it)
+  const late = newTable({ rules, seed: 5, me: FRANCE, mask, startAt: start });
+  for (let now = start; now < start + 2 * (TABLE.limit + TABLE.grace) + 30; now += 1) { if (!late.ready && !late.out && roundOf(late.g) < 2) { late.order({ t: 'spy', at: land('Tibet') }, now); late.done(now); } late.step(now); }
+  check('whoever says nothing in time has the season played by the game — and, after two in a row, the empire with it', roundOf(late.g) >= 2 && late.seats[ENGLAND].gone && late.events.filter((q) => q.missed === ENGLAND).length === 2 && late.events.some((q) => q.gone === ENGLAND && q.why === 'away') && !late.out && late.remaining(start + 500) === Infinity, `season ${roundOf(late.g)}; England ${late.seats[ENGLAND].gone ? 'is the game\'s' : 'still waited for'}`);
+  const alone = newTable({ rules, seed: 5, me: FRANCE, mask: 1 << FRANCE, startAt: start });
   alone.step(start + 1);
-  check('alone, the game plays the empire before one\'s own at once, and nothing is timed', alone.g.turn === FRANCE && alone.remaining(start + 2) === Infinity && alone.humans() === 1 && !!alone.order({ t: 'raise', at: HOMES[FRANCE], n: 10 }, start + 2) && alone.take(start + 2) === null);
+  const home = HOMES[FRANCE], had = alone.g.arm[home], gold = alone.g.gold[FRANCE];
+  const bought = alone.order({ t: 'raise', at: home, n: 10 }, start + 2), sent1 = alone.order({ t: 'march', from: home, to: land('Germany'), n: 40 }, start + 2), sent2 = alone.order({ t: 'march', from: home, to: land('Germany'), n: 5 }, start + 2);
+  const seenThen = [alone.v.arm[home], alone.v.gold[FRANCE], alone.g.arm[home], alone.g.gold[FRANCE], alone.mine.length, alone.v.plans[0].n];
+  alone.cancel(0);
+  const afterCancel = [alone.v.arm[home], alone.v.gold[FRANCE], alone.mine.length];
+  alone.step(start + 3);
+  const waits = roundOf(alone.g) === 0 && alone.take() === null;
+  alone.done(start + 4); alone.step(start + 4);
+  check('alone, nothing is timed and nothing is told: what one orders is in one\'s view of the game alone — and may be taken back —, and the season is played, by all the empires at once, as one says OK',
+    alone.remaining(start + 2) === Infinity && alone.humans() === 1 && !!bought && !!sent1 && sent1.planned && !!sent2 && seenThen.join() === [had + 10 - 45, gold - 10 * EMPIRES[FRANCE].army, had, gold, 2, 45].join() && afterCancel.join() === [had - 45, gold, 1].join() && waits && roundOf(alone.g) === 1 && !alone.ready && alone.mine.length === 0 && alone.events.some((q) => q.season === 1) && alone.events.some((q) => q.by === FRANCE && q.r.fought && q.r.n === 45),
+    `seen ${seenThen.join(', ')}; after the season: ${alone.g.arm[home]} robots in France, Germany ${alone.g.own[land('Germany')] === FRANCE ? 'taken' : 'held'}`);
 }
 done();

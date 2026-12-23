@@ -125,7 +125,8 @@ const WATERS = [
  *   b.fitAll() · b.focus(i, k) · b.pan(dx, dy) · b.zoomAt(sx, sy, factor) · b.toMap(sx, sy) · b.toScreen(x, y)
  *   b.pad = { l, r, t, b }     what of the picture lies under the bars and the card (pixels): what one looks at is
  *                              kept clear of it; b.reveal(x, y) brings a point of the map out from under them
- *   b.paint(model, time)       paints: model = { owner(i) → empire or -1, plate(i) → { n, ships, fort, dim, mine } |
+ *   b.paint(model, time)       paints: model = { plans ([{ a, b, sea, tone, n, ships, foe }]: one's orders, which wait),
+ *                              owner(i) → empire or -1, plate(i) → { n, ships, fort, dim, mine } |
  *                              null, sel, hover, targets (Map land → 'own' | 'foe': a few lands, a line runs round
  *                              each), coasts (a Set of lands, or null: the shores galleons may sail to), rings (a
  *                              Set of lands: the cities where one's money may be spent now), pops ([{ i, at, text,
@@ -231,6 +232,27 @@ export function makeBoard(canvas, tones) {
   b.zoomAt = (sx, sy, f) => { const [mx, my] = b.toMap(sx, sy); b.k = Math.min(b.kMax, Math.max(b.kMin, b.k * f)); b.cx = mx - (sx - b.w / 2) / b.k; b.cy = my - (sy - b.h / 2) / b.k; hold(); };
   /** Is land `i` (some of it) in the picture? */
   const seen = (i) => { const q = BOXES[i], [x0, y0] = b.toMap(0, 0), [x1, y1] = b.toMap(b.w, b.h); return q[2] >= x0 && q[0] <= x1 && q[3] >= y0 && q[1] <= y1; };
+  // where the galleons of a land lie at anchor: a point of its shore with open sea before it, and the way out to sea
+  // from there ([x, y, ux, uy] — null: none found). Looked for once, the first time galleons are to be drawn there.
+  const harbours = new Array(N);
+  const harbour = (i) => {
+    if (harbours[i] !== undefined) return harbours[i];
+    const [cx, cy] = LANDS[i].at;
+    let best = null, bv = -1;
+    for (const ring of OUTLINES[i]) {
+      const step = Math.max(2, Math.floor(ring.length / 80) * 2);
+      for (let k = 0; k + 1 < ring.length; k += step) {
+        const x = ring[k], y = ring[k + 1], d = Math.hypot(x - cx, y - cy) || 1, ux = (x - cx) / d, uy = (y - cy) / d;
+        if (x + ux * 300 < 0 || x + ux * 300 > SIZE.w || y + uy * 300 < 0 || y + uy * 300 > SIZE.h) continue;
+        let run = 0;
+        for (const far of [60, 140, 240, 360, 500]) { if (landAt(x + ux * far, y + uy * far) >= 0) break; run++; }
+        // (the most open water first; then the shore nearest the middle of the land, and the south rather than the north)
+        const v = run * 10 - d / 400 + (uy > 0 ? 0.5 : 0);
+        if (run >= 2 && v > bv) { bv = v; best = [x, y, ux, uy]; }
+      }
+    }
+    return (harbours[i] = best);
+  };
   const FONT = "'Avenir Next', 'Segoe UI', system-ui, sans-serif", SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
   const spaced = (text, gap = '\u200a') => text.split('').join(gap);
 
@@ -485,6 +507,22 @@ export function makeBoard(canvas, tones) {
         taken.push([x - sz / 2 - 1, y - sz / 2 - 1, x + sz / 2 + 1, y + sz / 2 + 1]);
       }
     }
+    // ---- the galleons one knows of, at anchor off the coast of their land: a small token on the sea, seen from
+    // however far (the plate of a land says its robots; from far it has no room for more)
+    ctx.font = `800 10.5px ${FONT}`;
+    for (let i = 0; i < N; i++) {
+      if (!LANDS[i].coast || !seen(i)) continue;
+      const P = model.plate(i), H = P && P.ships ? harbour(i) : null;
+      if (!H) continue;
+      const [sx, sy] = b.toScreen(H[0], H[1]), e = model.owner(i), ic = 13, w = 5 + ic + 2 + ctx.measureText(P.ships).width + 6, h = 17;
+      const x0 = sx + H[2] * (w / 2 + 5) - w / 2, y0 = sy + H[3] * (h / 2 + 5) - h / 2;
+      round(ctx, x0, y0 + 1.5, w, h, 8.5); ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.fill();
+      round(ctx, x0, y0, w, h, 8.5); ctx.fillStyle = P.mine ? 'rgba(20, 44, 78, 0.96)' : 'rgba(22, 30, 44, 0.9)'; ctx.fill();
+      ctx.strokeStyle = P.mine ? '#ffffff' : e >= 0 ? css(mix(tones[e], [1, 1, 1], 0.25)) : 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = P.mine ? 1.5 : 1.2; ctx.stroke();
+      if (icons.galleon.complete) ctx.drawImage(icons.galleon, x0 + 5, y0 + h / 2 - ic / 2, ic, ic);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#dff2ff'; ctx.fillText(P.ships, x0 + 5 + ic + 2, y0 + h / 2 + 0.5); ctx.textAlign = 'center';
+      taken.push([x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 2]);
+    }
     // ---- the lands, the more telling first: their plates — what stands there, as far as one knows — and their names
     const order = [];
     for (let i = 0; i < N; i++) { if (!seen(i)) continue; const room = LANDS[i].room * b.k, P = model.plate(i); if (room < 6.5 && !(P && (P.mine || i === model.sel || model.targets?.has(i)))) continue; /* (a land too small to write on from so far — unless it is one's own, or the one one means) */ order.push([i, room, P, (i === model.sel ? 4e6 : 0) + (model.targets?.has(i) ? 2e6 : 0) + (P?.mine ? 1e6 : 0) + (P ? 5e5 : 0) + room]); }
@@ -593,13 +631,10 @@ export function makeBoard(canvas, tones) {
       else { ctx.moveTo(x - 5, y); ctx.lineTo(x + 4.5, y); ctx.moveTo(x + 1, y - 4); ctx.lineTo(x + 5, y); ctx.lineTo(x + 1, y + 4); }
       ctx.stroke();
     }
-    // ---- what has just marched or sailed: an arrow, a moment
-    for (const a of model.arrows || []) {
-      const t = (time - a.at) / 1.5;
-      if (t >= 1 || t < 0) continue;
-      moving = true;
+    // ---- arrows: one's orders, which wait until the season is played — and what has just marched or sailed, a moment
+    const arrow = (a, alpha, grow, text) => {
       const [x0, y0] = b.toScreen(LANDS[a.a].at[0], LANDS[a.a].at[1]), [x1, y1] = b.toScreen(LANDS[a.b].at[0], LANDS[a.b].at[1]), dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-      const bend = a.sea ? Math.min(90, len * 0.28) : Math.min(26, len * 0.16), mx = (x0 + x1) / 2 - (dy / len) * bend, my = (y0 + y1) / 2 + (dx / len) * bend, alpha = t < 0.7 ? 1 : (1 - t) / 0.3, grow = Math.min(1, t / 0.35);
+      const bend = a.sea ? Math.min(90, len * 0.28) : Math.min(26, len * 0.16), mx = (x0 + x1) / 2 - (dy / len) * bend, my = (y0 + y1) / 2 + (dx / len) * bend;
       const qx = (u) => (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * mx + u * u * x1, qy = (u) => (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * my + u * u * y1;
       ctx.beginPath(); ctx.moveTo(x0, y0); for (let u = 0.05; u <= grow + 1e-6; u += 0.05) ctx.lineTo(qx(u), qy(u));
       if (a.sea) ctx.setLineDash([6, 5]);
@@ -608,16 +643,21 @@ export function makeBoard(canvas, tones) {
       const hx = qx(grow), hy = qy(grow), ang = Math.atan2(hy - qy(Math.max(0, grow - 0.08)), hx - qx(Math.max(0, grow - 0.08)));
       ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * 9, hy + Math.sin(ang) * 9); ctx.lineTo(hx + Math.cos(ang + 2.5) * 8, hy + Math.sin(ang + 2.5) * 8); ctx.lineTo(hx + Math.cos(ang - 2.5) * 8, hy + Math.sin(ang - 2.5) * 8); ctx.closePath();
       ctx.fillStyle = css(a.tone || [1, 1, 1], alpha); ctx.fill(); ctx.strokeStyle = `rgba(16, 20, 28, ${0.8 * alpha})`; ctx.lineWidth = 1.2; ctx.stroke();
-      // (how many go, when it is told: a small plate that rides behind the head of the arrow)
-      if (a.n) {
-        const text = String(a.n);
-        ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const w = ctx.measureText(text).width + 11, px = hx - Math.cos(ang) * 17, py = hy - Math.sin(ang) * 17 - 12;
-        ctx.globalAlpha = alpha;
-        round(ctx, px - w / 2, py - 8.5, w, 17, 8.5); ctx.fillStyle = 'rgba(16, 20, 28, 0.92)'; ctx.fill(); ctx.strokeStyle = css(a.tone || [1, 1, 1]); ctx.lineWidth = 1.3; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.fillText(text, px, py + 0.5);
-        ctx.globalAlpha = 1;
-      }
+      // (how many go, when it is told: a small plate that rides behind the head of the arrow — on an order that waits, at its middle)
+      if (!text) return;
+      ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(text).width + 11, px = a.wait ? qx(0.5) : hx - Math.cos(ang) * 17, py = a.wait ? qy(0.5) : hy - Math.sin(ang) * 17 - 12;
+      ctx.globalAlpha = alpha;
+      round(ctx, px - w / 2, py - 8.5, w, 17, 8.5); ctx.fillStyle = a.wait ? (a.foe ? 'rgba(150, 34, 22, 0.96)' : 'rgba(22, 104, 58, 0.96)') : 'rgba(16, 20, 28, 0.92)'; ctx.fill(); ctx.strokeStyle = a.wait ? '#ffffff' : css(a.tone || [1, 1, 1]); ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillText(text, px, py + 0.5);
+      ctx.globalAlpha = 1;
+    };
+    for (const a of model.plans || []) { a.wait = true; arrow(a, 0.96, 1, a.n ? String(a.n) : `${a.ships} ⛵`); }
+    for (const a of model.arrows || []) {
+      const t = (time - a.at) / 1.5;
+      if (t >= 1 || t < 0) continue;
+      moving = true;
+      arrow(a, t < 0.7 ? 1 : (1 - t) / 0.3, Math.min(1, t / 0.35), a.n ? String(a.n) : '');
     }
     // ---- where something has just happened: a burst where robots fought, and figures that rise — those fallen, those raised
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

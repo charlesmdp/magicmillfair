@@ -6,17 +6,17 @@ is being laid over it: `docs/rpg/ARCHITECTURE.md` is its plan, **`docs/rpg/HANDO
 starts with what to do first**. Read those before touching the RPG.
 
 **Last asked on the main game — by the owner on 2026-12-22**: the six games of the day before are to be done
-again ("all the games are catastrophic"), one after the other — first the conquest game, as **Robot Empire**: flat,
-on the real map of the world, with the real names of its seven empires; then the board game (the game's robots in
-a toga as its pieces, buildings of our universe, far more intuitive); then Robot Empire's map again (its
-mountains ON the borders, "five times more beautiful", flags) — all of that done and online. **Then, the same
-day: take the old conquest game on the globe out; make Robot Empire "ten times better" still, after reading what
-the web says of its model; improve the stampede, "catastrophic" beside its model, and the board game.** All four
-are done and online — World in Pieces is gone, Robot Empire took a first step towards its model (what is left of
-it, allies above all, waits for the owner's word), The Rusty Herd and Higher Ground were done again. Each game is
-behind its switch, off as delivered. **`docs/HANDOFF-redo.md` says what was asked, what was decided, where each
-stands, what is online and what was tested** — start there; nothing was said yet of the three other games
-(lane-crossing, ascent, paintball): ask.
+again ("all the games are catastrophic"), one after the other — the conquest game as **Robot Empire** (flat, on
+the real map of the world, the real names of its seven empires), the board game (robots in a toga, buildings of
+our universe), Robot Empire's map again, the old conquest game on the globe taken out, the stampede and the board
+game improved: all of that done and online. **Then, the same day, having played them: Robot Empire — galleons
+seen from however far, a land then a land to say how many robots go, and a season played by all the empires at
+once, when one says OK; the paintball on OUR terrain, with the things of our world (overturned quads, trees,
+bushes, sheets of iron); the stampede "much too far from the real game"; the board game in the world, not on a
+map elsewhere, with the building shown under the pointer before one clicks.** Each game is behind its switch, off
+as delivered. **`docs/HANDOFF-redo.md` says what was asked, what was decided, where each stands, what is online
+and what was tested** — start there, at its table and at *Where the last session stopped*; nothing was said yet
+of the two other games (lane-crossing, ascent): ask.
 
 Before it, on 2026-12-21: a switch that disables everything of the sponsors and six games — a lane-crossing game,
 a stampede in a canyon, an ascent from animal to animal, a life-size board game, paintball in teams, a large

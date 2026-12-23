@@ -34,8 +34,18 @@ The owner tried the six games and wrote, in French (the game named as a model is
    stampede], because as it is it is catastrophic beside the real game. The same for [the board game]: improve
    it!!"**
 
-Nothing was said yet of how the three others (the lane-crossing, the ascent, the paintball) are to be done again —
-ask before touching them.
+8. Having played them (still the same day, with a picture of Robot Empire's map seen from far — a plate on
+   England with its robots, and no galleon in sight): **"Even zoomed out I must see the ships. I must click once
+   on my territory, then once on another territory, to say how many troops I send. When I have finished buying I
+   must be able to move my troops, then when I click OK the troops are moved (at the same time as everybody's).
+   [The paintball] must be played on our terrain and have many more things of our world (overturned quads, trees,
+   bushes, sheets of corrugated iron, etc.); and improve the game ten times. [The stampede]: we are MUCH too far
+   from the real game, make something more similar, 1:1. Improve [the board game] so that it is really visible in
+   the game too, not on a map elsewhere; and I want to see, on the mouse before I click, the building I am going to
+   put; and improve it ten times."**
+
+Nothing was said yet of how the two others (the lane-crossing, the ascent) are to be done again — ask before
+touching them.
 
 ## Decisions taken (and why)
 
@@ -93,7 +103,11 @@ ask before touching them.
 | 5 | Robot Empire "ten times better" | **a first step done** (spring, militias, levels, dispatches, next army, figures on the map, a tune) — see section 1 and *Where the last session stopped*; what is left of the model is the owner's to ask (allies) |
 | 6 | The stampede (`herd`) done again | **done** — section 3, and *Where the last session stopped* for what is online |
 | 7 | Higher Ground improved again | **done** — the end of section 2, and *Where the last session stopped* for what is online |
-| 8 | The lane-crossing, the ascent, the paintball | **waiting for the owner's word** on how |
+| 8 | The lane-crossing, the ascent | **waiting for the owner's word** on how |
+| 9 | Robot Empire: galleons seen from far, a land then a land, a season played by all at once (word 8) | **done** — section 1, *All at once*, and *Where the last session stopped* for what is online |
+| 10 | The paintball on our terrain, with the things of our world (word 8) | see *Where the last session stopped* |
+| 11 | The stampede far nearer its model (word 8) | see *Where the last session stopped* |
+| 12 | The board game in the world, the building under the pointer (word 8) | see *Where the last session stopped* |
 
 ## 1. Robot Empire (`empire`)
 
@@ -146,13 +160,60 @@ beyond it:
   its own on the wire, and empires of the game that know when to accept and when to betray); corrupting the land
   of a rival; ships that fight ships (the owner's own rules say they only carry).
 - **To change the pace**: `EMPIRE` and `EMPIRES` at the top of `rules.js`; then let them play (a loop over
-  `empireTurn`, as the test's) and look at who holds what after ten years.
+  `empireOrders` and `resolve`, as the test's `season`) and look at who holds what after ten years.
 - **What could be better**: the empires the game plays use the sea timidly — the English one holds three lands
   after ten years when nobody plays it — and, left to themselves, the two American ones win nearly every game
   (forty games of the seven by themselves: Brazil 26, America 13, France 1; twenty-one years a game — it was so
   before the rules of spring, too): alone on a continent, they are whole and rich before anybody reaches them. A
   player meets them late, across the sea. The chat of the game is under the screen while one plays; nobody may
   watch a table without sitting at it.
+
+### All at once (the owner's word 8: "when I click OK the troops are moved, at the same time as everybody's")
+
+Until then the empires played one after the other, and an order was carried out as it was given. Now **a season is
+played by all the empires at once**, and that went through everything:
+
+- **`rules.js`**. `give(g, o)` still plays one order at once, for the empire `g.turn` — it is what a purchase
+  does, what an empire that plans tries out on a game of its own, and what the checks fight battles with. New:
+  `viewOf(g, e, orders)` (what an empire sees while it gives its orders: its purchases are in it, the robots it
+  sends have left their land and wait in `v.plans`), `resolve(g, lists)` (the season played: the orders of every
+  empire, all at once), `empireOrders(g, e, bold)` (was `empireTurn`: the orders of an empire the game plays, for a
+  season — it does not see what the others order), `roundOf(g)`. `g.turn` says nothing in the game itself any more:
+  only in a view, or a plan. The order `end` is gone.
+- **What `resolve` decides, and why** (each is a check of `tools/empire-test.mjs`): what each bought comes first
+  (two empires that buy the same militia: whoever is served first has it — the order turns, a place a season);
+  everything that moves leaves together, so **what one leaves behind is all that defends a land**; galleons alone,
+  and robots bound for a land of their own, are there before anything is fought (reinforcements are in time); two
+  columns that march at each other across a border **meet on it** — robot against robot, no ground, and the one
+  that is left goes on (without this, two armies would swap lands without a look at each other); the robots an
+  empire sends to a land from several of its own **fight as one**; of two empires that want the same land **the
+  stronger is there first**, and the other then fights it for the land — or goes home, galleons and all, in the
+  year the empires leave each other alone. Who has no land left after all that is no more; an army on the march
+  that takes a land keeps its empire alive.
+- **`table.js`** was written again: no order travels as it is given any more. Each page keeps the game as it
+  stood when the season began (`t.g`) and a view of its own (`t.v`, with `t.mine`: one's orders, which one may take
+  back); OK (`t.done`) says the whole list — three orders a message, with the season and how many there are —, and
+  a page plays the season when it has everybody's. What a page tells of itself is the season it is at, whose
+  orders of it are there, and what its world added up to as the season began: whoever lacks a list is told it
+  again (by another page, if its own is gone). The clock of a season runs from the moment the last orders of the
+  one before were said — or from the moment everybody went on, when somebody's time ran out (the first version
+  forgot that, and a season after a late one began with its time already spent: the test of the absent player
+  caught it).
+- **`Screen.js`**: a land of one's own, then **any** land (a neighbour: by land; another coast: by galleon — the
+  button *By galleon* is still on the card); the sheet asks how many; **the order is an arrow that stays on the
+  map** (`model.plans` of `board.js`), listed on the card of its land with a cross that takes it back; the button
+  is **OK**; when the season has been played, **one report** says what it did to one (in spring it is in the
+  sheet of the treasury). **The galleons one knows of are a token on the sea**, off the coast of their land, at
+  every zoom (`harbour` in `board.js` finds a point of the shore with open water before it, once).
+- **A conquest kept in the browser** is kept as it stood when its season began (`KEPT = 2`; one kept by the older
+  game is taken up with everything rested). Orders given and not said are not kept.
+- **Seen in twenty games of the seven by themselves** (the scratch loop): 106 seasons a game, 167 at the most;
+  Brazil 14, America 5, Russia 1 — the two American empires still win, as before. The empires of the game do not
+  reckon with what moves at the same time as they do: they lose columns to a land somebody stronger took a moment
+  before. A player can use that.
+- **Not done**: nobody sees the arrows of the others before the season is played (that is the point); there is no
+  list of all one's orders on one sheet (each is on the card of its land, and on the map); a retreat (robots that
+  lose a battle are lost, as before).
 
 ## 2. Higher Ground (`high`), done again
 

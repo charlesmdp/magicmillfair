@@ -1,12 +1,13 @@
 // Robot Empire: the world laid flat — 130 lands in seven regions (./map.js) — and seven empires of robots that would
 // each have all of it: the Russian, the French, the English, the Japanese, the American, the Brazilian, the African.
-// A year is four seasons, a season a turn for each empire in its order. Money comes in every spring — what each land
-// yields, its cities more, a bonus for a whole region — and is spent in spring: on robots (raised in the cities one
-// holds), galleons (built in a city on a coast: a galleon carries a robot from a coast to any coast, and fights
-// nobody), a fort for a land, the militia of a land that is nobody's, beside one's own (it comes over, with its
-// land); a spy is sent in any season. Robots march from a land to a neighbour — never across a border that a range of mountains shuts — and
-// take it if they beat who holds it; in winter, ice and mountains are harder to take. In the first year the empires
-// leave each other alone. The seven empires differ: what
+// A year is four seasons, and a season is played by all the empires AT ONCE: each gives its orders — what it buys,
+// where its robots and its galleons go —, and when all have, everything moves together (`resolve`). Money comes in
+// every spring — what each land yields, its cities more, a bonus for a whole region — and is spent in spring: on
+// robots (raised in the cities one holds), galleons (built in a city on a coast: a galleon carries a robot from a
+// coast to any coast, and fights nobody), a fort for a land, the militia of a land that is nobody's, beside one's
+// own (it comes over, with its land); a spy is sent in any season. Robots march from a land to a neighbour — never
+// across a border that a range of mountains shuts — and take it if they beat who holds it; in winter, ice and
+// mountains are harder to take. In the first year the empires leave each other alone. The seven empires differ: what
 // a robot and a galleon cost them, how they attack and defend, and a way of their own. Whoever holds more than half
 // the world has won. Its rules, without a renderer: the game, its checks and the empires that play by themselves read
 // them. Nothing is left to chance but the seed of the game: the same orders, on any page, give the same world.
@@ -32,7 +33,7 @@ export const EMPIRE = {
   home: { armies: 60, ships: 25, gold: 800 }, // what an empire begins with, in its home (the two island empires: ten robots and ten galleons more)
 };
 /**
- * How hard the empires the game plays are: `bold` (see empireTurn), and what they get of what their lands yield
+ * How hard the empires the game plays are: `bold` (see empireOrders), and what they get of what their lands yield
  * (`income`). The second is the game as its numbers were set; a conquest on the first is not for the board.
  */
 export const LEVELS = [
@@ -44,7 +45,7 @@ export const LEVELS = [
 export const TERRAIN = [{ name: 'plains', def: 1 }, { name: 'forest', def: 1.15 }, { name: 'hills', def: 1.3 }, { name: 'mountains', def: 1.6 }, { name: 'desert', def: 1.1 }, { name: 'marsh', def: 1.2 }, { name: 'ice', def: 1.25 }];
 const FOREST = 1, PEAKS = 3, DESERT = 4, ICE = 6, PLAINS = 0;
 /**
- * The seven empires, in the order they play. `army`, `ship`: what a robot and a galleon cost it ($); `carry`: robots
+ * The seven empires. `army`, `ship`: what a robot and a galleon cost it ($); `carry`: robots
  * a galleon of its own carries; `atk`, `def`: what one of its robots is worth attacking, defending; `fort`: what a
  * fort costs it; `way`: what it alone does (see the rules below); `start`: how hard its beginning is (who stands
  * beside its home); `tone`: its colour.
@@ -69,11 +70,12 @@ export const REGION_LANDS = REGIONS.map((_, r) => LANDS.map((l, i) => (l.region 
 export const HOMES = EMPIRES.map((_, e) => LANDS.findIndex((l) => l.city && l.city.home === e));
 
 /**
- * A new game: { seed, year (from 1), season (0 spring … 3 winter), turn (the empire whose turn it is), own (land →
+ * A new game: { seed, year (from 1), season (0 spring … 3 winter), turn (the empire that gives orders, where one
+ * alone does: a view, a plan tried out — see `viewOf`, `give`; it says nothing in the game itself), own (land →
  * empire, -1: nobody's), arm (robots in each land), fort (0 or 1), ships (galleons in each land: its holder's), idle
- * (the robots of each land that have not marched this turn: the holder's alone are counted), docked (galleons that
- * have not sailed this turn), gold (empire → $), alive, spied (empire → the lands it has had spied on this year),
- * count (orders played: what a battle draws its chance from), winner (-1 while it goes on), level (how hard: LEVELS),
+ * (the robots of each land that may still be sent this season: those that stood there as it began), docked
+ * (galleons, likewise), gold (empire → $), alive, spied (empire → the lands it has had spied on this year),
+ * count (orders and battles played: what a battle draws its chance from), winner (-1 while it goes on), level (how hard: LEVELS),
  * mask (a bit an empire: those somebody plays — the others are the game's, and are paid as the level says) }.
  * `playing`: which empires are in the game (all seven unless said).
  */
@@ -105,11 +107,10 @@ export function incomeParts(g, e) {
 }
 /** What empire `e` gets next spring: its lands, its cities, the regions it holds whole. */
 export const incomeOf = (g, e) => incomeParts(g, e).total;
-/** A turn begins: in spring the empire is paid, and what it knew of others' lands is forgotten; its robots and galleons are rested. */
+/** A season begins, for every empire: in spring each is paid, and what it knew of others' lands is forgotten; all robots and galleons are rested. */
 function begin(g) {
-  const e = g.turn;
-  if (g.season === 0) { g.gold[e] += g.year === 1 ? 0 : incomeOf(g, e); g.spied[e] = []; }
-  for (let i = 0; i < N; i++) if (g.own[i] === e) { g.idle[i] = g.arm[i]; g.docked[i] = g.ships[i]; }
+  if (g.season === 0) for (const e of g.playing) if (g.alive[e]) { g.gold[e] += g.year === 1 ? 0 : incomeOf(g, e); g.spied[e] = []; }
+  for (let i = 0; i < N; i++) if (g.own[i] >= 0) { g.idle[i] = g.arm[i]; g.docked[i] = g.ships[i]; }
 }
 
 // ---------------------------------------------------------------------------------- marching, and battles
@@ -188,16 +189,14 @@ function fight(g, wa, wd, n, d) {
 
 // ---------------------------------------------------------------------------------- the orders
 /**
- * What an order would cost and whether it may be given now by the empire whose turn it is: '' when it may, else
- * why not (a few words). Orders: { t: 'raise', at, n } · { t: 'ship', at, n } · { t: 'fort', at } · { t: 'spy', at } ·
- * { t: 'bribe', at } (the militia of a land that is nobody's, beside one's own, comes over with its land) ·
- * { t: 'march', from, to, n } · { t: 'sail', from, to, n } · { t: 'fleet', from, to, n } (galleons alone, from a harbour of
- * one's own to another) · { t: 'end' }.
+ * Whether an order may be given now by the empire `g.turn`: '' when it may, else why not (a few words). Orders:
+ * { t: 'raise', at, n } · { t: 'ship', at, n } · { t: 'fort', at } · { t: 'spy', at } · { t: 'bribe', at } (the
+ * militia of a land that is nobody's, beside one's own, comes over with its land) · { t: 'march', from, to, n } ·
+ * { t: 'sail', from, to, n } · { t: 'fleet', from, to, n } (galleons alone, from a harbour of one's own to another).
  */
 export function refuses(g, o) {
   const e = g.turn, E = EMPIRES[e];
   if (g.winner >= 0) return 'the game is over';
-  if (o.t === 'end') return '';
   const at = o.t === 'march' || o.t === 'sail' || o.t === 'fleet' ? o.from : o.at;
   if (!Number.isInteger(at) || at < 0 || at >= N) return 'no such land';
   if (o.t === 'spy') return g.own[at] === e ? 'it is yours' : g.spied[e].includes(at) ? 'already spied on this year' : g.gold[e] < costOf(g, o) ? 'not enough money' : '';
@@ -223,65 +222,175 @@ export function refuses(g, o) {
   }
   return 'no such order';
 }
-/** What an order costs the empire whose turn it is ($). */
+/** What an order costs the empire `g.turn` ($). */
 export function costOf(g, o) {
   const e = g.turn, E = EMPIRES[e];
   if (o.t === 'bribe') { const B = EMPIRE.bribe, L = LANDS[o.at]; return Math.max(B.least, Math.ceil((g.arm[o.at] * B.robot + L.gold * B.springs + (L.city ? B.city : 0)) / 50) * 50); }
   return o.t === 'raise' ? E.army * o.n : o.t === 'ship' ? E.ship * o.n : o.t === 'fort' ? E.fort : o.t === 'spy' ? (e === AFRICA ? 0 : EMPIRE.spy) : 0;
 }
+const MOVES = new Set(['march', 'sail', 'fleet']);
+/** Is it an order that moves robots or galleons (the others buy)? */
+export const moves = (o) => MOVES.has(o.t);
+/** Robots — and the galleons that carry them — leave the land of a move that `refuses` nothing. Returns the galleons that go. */
+function leave(g, e, o) {
+  const boats = o.t === 'sail' ? Math.ceil(o.n / EMPIRES[e].carry) : o.t === 'fleet' ? o.n : 0;
+  if (o.t !== 'fleet') { g.arm[o.from] -= o.n; g.idle[o.from] -= o.n; }
+  if (boats) { g.ships[o.from] -= boats; g.docked[o.from] -= boats; }
+  return boats;
+}
 /**
- * Plays an order (one that `refuses` nothing). Returns what happened: { t, … } — a battle says { fought: true, won,
- * left, fell, lost, n, from, to, by (the attacker), against (who held it, -1 nobody), taken (galleons taken with a
- * coast), boats (galleons that carried them), region (the number of the region the land completed for its taker —
- * absent when none) }; the end of a turn says { ended, next (the empire whose turn it is),
- * spring (true when a year begins) }.
+ * The robots of empire `e` come to land `to` — `groups`: [{ from, n, boats, way ('march' | 'sail') }], the largest
+ * first; those of several lands fight as one. A land of their own: they are there (and rest). Anybody else's: a
+ * battle — says { fought: true, won, left, fell, lost, n, d (who stood there), from (the land the most came from),
+ * to, by, against (who held it, -1 nobody), taken (galleons taken with a coast), boats (galleons that carried
+ * them), parts (the groups), region (the number of the region the land completed for its taker — absent when none) }.
+ */
+function reach(g, e, to, groups) {
+  let n = 0, boats = 0, wa = 0;
+  for (const q of groups) { n += q.n; boats += q.boats; }
+  const main = groups[0], parts = groups.map((q) => ({ from: q.from, n: q.n, boats: q.boats, way: q.way }));
+  if (g.own[to] === e) { g.arm[to] += n; g.ships[to] += boats; return { t: main.way, from: main.from, to, n, boats, by: e, parts }; } // (they have marched: they are not rested there)
+  for (const q of groups) wa += q.n * attackOf(g, e, to, q.way);
+  const against = g.own[to], d = g.arm[to], r = fight(g, wa / n, defenceOf(g, to), n, d);
+  g.arm[to] = d - r.fell;
+  const out = { t: main.way, fought: true, won: r.won, left: r.left, fell: r.fell, lost: n - r.left, n, d, from: main.from, to, by: e, against, taken: 0, boats, parts };
+  if (r.won) {
+    // the land changes hands: its fort falls, the galleons in its harbour are taken
+    out.taken = g.ships[to];
+    g.own[to] = e; g.arm[to] = r.left; g.idle[to] = 0; g.fort[to] = 0; g.ships[to] += boats; g.docked[to] = 0;
+    if (holdsRegion(g, e, LANDS[to].region)) out.region = LANDS[to].region;
+  } else for (const q of groups) if (q.boats) g.ships[q.from] += q.boats; // (the galleons come home without them — to whoever holds that harbour by then)
+  return out;
+}
+/**
+ * Plays an order of the empire `g.turn` AT ONCE (one that `refuses` nothing): what a purchase does in the game —
+ * and what an empire that plans its season tries out, on a game of its own, for its marches (in the game itself they
+ * wait for everybody's: `resolve`). Returns what happened: { t, … } — a battle as `reach` says it, with `fallen`
+ * (the empire whose last land it was) when there is one.
  */
 export function give(g, o) {
-  const e = g.turn, E = EMPIRES[e];
+  const e = g.turn;
   g.count++;
-  if (o.t === 'raise') { g.gold[e] -= costOf(g, o); g.arm[o.at] += o.n; return { t: 'raise', at: o.at, n: o.n }; } // (new robots are not rested: they march next turn)
+  if (o.t === 'raise') { g.gold[e] -= costOf(g, o); g.arm[o.at] += o.n; return { t: 'raise', at: o.at, n: o.n }; } // (new robots are not rested: they march next season)
   if (o.t === 'ship') { g.gold[e] -= costOf(g, o); g.ships[o.at] += o.n; return { t: 'ship', at: o.at, n: o.n }; }
   if (o.t === 'fort') { g.gold[e] -= costOf(g, o); g.fort[o.at] = 1; return { t: 'fort', at: o.at }; }
   if (o.t === 'spy') { g.gold[e] -= costOf(g, o); g.spied[e].push(o.at); return { t: 'spy', at: o.at }; }
   if (o.t === 'bribe') {
-    // (its militia comes over, and the land with it: they are not rested — they march next turn)
+    // (its militia comes over, and the land with it: they are not rested — they march next season)
     const cost = costOf(g, o);
     g.gold[e] -= cost; g.own[o.at] = e; g.idle[o.at] = 0; g.docked[o.at] = 0;
-    if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
+    if (!g.plans && landsOf(g, e) >= EMPIRE.win) g.winner = e;
     return { t: 'bribe', at: o.at, n: g.arm[o.at], cost, by: e };
   }
-  if (o.t === 'fleet') { g.ships[o.from] -= o.n; g.docked[o.from] -= o.n; g.ships[o.to] += o.n; return { t: 'fleet', from: o.from, to: o.to, n: o.n }; } // (they have sailed: they are not rested there)
-  if (o.t === 'march' || o.t === 'sail') {
-    const { from, to, n } = o, way = o.t === 'sail' ? 'sail' : 'march', boats = o.t === 'sail' ? Math.ceil(n / E.carry) : 0;
-    g.arm[from] -= n; g.idle[from] -= n;
-    if (boats) { g.ships[from] -= boats; g.docked[from] -= boats; }
-    if (g.own[to] === e) { g.arm[to] += n; g.ships[to] += boats; return { t: o.t, from, to, n, boats }; } // (they have marched: they are not rested there)
-    const against = g.own[to], d = g.arm[to], r = fight(g, attackOf(g, e, to, way), defenceOf(g, to), n, d);
-    g.arm[to] = d - r.fell;
-    const out = { t: o.t, fought: true, won: r.won, left: r.left, fell: r.fell, lost: n - r.left, n, d, from, to, by: e, against, taken: 0, boats };
-    if (r.won) {
-      // the land changes hands: its fort falls, the galleons in its harbour are taken
-      out.taken = g.ships[to];
-      g.own[to] = e; g.arm[to] = r.left; g.idle[to] = 0; g.fort[to] = 0; g.ships[to] += boats; g.docked[to] = 0;
-      if (against >= 0 && landsOf(g, against) === 0) { g.alive[against] = false; out.fallen = against; }
-      if (holdsRegion(g, e, LANDS[to].region)) out.region = LANDS[to].region;
-      if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
-    } else if (boats) { g.ships[from] += boats; } // (the galleons come home without them)
-    return out;
+  if (o.t === 'fleet') { leave(g, e, o); g.ships[o.to] += o.n; return { t: 'fleet', from: o.from, to: o.to, n: o.n }; } // (they have sailed: they are not rested there)
+  const out = reach(g, e, o.to, [{ from: o.from, n: o.n, boats: leave(g, e, o), way: o.t }]);
+  if (out.fought && out.won) {
+    if (out.against >= 0 && landsOf(g, out.against) === 0) { g.alive[out.against] = false; out.fallen = out.against; }
+    if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
   }
-  // ---- the end of a turn: the next empire still in the game; after the last of them, the next season
-  let i = g.playing.indexOf(e), spring = false;
-  for (let k = 0; k < g.playing.length; k++) {
-    i++;
-    if (i >= g.playing.length) { i = 0; g.season++; if (g.season > 3) { g.season = 0; g.year++; spring = true; } }
-    if (g.alive[g.playing[i]]) break;
+  return out;
+}
+
+// ---------------------------------------------------------------------------------- a season, played by all at once
+/** The number of the season a game is in (0: the first spring). */
+export const roundOf = (g) => (g.year - 1) * 4 + g.season;
+/**
+ * What empire `e` sees while it gives its orders for the season: the game with those orders in it — what it bought
+ * is there, the robots and the galleons it sends have left their land and wait, in `v.plans` ([{ t, from, to, n,
+ * boats }]), for everybody's to go at once. Orders that may not be given (any more) are left out. Returns
+ * { v (the game as seen: `v.turn` is the empire), kept (the orders that stand) }.
+ */
+export function viewOf(g, e, orders) {
+  const v = copyGame(g), kept = [];
+  v.turn = e; v.plans = [];
+  for (const o of orders) {
+    if (refuses(v, o)) continue;
+    kept.push(o);
+    if (MOVES.has(o.t)) v.plans.push({ t: o.t, from: o.from, to: o.to, n: o.n, boats: leave(v, e, o) }); else give(v, o);
   }
-  g.turn = g.playing[i];
+  return { v, kept };
+}
+/** The order in which the empires are served when two want the same thing in a season: it turns, a place a season. */
+const served = (g) => { const p = g.playing.filter((e) => g.alive[e]), k = p.length ? roundOf(g) % p.length : 0; return [...p.slice(k), ...p.slice(0, k)]; };
+/**
+ * The season is played: the orders of every empire (`lists`: empire → its orders; none for an empire is no order),
+ * all at once. What each bought comes first. Then everything that moves leaves together: galleons alone, and
+ * robots bound for a land of their own, are there before anything is fought; two columns that march at each other
+ * across a border meet on it, and one of them goes no further; then the attacks, land by land — the robots an
+ * empire sends to a land from several of its own fight as one, and of two empires that want the same land the
+ * stronger is there first (the other then finds it holding the land — and turns back, in the first year). Whoever
+ * has no land left after all that is no more; whoever holds 66 has won. Then the next season begins. An order that
+ * may not be given is left out, without a word. Returns { events: [{ r (what happened: as `give` says it — a
+ * meeting on a border says `met: true`, robots that turned back `back: true`), by }], spring (a year has begun) }.
+ */
+export function resolve(g, lists) {
+  const events = [], order = served(g);
+  if (g.winner >= 0) return { events, spring: false };
+  // ---- what each bought
+  for (const e of order) { g.turn = e; for (const o of lists[e] || []) if (!MOVES.has(o.t) && !refuses(g, o)) events.push({ r: give(g, o), by: e }); }
+  // ---- everything that moves leaves at once
+  const groups = [], fleets = [];
+  for (const e of order) {
+    g.turn = e;
+    for (const o of lists[e] || []) {
+      if (!MOVES.has(o.t) || refuses(g, o)) continue;
+      const boats = leave(g, e, o);
+      if (o.t === 'fleet') { fleets.push({ e, from: o.from, to: o.to, n: o.n }); continue; }
+      const same = groups.find((q) => q.e === e && q.from === o.from && q.to === o.to && q.way === o.t);
+      if (same) { same.n += o.n; same.boats += boats; } else groups.push({ e, from: o.from, to: o.to, n: o.n, boats, way: o.t, done: false });
+    }
+  }
+  g.turn = g.playing[0];
+  // ---- galleons alone, and robots bound for a land of their own, are there first
+  for (const f of fleets) { g.ships[f.to] += f.n; events.push({ r: { t: 'fleet', from: f.from, to: f.to, n: f.n }, by: f.e }); }
+  for (const q of groups) if (g.own[q.to] === q.e) { q.done = true; events.push({ r: reach(g, q.e, q.to, [q]), by: q.e }); }
+  // ---- two columns that march at each other meet on the border: robot against robot, and one column goes no further
+  for (const a of groups) {
+    if (a.done || a.way !== 'march') continue;
+    const b = groups.find((q) => !q.done && q.way === 'march' && q.e !== a.e && q.from === a.to && q.to === a.from);
+    if (!b) continue;
+    g.count++;
+    const r = fight(g, EMPIRES[a.e].atk, EMPIRES[b.e].atk, a.n, b.n), [w, l] = r.won ? [a, b] : [b, a], left = r.won ? r.left : b.n - r.fell;
+    events.push({ r: { t: 'march', fought: true, met: true, won: true, n: w.n, left, lost: w.n - left, d: l.n, fell: l.n, from: w.from, to: w.to, by: w.e, against: l.e, taken: 0, boats: 0 }, by: w.e });
+    w.n = left; l.n = 0; l.done = true;
+  }
+  // ---- the attacks, land by land
+  const targets = [...new Set(groups.filter((q) => !q.done).map((q) => q.to))].sort((x, y) => x - y);
+  for (const to of targets) {
+    const by = new Map();
+    for (const q of groups) if (!q.done && q.to === to) { if (!by.has(q.e)) by.set(q.e, []); by.get(q.e).push(q); }
+    const rank = [...by.keys()].map((e) => { let w = 0; for (const q of by.get(e)) w += q.n * attackOf(g, e, to, q.way); return [e, Math.round(w * 1e6)]; }).sort((p, q) => q[1] - p[1] || order.indexOf(p[0]) - order.indexOf(q[0]));
+    for (const [e] of rank) {
+      const qs = by.get(e).sort((p, q) => q.n - p.n || p.from - q.from);
+      for (const q of qs) q.done = true;
+      if (g.year <= EMPIRE.truce && g.own[to] >= 0 && g.own[to] !== e) {
+        // (in the first year the empires leave each other alone: whoever comes second to a land goes home)
+        let n = 0, boats = 0;
+        for (const q of qs) { g.arm[q.from] += q.n; g.ships[q.from] += q.boats; n += q.n; boats += q.boats; }
+        events.push({ r: { t: qs[0].way, back: true, from: qs[0].from, to, n, boats, by: e, against: g.own[to], parts: qs.map((q) => ({ from: q.from, n: q.n, boats: q.boats, way: q.way })) }, by: e });
+        continue;
+      }
+      g.count++;
+      events.push({ r: reach(g, e, to, qs), by: e });
+    }
+  }
+  // ---- who is left: an empire without a land is no more; whoever holds enough of the world has won
+  for (const e of g.playing) {
+    if (!g.alive[e] || landsOf(g, e) > 0) continue;
+    g.alive[e] = false;
+    for (let k = events.length - 1; k >= 0; k--) { const r = events[k].r; if (r.fought && r.won && !r.met && r.against === e) { r.fallen = e; break; } }
+  }
   const still = g.playing.filter((p) => g.alive[p]);
-  if (still.length === 1) g.winner = still[0];
-  else if (g.year > EMPIRE.years) g.winner = still.slice().sort((a, b) => landsOf(g, b) - landsOf(g, a) || a - b)[0];
-  if (g.winner < 0) begin(g);
-  return { t: 'end', ended: e, next: g.turn, spring };
+  for (const e of still) if (landsOf(g, e) >= EMPIRE.win) g.winner = e;
+  if (g.winner < 0 && still.length === 1) g.winner = still[0];
+  if (g.winner >= 0) return { events, spring: false };
+  // ---- the next season: after the last year, whoever holds the most has won
+  let spring = false;
+  g.season++;
+  if (g.season > 3) { g.season = 0; g.year++; spring = true; }
+  if (g.year > EMPIRE.years) g.winner = still.slice().sort((a, b) => landsOf(g, b) - landsOf(g, a) || a - b)[0];
+  else begin(g);
+  return { events, spring };
 }
 
 /** How far a conquest has come, 0 to 1 (its music reads it: `S`, the state of the session — its game, and whose empire is one's own). */
@@ -298,17 +407,18 @@ export const between = (n) => (n <= 15 ? [1, 15] : n <= 40 ? [16, 40] : n <= 100
 
 // ---------------------------------------------------------------------------------- an empire that plays by itself
 /**
- * The orders an empire that plays by itself gives for its whole turn — the last of them ends it. The same on every
- * page, from the same game. In spring it spends (a fort for a home that has none, the militia of a land beside its
- * own when the land pays that back in three springs, galleons when it has nothing left to take by land, robots in
- * the city nearest its front), attacks where it is likely to win —
+ * The orders empire `e` gives for a season when it plays by itself. The same on every page, from the same game —
+ * and without a look at what the others order: all play at once. In spring it spends (a fort for a home that has
+ * none, the militia of a land beside its own when the land pays that back in three springs, galleons when it has
+ * nothing left to take by land, robots in the city nearest its front), attacks where it is likely to win —
  * what completes a region and what holds a city first —, marches what is behind its lines towards them, and sails
  * for another shore when it has no neighbour left to take. `bold` (0 to 1): the chance of winning it wants before
  * it attacks is 0.8 less a quarter of it.
  */
-export function empireTurn(g, bold = 0.5) {
-  const e = g.turn, E = EMPIRES[e], orders = [], want = 0.8 - 0.25 * bold;
-  const w = copyGame(g); // (it tries its orders out on a game of its own)
+export function empireOrders(g, e, bold = 0.5) {
+  const E = EMPIRES[e], orders = [], want = 0.8 - 0.25 * bold;
+  const w = copyGame(g); // (it tries its orders out on a game of its own, as if they were played one after the other)
+  w.turn = e;
   const order = (o) => { if (refuses(w, o)) return null; orders.push(o); return give(w, o); };
   const foreign = (i) => LANDS[i].next.some((b) => w.own[b] !== e && wayBetween(e, i, b));
   const mine = () => { const out = []; for (let i = 0; i < N; i++) if (w.own[i] === e) out.push(i); return out; };
@@ -401,7 +511,6 @@ export function empireTurn(g, bold = 0.5) {
     const harbour = mine().filter((i) => LANDS[i].coast && LANDS[i].city).sort((a, b) => a - b)[0] ?? mine().filter((i) => LANDS[i].coast).sort((a, b) => a - b)[0];
     if (harbour !== undefined) { const far = marches(w, e, [harbour]); for (const a of mine()) { if (a === harbour || spare(a) < 1) continue; const to = LANDS[a].next.filter((b) => w.own[b] === e && wayBetween(e, a, b) && (far[b] ?? 99) < (far[a] ?? 99)).sort((x, y) => x - y)[0]; if (to !== undefined) order({ t: 'march', from: a, to, n: spare(a) }); } }
   }
-  orders.push({ t: 'end' });
   return orders;
 }
 /** How many marches through the lands of empire `e` each of its lands is from the nearest of `goals`: land → marches. */

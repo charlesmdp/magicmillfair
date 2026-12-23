@@ -2,8 +2,10 @@
 // map of the world laid on it — one asks there, and the map opens over the whole screen (./Screen.js): flat, the
 // real continents, 130 lands, seven empires of robots. One stays at the table while one plays: those who stand
 // there with one are the ones a table is made up with. The game is the rules' (./rules.js); alone or with others,
-// every page plays the whole of it (./table.js): the orders of those who play are told from page to page,
-// the empires nobody took are played by each page, alike. A conquest played alone is kept in the browser.
+// every page plays the whole of it (./table.js): a season is played by all the empires at once — one gives one's
+// orders, says OK, and when everybody has, everything moves together; the orders of those who play are told from
+// page to page, the empires nobody took are given theirs by each page, alike. A conquest played alone is kept in
+// the browser, as it stood when its season began.
 import * as THREE from 'three';
 import { Parts } from '../../../props/MeshBuilder.js';
 import { staticCaster } from '../../../../render/Shadows.js';
@@ -16,8 +18,8 @@ import * as rules from './rules.js';
 import { TABLE, newTable, stamp, unwrap } from './table.js';
 import { EmpireScreen, money } from './Screen.js';
 
-const { EMPIRE, EMPIRES, LEVELS, N, HOMES, newGame, landsOf, incomeOf, empireTurn } = rules;
-const SAVE = 'mmf.empire.save', KEPT = 1; // (what is kept of a conquest played alone, and the number of the shape it is kept in)
+const { EMPIRE, EMPIRES, LEVELS, N, HOMES, newGame, landsOf, incomeOf, empireOrders, roundOf } = rules;
+const SAVE = 'mmf.empire.save', KEPT = 2; // (what is kept of a conquest played alone, and the number of the shape it is kept in)
 const LEVEL = 'mmf.empire.level'; // (how hard one last chose to play: remembered)
 const seasonsOf = (g) => (g.year - 1) * 4 + g.season + 1;
 const seedOf = (run) => 1 + (run % 9973);
@@ -91,7 +93,8 @@ export class Empire {
   /**
    * A game is asked for: the map opens over the screen. One takes up the conquest one left, begins one alone, opens
    * a table that others may join, or joins a table that is being made up; then one chooses an empire and plays it —
-   * the empires nobody took are played by the game, the same on every page. Returns the session — the driver of the
+   * the empires nobody took are played by the game, the same on every page. `S.game` is what one sees: the game
+   * with one's own orders of the season in it (the table's view); the game itself is the table's (`S.t.g`). Returns the session — the driver of the
    * player (see src/extras/plug.js): step, camera, line, over (`score`: the seasons the conquest took), ended, drop,
    * close, auto, tell.
    */
@@ -101,7 +104,7 @@ export class Empire {
     const now = () => this.clock() / 1000;
     const own = () => 1 + Math.floor(Math.random() * 1e9); // (a world of one's own: the number of its run, and what its seed is drawn from)
     let level0 = 1; try { const v = localStorage.getItem(LEVEL); if (v !== null && LEVELS[Number(v)]) level0 = Number(v); } catch { /* no storage */ }
-    const S = { phase: 'front', kind: '', want: '', level: level0, hist: [], game: newGame(1), t: null, me: -1, empire: -1, ticket: 1 + Math.floor(Math.random() * 9e6), mask: 0, startAt: 0, host: null, hostSeen: 0, names: {}, ids: new Map(), heardAt: new Map(), early: [], sentAt: 0, turn: -2, wait: 0, after: 0, arrived: now(), saidOver: false };
+    const S = { phase: 'front', kind: '', want: '', level: level0, hist: [], game: newGame(1), t: null, me: -1, empire: -1, ticket: 1 + Math.floor(Math.random() * 9e6), mask: 0, startAt: 0, host: null, hostSeen: 0, names: {}, ids: new Map(), heardAt: new Map(), early: [], sentAt: 0, round: -2, wait: 0, after: 0, arrived: now(), saidOver: false, heard: { won: 0, beaten: false, lost: 0 } };
     const store = { get: () => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch { return null; } }, set: (v) => { try { if (v) localStorage.setItem(SAVE, JSON.stringify(v)); else localStorage.removeItem(SAVE); } catch { /* no storage: nothing is kept */ } } };
     const say = (text, kind = '') => { if (screen?.isOpen) screen.say(text, kind); else io.note(text, 3600); };
     /** Who plays empire `e`, as it is said: 'you', a player's name with the empire's, or the empire's alone. */
@@ -114,14 +117,21 @@ export class Empire {
     /** The tables being made up: [{ run, id, name, n (how many are there) }]. */
     const gathering = () => { const all = (this.crowd?.of() || []).filter((m) => Array.isArray(m.d) && m.d[0] === 0); return all.filter((m) => m.d[3] === 1).map((m) => ({ run: m.run, id: m.id, name: m.peer.name, n: all.filter((o) => o.run === m.run).length })); };
     /** The conquest that waits in the browser, if it can be taken up: { g, me }. */
-    const saved = () => { const k = store.get(), g = k?.g; if (!(k && k.v === KEPT && g && g.winner < 0 && Array.isArray(g.own) && g.own.length === N && Array.isArray(g.idle) && Array.isArray(g.docked) && Number.isInteger(k.me) && g.alive?.[k.me])) return null; if (!LEVELS[g.level]) { g.level = 1; g.mask = 1 << k.me; } return k; };
-    /** A conquest played alone is kept in the browser, as it stands. */
-    const keep = () => { if (S.t && S.kind === 'alone' && !S.t.out && S.game.winner < 0 && S.me >= 0 && S.game.alive[S.me] && !session.auto) store.set({ v: KEPT, g: S.game, me: S.me, hist: S.hist.slice(-80) }); };
+    const saved = () => {
+      const k = store.get(), g = k?.g;
+      if (!(k && (k.v === KEPT || k.v === 1) && g && g.winner < 0 && Array.isArray(g.own) && g.own.length === N && Array.isArray(g.idle) && Array.isArray(g.docked) && Number.isInteger(k.me) && g.alive?.[k.me])) return null;
+      if (!LEVELS[g.level]) { g.level = 1; g.mask = 1 << k.me; }
+      // (kept when the empires still played one after the other: it is taken up as its season begins — everything rested)
+      if (k.v === 1) { for (let i = 0; i < N; i++) { g.idle[i] = g.own[i] >= 0 ? g.arm[i] : 0; g.docked[i] = g.own[i] >= 0 ? g.ships[i] : 0; } k.v = KEPT; }
+      return k;
+    };
+    /** A conquest played alone is kept in the browser, as it stood when its season began (the orders one has not said yet are not). */
+    const keep = () => { const g = S.t?.g; if (g && S.kind === 'alone' && !S.t.out && g.winner < 0 && S.me >= 0 && g.alive[S.me] && !session.auto) store.set({ v: KEPT, g, me: S.me, hist: S.hist.slice(-80) }); };
     /** The game begins: the empires of `mask` are somebody's — `me` one's own —, from the moment `startAt` (`game`: one that was kept). */
     const begin = (me, mask, startAt, game, hist) => {
       game ||= newGame(seedOf(session.instance), undefined, session.auto ? 1 : levelOf(session.instance), mask);
-      S.t = newTable({ rules, seed: seedOf(session.instance), me, mask, startAt, game, bold: session.auto ? -3 : LEVELS[game.level].bold, pace: session.auto ? 0 : 0.55 });
-      S.game = S.t.g; S.me = me; S.empire = me; S.mask = mask; S.startAt = startAt; S.phase = 'play'; S.turn = -2;
+      S.t = newTable({ rules, seed: seedOf(session.instance), me, mask, startAt, game, bold: session.auto ? -3 : LEVELS[game.level].bold });
+      S.game = S.t.v; S.me = me; S.empire = me; S.mask = mask; S.startAt = startAt; S.phase = 'play'; S.round = -2;
       S.hist = Array.isArray(hist) && hist.length ? hist : [[S.game.year, ...EMPIRES.map((_, e) => landsOf(S.game, e))]];
       if (!session.auto) io.play('start', { volume: 0.5 });
       for (const d of S.early.splice(0)) S.t.heard(d, now());
@@ -150,33 +160,55 @@ export class Empire {
       const rival = S.empire >= 0 ? mine.find((m) => m.d[0] === 0 && (m.d[1] | 0) === S.empire && (m.d[3] === 1 || (S.kind !== 'host' && m.d[2] < S.ticket))) : null;
       if (rival) { say(`${rival.peer.name} has taken ${EMPIRES[S.empire].name}: choose another.`, 'bad'); S.empire = -1; S.me = -1; S.want = 'guest'; S.phase = 'pick'; }
     };
-    /** One order of one's own: given if the rules allow it, said if they do not. */
+    /** One order of one's own for the season: taken if the rules allow it, said if they do not. What it buys is there at once; what it sends waits for everybody's. */
     const order = (o) => {
       if (!S.t || S.phase !== 'play') return null;
       const r = S.t.order(o, now());
+      S.game = S.t.v;
       if (!r) { say(`That cannot be done: ${S.t.why}.`, 'bad'); io.play('hit', { volume: 0.3 }); return null; }
-      if (r.fought) { io.play(r.won ? 'whack' : 'fail', { volume: 0.6 }); if (r.won && (r.region !== undefined || r.fallen !== undefined)) io.play('cheer', { volume: 0.5 }); else if (r.won && LANDS[r.to].city) io.play('checkpoint', { volume: 0.5 }); }
-      else if (o.t === 'raise' || o.t === 'ship' || o.t === 'fort' || o.t === 'bribe' || o.t === 'spy') io.play('coin', { volume: 0.45 });
-      else if (o.t !== 'end') io.play('pick');
-      if (o.t === 'end') keep();
+      io.play(r.planned ? 'pick' : 'coin', r.planned ? undefined : { volume: 0.45 });
       return r;
+    };
+    /** One's orders are said: the season is played when everybody's are. */
+    const done = () => {
+      if (!S.t || S.phase !== 'play') return false;
+      if (!S.t.done(now())) { if (S.t.why) say(`That cannot be done: ${S.t.why}.`, 'bad'); return false; }
+      io.play('start', { volume: 0.35 });
+      return true;
     };
     /** What the table says happened (see table.js: `events`): shown on the map, and said when it concerns one. */
     const happened = (ev) => {
       if (ev.r) {
-        if (screen?.isOpen) screen.played(ev.r, ev.by, ev.by === S.me && !session.auto);
-        if (ev.r.fought && ev.r.against === S.me && ev.r.won) io.play(ev.r.to === HOMES[S.me] ? 'rage' : 'hit', { volume: 0.5 });
-        // (a year has gone by: who held what is written down — the sheet of the standings draws it)
-        if (ev.r.t === 'end' && ev.r.spring) { S.hist.push([S.game.year, ...EMPIRES.map((_, e) => landsOf(S.game, e))]); if (S.hist.length > 80) S.hist.splice(1, 1); }
+        const r = ev.r, mine = ev.by === S.me && !session.auto;
+        if (screen?.isOpen) screen.played(r, ev.by, mine);
+        if (r.fought && !r.met && r.against === S.me && r.won) S.heard.lost = r.to === HOMES[S.me] ? 2 : Math.max(S.heard.lost, 1);
+        if (r.fought && mine) { if (r.won) { S.heard.won = Math.max(S.heard.won, r.region !== undefined || r.fallen !== undefined ? 3 : LANDS[r.to].city ? 2 : 1); } else S.heard.beaten = true; }
         return;
       }
-      if (ev.gone !== undefined) { const n = S.names[ev.gone] || 'A player', E = EMPIRES[ev.gone].name; say(ev.why === 'left' ? `${n} has left: the game plays ${E} from here.` : ev.why === 'away' ? `${n} let two turns pass: the game plays ${E} from here.` : `${n}'s world and yours have come apart: here, the game plays ${E} from now on.`); return; }
-      if (ev.missed !== undefined) { say(ev.missed === S.me ? 'The time of your turn ran out: the game played it.' : `${S.names[ev.missed] || EMPIRES[ev.missed].name} let the time pass: the game played that turn.`); return; }
-      if (ev.out) say(ev.out === 'away' ? 'Two of your turns went by without you: the game plays your empire from here.' : 'The table has gone on without you.', 'bad');
+      if (ev.season !== undefined) {
+        // (the season has been played: one sound for all of it — the best news, or the worst)
+        const h = S.heard;
+        if (!session.auto) { if (h.won) io.play('whack', { volume: 0.6 }); else if (h.beaten) io.play('fail', { volume: 0.6 }); if (h.won === 3) io.play('cheer', { volume: 0.5 }); else if (h.won === 2) io.play('checkpoint', { volume: 0.5 }); if (h.lost) io.play(h.lost === 2 ? 'rage' : 'hit', { volume: 0.5 }); }
+        S.heard = { won: 0, beaten: false, lost: 0 };
+        if (screen?.isOpen && !session.auto) { const was = ev.season - 1; screen.seasonPlayed(`${EMPIRE.seasons[((was % 4) + 4) % 4]} of the year ${Math.floor(was / 4) + 1}`, ev.spring && S.t.g.winner < 0); }
+        // (a year has gone by: who held what is written down — the sheet of the standings draws it)
+        if (ev.spring) { const g = S.t.g; S.hist.push([g.year, ...EMPIRES.map((_, e) => landsOf(g, e))]); if (S.hist.length > 80) S.hist.splice(1, 1); }
+        keep();
+        return;
+      }
+      if (ev.gone !== undefined) { const n = S.names[ev.gone] || 'A player', E = EMPIRES[ev.gone].name; say(ev.why === 'left' ? `${n} has left: the game plays ${E} from here.` : ev.why === 'away' ? `${n} let two seasons pass: the game plays ${E} from here.` : `${n}'s world and yours have come apart: here, the game plays ${E} from now on.`); return; }
+      if (ev.missed !== undefined) { say(ev.missed === S.me ? 'The time of the season ran out: the game gave your orders.' : `${S.names[ev.missed] || EMPIRES[ev.missed].name} let the time pass: the game gave their orders.`); return; }
+      if (ev.out) say(ev.out === 'away' ? 'Two seasons went by without you: the game plays your empire from here.' : 'The table has gone on without you.', 'bad');
     };
     // what the screen may read and do
     const ctl = {
-      S, who, Who, order, saved, tables: gathering,
+      S, who, Who, order, done, saved, tables: gathering,
+      /** One's orders of the season, as they stand: [{ t, at | from, to, n }] — and one of them taken back (its number in that list). */
+      orders: () => S.t?.mine || [],
+      cancel: (k) => { if (!S.t?.cancel(k)) return false; S.game = S.t.v; io.play('pick'); return true; },
+      /** Are one's orders said (the season waits for the others')? And whose are still awaited: their names. */
+      ready: () => !!S.t?.ready,
+      waiting: () => (S.t ? S.t.waiting().filter((e) => e !== S.me).map((e) => S.names[e] || EMPIRES[e].short) : []),
       /** How hard one plays (LEVELS): chosen before one's empire, for a conquest of one's own or a table one opens. */
       setLevel: (k) => { if (!LEVELS[k] || S.phase !== 'pick' || S.want === 'guest') return; S.level = k; try { localStorage.setItem(LEVEL, String(k)); } catch { /* no storage */ } },
       started: () => !S.t || now() >= S.startAt,
@@ -229,7 +261,7 @@ export class Empire {
         // (the player that plays by itself, in the checks, takes an empire at once)
         if (S.phase === 'front' && session.auto) alone(EMPIRE.auto);
         if (atTable()) lobby(t0);
-        const t = S.t, g = S.game;
+        const t = S.t;
         if (t && S.phase === 'play') {
           // what the others' pages say of themselves: who they are, how far they have come
           for (const m of others()) {
@@ -239,21 +271,25 @@ export class Empire {
             if (S.heardAt.get(m.id) !== m.at) { S.heardAt.set(m.id, m.at); t.told(e, m.d[3] | 0, m.d[4] | 0, t0); }
           }
           if (t0 >= S.startAt) {
-            // (one's own turn, in the checks: bold, against empires that never attack)
-            if (session.auto && g.turn === S.me && g.winner < 0 && !t.out) { S.wait -= dt; if (S.wait <= 0) { S.wait = 1.2; for (const o of empireTurn(g, 1)) { t.order(o, t0); if (g.winner >= 0) break; } } }
+            // (one's own orders, in the checks: bold, against empires that never attack — a season every second or so)
+            if (session.auto && !t.ready && t.g.winner < 0 && !t.out && t.g.alive[S.me]) { S.wait -= dt; if (S.wait <= 0) { S.wait = 1.2; for (const o of empireOrders(t.g, S.me, 1)) t.order(o, t0); t.done(t0); } }
             t.step(t0);
           }
           for (const ev of t.events.splice(0)) happened(ev);
+          S.game = t.v;
           // (one's orders are handed on: a few messages a second at the most)
           if (presence && t0 - S.sentAt >= 0.26) { const m = t.take(); if (m) { S.sentAt = t0; presence.sendThing?.(EMPIRE.kind, session.instance, m); } }
-          if (g.turn !== S.turn && t0 >= S.startAt) {
-            S.turn = g.turn;
-            if (g.turn === S.me && g.winner < 0 && !session.auto && !t.out) { io.play(g.season === EMPIRE.buys && g.year > 1 ? 'coin' : 'tick'); if (screen?.isOpen) screen.myTurnBegins(); else if (g.season === 0 && g.year > 1) say(`Spring of the year ${g.year}: ${money(incomeOf(g, S.me))} came in.`, 'good'); }
+          const G = t.g;
+          if (roundOf(G) !== S.round && t0 >= S.startAt) {
+            // (a season begins: one gives one's orders)
+            S.round = roundOf(G);
+            if (G.winner < 0 && G.alive[S.me] && !session.auto && !t.out) { io.play(G.season === EMPIRE.buys && G.year > 1 ? 'coin' : 'tick'); if (screen?.isOpen) screen.myTurnBegins(); else if (G.season === 0 && G.year > 1) say(`Spring of the year ${G.year}: ${money(incomeOf(G, S.me))} came in.`, 'good'); }
           }
-          if (g.winner >= 0) { S.phase = 'over'; const won = g.winner === S.me; io.play(won ? 'bell' : 'fail'); if (S.kind === 'alone') store.set(null); }
-          else if (!g.alive[S.me]) { S.phase = 'over'; io.play('fail'); if (S.kind === 'alone') store.set(null); }
+          if (G.winner >= 0) { S.phase = 'over'; const won = G.winner === S.me; io.play(won ? 'bell' : 'fail'); if (S.kind === 'alone') store.set(null); }
+          else if (!G.alive[S.me]) { S.phase = 'over'; io.play('fail'); if (S.kind === 'alone') store.set(null); }
           else if (t.out) { S.phase = 'over'; io.play('fail'); }
         }
+        const g = S.game;
         if (S.phase === 'over') {
           if (!session.over) { session.over = true; session.score = g && g.winner === S.me && g.level >= 1 ? seasonsOf(g) : 0; } // (a conquest of the first level is not for the board)
           // (one reads how it ended for as long as one likes: the button of its sheet leaves; the player of the checks leaves by itself)
@@ -267,7 +303,7 @@ export class Empire {
         else if (atTable()) session.line = S.kind === 'host' ? `${L} · your table · you are ${EMPIRES[S.empire]?.name || '…'}` : `${L} · ${S.host?.name || 'a'}'s table · ${S.empire >= 0 ? `you are ${EMPIRES[S.empire].name}` : 'choose your empire'}`;
         else if (S.phase === 'over') session.line = `${L} · ${g.winner === S.me ? `the world is yours in ${seasonsOf(g)} seasons` : 'your conquest is over'}`;
         else if (t0 < S.startAt) session.line = `${L} · you are ${EMPIRES[S.me].name} · it begins in ${Math.max(1, Math.ceil(S.startAt - t0))}…`;
-        else session.line = `Year ${g.year} · ${EMPIRE.seasons[g.season]} · ${g.turn === S.me ? 'your turn' : `${Who(g.turn)} plays`} · ${money(g.gold[S.me])} · ${landsOf(g, S.me)} of ${EMPIRE.win} lands`;
+        else session.line = `Year ${g.year} · ${EMPIRE.seasons[g.season]} · ${S.t?.ready ? 'your orders are given' : 'your orders'} · ${money(g.gold[S.me])} · ${landsOf(g, S.me)} of ${EMPIRE.win} lands`;
         screen?.frame(dt);
       },
       /** The camera stays where the walk left it: the map is on its screen. */

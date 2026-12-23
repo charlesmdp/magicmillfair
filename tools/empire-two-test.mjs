@@ -2,10 +2,11 @@
 // two browsers in one room of the game as built: the site is built, the game's own server started (rooms, relay),
 // and Alice and Bob walk up to the map table. Switched on as the owner does, Alice opens a table and takes the
 // French Empire; Bob is offered her table, joins it, finds her empire taken and takes the English; she begins:
-// both have the same world, the same empires played by somebody, the same moment to begin. Her turn comes on both
-// pages, timed; the robots she raises and the land she attacks are on Bob's page as on hers; she ends her turn and
-// it is his; he ends his, the empires of the game play, and the two worlds still add up alike. Bob leaves: Alice
-// is told, the game plays his empire, and nothing is timed any more. Everything is done as a visitor does it —
+// both have the same world, the same empires played by somebody, the same moment to begin. A season is played by
+// all at once: both are asked for their orders, timed alike; the robots she raises and the attack she orders are
+// in her view of the game alone — an arrow on her map —, and not on Bob's page; she says OK and waits for him; he
+// says OK, and the season is played on both pages: her battle fought, the empires of the game moved, and the two
+// worlds add up alike. Bob leaves: Alice is told, the game plays his empire, and nothing is timed any more. Everything is done as a visitor does it —
 // the buttons of its screen clicked, its map clicked.
 // usage: node tools/empire-two-test.mjs [--q=low] [--shots=<folder>]
 import { createRequire } from 'node:module';
@@ -77,7 +78,8 @@ const tap = async (v, i) => {
 const state = (v) => v.page.evaluate(() => {
   const lab = window.__mmf.labGames.empire, run = lab.run(), S = run && run.state, t = S && S.t, g = S && S.game, q = (s) => (document.querySelector(`.robot-empire.on ${s}`) || {}).textContent || '';
   return run ? { line: run.line, phase: S.phase, kind: S.kind, me: S.me, instance: run.instance, mask: S.mask, startAt: S.startAt, turnText: q('.re-turn'), clock: q('.re-clock'), card: q('.re-card'), end: !(document.querySelector('.robot-empire.on .re-end') || {}).disabled, says: window.__says || [],
-    t: t ? { tell: t.tell(), turn: g.turn, year: g.year, season: g.season, humans: t.humans(), left: ((l) => (Number.isFinite(l) ? l : null))(t.remaining(lab.game.clock() / 1000)), gone: t.seats.map((s) => s.gone), out: t.out, level: g.level, whose: g.mask, gold: g.gold.slice(), own: g.own.slice(), arm: g.arm.slice() } : null } : null;
+    view: g ? { gold: g.gold.slice(), arm: g.arm.slice(), plans: (g.plans || []).length } : null,
+    t: t ? { tell: t.tell(), ready: t.ready, orders: t.mine.length, round: (t.g.year - 1) * 4 + t.g.season, year: t.g.year, season: t.g.season, humans: t.humans(), left: ((l) => (Number.isFinite(l) ? l : null))(t.remaining(lab.game.clock() / 1000)), gone: t.seats.map((s) => s.gone), out: t.out, level: t.g.level, whose: t.g.mask, gold: t.g.gold.slice(), own: t.g.own.slice(), arm: t.g.arm.slice() } : null } : null;
 });
 /** Asks at the table: the screen opens; what it says in passing is kept (a word lasts a few seconds). */
 const start = (v) => v.page.evaluate(() => { const a = window.__mmf, l = a.labGames.empire, g = l.game.gate; a.player.teleport(g.x, g.z, g.yaw); a.player.grounded = true; const ok = !!l.start(), s = l.game.screen, say = s.say.bind(s); window.__says = []; s.say = (text, kind) => { window.__says.push(String(text)); return say(text, kind); }; return ok && s.isOpen; });
@@ -124,41 +126,46 @@ try {
   check('she begins: both are at the same world — the same empires somebody\'s, the same moment to begin, as hard on both pages', !!begun && begun[0].mask === ((1 << FRANCE) | (1 << ENGLAND)) && begun[1].mask === begun[0].mask && begun[0].startAt === begun[1].startAt && begun[0].instance === begun[1].instance && begun[0].t.humans === 2 && begun[1].t.humans === 2 && begun[0].t.level === 2 && begun[1].t.level === 2 && begun[0].t.whose === begun[0].mask && begun[1].t.whose === begun[0].mask,
     begun ? { mask: begun[0].mask, startAt: [begun[0].startAt, begun[1].startAt] } : 'not begun');
 
-  // ---- her turn, on both pages
-  const turn = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.turn === FRANCE && b.t.turn === FRANCE && /Your turn/.test(a.turnText) && /plays/.test(b.turnText) ? [a, b] : null; }, 60000);
-  check('the game plays the empire before hers, then it is her turn — on her page and on his, timed alike', !!turn && /Alice \(France\) plays/.test(turn[1].turnText) && /^\d:\d\d$/.test(turn[0].clock) && /^\d:\d\d$/.test(turn[1].clock) && Math.abs(turn[0].t.left - turn[1].t.left) < 8 && turn[0].t.left <= TABLE.limit && turn[0].t.left > TABLE.limit - 90 && turn[0].end && !turn[1].end,
-    turn ? `${turn[0].turnText} ${turn[0].clock} · ${turn[1].turnText} ${turn[1].clock}` : 'no turn');
-  if (SHOTS) await bob.page.screenshot({ path: path.join(SHOTS, 'empire-two-bob-waits.png') });
+  // ---- a season begins: both are asked for their orders, at once
+  const turn = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return /Your orders/.test(a.turnText) && /Your orders/.test(b.turnText) ? [a, b] : null; }, 60000);
+  check('a season is played by all at once: both are asked for their orders — on her page and on his, timed alike', !!turn && turn[0].t.round === 0 && turn[1].t.round === 0 && /^\d:\d\d$/.test(turn[0].clock) && /^\d:\d\d$/.test(turn[1].clock) && Math.abs(turn[0].t.left - turn[1].t.left) < 8 && turn[0].t.left <= TABLE.limit && turn[0].t.left > TABLE.limit - 90 && turn[0].end && turn[1].end,
+    turn ? `${turn[0].turnText} ${turn[0].clock} · ${turn[1].turnText} ${turn[1].clock}` : 'no season');
+  if (SHOTS) await bob.page.screenshot({ path: path.join(SHOTS, 'empire-two-bob-orders.png') });
   const home = HOMES[FRANCE], before = turn[0].t;
   await tap(alice, home);
   const mine = await until(async () => { const s = await state(alice); return /Raise 10 robots/.test(s.card) ? s : null; }, 20000);
   check('she clicks her home on the map: its card says what stands there, what may be bought, where its robots may go', !!mine && /France/.test(mine.card) && /60\s*robots/.test(mine.card) && /Build 5 galleons/.test(mine.card) && /Attack/.test(mine.card), mine ? mine.card.replace(/\s+/g, ' ').slice(0, 90) : 'no card');
   await press(alice, '[data-do="raise"]');
-  const raised = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.arm[home] === before.arm[home] + EMPIRE.lot.army && b.t.arm[home] === a.t.arm[home] && b.t.gold[FRANCE] === a.t.gold[FRANCE] ? [a, b] : null; }, 30000);
-  check('the robots she raises are on his page as on hers, and her money is spent there too', !!raised && raised[0].t.gold[FRANCE] === before.gold[FRANCE] - EMPIRE.lot.army * EMPIRES[FRANCE].army, raised ? `${raised[1].t.arm[home]} robots in ${LANDS[home].name}, $${raised[1].t.gold[FRANCE]}` : 'not told');
+  const raised = await until(async () => { const a = await state(alice); return a.view.arm[home] === before.arm[home] + EMPIRE.lot.army ? [a, await state(bob)] : null; }, 30000);
+  check('the robots she raises are in her view of the game at once, her money spent there — and not yet in the world the two share: his page knows nothing of them', !!raised && raised[0].view.gold[FRANCE] === before.gold[FRANCE] - EMPIRE.lot.army * EMPIRES[FRANCE].army && raised[0].t.arm[home] === before.arm[home] && raised[1].t.arm[home] === before.arm[home] && raised[1].t.gold[FRANCE] === before.gold[FRANCE] && raised[0].t.orders === 1,
+    raised ? `she sees ${raised[0].view.arm[home]} robots in ${LANDS[home].name} and $${raised[0].view.gold[FRANCE]}; he sees ${raised[1].t.arm[home]} and $${raised[1].t.gold[FRANCE]}` : 'not raised');
 
-  // (an attack on the weakest neighbour she can reach by land: whatever the battle gives, it gives it on both pages)
+  // (an attack on the weakest neighbour she can reach by land: her land, then that land — a sheet asks how many)
   const goal = LANDS[home].next.filter((b) => wayBetween(FRANCE, home, b)).sort((a, b) => before.arm[a] - before.arm[b])[0];
   await tap(alice, goal);
   const move = await sheetOf(alice, new RegExp(`^Attack ${LANDS[goal].name}`), 20000);
-  check('she clicks a neighbour: a sheet says how many robots go, and what her chances are', !!move && /Robots to send/.test(move.text) && /%/.test(move.text) && move.buttons.some((b) => /^Attack with 60 robots/.test(b)), move ? move.text.replace(/\s+/g, ' ').slice(0, 120) : 'no sheet');
+  check('her land is chosen; she clicks a neighbour: a sheet says how many robots go, and what her chances are', !!move && /Robots to send/.test(move.text) && /%/.test(move.text) && move.buttons.some((b) => /^Attack with 60 robots/.test(b)), move ? move.text.replace(/\s+/g, ' ').slice(0, 120) : 'no sheet');
   await press(alice, '[data-do="go"]');
-  const fought = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.tell[0] > raised[0].t.tell[0] && a.t.tell[0] === b.t.tell[0] ? [a, b] : null; }, 30000);
-  check('the battle is the same on both pages: who holds the land, and how many are left', !!fought && fought[0].t.own[goal] === fought[1].t.own[goal] && fought[0].t.arm[goal] === fought[1].t.arm[goal] && fought[0].t.arm[home] === fought[1].t.arm[home] && fought[0].t.tell[1] === fought[1].t.tell[1],
-    fought ? `${LANDS[goal].name}: ${fought[0].t.own[goal] === FRANCE ? 'hers' : 'held'}, ${fought[1].t.arm[goal]} there` : 'not told');
-  if (SHOTS) { await sleep(600); await alice.page.screenshot({ path: path.join(SHOTS, 'empire-two-alice-fought.png') }); await bob.page.screenshot({ path: path.join(SHOTS, 'empire-two-bob-sees.png') }); }
+  const planned = await until(async () => { const a = await state(alice); return a.view.plans === 1 ? [a, await state(bob)] : null; }, 30000);
+  check('her order waits: an arrow on her map, her robots gone from her view of France — nothing is fought, and on his page they stand where they stood', !!planned && planned[0].t.orders === 2 && planned[0].view.arm[home] === before.arm[home] + EMPIRE.lot.army - 60 && planned[0].t.arm[home] === before.arm[home] && planned[0].t.own[goal] === -1 && planned[1].t.arm[home] === before.arm[home] && planned[1].t.own[goal] === -1 && planned[0].t.round === 0,
+    planned ? `she sees ${planned[0].view.arm[home]} robots stay in ${LANDS[home].name}; the world still has ${planned[1].t.arm[home]} there` : 'no order');
+  if (SHOTS) { await sleep(400); await alice.page.screenshot({ path: path.join(SHOTS, 'empire-two-alice-planned.png') }); }
 
-  // ---- she ends her turn: it is his
+  // ---- she says OK: she waits for him
   await press(alice, '.re-end');
-  const his = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.turn === ENGLAND && b.t.turn === ENGLAND && /Your turn/.test(b.turnText) ? [a, b] : null; }, 30000);
-  check('she ends her turn: it is his, on both pages', !!his && /Bob \(England\) plays/.test(his[0].turnText) && his[1].end && !his[0].end, his ? `${his[0].turnText} · ${his[1].turnText}` : 'no turn');
+  const hers = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.ready && /Waiting for Bob/.test(a.turnText) ? [a, b] : null; }, 30000);
+  check('she says OK: her page waits for Bob, and gives no more orders — nothing has moved, on either page', !!hers && !hers[0].end && hers[1].end && /Your orders/.test(hers[1].turnText) && hers[0].t.round === 0 && hers[1].t.round === 0 && hers[1].t.own[goal] === -1, hers ? `${hers[0].turnText} · ${hers[1].turnText}` : 'not waiting');
   await tap(bob, HOMES[ENGLAND]);
   const bobs = await until(async () => { const s = await state(bob); return /Raise 10 robots/.test(s.card) ? s : null; }, 20000);
   check('his home has its own prices: an English robot costs $45, a galleon $50 and carries two', !!bobs && /\$45 each/.test(bobs.card) && /\$50 each/.test(bobs.card) && /carries 2 robots/.test(bobs.card), bobs ? bobs.card.replace(/\s+/g, ' ').slice(0, 100) : 'no card');
+  // ---- he says OK: the season is played, on both pages at once
   await press(bob, '.re-end');
-  // the empires of the game play the rest of the season and the first of the next: it is hers again
-  const round = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.turn === FRANCE && b.t.turn === FRANCE && a.t.season === 1 && a.t.tell[0] === b.t.tell[0] ? [a, b] : null; }, 90000);
-  check('he ends his: the empires of the game play, each page for itself — and the two worlds still add up alike', !!round && round[0].t.tell[1] === round[1].t.tell[1] && round[0].t.tell[0] > his[0].t.tell[0] + 4, round ? `${round[0].t.tell[0]} orders played on each, summer of the year ${round[0].t.year}` : 'apart, or not there');
+  const round = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return a.t.round === 1 && b.t.round === 1 && a.t.tell[0] === b.t.tell[0] ? [a, b] : null; }, 90000);
+  check('he says OK: the season is played on both pages — her robots raised and her battle fought, the same on both, the empires of the game moved; the two worlds add up alike', !!round && round[0].t.tell[1] === round[1].t.tell[1] && round[0].t.own[goal] === round[1].t.own[goal] && round[0].t.arm[goal] === round[1].t.arm[goal] && round[1].t.arm[home] === before.arm[home] + EMPIRE.lot.army - 60 && round[1].t.gold[FRANCE] === before.gold[FRANCE] - EMPIRE.lot.army * EMPIRES[FRANCE].army && round[0].t.own.filter((o) => o >= 0).length > 7,
+    round ? `${LANDS[goal].name}: ${round[0].t.own[goal] === FRANCE ? 'hers' : 'held'}, ${round[1].t.arm[goal]} there; ${round[0].t.own.filter((o) => o >= 0).length} lands are somebody's now` : 'apart, or not played');
+  const again = await until(async () => { const [a, b] = [await state(alice), await state(bob)]; return /Your orders/.test(a.turnText) && /Your orders/.test(b.turnText) && !a.t.ready && a.end && b.end && a.t.orders === 0 ? [a, b] : null; }, 30000);
+  check('…and summer begins for both: each is asked for their orders again', !!again && again[0].t.season === 1 && again[1].t.season === 1 && again[0].view.plans === 0, again ? `${again[0].line}` : 'no summer');
+  if (SHOTS) { await sleep(600); await alice.page.screenshot({ path: path.join(SHOTS, 'empire-two-alice-played.png') }); await bob.page.screenshot({ path: path.join(SHOTS, 'empire-two-bob-played.png') }); }
 
   // ---- Bob leaves
   await bob.page.evaluate(() => window.__mmf.labGames.empire.leave());

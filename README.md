@@ -2468,70 +2468,90 @@ the owner, of the first map, on which the ranges were lines of their own that cr
 be ON the borders, not floating loose"). Each border is traced once and shared by the two lands it parts (850
 arcs, 40 000 points, 450 KB — loaded with the extra, never before). Twenty-four cities, seven of them the
 capitals: Moscow, Paris, London, Tokyo, Washington, Rio de Janeiro, Addis Ababa. **The rules** (`rules.js`,
-without a renderer) are the owner's — a year is four seasons, a turn each; nothing is left to chance but the seed
-—, with numbers of our own: money in dollars every spring (a land yields $100 to $400, a city $200 more, a whole
-region $1 600 to $4 200); robots raised ten at a time in the cities one holds ($30 to $45 each, by the empire);
-galleons built five at a time in a city on a coast ($50 to $100) — **a galleon carries robots from a coast to any
-coast and fights nobody**: a landing that fails sends it home empty, a harbour taken gives those that lay in it —;
-one fort a land ($1 000: its defenders are worth ×1.75, it falls with the land); spies ($200, until spring).
-**Money is spent in spring** (`EMPIRE.buys`): robots, galleons and forts are bought then, the three other seasons
-are for marching and sailing — a spy is sent in any; and in spring **the militia of a land that is nobody's,
-beside one's own, can be bought over** (`bribe`: its robots join, the land is one's own without a fight — even
-across a range that shuts the border; its price grows with its robots and with what the land yields). Both come
-from what the web says of the game the owner gave as a model, read on 2026-12-22 at their word (the handoff says
-what was found, and what of it is not done). A battle is robot against robot, one falls a round; what each is
-worth is said by the ground (forest, hills, mountains, ice), the fort, winter on ice and mountains, the way one
-came (a landing: ×0.75) and the empire — **the seven differ**: Russia numerous and at home in the cold, France the
-best attack, England and Japan sailors whose galleons carry two, Japan the best defence, America the richest
-cities, Brazil at home in the forest, Africa over the mountains that stop everybody else. **In the first year the
-empires leave each other alone.** Whoever holds 66 lands has the world. `empireTurn` plays an empire by itself,
-the same on every page. **Three levels** (`LEVELS`: Recruit, Captain, Emperor — chosen with one's empire, and at a
-table by whoever opens it: it is in the number of the run): how bold the empires of the game are, and whether they
-get three quarters of what their lands yield, all of it, or a quarter more; a conquest of the first level is not
-for the board. Each empire says how hard its beginning is (`start`). **It is played on a screen of its own**
-(`Screen.js`, `board.js`), opened at an arch and a round map table in the west meadow — one's robot stays at the
-table, so those who stand there are the ones a table is made up with. The map is a canvas one drags and zooms (the
-wheel, two fingers, buttons); what never moves is painted once, wider than the screen, and slid — the sea as a
-picture of its own, which a land that changes hands does not paint again. **It is painted like a page of an old
-atlas** (the owner, of the first one: "five times more beautiful — add flags if need be"): a sea with its names,
-its shallows in bands round every shore, a compass rose, a galleon or two under sail, the frame of the map ticked
-in degrees; each land in the colour of who holds it over the tone and the small signs of its ground (trees, dunes,
-ice), a darker band of that colour inside its border — and, while nobody holds it, a pale wash that no neighbour
-shares; the grain of the paper over it all. **Each empire has its flag** (`FLAGS`): it flies over every capital it
-holds, and says whose a thing is on the plates, the cards, the sheets and the bar. A plate says what stands in a
-land **as far as one knows** — one's own lands and those spied on: the number; those beside one's own: "≤40"; the
-others: nothing, the map stays a map. **One plays with the pointer alone**: a land of one's own — its card says
-what stands there, what may be bought and for how much, where its robots may go —, then a land with a red outline:
-a sheet with a slider says how many go, **what the chances are** and what weighs on them; a report says how the
-battle went. By galleon: a button, then any coast. A bar on top says the season, the year, whose turn it is; a bar
-below one's money and what comes next spring, each empire's flag with the lands it holds (a click: who holds what,
-and what comes to each next spring), how far one is from the 66 that win, *Next army* (the next of one's lands
-whose robots have not moved: the N key) and *End turn*. In spring a sheet lays the treasury out — what came in,
-part by part — and a ring of gold breathes round the cities where it may be spent. What is played shows on the
-map: an arrow with the number that goes, a burst where robots fought, the figures of those fallen and of those
-raised. *News* keeps the dispatches (what was done to one, the cities, the regions and the empires that fell: a
-click looks at the land); the sheet of who holds what has the seven regions and a line for each empire, year after
-year. A coach leads the first turn in three lines; the rules are a sheet of the screen. It has a tune of its own
-(`tunes.js`: a slow march that fills out as one's lands add up). The chosen land is always brought out from under
-the card — on a phone the card is the lower half of the screen. Its styles come with its module: nothing of it is
-in the page while its switch is off. **Alone or at a table**: asked at the arch, the game offers the conquest one
-left, a conquest of one's own, a table to open — and the tables others have open. Whoever opens a table takes an
-empire and waits; whoever joins takes one of those left; it begins at its opener's word, nobody joins after, and
-the game plays the empires nobody took. **No server keeps the game** (`table.js`): every page has the whole of it
-and plays the same orders in the same order — the rules leave nothing to chance but the seed. What travels is the
-orders of those who play (the relay's small message, a kind of its own: two numbers an order, and its place in the
-game) and, a few times a second, how far each page has come and what its world adds up to: whoever stays behind is
-told again what is missing, and two worlds that have come apart know it. At a table **a turn may last three
-minutes**, counted from the moment the last one ended on the clock everybody shares: a turn one has played some of
-ends by itself; one that one let pass is played by the game, and after two in a row — or when one leaves — the
-empire is the game's. A page one is not looking at keeps what it is sent, and catches up. **A conquest played
-alone is kept in the browser** from one visit to the next. The score is the seasons a conquest took. `node
-tools/empire-test.mjs` checks the map and the rules (fifty-five checks: Paris is in France and the middle of the
-ocean is the sea, a battle goes as its forecast says, seven empires that play by themselves finish a game, two
-pages on a line that loses and delays keep one world); `node tools/empire-table-test.mjs` the table (twenty-four
-checks: several pages on a line that loses, delays and repeats keep one world); `node tools/empire-two-test.mjs`
-plays it with two browsers in one room (twenty checks, everything clicked as a visitor does); `node
-tools/play-test.mjs empire` lets its own player conquer the world in the running game.
+without a renderer) are the owner's — a year is four seasons; nothing is left to chance but the seed —, with
+numbers of our own: money in dollars every spring (a land yields $100 to $400, a city $200 more, a whole region $1
+600 to $4 200); robots raised ten at a time in the cities one holds ($30 to $45 each, by the empire); galleons
+built five at a time in a city on a coast ($50 to $100) — **a galleon carries robots from a coast to any coast and
+fights nobody**: a landing that fails sends it home empty, a harbour taken gives those that lay in it —; one fort
+a land ($1 000: its defenders are worth ×1.75, it falls with the land); spies ($200, until spring). **Money is
+spent in spring** (`EMPIRE.buys`): robots, galleons and forts are bought then, the three other seasons are for
+marching and sailing — a spy is sent in any; and in spring **the militia of a land that is nobody's, beside one's
+own, can be bought over** (`bribe`: its robots join, the land is one's own without a fight — even across a range
+that shuts the border; its price grows with its robots and with what the land yields). Both come from what the web
+says of the game the owner gave as a model, read on 2026-12-22 at their word (the handoff says what was found, and
+what of it is not done). A battle is robot against robot, one falls a round; what each is worth is said by the
+ground (forest, hills, mountains, ice), the fort, winter on ice and mountains, the way one came (a landing: ×0.75)
+and the empire — **the seven differ**: Russia numerous and at home in the cold, France the best attack, England
+and Japan sailors whose galleons carry two, Japan the best defence, America the richest cities, Brazil at home in
+the forest, Africa over the mountains that stop everybody else. **In the first year the empires leave each other
+alone.** Whoever holds 66 lands has the world. **A season is played by all the empires at once** (the owner,
+having played the first one, in which they played one after the other: "when I have finished buying I must be able
+to move my troops, then when I click OK the troops are moved — at the same time as everybody's"): each gives its
+orders — what it buys is there at once, in a view of the game that is its own (`viewOf`); what it sends waits —
+and when all have said OK the season is played (`resolve`): what each bought first; then everything that moves
+leaves together; galleons alone and robots bound for a land of their own are there before anything is fought; two
+columns that march at each other across a border meet on it, and one goes no further; then the attacks, land by
+land — the robots an empire sends to a land from several of its own fight as one, and of two empires that want the
+same land the stronger is there first (the other then fights it for the land — or goes home, in the first year).
+What one leaves behind is all that defends a land. `empireOrders` gives an empire its orders when the game plays
+it, the same on every page, without a look at what the others order. **Three levels** (`LEVELS`: Recruit, Captain,
+Emperor — chosen with one's empire, and at a table by whoever opens it: it is in the number of the run): how bold
+the empires of the game are, and whether they get three quarters of what their lands yield, all of it, or a
+quarter more; a conquest of the first level is not for the board. Each empire says how hard its beginning is
+(`start`). **It is played on a screen of its own** (`Screen.js`, `board.js`), opened at an arch and a round map
+table in the west meadow — one's robot stays at the table, so those who stand there are the ones a table is made
+up with. The map is a canvas one drags and zooms (the wheel, two fingers, buttons); what never moves is painted
+once, wider than the screen, and slid — the sea as a picture of its own, which a land that changes hands does not
+paint again. **It is painted like a page of an old atlas** (the owner, of the first one: "five times more
+beautiful — add flags if need be"): a sea with its names, its shallows in bands round every shore, a compass rose,
+a galleon or two under sail, the frame of the map ticked in degrees; each land in the colour of who holds it over
+the tone and the small signs of its ground (trees, dunes, ice), a darker band of that colour inside its border —
+and, while nobody holds it, a pale wash that no neighbour shares; the grain of the paper over it all. **Each
+empire has its flag** (`FLAGS`): it flies over every capital it holds, and says whose a thing is on the plates,
+the cards, the sheets and the bar. A plate says what stands in a land **as far as one knows** — one's own lands
+and those spied on: the number; those beside one's own: "≤40"; the others: nothing, the map stays a map. **The
+galleons one knows of lie at anchor off the coast of their land**, a small token on the sea with their number,
+seen from however far (the owner: "even zoomed out I must see the ships"). **One plays with the pointer alone**: a
+land of one's own — its card says what stands there, what may be bought and for how much —, **then the land its
+robots should go to** (the owner: "click once on my territory, then once on another, to say how many I send"): a
+neighbour is reached by land, any other coast by galleon, with no button between; a sheet with a slider says how
+many go, **what the chances are** and what weighs on them. **The order is an arrow on the map**, with the number
+that goes — red for an attack, green for a move —, and waits there; the card of its land lists one's orders, each
+with a cross that takes it back (but a spy's, whose report one has read). A bar on top says the season, the year,
+and whether one's orders are awaited or whose are; a bar below one's money and what comes next spring, each
+empire's flag with the lands it holds (a click: who holds what, and what comes to each next spring), how far one
+is from the 66 that win, *Next army* (the next of one's lands whose robots have no order yet: the N key) and
+**OK** — with it the season is played, and one report says all it did to one: one's battles, what was taken from
+one. In spring a sheet lays the treasury out — what winter did, then what came in, part by part — and a ring of
+gold breathes round the cities where it may be spent. What is played shows on the map: the arrows of every empire
+at once, a burst where robots fought, the figures of those fallen and of those raised. *News* keeps the dispatches
+(what was done to one, the cities, the regions and the empires that fell: a click looks at the land); the sheet of
+who holds what has the seven regions and a line for each empire, year after year. A coach leads the first season
+in three lines; the rules are a sheet of the screen. It has a tune of its own (`tunes.js`: a slow march that fills
+out as one's lands add up). The chosen land is always brought out from under the card — on a phone the card is the
+lower half of the screen. Its styles come with its module: nothing of it is in the page while its switch is off.
+**Alone or at a table**: asked at the arch, the game offers the conquest one left, a conquest of one's own, a
+table to open — and the tables others have open. Whoever opens a table takes an empire and waits; whoever joins
+takes one of those left; it begins at its opener's word, nobody joins after, and the game plays the empires nobody
+took. **No server keeps the game** (`table.js`): every page has the whole of it and plays the same seasons from
+the same orders — the rules leave nothing to chance but the seed. Everybody gives their orders at the same time,
+each on their own view; what travels, when one says OK, is one's orders of the season (the relay's small message,
+a kind of its own: two numbers an order, three orders a message, with the season and how many there are in all)
+and, a few times a second, how far each page has come, what its world adds up to and whose orders it has: whoever
+lacks some is told them again — by whoever has them, if the page that gave them is gone —, and two worlds that
+have come apart know it. A page plays the season when it has the orders of everybody at the table. At a table **a
+season may last three minutes**, counted from the moment the last orders of the one before were said, on the clock
+everybody shares: the orders one has given are said by themselves as the time runs out; a season one gave none for
+is played by the game, and after two in a row — or when one leaves — the empire is the game's. A page one is not
+looking at keeps what it is sent. **A conquest played alone is kept in the browser** from one visit to the next,
+as it stood when its season began. The score is the seasons a conquest took. `node tools/empire-test.mjs` checks
+the map and the rules (sixty-four checks: Paris is in France and the middle of the ocean is the sea, a battle goes
+as its forecast says, a season is played by all at once — columns meet on a border, the stronger of two is first
+at a land —, seven empires that play by themselves finish a game, two pages on a line that loses and delays keep
+one world); `node tools/empire-table-test.mjs` the table (twenty-six checks: several pages on a line that loses,
+delays and repeats keep one world); `node tools/empire-two-test.mjs` plays it with two browsers in one room
+(twenty-one checks, everything clicked as a visitor does); `node tools/play-test.mjs empire` lets its own player
+conquer the world in the running game.
 
 **Wet Paint** (`paint`: paintball in two or three teams — `src/extras/paint.js`, `src/world/zones/games/paint/`).
 The owner asked for "a paintball game in which one can play in two or three different teams". Its arch stands on
@@ -2997,10 +3017,10 @@ the numbers in `tables/`, the page's side in `play/`, its HUD in `ui/`.
 | `node tools/tree-test.mjs` | Up the Tall Tree. Without a browser: the tree stands on an islet far from the island and its arch on the west meadow; a tree is the same for everybody who leaves with one start; two ways go up it, each begun by a giraffe whose head comes down within a jump of the sand; every perch is within a jump of the one before, the last of a stretch within a jump of the shelf over it; the five kinds of helpers are there, and bees; a jump held is higher than a jump tapped, a perch is landed on from above and passed through from below; a toucan carries, a sloth lifts, a snake is a step only while it is stretched out, a monkey throws one up, a bee stings; a fall stops on the shelf below; nobody leaves the ground before the start; a climber that knows the tree reaches the nest of every tree, the same on every device; the line of its board |
 | `node tools/high-test.mjs` | Higher Ground. Without a browser: its platform stands far from the island and its arch on the grass south-west of The Nuclear Cave; the board is twenty-one squares; two or three play, two builders each, set out alike; a step is never more than one storey up, never onto a builder or a lid, any way down; a storey goes on a square beside where one stands, a lid on a third storey; stepping up onto a third storey wins; the spring takes one two storeys up, once; whoever has no turn is out, the last one in wins; what another page says is played only if it is a turn; the robot takes a step that wins, stops another's when it can, beats a player who plays at random, plays the same on every page, and quickly; three robots finish a game; the line of its board |
 | `node tools/paint-test.mjs` | Wet Paint. Without a browser: a match every three minutes on the shared clock, two teams then three; its arch where one may walk, its yard far from everything; every team has the same cover, turned round the middle, a robot's width between any two pieces; one walks, stops at cover and at the fence; a ball flies in a slight arc and ends on the ground, on cover, on the fence, on a robot; the low pieces stop the low balls only and hide nobody; the way to fire allows for the fall; the bots walk the same on every page, never through cover, and come round; bots make up a team; the player that plays by itself paints some; the line of its board |
-| `node tools/empire-table-test.mjs` | Robot Empire played by several (`table.js`). Without a browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a player of its own: an order goes into two numbers and comes back; three players and four empires of the game end years of one conquest with the same world — on a line that loses one message in six too, with clocks that differ, where what is missing is told again —; nobody who plays in time has a turn taken; somebody who does not come has the turn played by the game on every page alike, and after two the empire with it; a page that sleeps and wakes catches up; somebody who leaves is replaced at once; no order is given late; alone, nothing is timed; two worlds that have come apart know it |
+| `node tools/empire-table-test.mjs` | Robot Empire played by several (`table.js`). Without a browser: several tables — one a page — talk through a line that delays, loses and repeats, each played by a player of its own: an order goes into two numbers and comes back; the orders of a season travel three a message and arrive whole; three players and four empires of the game, each giving its orders at the same time as the others, end years of one conquest with the same world — on a line that loses one message in six too, with clocks that differ, where what is missing is told again —; nobody who says OK in time has a season taken; somebody who does not come has the season played by the game on every page alike, and after two the empire with it; a page that sleeps through a season wakes into the same world; somebody who leaves is replaced at once; nothing is said late; alone, nothing is timed; two worlds that have come apart know it. Twenty-six checks |
 | `node tools/games-two-test.mjs [id …]` | five games played by two — Look Both Ways, The Rusty Herd, Up the Tall Tree, Higher Ground, Wet Paint (`cross herd tree high paint`; all when none is named) — with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`), each played by its own player on both pages: in the three races they leave with the same start, each page counts the other in its run and sees the other's robot where the other's page has it; at the board game they sit at one table and the turns one page makes are played by the other, to the end — the same board, the same winner, no robot standing in; in the yard they are in one match, in two teams: the balls of one fly on the other's page, a bot one paints is out on both, and who is painted is counted by who fired |
-| `node tools/empire-test.mjs` | Robot Empire. Without a browser: the map's file is what its tool writes, from outlines whose licence lies beside them; 130 lands in seven regions, the seven capitals; neighbours both ways, the ranges of the world shut the borders they run along and wall no land in; every name and every city inside its land; the map is the world (a place of the globe falls in the land one expects); its arch and its table on ground one may walk; money, the seven empires, orders refused in words, marches, battles as their forecast says, ground, forts and winter, galleons, the first year, spies, the end; empires that play by themselves, the same on every page; a conquest kept and read again; two pages at one table through a line that loses and delays; its board; the mountains on the borders they shut, each under its name; a flag for each empire. money is spent in spring and at no other time, a militia is bought over at its price, the three levels pay the empires of the game as they say. Fifty-five checks, a minute |
-| `node tools/empire-two-test.mjs` | Robot Empire with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: what each sees), everything clicked as a visitor does: a table opened, joined — the empire taken says by whom —, begun; the same world on both pages, turns timed alike, robots raised and a battle fought on one page seen on the other, the empires of the game played by each page alike; one leaves, the other is told and nothing is timed any more. Twenty checks, two minutes |
+| `node tools/empire-test.mjs` | Robot Empire. Without a browser: the map's file is what its tool writes, from outlines whose licence lies beside them; 130 lands in seven regions, the seven capitals; neighbours both ways, the ranges of the world shut the borders they run along and wall no land in; every name and every city inside its land; the map is the world (a place of the globe falls in the land one expects); its arch and its table on ground one may walk; money, the seven empires, orders refused in words, marches, a season played by all at once (orders that wait in one's view, robots home before the attack, columns that meet on a border, the stronger first at a land, several lands that fight as one), battles as their forecast says, ground, forts and winter, galleons, the first year, spies, the end; empires that play by themselves, the same on every page; a conquest kept and read again; two pages at one table through a line that loses and delays; its board; the mountains on the borders they shut, each under its name; a flag for each empire. money is spent in spring and at no other time, a militia is bought over at its price, the three levels pay the empires of the game as they say. Fifty-five checks, a minute |
+| `node tools/empire-two-test.mjs` | Robot Empire with two browsers in one room of the game as built, on the game's own server (`--shots=<folder>`: what each sees), everything clicked as a visitor does: a table opened, joined — the empire taken says by whom —, begun; the same world on both pages, a season asked of both at once and timed alike, robots raised and an attack ordered on one page — in its view alone, an arrow on its map, unknown to the other —, OK said by one who then waits, then by the other: the season played on both pages, the same; one leaves, the other is told and nothing is timed any more. Twenty-one checks, two minutes |
 | `node tools/empire-make.mjs` | **writes a tracked file**: the map of Robot Empire (`src/world/zones/games/empire/map.js`), from the outlines of `tools/geo/` and its own tables — the same file each time; `--check` writes nothing and says whether the file is what it would write, `--dry` lists the lands and their neighbours, `--picture=some.png` paints what it made |
 | `node tools/dash-test.mjs` | The Dash. Without a browser: ten courses, each with ten marks twenty-five metres apart — two hundred and fifty metres from mark to mark —; no two that follow each other start near each other; which course is on by the clock everybody shares (ten minutes each, round again after a hundred); a run — the marks in their turn, the last one stops the clock —, and what does not count (a mark before its turn, from too high, from too far; a run that lasts too long); the shortest way through each course, which no point can be moved to shorten; what the server's board believes (nothing under what the shortest course takes at a run), the switch off as delivered, its note in the back office. Then in the running game (a headless browser): off, nothing of it is in the world or asked for; on, the arch where the course of the moment starts, the star of the map with it, the butler's words, the board on the plaza; each course in turn — its arch, every start and every mark on dry ground with nothing standing on it —; the game's own walker, in a time of its own, is offered each run, runs the ten courses from mark to mark (29.7 to 33.4 s: never under the shortest way) and is given its time, which goes to the board; a quad, a leap, a run too long, giving up end a run with nothing on the board; the course that changes during a run; a run among the games that are on, its note asked once (27 checks) |
 | `node tools/extras-once-test.mjs` | how the extras are switched on (`loadExtras`, src/extras/index.js), without a browser. The game hears its switches more than once as a page opens — when it starts, and again when the relay is reached — and whenever the owner changes one, and each time asks for the extras that are on: asked twice at once, three times, six times in a row, at any moment of the fetching and the building, each extra is built once, in the order of the list; one more switched on meanwhile is built too, once; their files are all asked for before the first of them is built, each once; one that cannot be fetched or built leaves the others alone and is tried again the next time; one that gives nothing back is known to be built; and the game asks for every extra there is, each with its switch |
