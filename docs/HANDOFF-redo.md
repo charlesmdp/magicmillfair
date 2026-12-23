@@ -402,6 +402,19 @@ that rides it and takes pictures (the herd ahead is seen over a rock one rides b
 commit**, `node tools/herd-test.mjs` (24), `npm test` (358), the build, `node tools/smoke.mjs`,
 `node tools/play-test.mjs herd` (13), `node tools/games-two-test.mjs herd` (4) — all passed.
 
+**2026-12-23, tenth shipment — Robot Empire: a season played by all at once, a land then a land, galleons seen
+from far** (the owner's word 8; section 1, *All at once*). `9e07993`. **Tested** before the commit, on the working
+folder: twenty games of the seven empires by themselves (a scratch loop: they all end); the scratch scenario that
+plays it with the pointer and takes pictures, on a computer and on a phone-sized page with touch (a land, then a
+neighbour: the sheet; then a land across the sea: the sheet, by galleon; two arrows; an order taken back from the
+card; OK; the report; the sheet of spring with what winter did; the galleons' token at every zoom) — it showed the
+flag of a report's line on a line of its own, put right. **In a fresh clone of the commit**:
+`node tools/empire-test.mjs` (64), `node tools/empire-table-test.mjs` (26), `npm test` (358), the build,
+`node tools/smoke.mjs`, `extras-test` (15), `extras-once-test` (10), `node tools/play-test.mjs empire` (13),
+`node tools/empire-two-test.mjs` (21: two browsers at one table) — all passed. **Not tested**: a real phone; a
+table of more than two browsers (three and four are in the table's test, without a browser); a person's hands —
+above all whether the pace of a season, and what the empires of the game do at the same time as one, feel right.
+
 **What waits for the owner's word**: whether Robot Empire is now what was meant — and whether allies are wanted
 (section 1: the one large thing of the model that is not there); how the three other games are to be done again
 (the lane-crossing, the ascent, the paintball); and their own hands on all of it: nothing here was played by a
